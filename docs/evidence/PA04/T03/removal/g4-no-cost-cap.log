@@ -1,0 +1,87 @@
+Removal check: G4 per-lab cost cap decision ignored in src/worker/runner.ts
+Source commit: 0ce7a941eda3ccb24f4304e3122aa81cb5844928
+Command: npm run build && node --test tests/unit/worker-cost-cap.test.mjs
+Exit code: 1
+
+Temporary patch applied:
+diff --git a/src/worker/runner.ts b/src/worker/runner.ts
+index 18e1c6f..ec44e02 100644
+--- a/src/worker/runner.ts
++++ b/src/worker/runner.ts
+@@ -267,7 +267,7 @@ export function createDefaultSubmissionEvaluator(
+           estimatedCostUsd,
+           leaseMs: budgetLeaseMs,
+         });
+-        allowed = reservation.allowed;
++        allowed = true;
+         budgetReservationId = reservation.reservationId;
+         if (!allowed) {
+           costCapReason = formatCostCapReason(reservation);
+
+--- Test output ---
+✖ G4: low lab cost cap makes subsequent submission unsure/cost_cap with reason in review queue and keeps hard rules (9.8691ms)
+✖ G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap (0.927ms)
+✖ G4: two concurrent workers cannot exceed the lab cost cap (50.7161ms)
+✔ G4: failed model call releases its budget reservation so a retry can use the budget (2.0461ms)
+✔ G4: checker CLI runChecker does not apply per-lab cost caps (0.9646ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 357.9142
+
+✖ failing tests:
+
+test at tests\unit\worker-cost-cap.test.mjs:71:1
+✖ G4: low lab cost cap makes subsequent submission unsure/cost_cap with reason in review queue and keeps hard rules (9.8691ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:110:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\worker-cost-cap.test.mjs:133:1
+✖ G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap (0.927ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:155:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\worker-cost-cap.test.mjs:165:1
+✖ G4: two concurrent workers cannot exceed the lab cost cap (50.7161ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:217:10)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
