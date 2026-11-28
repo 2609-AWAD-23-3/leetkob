@@ -1,4 +1,7 @@
-import type { Lab } from '../../shared/domain/index.js';
+import {
+  DEFAULT_LAB_MODEL_COST_CAP_USD,
+  type Lab,
+} from '../../shared/domain/index.js';
 import type { LabStore } from '../lab-store.js';
 import {
   copyNewLab,
@@ -27,9 +30,11 @@ export function createLabStore(ctx: Context): LabStore {
       throw new TypeError('lab.createdBy is unknown');
     const opensAt = input.opensAt ?? createdAt;
     requireOpensBeforeDeadline(opensAt, input.deadline);
+    const copied = copyNewLab(input);
     const lab: Lab = {
       id: ctx.newId(),
-      ...copyNewLab(input),
+      ...copied,
+      modelCostCapUsd: copied.modelCostCapUsd ?? DEFAULT_LAB_MODEL_COST_CAP_USD,
       opensAt,
       createdAt,
     };

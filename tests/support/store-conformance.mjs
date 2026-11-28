@@ -1099,4 +1099,82 @@ export function defineStoreConformance(label, makeFixture) {
       violationDecisionCount: 0,
     });
   });
+
+  test(`${label}: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry`, async () => {
+    const { store, time } = setup();
+    const base = await store.getLab(LAB);
+    delete base.id;
+    delete base.createdAt;
+    const capped = await store.createLab({
+      ...base,
+      title: 'Budgeted lab',
+      modelCostCapUsd: 0.0008,
+    });
+    assert.equal(capped.modelCostCapUsd, 0.0008);
+
+    const s1 = await store.submit({
+      labId: capped.id,
+      studentId: 'student-1',
+      code: 'int main() { return 0; }',
+    });
+    const s2 = await store.submit({
+      labId: capped.id,
+      studentId: 'student-2',
+      code: 'int main() { return 1; }',
+    });
+
+    const [r1, r2] = await Promise.all([
+      store.reserveLabModelBudget({
+        labId: capped.id,
+        submissionId: s1.id,
+        estimatedCostUsd: 0.0005,
+        leaseMs: 10_000,
+      }),
+      store.reserveLabModelBudget({
+        labId: capped.id,
+        submissionId: s2.id,
+        estimatedCostUsd: 0.0005,
+        leaseMs: 10_000,
+      }),
+    ]);
+    const allowed = [r1, r2].filter((r) => r.allowed);
+    const denied = [r1, r2].filter((r) => !r.allowed);
+    assert.equal(allowed.length, 1);
+    assert.equal(denied.length, 1);
+    assert.ok(allowed[0].reservationId);
+
+    // Expired reservation releases its hold automatically.
+    time.advance(10_001);
+    const afterExpiry = await store.reserveLabModelBudget({
+      labId: capped.id,
+      submissionId: s2.id,
+      estimatedCostUsd: 0.0005,
+      leaseMs: 10_000,
+    });
+    assert.equal(afterExpiry.allowed, true);
+    await store.releaseLabModelBudget(afterExpiry.reservationId);
+
+    // Recorded model calls count toward spentUsd even after reservation release.
+    await store.recordModelCall({
+      submissionId: s1.id,
+      constraintIds: ['c2'],
+      provider: 'fake',
+      model: 'fake-model',
+      requestId: 'req-cap-1',
+      inputTokens: 1000,
+      outputTokens: 500,
+      latencyMs: 50,
+      costUsd: 0.00045,
+      outcome: 'ok',
+    });
+    const blockedAfterSpend = await store.reserveLabModelBudget({
+      labId: capped.id,
+      submissionId: s2.id,
+      estimatedCostUsd: 0.0005,
+      leaseMs: 10_000,
+    });
+    assert.equal(blockedAfterSpend.allowed, false);
+    assert.equal(blockedAfterSpend.reservationId, null);
+    assert.ok(Math.abs(blockedAfterSpend.spentUsd - 0.00045) < 1e-12);
+  });
 }

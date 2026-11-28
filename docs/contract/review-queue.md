@@ -47,8 +47,8 @@ One item per (counted Accepted submission, constraint) pair.
 | `verdict` | `pass` \| `violation` \| `unsure` | Pipeline verdict |
 | `source` | `hard_rule` \| `model` | |
 | `evidence` | `{ line, text }[]` | Lines the pipeline cited, in the original code |
-| `unsureCause` | string \| null | `model_unsure`, `schema_error`, `evidence_mismatch`, `timeout`, `cost_cap`, `model_off` (model switched off with `MODEL_OFF=1`, PA03-T10); non-null only for `unsure` |
-| `reason` | string \| null | Untrusted model or rule text; clients must escape it |
+| `unsureCause` | string \| null | `model_unsure`, `schema_error`, `evidence_mismatch`, `timeout`, `cost_cap` (lab model cost cap reached before semantic evaluation; `reason` shows spent/reserved/cap USD for the TA), `model_off` (model switched off with `MODEL_OFF=1`, PA03-T10); non-null only for `unsure` |
+| `reason` | string \| null | Untrusted model or rule text, or deterministic system guardrail explanation (such as `Lab model cost cap reached ($X spent, $Y reserved of $Z cap); semantic evaluation skipped for TA review.` for `cost_cap`); clients must escape it |
 | `createdAt` | string | UTC ISO timestamp |
 | `taDecision` | `pass` \| `violation` \| null | `null` = not reviewed |
 | `taEvidence` | `{ line, text }[]` | Lines the TA pointed at; non-empty for `violation` |

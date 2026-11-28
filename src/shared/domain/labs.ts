@@ -3,6 +3,8 @@ export const MAX_SCORE = 10;
 
 // FAQ-05 defaults and the ranges a TA may choose per lab.
 export const DEFAULT_LAB_LIMITS = { cpuTimeMs: 1000, memoryMb: 256 } as const;
+export const DEFAULT_LAB_MODEL_COST_CAP_USD = 1;
+export const MAX_LAB_MODEL_COST_CAP_USD = 100;
 export const LAB_LIMIT_RANGES = {
   cpuTimeMs: { min: 1000, max: 5000 },
   memoryMb: { min: 64, max: 512 },
@@ -45,6 +47,7 @@ export interface Lab {
   opensAt: string; // canonical UTC ISO timestamp, before deadline
   deadline: string; // canonical UTC ISO timestamp
   limits: LabLimits;
+  modelCostCapUsd: number;
   tests: TestCase[];
   constraints: Constraint[];
   createdBy: string;
@@ -57,8 +60,13 @@ export type LabSummary = Pick<
 >;
 
 // opensAt is optional when creating a lab: without it the lab opens at createdAt.
-export type NewLab = Omit<Lab, 'id' | 'createdAt' | 'opensAt'> & {
-  opensAt?: string;
+// modelCostCapUsd is optional: without it the lab uses DEFAULT_LAB_MODEL_COST_CAP_USD.
+export type NewLab = Omit<
+  Lab,
+  'id' | 'createdAt' | 'opensAt' | 'modelCostCapUsd'
+> & {
+  opensAt?: string | undefined;
+  modelCostCapUsd?: number | undefined;
 };
 
 // draft: before opensAt. The TA may still add, remove and edit constraints

@@ -39,6 +39,7 @@ export interface PostgresStoreFixture {
 const TABLES = [
   'submission_intake_requests',
   'lab_creation_requests',
+  'lab_cost_reservations',
   'review_decisions',
   'model_calls',
   'verdicts',

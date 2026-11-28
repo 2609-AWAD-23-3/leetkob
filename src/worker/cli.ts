@@ -203,7 +203,13 @@ export function loadWorkerProcessConfig(
 
 function buildProcessEvaluator(
   config: WorkerProcessConfig,
-  store: Pick<Store, 'getUser' | 'getSubmission'>,
+  store: Pick<
+    Store,
+    | 'getUser'
+    | 'getSubmission'
+    | 'reserveLabModelBudget'
+    | 'releaseLabModelBudget'
+  >,
 ): SubmissionEvaluator {
   const realEvaluator =
     config.modelConfig !== undefined
@@ -217,6 +223,8 @@ function buildProcessEvaluator(
             timeoutMs: config.modelConfig.timeoutMs,
             getIdentity: createStoreIdentityResolver(store),
           }),
+          labBudgetStore: store,
+          budgetLeaseMs: config.leaseMs,
         })
       : null;
 

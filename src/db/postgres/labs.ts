@@ -1,4 +1,8 @@
-import type { Lab, LabSummary } from '../../shared/domain/index.js';
+import {
+  DEFAULT_LAB_MODEL_COST_CAP_USD,
+  type Lab,
+  type LabSummary,
+} from '../../shared/domain/index.js';
 import {
   normalizeLabKey,
   normalizeNewLab,
@@ -27,6 +31,7 @@ interface LabRow {
   deadline: Date;
   cpu_time_ms: number;
   memory_mb: number;
+  model_cost_cap_usd: number;
   created_by: string;
   created_at: Date;
 }
@@ -59,6 +64,7 @@ export async function loadLabs(
     opensAt: isoRequired(row.opens_at),
     deadline: isoRequired(row.deadline),
     limits: { cpuTimeMs: row.cpu_time_ms, memoryMb: row.memory_mb },
+    modelCostCapUsd: row.model_cost_cap_usd,
     tests: tests.rows
       .filter((t) => t.lab_id === row.id)
       .map((t) => ({
@@ -84,8 +90,8 @@ export async function getLab(
 export async function insertLab(db: Queryable, lab: Lab): Promise<void> {
   await db.query(
     `INSERT INTO labs (id, class_id, title, statement, opens_at, deadline,
-       cpu_time_ms, memory_mb, created_by, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       cpu_time_ms, memory_mb, model_cost_cap_usd, created_by, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [
       lab.id,
       lab.classId,
@@ -95,6 +101,7 @@ export async function insertLab(db: Queryable, lab: Lab): Promise<void> {
       lab.deadline,
       lab.limits.cpuTimeMs,
       lab.limits.memoryMb,
+      lab.modelCostCapUsd,
       lab.createdBy,
       lab.createdAt,
     ],
@@ -185,9 +192,12 @@ export function createLabStore(ctx: PostgresContext): LabStore {
         );
         if (!refs.rows[0].classes || !refs.rows[0].users)
           throw new TypeError('Unknown lab class or creator');
+        const copied = copyNewLab(input);
         const lab: Lab = {
           id: ctx.newId(),
-          ...copyNewLab(input),
+          ...copied,
+          modelCostCapUsd:
+            copied.modelCostCapUsd ?? DEFAULT_LAB_MODEL_COST_CAP_USD,
           opensAt: input.opensAt ?? new Date(now).toISOString(),
           createdAt: new Date(now).toISOString(),
         };
@@ -236,9 +246,12 @@ export function createLabStore(ctx: PostgresContext): LabStore {
       const createdAt = ctx.now();
       const opensAt = input.opensAt ?? createdAt;
       requireOpensBeforeDeadline(opensAt, input.deadline);
+      const copied = copyNewLab(input);
       const lab: Lab = {
         id: ctx.newId(),
-        ...copyNewLab(input),
+        ...copied,
+        modelCostCapUsd:
+          copied.modelCostCapUsd ?? DEFAULT_LAB_MODEL_COST_CAP_USD,
         opensAt,
         createdAt,
       };

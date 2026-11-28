@@ -1,4 +1,7 @@
-import { DEFAULT_LAB_LIMITS } from '../../shared/domain/index.js';
+import {
+  DEFAULT_LAB_LIMITS,
+  DEFAULT_LAB_MODEL_COST_CAP_USD,
+} from '../../shared/domain/index.js';
 import { FIXTURE_DEADLINE } from '../fixtures.js';
 import type { StoreSeed } from './state.js';
 
@@ -67,6 +70,7 @@ export function createStoreSeed(): StoreSeed {
         opensAt: STORE_FIXTURE_OPENS_AT,
         deadline: FIXTURE_DEADLINE,
         limits: { ...DEFAULT_LAB_LIMITS },
+        modelCostCapUsd: DEFAULT_LAB_MODEL_COST_CAP_USD,
         tests: [
           { id: 't1', input: '3\n3 1 2\n', expectedOutput: '1 2 3\n' },
           { id: 't2', input: '1\n5\n', expectedOutput: '5\n' },

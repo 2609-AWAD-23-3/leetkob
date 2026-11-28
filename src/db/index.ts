@@ -25,7 +25,11 @@ export type { PublicationStore } from './publication-store.js';
 export type { ReviewStore } from './review-store.js';
 export type { Store } from './store.js';
 export type { SubmissionStore } from './submission-store.js';
-export type { VerdictStore } from './verdict-store.js';
+export type {
+  LabBudgetReservationInput,
+  LabBudgetReservationResult,
+  VerdictStore,
+} from './verdict-store.js';
 export {
   createInMemoryStore,
   type InMemoryStoreFixture,

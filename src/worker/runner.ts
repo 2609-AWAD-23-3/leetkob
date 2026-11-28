@@ -13,14 +13,17 @@ import {
   ModelConfigError,
   ModelProviderError,
 } from '../pipeline/model/errors.js';
-import type {
-  JudgeVerdict,
-  NewConstraintVerdict,
-  NewModelCallLog,
+import {
+  MAX_LAB_MODEL_COST_CAP_USD,
+  type JudgeVerdict,
+  type NewConstraintVerdict,
+  type NewModelCallLog,
 } from '../shared/domain/index.js';
+import type { LabBudgetReservationResult } from '../db/index.js';
 import type {
   DefaultEvaluatorOptions,
   JudgeSubmissionFn,
+  LabBudgetStore,
   QueueWorker,
   QueueWorkerOptions,
   SubmissionEvaluator,
@@ -34,6 +37,7 @@ export const DEFAULT_WORKER_POLL_INTERVAL_MS = 200;
 export const DEFAULT_WORKER_RETRY_BACKOFF_MS = 500;
 export const DEFAULT_WORKER_MAX_RETRY_BACKOFF_MS = 30_000;
 export const DEFAULT_MODEL_CALL_RETRY_ATTEMPTS = 2;
+export const DEFAULT_ESTIMATED_MODEL_CALL_COST_USD = 0.0005;
 
 export function computeRetryBackoffMs(
   attempts: number,
@@ -152,6 +156,44 @@ export function createSimulatedJudgeSubmission(
   };
 }
 
+function resolveEstimatedModelCallCostUsd(value: number | undefined): number {
+  const resolved = value ?? DEFAULT_ESTIMATED_MODEL_CALL_COST_USD;
+  if (
+    typeof resolved !== 'number' ||
+    !Number.isFinite(resolved) ||
+    resolved < 0 ||
+    resolved > MAX_LAB_MODEL_COST_CAP_USD
+  ) {
+    throw new TypeError(
+      `estimatedModelCallCostUsd must be finite and in [0, ${MAX_LAB_MODEL_COST_CAP_USD}]`,
+    );
+  }
+  return resolved;
+}
+
+function formatCostCapReason(reservation: LabBudgetReservationResult): string {
+  return (
+    `Lab model cost cap reached ($${reservation.spentUsd.toFixed(6)} spent, ` +
+    `$${reservation.reservedUsd.toFixed(6)} reserved of $${reservation.capUsd.toFixed(6)} cap); ` +
+    'semantic evaluation skipped for TA review.'
+  );
+}
+
+async function releaseLabBudgetSafely(
+  budgetStore: LabBudgetStore | undefined,
+  reservationId: string | null,
+  onError?: (error: unknown) => void,
+): Promise<void> {
+  if (!budgetStore || !reservationId) {
+    return;
+  }
+  try {
+    await budgetStore.releaseLabModelBudget(reservationId);
+  } catch (error) {
+    onError?.(error);
+  }
+}
+
 export function createDefaultSubmissionEvaluator(
   options: DefaultEvaluatorOptions,
 ): SubmissionEvaluator {
@@ -160,7 +202,14 @@ export function createDefaultSubmissionEvaluator(
       'Submission evaluator requires an explicit judgeSubmission; simulated judging is disabled by default',
     );
   }
-  const { judgeSubmission } = options;
+  const { judgeSubmission, labBudgetStore } = options;
+  const estimatedCostUsd = resolveEstimatedModelCallCostUsd(
+    options.estimatedModelCallCostUsd,
+  );
+  const budgetLeaseMs = requirePositiveInt(
+    options.budgetLeaseMs ?? DEFAULT_WORKER_LEASE_MS,
+    'budgetLeaseMs',
+  );
 
   return async (context: WorkerJobContext) => {
     const judgeResult = await judgeSubmission(context);
@@ -203,25 +252,61 @@ export function createDefaultSubmissionEvaluator(
       (constraint) => !verdictsByConstraintId.has(constraint.id),
     );
     let modelCalls: readonly NewModelCallLog[] = [];
+    let budgetReservationId: string | null = null;
 
     if (
       semanticConstraints.length > 0 &&
       options.evaluateSemanticConstraints !== undefined
     ) {
-      const semanticOutput = await options.evaluateSemanticConstraints(
-        context,
-        semanticConstraints,
-      );
-      const semanticIdSet = new Set(semanticConstraints.map((c) => c.id));
-      for (const sv of semanticOutput.verdicts) {
-        if (
-          semanticIdSet.has(sv.constraintId) &&
-          !verdictsByConstraintId.has(sv.constraintId)
-        ) {
-          verdictsByConstraintId.set(sv.constraintId, sv);
+      let allowed = true;
+      let costCapReason: string | null = null;
+      if (labBudgetStore !== undefined) {
+        const reservation = await labBudgetStore.reserveLabModelBudget({
+          labId: context.lab.id,
+          submissionId: context.submission.id,
+          estimatedCostUsd,
+          leaseMs: budgetLeaseMs,
+        });
+        allowed = reservation.allowed;
+        budgetReservationId = reservation.reservationId;
+        if (!allowed) {
+          costCapReason = formatCostCapReason(reservation);
         }
       }
-      modelCalls = semanticOutput.modelCalls ?? [];
+
+      if (!allowed) {
+        for (const constraint of semanticConstraints) {
+          verdictsByConstraintId.set(constraint.id, {
+            submissionId: context.submission.id,
+            constraintId: constraint.id,
+            verdict: 'unsure',
+            evidence: [],
+            unsureCause: 'cost_cap',
+            reason: costCapReason,
+            source: 'model',
+          });
+        }
+      } else {
+        try {
+          const semanticOutput = await options.evaluateSemanticConstraints(
+            context,
+            semanticConstraints,
+          );
+          const semanticIdSet = new Set(semanticConstraints.map((c) => c.id));
+          for (const sv of semanticOutput.verdicts) {
+            if (
+              semanticIdSet.has(sv.constraintId) &&
+              !verdictsByConstraintId.has(sv.constraintId)
+            ) {
+              verdictsByConstraintId.set(sv.constraintId, sv);
+            }
+          }
+          modelCalls = semanticOutput.modelCalls ?? [];
+        } catch (error) {
+          await releaseLabBudgetSafely(labBudgetStore, budgetReservationId);
+          throw error;
+        }
+      }
     }
 
     const verdicts: NewConstraintVerdict[] = [];
@@ -246,6 +331,7 @@ export function createDefaultSubmissionEvaluator(
       judgeResult,
       verdicts,
       modelCalls,
+      ...(budgetReservationId !== null ? { budgetReservationId } : {}),
     };
   };
 }
@@ -287,6 +373,17 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
     'modelCallRetryAttempts',
   );
   const journalPath = resolveJournalPath(options.modelCallJournalPath);
+  const estimatedModelCallCostUsd = resolveEstimatedModelCallCostUsd(
+    options.estimatedModelCallCostUsd,
+  );
+  const labBudgetStore: LabBudgetStore | undefined =
+    typeof store.reserveLabModelBudget === 'function' &&
+    typeof store.releaseLabModelBudget === 'function'
+      ? {
+          reserveLabModelBudget: store.reserveLabModelBudget.bind(store),
+          releaseLabModelBudget: store.releaseLabModelBudget.bind(store),
+        }
+      : undefined;
 
   if (
     options.evaluator === undefined &&
@@ -302,6 +399,9 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       judgeSubmission: options.judgeSubmission!,
       evaluateSemanticConstraints: options.evaluateSemanticConstraints,
       onHardRulesDecision: options.onHardRulesDecision,
+      labBudgetStore,
+      estimatedModelCallCostUsd,
+      budgetLeaseMs: leaseMs,
     });
 
   const pendingModelCalls: NewModelCallLog[] = readPendingJournal(journalPath);
@@ -497,9 +597,11 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
     let judgeVerdict: JudgeVerdict;
     let verdictCount = 0;
     let evaluatedModelCalls: readonly NewModelCallLog[] = [];
+    let budgetReservationId: string | null = null;
 
     try {
       const output = await evaluator(context);
+      budgetReservationId = output.budgetReservationId ?? null;
       if (heartbeatTimer) {
         clearInterval(heartbeatTimer);
         heartbeatTimer = null;
@@ -515,6 +617,11 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
         verdicts,
       });
       if (!completed) {
+        await releaseLabBudgetSafely(
+          labBudgetStore,
+          budgetReservationId,
+          options.onError,
+        );
         return {
           processed: true,
           jobId: job.id,
@@ -536,6 +643,11 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       const message =
         error instanceof Error ? error.message || error.name : String(error);
       if (leaseLost) {
+        await releaseLabBudgetSafely(
+          labBudgetStore,
+          budgetReservationId,
+          options.onError,
+        );
         return {
           processed: true,
           jobId: job.id,
@@ -554,6 +666,11 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
         persistPendingModelCalls();
         await flushPendingModelCalls();
       }
+      await releaseLabBudgetSafely(
+        labBudgetStore,
+        budgetReservationId,
+        options.onError,
+      );
 
       const nonRetryable =
         error instanceof ModelConfigError ||
@@ -595,6 +712,11 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       persistPendingModelCalls();
       await flushPendingModelCalls();
     }
+    await releaseLabBudgetSafely(
+      labBudgetStore,
+      budgetReservationId,
+      options.onError,
+    );
 
     const baseResult: WorkerStepResult = {
       processed: true,

@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import type { Lab, LabSummary, NewLab } from '../shared/domain/index.js';
+import {
+  DEFAULT_LAB_MODEL_COST_CAP_USD,
+  type Lab,
+  type LabSummary,
+  type NewLab,
+} from '../shared/domain/index.js';
 import { copyNewLab, validateNewLab } from './validation.js';
 
 export const LAB_CREATION_TTL_MS = 86_400_000;
@@ -23,7 +28,14 @@ export function normalizeNewLab(input: NewLab): NewLab {
 export function labFingerprint(input: NewLab): string {
   const value = copyNewLab(input);
   return createHash('sha256')
-    .update(JSON.stringify({ ...value, opensAt: value.opensAt ?? null }))
+    .update(
+      JSON.stringify({
+        ...value,
+        opensAt: value.opensAt ?? null,
+        modelCostCapUsd:
+          value.modelCostCapUsd ?? DEFAULT_LAB_MODEL_COST_CAP_USD,
+      }),
+    )
     .digest('hex');
 }
 

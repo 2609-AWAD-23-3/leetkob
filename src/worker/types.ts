@@ -11,6 +11,11 @@ import type {
   Submission,
 } from '../shared/domain/index.js';
 
+export type LabBudgetStore = Pick<
+  Store,
+  'reserveLabModelBudget' | 'releaseLabModelBudget'
+>;
+
 export type WorkerStore = Pick<
   Store,
   | 'claim'
@@ -20,7 +25,8 @@ export type WorkerStore = Pick<
   | 'getSubmission'
   | 'getLab'
   | 'recordModelCall'
->;
+> &
+  Partial<LabBudgetStore>;
 
 export interface WorkerJobContext {
   readonly job: Job;
@@ -34,6 +40,7 @@ export interface WorkerEvaluationOutput {
   readonly judgeResult: JudgeResult;
   readonly verdicts?: readonly NewConstraintVerdict[] | undefined;
   readonly modelCalls?: readonly NewModelCallLog[] | undefined;
+  readonly budgetReservationId?: string | null | undefined;
 }
 
 export type SubmissionEvaluator = (
@@ -66,6 +73,9 @@ export interface DefaultEvaluatorOptions {
     EvaluateSemanticConstraintsFn | undefined;
   readonly onHardRulesDecision?:
     ((info: HardRulesDecisionInfo) => void) | undefined;
+  readonly labBudgetStore?: LabBudgetStore | undefined;
+  readonly estimatedModelCallCostUsd?: number | undefined;
+  readonly budgetLeaseMs?: number | undefined;
 }
 
 export interface QueueWorkerOptions {
@@ -85,6 +95,7 @@ export interface QueueWorkerOptions {
     EvaluateSemanticConstraintsFn | undefined;
   readonly onHardRulesDecision?:
     ((info: HardRulesDecisionInfo) => void) | undefined;
+  readonly estimatedModelCallCostUsd?: number | undefined;
   readonly modelCallJournalPath?: string | undefined;
   readonly modelCallRetryAttempts?: number | undefined;
   readonly onError?: ((error: unknown) => void) | undefined;
