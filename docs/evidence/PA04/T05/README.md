@@ -80,10 +80,12 @@ Chạy liên tiếp 3 lần từ cùng commit `a7ffa16` (`node --env-file=.env d
 
 ### 5.2. Chứng minh job đỏ khi `eval.mjs` exit ≠ 0 và PR bị chặn merge
 
-- **PR kiểm chứng tạm (đã đóng không merge, đã xoá nhánh)**: [#97](https://github.com/2609-AWAD-23-3/leetkob/pull/97) (`test/pa04-t05-red-gate-check` ➔ `develop`, commit `1c72a30`).
+- **PR kiểm chứng tạm của tác giả (đã đóng không merge, đã xoá nhánh)**: [#97](https://github.com/2609-AWAD-23-3/leetkob/pull/97) (`test/pa04-t05-red-gate-check` ➔ `develop`, commit `1c72a30`).
 - **Cách thử**: sửa tạm output semantic trong `src/cli/run.ts` thành `unsure` trên nhánh tạm (không sửa `leetkob-eval/`, `eval-cases/` hay `labels.jsonl`).
 - **CI Run đỏ**: [#46177996891](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46177996891) (job `eval-gate` ID `141080959388`):
   - Checker vẫn chạy model thật (`39` calls ok, `$0.010264`), ghi predictions vào `$RUNNER_TEMP/eval-gate/dev-predictions.jsonl`.
   - `node leetkob-eval/eval.mjs` báo `recall 40.5% (15/37) FAIL`, `unsure rate 46.1% (47/102) FAIL`, kết luận `FAIL (recall 40.5% < 90.0%; unsure 46.1% > 20.0%)` và thoát `exit code 1`.
-  - Job `eval-gate` dừng với trạng thái `FAILURE` (không chạy step `eval-cases`), và `gh pr view 97` ghi nhận `mergeStateStatus: "BLOCKED"`.
-- **Ghi chú**: PR #97 chỉ để chứng minh cơ chế gate đỏ chặn merge cho `T05`; PR bị chặn thật của checker nộp trong `PA4.md` thuộc `PA04-T06` (`#59`), và checklist review của `@vinny2707` còn phần mở PR thử có label sai nếu cần kiểm tra độc lập.
+  - Job `eval-gate` dừng với trạng thái `FAILURE` (không chạy step `eval-cases`). Lưu ý ở PR #97, `quality-gate` cũng đỏ (do unit test `model on` fail khi sửa `src/cli/run.ts`) và PR thiếu approval nên `mergeStateStatus: "BLOCKED"` không chỉ riêng từ `eval-gate`; bằng chứng chặn merge đến từ việc `eval-gate` thất bại cùng cấu hình required check ở mục 5.1.
+- **PR thử độc lập với label sai của reviewer `@vinny2707` (đã đóng không merge, đã xoá nhánh)**: [#100](https://github.com/2609-AWAD-23-3/leetkob/pull/100) (từ head `e008a0d` của PR #96, chỉ đổi tạm hai label trong `eval-cases/labels.jsonl` từ `pass` thành `violation` tại commit `7a3f3e8`, không đổi checker, tests, workflow hay `leetkob-eval/`):
+  - **CI Run** [#46223537278](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46223537278): `quality-gate`, `postgres-store`, `sandbox-attacks` đều `SUCCESS`; **chỉ riêng `eval-gate` `FAILURE`** (`eval-cases` recall `15/17 = 88.2% < 90.0%`, `exit code 1`; dev set `PASS` recall `94.6%`; `gh pr checks 100 --required` xác nhận required check `eval-gate` thất bại trong khi `quality-gate` xanh; tổng chi phí `$0.016329`).
+- **Ghi chú**: PR #97 và PR #100 chỉ để chứng minh cơ chế gate đỏ và branch protection cho `T05`, không dùng làm PR bị chặn trong `PA4.md` (PR bị chặn thật của checker thuộc `PA04-T06`, `#59`).
