@@ -1,0 +1,15 @@
+# PR #103 tại commit A — trạng thái merge (gh API, 2026-11-29T17:27:36Z)
+pr: #103
+head: 475ddb3f99742d9a8d7eb18ebf3991367acef449
+base: develop
+mergeStateStatus: BLOCKED
+mergeable: MERGEABLE
+checks:
+  quality-gate: FAILURE https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46289029343/job/141428147199
+  postgres-store: SUCCESS https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46289029343/job/141428146831
+  sandbox-attacks: SUCCESS https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46289029343/job/141428147162
+  eval-gate: FAILURE https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46289029343/job/141428147224
+
+# Required status checks trên develop
+strict: false
+contexts: quality-gate, eval-gate
