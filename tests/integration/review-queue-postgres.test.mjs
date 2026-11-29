@@ -54,12 +54,13 @@ if (!url) {
     const { sort } = await h.seedQueue();
     const queue = await h.queue();
     assert.equal(queue.statusCode, 200, queue.body);
-    assert.equal(queue.json().items.length, 4);
+    assert.equal(queue.json().items.length, 2);
     assert.deepEqual(queue.json().state, {
-      queueItemCount: 4,
+      samplingReady: false,
+      queueItemCount: 2,
       passDecisionCount: 0,
       violationDecisionCount: 0,
-      pendingCount: 4,
+      pendingCount: 2,
     });
     const violation = findItem(queue.json(), sort.id, 'c1');
     assert.deepEqual(violation.evidence, [
@@ -91,7 +92,7 @@ if (!url) {
   test('postgres review queue: evidence rule, pending pass blocks Publish, then publish once and lock', async (t) => {
     const h = await harness(t);
     const { sort, merge } = await h.seedQueue();
-    const queue = (await h.queue()).json();
+    const queue = (await h.allItems()).json();
     const unsure = findItem(queue, sort.id, 'c2').id;
 
     assert.equal(
@@ -135,8 +136,8 @@ if (!url) {
     const published = await h.publish();
     assert.equal(published.statusCode, 200, published.body);
     assert.deepEqual(published.json().summary, {
-      queueItemCount: 4,
-      passDecisionCount: 2,
+      queueItemCount: 3,
+      passDecisionCount: 1,
       violationDecisionCount: 2,
     });
     assert.equal(published.json().publishedBy, 'ta-1');
@@ -155,7 +156,7 @@ if (!url) {
     const schema = `${run}_restart`;
     const h = await harness(t, schema);
     const { sort } = await h.seedQueue();
-    const queue = (await h.queue()).json();
+    const queue = (await h.allItems()).json();
     h.setTime(AFTER_DEADLINE);
     await h.decide(findItem(queue, sort.id, 'c1').id, {
       decision: 'violation',
@@ -208,13 +209,73 @@ if (!url) {
     assert.equal(locked.statusCode, 409);
   });
 
+  test('postgres human gate: persisted sample survives a new RNG; changed criterion invalidates only affected reviews', async (t) => {
+    const schema = `${run}_sample_restart`;
+    const h = await harness(t, schema);
+    await h.seedQueue();
+    h.setTime(AFTER_DEADLINE);
+    const queue = (await h.queue()).json();
+    for (const v of (await h.allItems()).json().items)
+      await h.decide(v.id, { decision: 'pass' });
+    const legacy = new pg.Client({
+      connectionString: url,
+      options: `-c search_path=${schema}`,
+    });
+    await legacy.connect();
+    // Simulate retained PA03 decisions, which predate input fingerprints.
+    await legacy.query('UPDATE verdicts SET review_input_fingerprint = NULL');
+    await legacy.end();
+    await h.store.close();
+    const second = makeStore(schema)({
+      clock: h.clock,
+      random: () => {
+        throw new Error('A saved sample must not redraw');
+      },
+    });
+    await second.ready;
+    assert.deepEqual(
+      (await second.store.listReviewQueue(LAB)).map((v) => v.id),
+      queue.items.map((v) => v.id),
+    );
+    const db = new pg.Client({
+      connectionString: url,
+      options: `-c search_path=${schema}`,
+    });
+    await db.connect();
+    t.after(() => db.end());
+    await db.query(
+      "UPDATE lab_constraints SET text = 'Changed criterion' WHERE lab_id = $1 AND id = 'c2'",
+      [LAB],
+    );
+    // Reopen with an RNG that can create the replacement sample.
+    const third = makeStore(schema)({ clock: h.clock, random: () => 0.99 });
+    await third.ready;
+    const state = await third.store.getReviewState(LAB);
+    assert.equal(state.pendingCount, 2); // the unsure and the sampled pass share c2
+    const all = await third.store.listReviewItems(LAB);
+    assert.ok(
+      all
+        .filter((v) => v.constraintId === 'c1')
+        .every((v) => v.taDecision === 'pass'),
+    );
+    assert.ok(
+      all
+        .filter((v) => v.constraintId === 'c2')
+        .every((v) => v.taDecision === null),
+    );
+    assert.equal(
+      (await third.store.publishLab({ labId: LAB, publishedBy: 'ta-1' })).kind,
+      'pending_reviews',
+    );
+  });
+
   // Review of T09: hold the lab row lock the way publishLab does, start
   // confirm-passes (it waits on the lock), then commit a publication.
   test('postgres review queue: confirm-passes waiting behind a Publish returns 409', async (t) => {
     const schema = `${run}_lock`;
     const h = await harness(t, schema);
     const { sort, merge } = await h.seedQueue();
-    const queue = (await h.queue()).json();
+    const queue = (await h.allItems()).json();
     h.setTime(AFTER_DEADLINE);
     await h.decide(findItem(queue, sort.id, 'c1').id, {
       decision: 'violation',
@@ -260,6 +321,9 @@ if (!url) {
     // The unreviewed pass was not confirmed after publication.
     const after = (await h.queue()).json();
     assert.equal(after.published, true);
-    assert.equal(findItem(after, merge.id, 'c2').taDecision, null);
+    assert.equal(
+      findItem((await h.allItems()).json(), merge.id, 'c2').taDecision,
+      null,
+    );
   });
 }

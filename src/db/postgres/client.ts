@@ -4,6 +4,7 @@ import { MIGRATIONS } from '../migrations/index.js';
 export type Queryable = pg.Pool | pg.PoolClient;
 
 export interface PostgresContext {
+  random?: () => number;
   pool: pg.Pool;
   ready: Promise<void>; // migrations (and seed) applied
   now(): string;

@@ -389,7 +389,7 @@ test('e2e pipeline: submit -> worker -> fake sandbox -> hard rules -> fake model
     404,
   );
 
-  // 5. TA review queue shows 3 counted AC submissions x 2 constraints = 6 items.
+  // 5. Before deadline only the three violations are mandatory; passes await sampling.
   const queueRes = await app.inject({
     method: 'GET',
     url: `/labs/${labId}/review-queue`,
@@ -397,8 +397,8 @@ test('e2e pipeline: submit -> worker -> fake sandbox -> hard rules -> fake model
   });
   assert.equal(queueRes.statusCode, 200, queueRes.body);
   const queueBody = queueRes.json();
-  assert.equal(queueBody.state.queueItemCount, 6);
-  assert.equal(queueBody.state.pendingCount, 6);
+  assert.equal(queueBody.state.queueItemCount, 3);
+  assert.equal(queueBody.state.pendingCount, 3);
   assert.ok(queueBody.items.every((item) => item.submissionId !== subWaId));
 
   const c1ViolationItem = queueBody.items.find(
@@ -437,7 +437,7 @@ test('e2e pipeline: submit -> worker -> fake sandbox -> hard rules -> fake model
     headers: ta1Headers,
   });
   assert.equal(confirmPassesRes.statusCode, 200);
-  assert.equal(confirmPassesRes.json().confirmedCount, 3);
+  assert.equal(confirmPassesRes.json().confirmedCount, 1);
   assert.equal(confirmPassesRes.json().state.pendingCount, 3);
 
   for (const item of queueBody.items.filter(

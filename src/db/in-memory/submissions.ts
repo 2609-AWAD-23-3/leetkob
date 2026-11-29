@@ -84,6 +84,7 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
         if (!submission) throw new Error('Missing idempotent submission');
         return { kind: 'replayed', submission: toSubmission(submission) };
       }
+      if (ctx.state.publications.has(input.labId)) return { kind: 'not-open' };
       if (
         Date.parse(submittedAt) < Date.parse(lab.opensAt) ||
         Date.parse(submittedAt) >= Date.parse(lab.deadline)
@@ -157,6 +158,8 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       if (typeof code !== 'string')
         throw new TypeError('code must be a string');
       if (!ctx.state.labs.has(labId)) throw new TypeError('Unknown lab');
+      if (ctx.state.publications.has(labId))
+        throw new TypeError('Lab is already published');
       if (!ctx.state.users.has(studentId))
         throw new TypeError('Unknown student');
       const submission: StoredSubmission = {
@@ -193,7 +196,12 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
 
     async requeue(submissionId) {
       const submission = ctx.state.submissions.get(submissionId);
-      if (!submission || submission.status !== 'failed') return false;
+      if (
+        !submission ||
+        submission.status !== 'failed' ||
+        ctx.state.publications.has(submission.labId)
+      )
+        return false;
       submission.status = 'queued';
       enqueueJob(ctx, submissionId);
       return true;

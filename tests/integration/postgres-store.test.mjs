@@ -8,6 +8,7 @@ import { createJobQueue } from '../../dist/db/postgres/job-queue.js';
 import { MIGRATIONS } from '../../dist/db/migrations/index.js';
 import { createReviewStore } from '../../dist/db/postgres/reviews.js';
 import { createSubmissionStore } from '../../dist/db/postgres/submissions.js';
+import { defineHumanGate } from '../support/human-gate.mjs';
 import { defineStoreConformance } from '../support/store-conformance.mjs';
 import { assertAuthFlow } from '../support/auth-flow.mjs';
 import {
@@ -61,6 +62,7 @@ if (!url) {
   });
 
   defineStoreConformance('postgres store', (options) => makeFixture(options));
+  defineHumanGate('postgres human gate', (options) => makeFixture(options));
   defineLabConformance('postgres labs', (options) => makeFixture(options));
   defineSubmissionConformance('postgres submissions', (options) =>
     makeFixture(options),
@@ -604,6 +606,7 @@ if (!url) {
         '0005_submission_intake',
         '0006_unsure_cause_model_off',
         '0007_lab_model_cost_cap',
+        '0008_review_samples',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -616,7 +619,7 @@ if (!url) {
       await reopened.ready;
       assert.equal(
         (await db.query('SELECT * FROM schema_migrations')).rowCount,
-        7,
+        8,
       );
     } finally {
       await db.end();
@@ -685,6 +688,7 @@ if (!url) {
           '0005_submission_intake',
           '0006_unsure_cause_model_off',
           '0007_lab_model_cost_cap',
+          '0008_review_samples',
         ],
       );
     } finally {
@@ -716,6 +720,7 @@ if (!url) {
       max: 1,
     });
     let completed = false;
+    let completion;
     // Complete on a separate connection after the first queue/state read.
     // This reproduces the old gap between reading queue items and unfinished
     // submissions without relying on sleep or scheduler timing.
@@ -728,21 +733,18 @@ if (!url) {
             const result = await client.query(sql, params);
             if (
               !completed &&
-              (sql.includes('SELECT v.*, s.lab_id') ||
+              (sql.includes('AS submission_code') ||
                 sql.includes('WITH counted AS'))
             ) {
               completed = true;
-              assert.equal(
-                await store.complete({
-                  jobId: job.id,
-                  leaseToken: job.leaseToken,
-                  judgeResult: AC,
-                  verdicts: ['c1', 'c2'].map((id) =>
-                    passVerdict(submission.id, id),
-                  ),
-                }),
-                true,
-              );
+              completion = store.complete({
+                jobId: job.id,
+                leaseToken: job.leaseToken,
+                judgeResult: AC,
+                verdicts: ['c1', 'c2'].map((id) =>
+                  passVerdict(submission.id, id),
+                ),
+              });
             }
             return result;
           },
@@ -761,10 +763,11 @@ if (!url) {
         publishedBy: 'ta-1',
       });
       assert.equal(completed, true);
+      assert.equal(await completion, true);
       assert.equal(result.kind, 'pending_reviews');
       assert.ok(result.pendingCount > 0);
       assert.equal(await store.getPublication('lab-sort'), undefined);
-      assert.equal((await store.getReviewState('lab-sort')).pendingCount, 2);
+      assert.equal((await store.getReviewState('lab-sort')).pendingCount, 1);
     } finally {
       await pool.end();
     }
@@ -1131,7 +1134,7 @@ if (!url) {
           passVerdict(submission.id, 'c2'),
         ],
       });
-      const [item] = await store.listReviewQueue('lab-sort');
+      const [item] = await store.listReviewItems('lab-sort');
 
       const publisher = new pg.Client({
         connectionString: url,

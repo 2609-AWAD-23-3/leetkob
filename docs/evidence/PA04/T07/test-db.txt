@@ -1,0 +1,696 @@
+
+> leetkob@0.1.0 test:db
+> npm run build && node scripts/test-db.mjs
+
+
+> leetkob@0.1.0 build
+> tsc -p tsconfig.json
+
+TAP version 13
+# Subtest: postgres store: invalid display text is rejected before storing an account
+ok 1 - postgres store: invalid display text is rejected before storing an account
+  ---
+  duration_ms: 1234.2834
+  type: 'test'
+  ...
+# Subtest: postgres store: registration normalizes usernames and atomically prevents duplicates
+ok 2 - postgres store: registration normalizes usernames and atomically prevents duplicates
+  ---
+  duration_ms: 1170.179
+  type: 'test'
+  ...
+# Subtest: postgres store: normalized lookup also covers legacy mixed-case and padded usernames
+ok 3 - postgres store: normalized lookup also covers legacy mixed-case and padded usernames
+  ---
+  duration_ms: 1105.3273
+  type: 'test'
+  ...
+# Subtest: postgres store: an unknown lab creator is rejected without replacing state
+ok 4 - postgres store: an unknown lab creator is rejected without replacing state
+  ---
+  duration_ms: 1103.763
+  type: 'test'
+  ...
+# Subtest: postgres store: login lookup returns the hash apart from the public user
+ok 5 - postgres store: login lookup returns the hash apart from the public user
+  ---
+  duration_ms: 1267.6504
+  type: 'test'
+  ...
+# Subtest: postgres store: sessions expire by the store clock and can be deleted
+ok 6 - postgres store: sessions expire by the store clock and can be deleted
+  ---
+  duration_ms: 834.9567
+  type: 'test'
+  ...
+# Subtest: postgres store: memberships scope the labs a user sees
+ok 7 - postgres store: memberships scope the labs a user sees
+  ---
+  duration_ms: 388.3636
+  type: 'test'
+  ...
+# Subtest: postgres store: createLab stores a valid lab and rejects bad limits or deductions
+ok 8 - postgres store: createLab stores a valid lab and rejects bad limits or deductions
+  ---
+  duration_ms: 363.3515
+  type: 'test'
+  ...
+# Subtest: postgres store: opensAt defaults to createdAt and must be before the deadline
+ok 9 - postgres store: opensAt defaults to createdAt and must be before the deadline
+  ---
+  duration_ms: 374.9831
+  type: 'test'
+  ...
+# Subtest: postgres store: createLab rejects an unknown field on the lab
+ok 10 - postgres store: createLab rejects an unknown field on the lab
+  ---
+  duration_ms: 286.027
+  type: 'test'
+  ...
+# Subtest: postgres store: createLab rejects an unknown field as a client-chosen id
+ok 11 - postgres store: createLab rejects an unknown field as a client-chosen id
+  ---
+  duration_ms: 308.2298
+  type: 'test'
+  ...
+# Subtest: postgres store: createLab rejects an unknown field on the limits
+ok 12 - postgres store: createLab rejects an unknown field on the limits
+  ---
+  duration_ms: 307.9041
+  type: 'test'
+  ...
+# Subtest: postgres store: createLab rejects an unknown field on a test
+ok 13 - postgres store: createLab rejects an unknown field on a test
+  ---
+  duration_ms: 310.5244
+  type: 'test'
+  ...
+# Subtest: postgres store: createLab rejects an unknown field on a constraint
+ok 14 - postgres store: createLab rejects an unknown field on a constraint
+  ---
+  duration_ms: 271.3766
+  type: 'test'
+  ...
+# Subtest: postgres store: returned objects are copies
+ok 15 - postgres store: returned objects are copies
+  ---
+  duration_ms: 274.7185
+  type: 'test'
+  ...
+# Subtest: postgres store: submit keeps its receive time when the clock crosses the deadline before it resolves
+ok 16 - postgres store: submit keeps its receive time when the clock crosses the deadline before it resolves
+  ---
+  duration_ms: 398.1308
+  type: 'test'
+  ...
+# Subtest: postgres store: submit stores a queued submission and exactly one job
+ok 17 - postgres store: submit stores a queued submission and exactly one job
+  ---
+  duration_ms: 289.9576
+  type: 'test'
+  ...
+# Subtest: postgres store: an expired lease is reclaimed and only the holder can complete
+ok 18 - postgres store: an expired lease is reclaimed and only the holder can complete
+  ---
+  duration_ms: 346.6493
+  type: 'test'
+  ...
+# Subtest: postgres store: a stale claim cannot touch a newer lease, even from the same worker
+ok 19 - postgres store: a stale claim cannot touch a newer lease, even from the same worker
+  ---
+  duration_ms: 280.0634
+  type: 'test'
+  ...
+# Subtest: postgres store: complete stores an unsure verdict with cause model_unsure
+ok 20 - postgres store: complete stores an unsure verdict with cause model_unsure
+  ---
+  duration_ms: 275.7614
+  type: 'test'
+  ...
+# Subtest: postgres store: complete stores an unsure verdict with cause schema_error
+ok 21 - postgres store: complete stores an unsure verdict with cause schema_error
+  ---
+  duration_ms: 282.7778
+  type: 'test'
+  ...
+# Subtest: postgres store: complete stores an unsure verdict with cause evidence_mismatch
+ok 22 - postgres store: complete stores an unsure verdict with cause evidence_mismatch
+  ---
+  duration_ms: 266.7658
+  type: 'test'
+  ...
+# Subtest: postgres store: complete stores an unsure verdict with cause timeout
+ok 23 - postgres store: complete stores an unsure verdict with cause timeout
+  ---
+  duration_ms: 253.2117
+  type: 'test'
+  ...
+# Subtest: postgres store: complete stores an unsure verdict with cause cost_cap
+ok 24 - postgres store: complete stores an unsure verdict with cause cost_cap
+  ---
+  duration_ms: 238.7767
+  type: 'test'
+  ...
+# Subtest: postgres store: complete stores an unsure verdict with cause model_off
+ok 25 - postgres store: complete stores an unsure verdict with cause model_off
+  ---
+  duration_ms: 283.9543
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects verdicts for a non-AC result and writes nothing
+ok 26 - postgres store: complete rejects verdicts for a non-AC result and writes nothing
+  ---
+  duration_ms: 284.0531
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown judge verdict and writes nothing
+ok 27 - postgres store: complete rejects an unknown judge verdict and writes nothing
+  ---
+  duration_ms: 259.1072
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an AC batch missing a constraint and writes nothing
+ok 28 - postgres store: complete rejects an AC batch missing a constraint and writes nothing
+  ---
+  duration_ms: 240.5601
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects a duplicate pair in one batch and writes nothing
+ok 29 - postgres store: complete rejects a duplicate pair in one batch and writes nothing
+  ---
+  duration_ms: 237.603
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown constraint and writes nothing
+ok 30 - postgres store: complete rejects an unknown constraint and writes nothing
+  ---
+  duration_ms: 257.492
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown verdict value and writes nothing
+ok 31 - postgres store: complete rejects an unknown verdict value and writes nothing
+  ---
+  duration_ms: 259.0633
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects evidence that is not an array and writes nothing
+ok 32 - postgres store: complete rejects evidence that is not an array and writes nothing
+  ---
+  duration_ms: 240.5073
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects evidence line 0 and writes nothing
+ok 33 - postgres store: complete rejects evidence line 0 and writes nothing
+  ---
+  duration_ms: 240.9284
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects a violation without evidence and writes nothing
+ok 34 - postgres store: complete rejects a violation without evidence and writes nothing
+  ---
+  duration_ms: 280.7255
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown source and writes nothing
+ok 35 - postgres store: complete rejects an unknown source and writes nothing
+  ---
+  duration_ms: 232.1761
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects a numeric reason and writes nothing
+ok 36 - postgres store: complete rejects a numeric reason and writes nothing
+  ---
+  duration_ms: 249.4955
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unsure verdict without a cause and writes nothing
+ok 37 - postgres store: complete rejects an unsure verdict without a cause and writes nothing
+  ---
+  duration_ms: 231.8544
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown unsure cause and writes nothing
+ok 38 - postgres store: complete rejects an unknown unsure cause and writes nothing
+  ---
+  duration_ms: 227.3091
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unsureCause on a pass verdict and writes nothing
+ok 39 - postgres store: complete rejects an unsureCause on a pass verdict and writes nothing
+  ---
+  duration_ms: 241.363
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown field on a verdict and writes nothing
+ok 40 - postgres store: complete rejects an unknown field on a verdict and writes nothing
+  ---
+  duration_ms: 262.1357
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown field on evidence and writes nothing
+ok 41 - postgres store: complete rejects an unknown field on evidence and writes nothing
+  ---
+  duration_ms: 242.6169
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown field on the judge result and writes nothing
+ok 42 - postgres store: complete rejects an unknown field on the judge result and writes nothing
+  ---
+  duration_ms: 243.767
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects an unknown field on a test result and writes nothing
+ok 43 - postgres store: complete rejects an unknown field on a test result and writes nothing
+  ---
+  duration_ms: 238.5168
+  type: 'test'
+  ...
+# Subtest: postgres store: a worker that crashes on every attempt ends the submission as failed
+ok 44 - postgres store: a worker that crashes on every attempt ends the submission as failed
+  ---
+  duration_ms: 272.1741
+  type: 'test'
+  ...
+# Subtest: postgres store: claim and fail reject a missing or invalid maxAttempts
+ok 45 - postgres store: claim and fail reject a missing or invalid maxAttempts
+  ---
+  duration_ms: 244.5536
+  type: 'test'
+  ...
+# Subtest: postgres store: fail retries, then marks the submission failed until requeued
+ok 46 - postgres store: fail retries, then marks the submission failed until requeued
+  ---
+  duration_ms: 312.5916
+  type: 'test'
+  ...
+# Subtest: postgres store: the counted submission is the last one received before the deadline
+ok 47 - postgres store: the counted submission is the last one received before the deadline
+  ---
+  duration_ms: 246.8666
+  type: 'test'
+  ...
+# Subtest: postgres store: a submission received before opensAt is never counted
+ok 48 - postgres store: a submission received before opensAt is never counted
+  ---
+  duration_ms: 231.8532
+  type: 'test'
+  ...
+# Subtest: postgres store: the all-items view holds every verdict of counted AC submissions only
+ok 49 - postgres store: the all-items view holds every verdict of counted AC submissions only
+  ---
+  duration_ms: 276.7053
+  type: 'test'
+  ...
+# Subtest: postgres store: an unreviewed pass blocks until confirmed in bulk
+ok 50 - postgres store: an unreviewed pass blocks until confirmed in bulk
+  ---
+  duration_ms: 355.7842
+  type: 'test'
+  ...
+# Subtest: postgres store: unfinished counted submissions count as pending
+ok 51 - postgres store: unfinished counted submissions count as pending
+  ---
+  duration_ms: 239.2305
+  type: 'test'
+  ...
+# Subtest: postgres store: decide and confirmPasses reject an unknown reviewer or bad evidence
+ok 52 - postgres store: decide and confirmPasses reject an unknown reviewer or bad evidence
+  ---
+  duration_ms: 261.5452
+  type: 'test'
+  ...
+# Subtest: postgres store: every decision change is logged
+ok 53 - postgres store: every decision change is logged
+  ---
+  duration_ms: 344.8669
+  type: 'test'
+  ...
+# Subtest: postgres store: verdicts of a replaced submission leave the queue
+ok 54 - postgres store: verdicts of a replaced submission leave the queue
+  ---
+  duration_ms: 317.0581
+  type: 'test'
+  ...
+# Subtest: postgres store: model calls are logged per submission
+ok 55 - postgres store: model calls are logged per submission
+  ---
+  duration_ms: 294.3414
+  type: 'test'
+  ...
+# Subtest: postgres store: invalid model call metrics write no log and zero metrics are valid
+ok 56 - postgres store: invalid model call metrics write no log and zero metrics are valid
+  ---
+  duration_ms: 233.8373
+  type: 'test'
+  ...
+# Subtest: postgres store: isTaAssignedToClass only accepts a TA of that class
+ok 57 - postgres store: isTaAssignedToClass only accepts a TA of that class
+  ---
+  duration_ms: 204.597
+  type: 'test'
+  ...
+# Subtest: postgres store: publish follows the PA02 order of checks
+ok 58 - postgres store: publish follows the PA02 order of checks
+  ---
+  duration_ms: 415.7839
+  type: 'test'
+  ...
+# Subtest: postgres store: a published lab no longer accepts review changes
+ok 59 - postgres store: a published lab no longer accepts review changes
+  ---
+  duration_ms: 338.2809
+  type: 'test'
+  ...
+# Subtest: postgres store: a lab without submissions publishes an empty summary
+ok 60 - postgres store: a lab without submissions publishes an empty summary
+  ---
+  duration_ms: 236.9054
+  type: 'test'
+  ...
+# Subtest: postgres store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry
+ok 61 - postgres store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry
+  ---
+  duration_ms: 613.0225
+  type: 'test'
+  ...
+# Subtest: postgres human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure
+ok 62 - postgres human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure
+  ---
+  duration_ms: 308.7417
+  type: 'test'
+  ...
+# Subtest: postgres human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure
+ok 63 - postgres human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure
+  ---
+  duration_ms: 307.8803
+  type: 'test'
+  ...
+# Subtest: postgres human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure
+ok 64 - postgres human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure
+  ---
+  duration_ms: 304.405
+  type: 'test'
+  ...
+# Subtest: postgres human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure
+ok 65 - postgres human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure
+  ---
+  duration_ms: 295.9762
+  type: 'test'
+  ...
+# Subtest: postgres human gate: rounds the pass sample once across students, not once per student
+ok 66 - postgres human gate: rounds the pass sample once across students, not once per student
+  ---
+  duration_ms: 288.3658
+  type: 'test'
+  ...
+# Subtest: postgres human gate: a superseded job may finish after Publish without changing the counted result
+ok 67 - postgres human gate: a superseded job may finish after Publish without changing the counted result
+  ---
+  duration_ms: 330.1102
+  type: 'test'
+  ...
+# Subtest: postgres human gate: no sample before deadline or while a counted job is unfinished
+ok 68 - postgres human gate: no sample before deadline or while a counted job is unfinished
+  ---
+  duration_ms: 447.0964
+  type: 'test'
+  ...
+# Subtest: postgres human gate: a replaced counted submission invalidates the sample without inheriting its review
+ok 69 - postgres human gate: a replaced counted submission invalidates the sample without inheriting its review
+  ---
+  duration_ms: 444.8708
+  type: 'test'
+  ...
+# Subtest: postgres human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes
+ok 70 - postgres human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes
+  ---
+  duration_ms: 634.5365
+  type: 'test'
+  ...
+# Subtest: postgres human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block
+ok 71 - postgres human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block
+  ---
+  duration_ms: 421.9456
+  type: 'test'
+  ...
+# Subtest: postgres labs: idempotent lab creation is atomic, scoped and expires at 24 hours
+ok 72 - postgres labs: idempotent lab creation is atomic, scoped and expires at 24 hours
+  ---
+  duration_ms: 272.456
+  type: 'test'
+  ...
+# Subtest: postgres labs: replay survives deadline while valid and reset clears keys
+ok 73 - postgres labs: replay survives deadline while valid and reset clears keys
+  ---
+  duration_ms: 280.8024
+  type: 'test'
+  ...
+# Subtest: postgres submissions: atomic intake, scope, TTL, persistence-safe reset
+ok 74 - postgres submissions: atomic intake, scope, TTL, persistence-safe reset
+  ---
+  duration_ms: 355.3441
+  type: 'test'
+  ...
+# Subtest: postgres submissions: receipt time boundaries, post-deadline replay and last attempt counted
+ok 75 - postgres submissions: receipt time boundaries, post-deadline replay and last attempt counted
+  ---
+  duration_ms: 275.4239
+  type: 'test'
+  ...
+# Subtest: postgres submissions: restart preserves replay and projection excludes source
+ok 76 - postgres submissions: restart preserves replay and projection excludes source
+  ---
+  duration_ms: 339.6054
+  type: 'test'
+  ...
+# Subtest: postgres submissions: job/key write failures roll back every intake row
+ok 77 - postgres submissions: job/key write failures roll back every intake row
+  ---
+  duration_ms: 290.8047
+  type: 'test'
+  ...
+# Subtest: postgres submissions: receipt time survives scope lock waiting past deadline
+ok 78 - postgres submissions: receipt time survives scope lock waiting past deadline
+  ---
+  duration_ms: 259.8122
+  type: 'test'
+  ...
+# Subtest: postgres labs: idempotency survives reopening and summary never loads test tables
+ok 79 - postgres labs: idempotency survives reopening and summary never loads test tables
+  ---
+  duration_ms: 297.26
+  type: 'test'
+  ...
+# Subtest: postgres labs: failure persisting idempotency rolls back all lab data
+ok 80 - postgres labs: failure persisting idempotency rolls back all lab data
+  ---
+  duration_ms: 259.3661
+  type: 'test'
+  ...
+# Subtest: postgres auth: invalid text returns 400 and valid Unicode still logs in
+ok 81 - postgres auth: invalid text returns 400 and valid Unicode still logs in
+  ---
+  duration_ms: 636.4161
+  type: 'test'
+  ...
+# Subtest: postgres pool: losing an idle connection keeps the process alive and reconnects
+ok 82 - postgres pool: losing an idle connection keeps the process alive and reconnects
+  ---
+  duration_ms: 149.6627
+  type: 'test'
+  ...
+# Subtest: postgres auth: real HTTP flow stores only token hash
+ok 83 - postgres auth: real HTTP flow stores only token hash
+  ---
+  duration_ms: 609.7774
+  type: 'test'
+  ...
+# Subtest: postgres auth: seed is repeatable, concurrent-safe and preserves credentials
+ok 84 - postgres auth: seed is repeatable, concurrent-safe and preserves credentials
+  ---
+  duration_ms: 38893.8201
+  type: 'test'
+  ...
+# Subtest: postgres auth: normalized migration refuses collisions without deleting users
+ok 85 - postgres auth: normalized migration refuses collisions without deleting users
+  ---
+  duration_ms: 130.1607
+  type: 'test'
+  ...
+# Subtest: postgres store: data survives closing and reopening the store
+ok 86 - postgres store: data survives closing and reopening the store
+  ---
+  duration_ms: 275.9482
+  type: 'test'
+  ...
+# Subtest: postgres store: concurrent first starts create schema and apply migrations once
+ok 87 - postgres store: concurrent first starts create schema and apply migrations once
+  ---
+  duration_ms: 310.8226
+  type: 'test'
+  ...
+# Subtest: postgres store: upgrading an existing initial schema preserves its data
+ok 88 - postgres store: upgrading an existing initial schema preserves its data
+  ---
+  duration_ms: 238.4228
+  type: 'test'
+  ...
+# Subtest: postgres store: Publish sees one snapshot when a worker completes during its reads
+ok 89 - postgres store: Publish sees one snapshot when a worker completes during its reads
+  ---
+  duration_ms: 298.2824
+  type: 'test'
+  ...
+# Subtest: postgres store: submit keeps receive time across a connection wait at the deadline
+ok 90 - postgres store: submit keeps receive time across a connection wait at the deadline
+  ---
+  duration_ms: 260.7826
+  type: 'test'
+  ...
+# Subtest: postgres store: extendLease rejects a lease expiring during a connection wait
+ok 91 - postgres store: extendLease rejects a lease expiring during a connection wait
+  ---
+  duration_ms: 257.9417
+  type: 'test'
+  ...
+# Subtest: postgres store: extendLease rejects a lease expiring during a job lock wait
+ok 92 - postgres store: extendLease rejects a lease expiring during a job lock wait
+  ---
+  duration_ms: 272.0778
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects a lease expiring during a connection wait
+ok 93 - postgres store: complete rejects a lease expiring during a connection wait
+  ---
+  duration_ms: 299.9164
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects a lease expiring during a job lock wait
+ok 94 - postgres store: complete rejects a lease expiring during a job lock wait
+  ---
+  duration_ms: 305.5317
+  type: 'test'
+  ...
+# Subtest: postgres store: complete rejects a lease expiring during a submission lock wait
+ok 95 - postgres store: complete rejects a lease expiring during a submission lock wait
+  ---
+  duration_ms: 325.0261
+  type: 'test'
+  ...
+# Subtest: postgres store: fail rejects a lease expiring during a connection wait
+ok 96 - postgres store: fail rejects a lease expiring during a connection wait
+  ---
+  duration_ms: 268.7108
+  type: 'test'
+  ...
+# Subtest: postgres store: fail rejects a lease expiring during a job lock wait
+ok 97 - postgres store: fail rejects a lease expiring during a job lock wait
+  ---
+  duration_ms: 281.1928
+  type: 'test'
+  ...
+# Subtest: postgres store: database constraints reject invalid model call metrics
+ok 98 - postgres store: database constraints reject invalid model call metrics
+  ---
+  duration_ms: 249.0607
+  type: 'test'
+  ...
+# Subtest: postgres store: a job held by a crashed process is recovered once
+ok 99 - postgres store: a job held by a crashed process is recovered once
+  ---
+  duration_ms: 504.0634
+  type: 'test'
+  ...
+# Subtest: postgres store: decide waits for a concurrent Publish
+ok 100 - postgres store: decide waits for a concurrent Publish
+  ---
+  duration_ms: 606.1243
+  type: 'test'
+  ...
+# Subtest: postgres store: confirmPasses waits for a concurrent Publish
+ok 101 - postgres store: confirmPasses waits for a concurrent Publish
+  ---
+  duration_ms: 588.2603
+  type: 'test'
+  ...
+# Subtest: postgres store: concurrent workers claim different jobs
+ok 102 - postgres store: concurrent workers claim different jobs
+  ---
+  duration_ms: 337.8884
+  type: 'test'
+  ...
+# Subtest: postgres store: a concurrent publish creates one publication
+ok 103 - postgres store: a concurrent publish creates one publication
+  ---
+  duration_ms: 266.2122
+  type: 'test'
+  ...
+# Subtest: postgres review queue: TA sees the queue; others are refused
+ok 104 - postgres review queue: TA sees the queue; others are refused
+  ---
+  duration_ms: 611.1883
+  type: 'test'
+  ...
+# Subtest: postgres review queue: evidence rule, pending pass blocks Publish, then publish once and lock
+ok 105 - postgres review queue: evidence rule, pending pass blocks Publish, then publish once and lock
+  ---
+  duration_ms: 585.1205
+  type: 'test'
+  ...
+# Subtest: postgres review queue: publication and decisions survive a restart
+ok 106 - postgres review queue: publication and decisions survive a restart
+  ---
+  duration_ms: 517.8338
+  type: 'test'
+  ...
+# Subtest: postgres human gate: persisted sample survives a new RNG; changed criterion invalidates only affected reviews
+ok 107 - postgres human gate: persisted sample survives a new RNG; changed criterion invalidates only affected reviews
+  ---
+  duration_ms: 622.0871
+  type: 'test'
+  ...
+# Subtest: postgres review queue: confirm-passes waiting behind a Publish returns 409
+ok 108 - postgres review queue: confirm-passes waiting behind a Publish returns 409
+  ---
+  duration_ms: 475.0381
+  type: 'test'
+  ...
+# Subtest: fail-closed: default runtime worker process refuses to run without judge adapter and leaves submission queued
+ok 109 - fail-closed: default runtime worker process refuses to run without judge adapter and leaves submission queued
+  ---
+  duration_ms: 535.8697
+  type: 'test'
+  ...
+# Subtest: separate worker process: stop, submit, start and restart stores exactly one verdict set in Postgres
+ok 110 - separate worker process: stop, submit, start and restart stores exactly one verdict set in Postgres
+  ---
+  duration_ms: 1302.0115
+  type: 'test'
+  ...
+# Subtest: separate worker process stays alive across empty-queue idle timeout and processes later submission
+ok 111 - separate worker process stays alive across empty-queue idle timeout and processes later submission
+  ---
+  duration_ms: 4332.7533
+  type: 'test'
+  ...
+# Subtest: separate worker process crash mid-job is recovered after lease expiry without duplicate verdicts
+ok 112 - separate worker process crash mid-job is recovered after lease expiry without duplicate verdicts
+  ---
+  duration_ms: 1262.9505
+  type: 'test'
+  ...
+# Subtest: separate worker process retries failed attempt and stores zero verdicts for non-AC (FAQ-04)
+ok 113 - separate worker process retries failed attempt and stores zero verdicts for non-AC (FAQ-04)
+  ---
+  duration_ms: 1281.6546
+  type: 'test'
+  ...
+1..113
+# tests 113
+# suites 0
+# pass 113
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 100690.3531

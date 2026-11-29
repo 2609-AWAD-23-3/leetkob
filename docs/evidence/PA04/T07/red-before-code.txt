@@ -1,0 +1,154 @@
+✖ in-memory human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure (5.2627ms)
+✖ in-memory human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure (0.8888ms)
+✖ in-memory human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure (1.3039ms)
+✖ in-memory human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure (0.6207ms)
+✖ in-memory human gate: no sample before deadline or while a counted job is unfinished (0.5632ms)
+✖ in-memory human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes (2.1839ms)
+✖ in-memory human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block (0.7455ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 0
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 111.6417
+
+✖ failing tests:
+
+test at tests\support\human-gate.mjs:31:5
+✖ in-memory human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure (5.2627ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + undefined
+  - true
+
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:40:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\support\human-gate.mjs:31:5
+✖ in-memory human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure (0.8888ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + undefined
+  - true
+
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:40:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\support\human-gate.mjs:31:5
+✖ in-memory human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure (1.3039ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  10 !== 1
+
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:36:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 10,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\support\human-gate.mjs:31:5
+✖ in-memory human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure (0.6207ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  11 !== 2
+
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:36:14)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 11,
+    expected: 2,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\support\human-gate.mjs:45:3
+✖ in-memory human gate: no sample before deadline or while a counted job is unfinished (0.5632ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + undefined
+  - false
+
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:47:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\support\human-gate.mjs:55:3
+✖ in-memory human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes (2.1839ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" not to be strictly deep-equal to:
+
+  [
+    'c1',
+    'c2',
+    'c3',
+    'c4',
+    'c5',
+    'c6',
+    'c7',
+    'c8',
+    'c9',
+    'c10',
+    'c11'
+  ]
+
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:63:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [
+      'c1',  'c2',  'c3',
+      'c4',  'c5',  'c6',
+      'c7',  'c8',  'c9',
+      'c10', 'c11'
+    ],
+    expected: [
+      'c1',  'c2',  'c3',
+      'c4',  'c5',  'c6',
+      'c7',  'c8',  'c9',
+      'c10', 'c11'
+    ],
+    operator: 'notDeepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\support\human-gate.mjs:66:3
+✖ in-memory human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block (0.7455ms)
+  TypeError [Error]: h.store.listReviewItems is not a function
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:70:31)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

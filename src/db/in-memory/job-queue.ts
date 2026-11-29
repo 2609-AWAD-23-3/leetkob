@@ -1,4 +1,5 @@
 import type { JobQueue } from '../job-queue.js';
+import { countedSubmissions } from './submissions.js';
 import {
   copyJudgeResult,
   copyNewVerdict,
@@ -88,6 +89,13 @@ export function createJobQueue(ctx: Context): JobQueue {
       const lab = submission ? ctx.state.labs.get(submission.labId) : undefined;
       if (!submission || !lab)
         throw new TypeError('Job refers to missing data');
+      if (
+        ctx.state.publications.has(lab.id) &&
+        countedSubmissions(ctx.state, lab.id).some(
+          (s) => s.id === submission.id,
+        )
+      )
+        return false;
       validateJudgeResult(judgeResult);
       if (!Array.isArray(verdicts))
         throw new TypeError('verdicts must be an array');

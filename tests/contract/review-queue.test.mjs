@@ -29,7 +29,7 @@ const ITEM_KEYS = [
   'verdict',
 ];
 
-test('review queue: the class TA sees every submission x constraint with verdict, evidence, deduction and unsure cause', async (t) => {
+test('review queue: before sampling only violations/unsure are mandatory; TA can browse every verdict', async (t) => {
   const h = await reviewHarness(t);
   const { sort, merge } = await h.seedQueue();
   const response = await h.queue();
@@ -41,12 +41,15 @@ test('review queue: the class TA sees every submission x constraint with verdict
   assert.equal(body.published, false);
   assert.equal(body.publishedAt, null);
   assert.deepEqual(body.state, {
-    queueItemCount: 4,
+    samplingReady: false,
+    queueItemCount: 2,
     passDecisionCount: 0,
     violationDecisionCount: 0,
-    pendingCount: 4,
+    pendingCount: 2,
   });
-  assert.equal(body.items.length, 4);
+  assert.equal(body.items.length, 2);
+  const all = (await h.allItems()).json();
+  assert.equal(all.items.length, 4);
   for (const item of body.items) {
     assert.deepEqual(Object.keys(item).sort(), ITEM_KEYS);
     assert.equal('code' in item, false); // whole code only on item detail
@@ -65,7 +68,7 @@ test('review queue: the class TA sees every submission x constraint with verdict
   assert.equal(unsure.verdict, 'unsure');
   assert.equal(unsure.unsureCause, 'timeout');
   assert.equal(unsure.deduction, 4);
-  assert.equal(findItem(body, merge.id, 'c2').verdict, 'pass');
+  assert.equal(findItem(all, merge.id, 'c2').verdict, 'pass');
 });
 
 test('review item: detail adds the whole submission code for the TA (FAQ-09)', async (t) => {
@@ -114,7 +117,7 @@ test('review queue: unauthenticated callers get 401, students and admins 403, a 
     );
   }
   // Nothing changed through the refused calls.
-  assert.equal((await h.queue()).json().state.pendingCount, 4);
+  assert.equal((await h.queue()).json().state.pendingCount, 2);
 });
 
 test('review queue: unknown or malformed IDs return 404 or 400', async (t) => {
@@ -235,27 +238,29 @@ test('decision: evidence text is read from the stored code for CRLF files too', 
 test('confirm passes: bulk-confirms only the unreviewed pass verdicts', async (t) => {
   const h = await reviewHarness(t);
   const { sort } = await h.seedQueue();
+  h.setTime(AFTER_DEADLINE);
   const first = await h.confirmPasses();
   assert.equal(first.statusCode, 200, first.body);
   assert.deepEqual(first.json(), {
-    confirmedCount: 2,
+    confirmedCount: 1,
     state: {
-      queueItemCount: 4,
-      passDecisionCount: 2,
+      samplingReady: true,
+      queueItemCount: 3,
+      passDecisionCount: 1,
       violationDecisionCount: 0,
       pendingCount: 2,
     },
   });
-  const queue = (await h.queue()).json();
+  const queue = (await h.allItems()).json();
   assert.equal(findItem(queue, sort.id, 'c1').taDecision, null);
   assert.equal(findItem(queue, sort.id, 'c2').taDecision, null);
   assert.equal((await h.confirmPasses()).json().confirmedCount, 0);
 });
 
-test('publish: refused while any verdict, a pass included, is unreviewed; then publishes once', async (t) => {
+test('publish: a sampled pass blocks; an unsampled pass is optional; then publishes once', async (t) => {
   const h = await reviewHarness(t);
   const { sort, merge } = await h.seedQueue();
-  const queue = (await h.queue()).json();
+  const queue = (await h.allItems()).json();
 
   const early = await h.publish();
   assert.equal(early.statusCode, 409);
@@ -284,7 +289,7 @@ test('publish: refused while any verdict, a pass included, is unreviewed; then p
       .statusCode,
     200,
   );
-  // One pass verdict left unreviewed still blocks Publish.
+  // RNG 0.99 samples c2; reviewing the optional c1 does not satisfy it.
   const blocked = await h.publish();
   assert.equal(blocked.statusCode, 409);
   assert.equal(blocked.headers['content-type'], PROBLEM);
@@ -305,8 +310,8 @@ test('publish: refused while any verdict, a pass included, is unreviewed; then p
   assert.equal(publication.publishedBy, 'ta-1');
   assert.equal(publication.publishedAt, AFTER_DEADLINE);
   assert.deepEqual(publication.summary, {
-    queueItemCount: 4,
-    passDecisionCount: 3,
+    queueItemCount: 3,
+    passDecisionCount: 2,
     violationDecisionCount: 1,
   });
   const again = await h.publish();
@@ -405,7 +410,7 @@ test('review queue: a TA of another class gets the same 404 for a real and a mis
 test('confirm passes: a Publish that commits during the call returns 409', async (t) => {
   const h = await reviewHarness(t);
   const { sort, merge } = await h.seedQueue();
-  const queue = (await h.queue()).json();
+  const queue = (await h.allItems()).json();
   h.setTime(AFTER_DEADLINE);
   await h.decide(findItem(queue, sort.id, 'c1').id, {
     decision: 'violation',
@@ -441,7 +446,7 @@ test('confirm passes: a Publish that commits during the call returns 409', async
 test('after publish: review decisions are locked', async (t) => {
   const h = await reviewHarness(t);
   const { sort } = await h.seedQueue();
-  const queue = (await h.queue()).json();
+  const queue = (await h.allItems()).json();
   h.setTime(AFTER_DEADLINE);
   await h.decide(findItem(queue, sort.id, 'c1').id, {
     decision: 'violation',

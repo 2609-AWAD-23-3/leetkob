@@ -733,14 +733,14 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal((await store.getReviewState(LAB)).pendingCount, 0);
   });
 
-  test(`${label}: the queue holds every verdict of counted AC submissions only`, async () => {
+  test(`${label}: the all-items view holds every verdict of counted AC submissions only`, async () => {
     const { store, judge } = setup();
     const accepted = await judge('student-1', AC, (id) => [
       verdict(id, 'c1', 'pass'),
       verdict(id, 'c2', 'violation'),
     ]);
     await judge('student-2', WA, () => []);
-    const queue = await store.listReviewQueue(LAB);
+    const queue = await store.listReviewItems(LAB);
     assert.deepEqual(
       queue.map((item) => [
         item.submissionId,
@@ -756,19 +756,21 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal(queue[1].constraintText, 'Implement merge sort yourself.');
     assert.equal(queue[1].studentId, 'student-1');
     assert.deepEqual(await store.getReviewState(LAB), {
-      queueItemCount: 2,
+      samplingReady: false,
+      queueItemCount: 1,
       passDecisionCount: 0,
       violationDecisionCount: 0,
-      pendingCount: 2,
+      pendingCount: 1,
     });
   });
 
   test(`${label}: an unreviewed pass blocks until confirmed in bulk`, async () => {
-    const { store, judge } = setup();
+    const { store, judge, time } = setup();
     await judge('student-1', AC, (id) => [
       verdict(id, 'c1', 'pass'),
       verdict(id, 'c2', 'violation'),
     ]);
+    time.set(FIXTURE_DEADLINE);
     const [passItem, violationItem] = await store.listReviewQueue(LAB);
     const decided = await store.decide({
       itemId: violationItem.id,
@@ -783,6 +785,7 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal(await store.confirmPasses({ labId: LAB, taId: 'ta-1' }), 0);
     assert.equal((await store.getReviewItem(passItem.id)).taDecision, 'pass');
     assert.deepEqual(await store.getReviewState(LAB), {
+      samplingReady: true,
       queueItemCount: 2,
       passDecisionCount: 1,
       violationDecisionCount: 1,
@@ -798,6 +801,7 @@ export function defineStoreConformance(label, makeFixture) {
       code: 'int main() {}',
     });
     assert.deepEqual(await store.getReviewState(LAB), {
+      samplingReady: false,
       queueItemCount: 0,
       passDecisionCount: 0,
       violationDecisionCount: 0,
@@ -911,7 +915,7 @@ export function defineStoreConformance(label, makeFixture) {
       verdict(id, 'c1', 'pass'),
       verdict(id, 'c2', 'pass'),
     ]);
-    const [oldItem] = await store.listReviewQueue(LAB);
+    const [oldItem] = await store.listReviewItems(LAB);
     await store.submit({
       labId: LAB,
       studentId: 'student-1',

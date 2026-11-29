@@ -14,6 +14,7 @@ import { isoRequired, transaction, type PostgresContext } from './client.js';
 const BUDGET_EPSILON = 1e-12;
 
 export interface VerdictRow {
+  review_input_fingerprint: string | null;
   id: string;
   submission_id: string;
   constraint_id: string;
