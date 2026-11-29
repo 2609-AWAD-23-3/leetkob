@@ -27,6 +27,8 @@
 
 ## 3. Thử xoá guardrail (removal check)
 
+### 3.1 Thử bỏ kiểm tra cap ở worker (`src/worker/runner.ts`)
+
 - Log: `removal/g4-no-cost-cap.log` (chứa patch tạm `git diff` trên `src/worker/runner.ts` tại commit `0ce7a94`).
 - Patch tạm: đổi `allowed = reservation.allowed;` thành `allowed = true;` trong `createDefaultSubmissionEvaluator`.
 - Kết quả `npm run build && node --test tests/unit/worker-cost-cap.test.mjs`: **3 fail, 2 pass (exit 1)**:
@@ -35,7 +37,15 @@
   - `G4: two concurrent workers cannot exceed the lab cost cap` ➔ đỏ (`2 !== 1` model calls)
 - Đã khôi phục `src/worker/runner.ts` bằng `git checkout -- src/worker/runner.ts` và chạy lại toàn bộ suite xanh.
 
-## 4. Kiểm chứng sau khôi phục (`0ce7a94`)
+### 3.2 Thử bỏ khoá Postgres (`pg_advisory_xact_lock` trong `src/db/postgres/verdicts.ts`)
+
+- Log: `removal/g4-no-pg-lock.log`.
+- Sau khi tăng tải kiểm thử đồng thời trong `tests/support/store-conformance.mjs` (`8` reservation song song × `5` vòng, vượt quá pool `max: 4` của Postgres, giữ nguyên phần kiểm tra hết hạn ở vòng cuối; commit `4babf76`), tiến hành kiểm chứng trên PostgreSQL 17 thật qua PR nháp tạm #99 (nhánh `test/pa04-t03-no-pg-lock`, commit `b24848c`, đã đóng không merge và xoá nhánh).
+- Patch tạm: xoá lệnh gọi `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))` trong `reserveLabModelBudget` (`src/db/postgres/verdicts.ts`).
+- Kết quả `npm run test:db` tại CI run [#46222940609](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46222940609) (job `postgres-store` `141221493969`, PostgreSQL 17): **101 pass, 1 fail / 102 tests (exit 1)**:
+  - `postgres store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry` (`store-conformance.mjs:1141:14`) ➔ đỏ (**`actual: 4 !== expected: 1`**, 4 kết nối trong pool cùng vượt qua ngưỡng cap khi thiếu khoá).
+
+## 4. Kiểm chứng sau khôi phục
 
 | Lệnh kiểm tra | Kết quả |
 | --- | --- |
@@ -44,9 +54,9 @@
 | `npm run format-check` (`prettier --check .`) | **exit 0** |
 | `npm run type-check` (`tsc -p tsconfig.check.json`) | **exit 0** |
 | `npm test` (`npm run build && node scripts/test.mjs`) | **620 test, 617 pass, 3 skipped (Postgres), 0 fail** (exit 0) |
-| `git diff --check` | **exit 0** |
+| `git diff --check origin/develop...HEAD` | **exit 0** (không còn trailing whitespace) |
 
 ## 5. Giới hạn và bước tiếp theo
 
-- Ba bộ suite Postgres (`npm run test:db`) trên local bị skip vì không cấu hình `TEST_DATABASE_URL`; đã bổ sung test `reserveLabModelBudget` (concurrency, expiry, spent tracking) vào `tests/support/store-conformance.mjs` để job `postgres-store` trên GitHub Actions chạy trực tiếp trên PostgreSQL 17 thật (cùng migration `0007`) khi mở PR.
+- Ba bộ suite Postgres (`npm run test:db`) trên local bị skip vì không cấu hình Docker/Postgres local (`TEST_DATABASE_URL`); kiểm thử `reserveLabModelBudget` (`8` luồng đồng thời × `5` vòng, hết hạn và `spentUsd`) cùng migration `0007_lab_model_cost_cap` được chạy trực tiếp trên PostgreSQL 17 thật tại job `postgres-store` trên GitHub Actions CI.
 - Kiểm tra trên deployment (`app.flytest.io.vn`) với lab cap thấp thuộc bước nghiệm thu `PA04-T11` / checklist review của `@tranquocvy` sau khi merge.
