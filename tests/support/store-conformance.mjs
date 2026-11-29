@@ -1123,25 +1123,28 @@ export function defineStoreConformance(label, makeFixture) {
       code: 'int main() { return 1; }',
     });
 
-    const [r1, r2] = await Promise.all([
-      store.reserveLabModelBudget({
-        labId: capped.id,
-        submissionId: s1.id,
-        estimatedCostUsd: 0.0005,
-        leaseMs: 10_000,
-      }),
-      store.reserveLabModelBudget({
-        labId: capped.id,
-        submissionId: s2.id,
-        estimatedCostUsd: 0.0005,
-        leaseMs: 10_000,
-      }),
-    ]);
-    const allowed = [r1, r2].filter((r) => r.allowed);
-    const denied = [r1, r2].filter((r) => !r.allowed);
-    assert.equal(allowed.length, 1);
-    assert.equal(denied.length, 1);
-    assert.ok(allowed[0].reservationId);
+    const rounds = 5;
+    const concurrency = 8;
+    for (let round = 0; round < rounds; round += 1) {
+      const results = await Promise.all(
+        Array.from({ length: concurrency }, (_, idx) =>
+          store.reserveLabModelBudget({
+            labId: capped.id,
+            submissionId: idx % 2 === 0 ? s1.id : s2.id,
+            estimatedCostUsd: 0.0005,
+            leaseMs: 10_000,
+          }),
+        ),
+      );
+      const allowed = results.filter((r) => r.allowed);
+      const denied = results.filter((r) => !r.allowed);
+      assert.equal(allowed.length, 1);
+      assert.equal(denied.length, concurrency - 1);
+      assert.ok(allowed[0].reservationId);
+      if (round < rounds - 1) {
+        await store.releaseLabModelBudget(allowed[0].reservationId);
+      }
+    }
 
     // Expired reservation releases its hold automatically.
     time.advance(10_001);
