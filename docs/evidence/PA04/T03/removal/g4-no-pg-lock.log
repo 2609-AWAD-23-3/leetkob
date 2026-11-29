@@ -1,0 +1,60 @@
+Removal check: drop pg_advisory_xact_lock in src/db/postgres/verdicts.ts
+Base commit: 4babf76addffcce23578d94a32273574ab598071
+Temporary check PR: #99 (branch test/pa04-t03-no-pg-lock, commit b24848c0a6c4a0c4a8d8395709fe578247774268, closed without merge)
+CI run: https://github.com/2609-AWAD-23-3/leetkob/actions/runs/46222940609 (job postgres-store 141221493969, PostgreSQL 17)
+Command: npm run test:db
+Exit code: 1
+
+Temporary patch applied:
+diff --git a/src/db/postgres/verdicts.ts b/src/db/postgres/verdicts.ts
+index d608207..b58454a 100644
+--- a/src/db/postgres/verdicts.ts
++++ b/src/db/postgres/verdicts.ts
+@@ -129,12 +129,6 @@ export function createVerdictStore(ctx: PostgresContext): VerdictStore {
+       await ctx.ready;
+
+       return transaction(pool, async (client) => {
+-        const lockKey = JSON.stringify(['pa04-t03-lab-budget', input.labId]);
+-        await client.query(
+-          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+-          [lockKey],
+-        );
+-
+         const labRes = await client.query<{ model_cost_cap_usd: number }>(
+           'SELECT model_cost_cap_usd FROM labs WHERE id = $1',
+           [input.labId],
+
+--- Failed Postgres TAP excerpt ---
+# Subtest: postgres store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry
+not ok 61 - postgres store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry
+  ---
+  duration_ms: 107.026635
+  type: 'test'
+  location: '<repo>/tests/support/store-conformance.mjs:1103:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    4 !== 1
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 4
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///<repo>/tests/support/store-conformance.mjs:1141:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+1..102
+# tests 102
+# suites 0
+# pass 101
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 56574.087103
+##[error]Process completed with exit code 1.

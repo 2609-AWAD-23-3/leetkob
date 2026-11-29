@@ -1,0 +1,71 @@
+✖ G4: low lab cost cap makes subsequent submission unsure/cost_cap with reason in review queue and keeps hard rules (2.7656ms)
+✖ G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap (0.3528ms)
+✖ G4: two concurrent workers cannot exceed the lab cost cap (0.3447ms)
+✖ G4: failed model call releases its budget reservation so a retry can use the budget (0.2688ms)
+✔ G4: checker CLI runChecker does not apply per-lab cost caps (4.2331ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 1
+ℹ fail 4
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 321.7066
+
+✖ failing tests:
+
+test at tests\unit\worker-cost-cap.test.mjs:71:1
+✖ G4: low lab cost cap makes subsequent submission unsure/cost_cap with reason in review queue and keeps hard rules (2.7656ms)
+  TypeError [Error]: lab must have exactly: classId, title, statement, deadline, limits, tests, constraints, createdBy (optional: opensAt)
+      at requireExactKeys (file:///<repo>/dist/db/validation.js:69:15)
+      at validateNewLab (file:///<repo>/dist/db/validation.js:181:5)
+      at build (file:///<repo>/dist/db/in-memory/labs.js:6:9)
+      at Object.createLab (file:///<repo>/dist/db/in-memory/labs.js:66:25)
+      at createCappedLab (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:54:16)
+      at TestContext.<anonymous> (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:74:21)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at tests\unit\worker-cost-cap.test.mjs:133:1
+✖ G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap (0.3528ms)
+  TypeError [Error]: lab must have exactly: classId, title, statement, deadline, limits, tests, constraints, createdBy (optional: opensAt)
+      at requireExactKeys (file:///<repo>/dist/db/validation.js:69:15)
+      at validateNewLab (file:///<repo>/dist/db/validation.js:181:5)
+      at build (file:///<repo>/dist/db/in-memory/labs.js:6:9)
+      at Object.createLab (file:///<repo>/dist/db/in-memory/labs.js:66:25)
+      at createCappedLab (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:54:16)
+      at TestContext.<anonymous> (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:136:21)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+
+test at tests\unit\worker-cost-cap.test.mjs:165:1
+✖ G4: two concurrent workers cannot exceed the lab cost cap (0.3447ms)
+  TypeError [Error]: lab must have exactly: classId, title, statement, deadline, limits, tests, constraints, createdBy (optional: opensAt)
+      at requireExactKeys (file:///<repo>/dist/db/validation.js:69:15)
+      at validateNewLab (file:///<repo>/dist/db/validation.js:181:5)
+      at build (file:///<repo>/dist/db/in-memory/labs.js:6:9)
+      at Object.createLab (file:///<repo>/dist/db/in-memory/labs.js:66:25)
+      at createCappedLab (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:54:16)
+      at TestContext.<anonymous> (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:168:21)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+
+test at tests\unit\worker-cost-cap.test.mjs:239:1
+✖ G4: failed model call releases its budget reservation so a retry can use the budget (0.2688ms)
+  TypeError [Error]: lab must have exactly: classId, title, statement, deadline, limits, tests, constraints, createdBy (optional: opensAt)
+      at requireExactKeys (file:///<repo>/dist/db/validation.js:69:15)
+      at validateNewLab (file:///<repo>/dist/db/validation.js:181:5)
+      at build (file:///<repo>/dist/db/in-memory/labs.js:6:9)
+      at Object.createLab (file:///<repo>/dist/db/in-memory/labs.js:66:25)
+      at createCappedLab (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:54:16)
+      at TestContext.<anonymous> (file:///<repo>/tests/unit/worker-cost-cap.test.mjs:242:21)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)

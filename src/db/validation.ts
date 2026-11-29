@@ -5,6 +5,7 @@ import {
 } from '../shared/lab-input.js';
 import {
   LAB_LIMIT_RANGES,
+  MAX_LAB_MODEL_COST_CAP_USD,
   MAX_SCORE,
   type Evidence,
   type JudgeResult,
@@ -262,7 +263,7 @@ export function copyNewVerdict(
 // Class and creator existence are checked by the store (foreign keys).
 export function validateNewLab(value: unknown): asserts value is NewLab {
   if (!isPlainObject(value)) throw new TypeError('lab must be an object');
-  requireExactKeys(value, NEW_LAB_KEYS, 'lab', ['opensAt']);
+  requireExactKeys(value, NEW_LAB_KEYS, 'lab', ['opensAt', 'modelCostCapUsd']);
   requireId(value.classId, 'lab.classId');
   requireLabText(value.title, 'lab.title', LAB_INPUT_LIMITS.requestBytes);
   if ([...value.title.trim()].length > LAB_INPUT_LIMITS.titleCodePoints)
@@ -293,6 +294,17 @@ export function validateNewLab(value: unknown): asserts value is NewLab {
     LAB_LIMIT_RANGES.memoryMb,
     'lab.limits.memoryMb',
   );
+  if (
+    value.modelCostCapUsd !== undefined &&
+    (typeof value.modelCostCapUsd !== 'number' ||
+      !Number.isFinite(value.modelCostCapUsd) ||
+      value.modelCostCapUsd < 0 ||
+      value.modelCostCapUsd > MAX_LAB_MODEL_COST_CAP_USD)
+  ) {
+    throw new TypeError(
+      `lab.modelCostCapUsd must be a finite number in [0, ${MAX_LAB_MODEL_COST_CAP_USD}]`,
+    );
+  }
 
   if (
     !Array.isArray(tests) ||
@@ -384,6 +396,11 @@ export function copyNewLab(lab: NewLab): NewLab {
     })),
     createdBy: lab.createdBy,
     ...(lab.opensAt === undefined ? {} : { opensAt: lab.opensAt }),
+    ...(lab.modelCostCapUsd === undefined
+      ? {}
+      : {
+          modelCostCapUsd: lab.modelCostCapUsd === 0 ? 0 : lab.modelCostCapUsd,
+        }),
   };
 }
 

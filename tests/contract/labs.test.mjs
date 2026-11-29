@@ -424,3 +424,42 @@ test('labs: Swagger describes the mounted routes, upload schema and student-safe
   const example = create.requestBody.content['application/json'].example;
   assert.equal((await h.create(example)).statusCode, 201);
 });
+
+test('labs: TA may set modelCostCapUsd, students never see it, and invalid caps return 400', async (t) => {
+  const h = await labsHarness(t);
+  const custom = await h.create(
+    labBody({ modelCostCapUsd: 0.25 }),
+    randomUUID(),
+  );
+  assert.equal(custom.statusCode, 201, custom.body);
+  assert.equal(custom.json().lab.modelCostCapUsd, 0.25);
+
+  const studentView = await h.app.inject({
+    url: `/labs/${custom.json().lab.id}`,
+    headers: h.headers['student-1'],
+  });
+  assert.equal(studentView.statusCode, 200);
+  assert.equal('modelCostCapUsd' in studentView.json().lab, false);
+
+  const defaulted = await h.create(labBody(), LAB_KEY);
+  assert.equal(defaulted.statusCode, 201, defaulted.body);
+  assert.equal(defaulted.json().lab.modelCostCapUsd, 1);
+
+  const replayDefault = await h.create(
+    labBody({ title: 'Sum two integers', modelCostCapUsd: 1 }),
+    LAB_KEY,
+  );
+  assert.equal(replayDefault.statusCode, 201, replayDefault.body);
+  assert.equal(replayDefault.headers['idempotent-replayed'], 'true');
+
+  const conflictCap = await h.create(labBody({ modelCostCapUsd: 2 }), LAB_KEY);
+  assert.equal(conflictCap.statusCode, 409);
+
+  for (const badCap of [-0.01, 100.01, '1', null]) {
+    const res = await h.create(
+      labBody({ modelCostCapUsd: badCap }),
+      randomUUID(),
+    );
+    assert.equal(res.statusCode, 400, res.body);
+  }
+});

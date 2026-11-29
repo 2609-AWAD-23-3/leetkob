@@ -1,10 +1,17 @@
-import type {
-  ConstraintVerdict,
-  ModelCallLog,
+import {
+  MAX_LAB_MODEL_COST_CAP_USD,
+  type ConstraintVerdict,
+  type ModelCallLog,
 } from '../../shared/domain/index.js';
 import type { VerdictStore } from '../verdict-store.js';
-import { validateModelCallMetrics } from '../validation.js';
-import { isoRequired, type PostgresContext } from './client.js';
+import {
+  requireId,
+  requirePositiveInteger,
+  validateModelCallMetrics,
+} from '../validation.js';
+import { isoRequired, transaction, type PostgresContext } from './client.js';
+
+const BUDGET_EPSILON = 1e-12;
 
 export interface VerdictRow {
   id: string;
@@ -103,6 +110,116 @@ export function createVerdictStore(ctx: PostgresContext): VerdictStore {
         [submissionId],
       );
       return rows.map(toModelCall);
+    },
+
+    async reserveLabModelBudget(input) {
+      requireId(input.labId, 'labId');
+      requireId(input.submissionId, 'submissionId');
+      if (
+        typeof input.estimatedCostUsd !== 'number' ||
+        !Number.isFinite(input.estimatedCostUsd) ||
+        input.estimatedCostUsd < 0 ||
+        input.estimatedCostUsd > MAX_LAB_MODEL_COST_CAP_USD
+      ) {
+        throw new TypeError(
+          `estimatedCostUsd must be finite and in [0, ${MAX_LAB_MODEL_COST_CAP_USD}]`,
+        );
+      }
+      requirePositiveInteger(input.leaseMs, 'leaseMs');
+      await ctx.ready;
+
+      return transaction(pool, async (client) => {
+        const lockKey = JSON.stringify(['pa04-t03-lab-budget', input.labId]);
+        await client.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [lockKey],
+        );
+
+        const labRes = await client.query<{ model_cost_cap_usd: number }>(
+          'SELECT model_cost_cap_usd FROM labs WHERE id = $1',
+          [input.labId],
+        );
+        const labRow = labRes.rows[0];
+        if (!labRow) {
+          throw new TypeError('Lab not found for budget reservation');
+        }
+        const subRes = await client.query(
+          'SELECT 1 FROM submissions WHERE id = $1 AND lab_id = $2',
+          [input.submissionId, input.labId],
+        );
+        if (!subRes.rowCount) {
+          throw new TypeError('Submission does not belong to lab');
+        }
+
+        const nowMs = ctx.nowMs();
+        const nowIso = new Date(nowMs).toISOString();
+        await client.query(
+          'DELETE FROM lab_cost_reservations WHERE lab_id = $1 AND expires_at <= $2::timestamptz',
+          [input.labId, nowIso],
+        );
+
+        const spentRes = await client.query<{ spent: number }>(
+          `SELECT COALESCE(SUM(m.cost_usd), 0)::double precision AS spent
+           FROM model_calls m
+           JOIN submissions s ON s.id = m.submission_id
+           WHERE s.lab_id = $1`,
+          [input.labId],
+        );
+        const reservedRes = await client.query<{ reserved: number }>(
+          `SELECT COALESCE(SUM(reserved_usd), 0)::double precision AS reserved
+           FROM lab_cost_reservations
+           WHERE lab_id = $1`,
+          [input.labId],
+        );
+
+        const capUsd = labRow.model_cost_cap_usd;
+        const spentUsd = spentRes.rows[0]?.spent ?? 0;
+        const reservedUsd = reservedRes.rows[0]?.reserved ?? 0;
+
+        if (
+          spentUsd + reservedUsd >= capUsd - BUDGET_EPSILON ||
+          spentUsd + reservedUsd + input.estimatedCostUsd >
+            capUsd + BUDGET_EPSILON
+        ) {
+          return {
+            allowed: false,
+            reservationId: null,
+            capUsd,
+            spentUsd,
+            reservedUsd,
+          };
+        }
+
+        const reservationId = ctx.newId();
+        const expiresAtIso = new Date(nowMs + input.leaseMs).toISOString();
+        await client.query(
+          `INSERT INTO lab_cost_reservations (id, lab_id, submission_id, reserved_usd, expires_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            reservationId,
+            input.labId,
+            input.submissionId,
+            input.estimatedCostUsd,
+            expiresAtIso,
+            nowIso,
+          ],
+        );
+        return {
+          allowed: true,
+          reservationId,
+          capUsd,
+          spentUsd,
+          reservedUsd: reservedUsd + input.estimatedCostUsd,
+        };
+      });
+    },
+
+    async releaseLabModelBudget(reservationId) {
+      requireId(reservationId, 'reservationId');
+      await ctx.ready;
+      await pool.query('DELETE FROM lab_cost_reservations WHERE id = $1', [
+        reservationId,
+      ]);
     },
   };
 }

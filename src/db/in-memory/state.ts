@@ -1,15 +1,16 @@
-import type {
-  ClassMembership,
-  ClassRoom,
-  ConstraintVerdict,
-  Evidence,
-  Job,
-  Lab,
-  ModelCallLog,
-  ReviewDecisionLog,
-  Submission,
-  TaDecision,
-  User,
+import {
+  DEFAULT_LAB_MODEL_COST_CAP_USD,
+  type ClassMembership,
+  type ClassRoom,
+  type ConstraintVerdict,
+  type Evidence,
+  type Job,
+  type Lab,
+  type ModelCallLog,
+  type ReviewDecisionLog,
+  type Submission,
+  type TaDecision,
+  type User,
 } from '../../shared/domain/index.js';
 import { normalizeUsername } from '../../shared/accounts.js';
 import type { Publication } from '../types.js';
@@ -50,6 +51,14 @@ export interface StoredVerdict extends ConstraintVerdict {
   reviewedAt: string | null;
 }
 
+export interface LabCostReservation {
+  id: string;
+  labId: string;
+  submissionId: string;
+  reservedUsd: number;
+  expiresAtMs: number;
+}
+
 export interface State {
   users: Map<string, SeedUser>;
   userIdsByUsername: Map<string, string>;
@@ -71,6 +80,7 @@ export interface State {
   verdictIdsByPair: Map<string, string>;
   decisionLog: ReviewDecisionLog[];
   modelCalls: ModelCallLog[];
+  labCostReservations: Map<string, LabCostReservation>;
   publications: Map<string, Publication>;
   nextSeq: number;
 }
@@ -107,9 +117,11 @@ export function validateLab(lab: Lab, classes: Map<string, ClassRoom>): void {
 
 // Copies only the documented lab fields.
 export function copyLab(lab: Lab): Lab {
+  const copied = copyNewLab(lab);
   return {
     id: lab.id,
-    ...copyNewLab(lab),
+    ...copied,
+    modelCostCapUsd: copied.modelCostCapUsd ?? DEFAULT_LAB_MODEL_COST_CAP_USD,
     opensAt: lab.opensAt,
     createdAt: lab.createdAt,
   };
@@ -131,6 +143,7 @@ export function emptyState(): State {
     verdictIdsByPair: new Map(),
     decisionLog: [],
     modelCalls: [],
+    labCostReservations: new Map(),
     publications: new Map(),
     nextSeq: 0,
   };

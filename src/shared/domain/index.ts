@@ -1,9 +1,11 @@
 export type { ClassMembership, ClassRoom, Role, User } from './users.js';
 export {
   DEFAULT_LAB_LIMITS,
+  DEFAULT_LAB_MODEL_COST_CAP_USD,
   FIXED_JUDGE_LIMITS,
   LAB_LIMIT_RANGES,
   labPhase,
+  MAX_LAB_MODEL_COST_CAP_USD,
   MAX_SCORE,
 } from './labs.js';
 export type {

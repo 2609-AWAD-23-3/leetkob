@@ -603,6 +603,7 @@ if (!url) {
         '0004_lab_creation_idempotency',
         '0005_submission_intake',
         '0006_unsure_cause_model_off',
+        '0007_lab_model_cost_cap',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -615,7 +616,7 @@ if (!url) {
       await reopened.ready;
       assert.equal(
         (await db.query('SELECT * FROM schema_migrations')).rowCount,
-        6,
+        7,
       );
     } finally {
       await db.end();
@@ -666,7 +667,11 @@ if (!url) {
         'existing',
       );
       const after = await readOldRows();
-      assert.deepEqual(after, before);
+      assert.deepEqual(after, [
+        before[0].map((lab) => ({ ...lab, model_cost_cap_usd: 1 })),
+        before[1],
+        before[2],
+      ]);
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
       );
@@ -679,6 +684,7 @@ if (!url) {
           '0004_lab_creation_idempotency',
           '0005_submission_intake',
           '0006_unsure_cause_model_off',
+          '0007_lab_model_cost_cap',
         ],
       );
     } finally {
