@@ -1,0 +1,3 @@
+checker: model on (anthropic claude-haiku-5-5), concurrency 4
+checker: 4 problems, 72 pairs (pass 51, violation 21, unsure 0); model calls 32 (not ok 0), cost $0.009324
+checker: wrote predictions to <tmp>/after1/eval-cases/predictions.jsonl, call log to <tmp>/after1/eval-cases/call-log.jsonl

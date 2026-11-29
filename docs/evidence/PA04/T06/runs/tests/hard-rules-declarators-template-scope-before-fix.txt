@@ -1,0 +1,73 @@
+✔ structured binding: a binding named like a banned function is a variable (5.2384ms)
+✔ structured binding by const reference, then the binding is used (0.7613ms)
+✔ structured binding does not hide a real banned call in its initializer (1.8894ms)
+✔ a binding named log does not hide std::exp used later (0.4937ms)
+✔ function pointer parameter named like a bare banned name (0.5888ms)
+✔ function pointer variable named like a banned function (0.6664ms)
+✔ reference-to-array parameter named like a banned function, under using std (0.4616ms)
+✔ calling through a dereferenced pointer to a banned function is still a use (0.4954ms)
+✔ template type parameter named like a banned function (1.0393ms)
+✔ template non-type parameter with a default value (1.4756ms)
+✖ a top-level template parameter does not hide a banned call in main (1.9ms)
+✖ the parameter of one function template does not reach the next template (0.6681ms)
+✔ a class template parameter is usable as a type and value inside the class (1.039ms)
+✔ a nested member template parameter does not leak out of the class (0.5634ms)
+✔ a template default value is still checked (0.3621ms)
+✔ a structured binding in one function does not hide a banned call in another (0.6025ms)
+✔ a function pointer parameter does not hide the banned function in main (0.4702ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 15
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 202.601
+
+✖ failing tests:
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ a top-level template parameter does not hide a banned call in main (1.9ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'pass'
+  - 'violation'
+  
+      at TestContext.<anonymous> (fil<repo>/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'pass',
+    expected: 'violation',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ the parameter of one function template does not reach the next template (0.6681ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'pass'
+  - 'violation'
+  
+      at TestContext.<anonymous> (fil<repo>/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'pass',
+    expected: 'violation',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

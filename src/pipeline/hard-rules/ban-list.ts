@@ -2,6 +2,7 @@ import { lex, type Token } from './lexer.js';
 import { preprocess } from './preprocess.js';
 import {
   buildScopes,
+  declaringScope,
   findTemplateClose,
   isOp,
   KEYWORDS,
@@ -219,7 +220,9 @@ const analyse = (
         const lines: number[] = [];
         for (let k = from; k < end; k += 1) lines.push(...(hitAt(k) ?? []));
         if (lines.length > 0) {
-          (scopeAt[i] as Scope).bannedAliases.set(name, [...new Set(lines)]);
+          declaringScope(scopeAt[i] as Scope).bannedAliases.set(name, [
+            ...new Set(lines),
+          ]);
         }
       }
     }

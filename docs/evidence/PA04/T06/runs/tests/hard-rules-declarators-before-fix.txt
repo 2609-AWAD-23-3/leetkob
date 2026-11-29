@@ -1,0 +1,181 @@
+✖ structured binding: a binding named like a banned function is a variable (6.4868ms)
+✖ structured binding by const reference, then the binding is used (0.955ms)
+✔ structured binding does not hide a real banned call in its initializer (3.7931ms)
+✖ a binding named log does not hide std::exp used later (1.0731ms)
+✖ function pointer parameter named like a bare banned name (0.5568ms)
+✖ function pointer variable named like a banned function (0.5046ms)
+✖ reference-to-array parameter named like a banned function, under using std (0.5312ms)
+✔ calling through a dereferenced pointer to a banned function is still a use (0.3637ms)
+✖ template type parameter named like a banned function (0.6115ms)
+✔ template non-type parameter with a default value (0.6625ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 3
+ℹ fail 7
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 162.4809
+
+✖ failing tests:
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ structured binding: a binding named like a banned function is a variable (6.4868ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'violation'
+  - 'pass'
+  
+      at TestContext.<anonymous> (file:///<tmp>/old/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.start (node:internal/test_runner/test:1015:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'violation',
+    expected: 'pass',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ structured binding by const reference, then the binding is used (0.955ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'violation'
+  - 'pass'
+  
+      at TestContext.<anonymous> (file:///<tmp>/old/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'violation',
+    expected: 'pass',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ a binding named log does not hide std::exp used later (1.0731ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   5,
+      6
+    ]
+  
+      at TestContext.<anonymous> (file:///<tmp>/old/tests/unit/hard-rules-declarators.test.mjs:14:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 5, 6 ],
+    expected: [ 6 ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ function pointer parameter named like a bare banned name (0.5568ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'violation'
+  - 'pass'
+  
+      at TestContext.<anonymous> (file:///<tmp>/old/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'violation',
+    expected: 'pass',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ function pointer variable named like a banned function (0.5046ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'violation'
+  - 'pass'
+  
+      at TestContext.<anonymous> (file:///<tmp>/old/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'violation',
+    expected: 'pass',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ reference-to-array parameter named like a banned function, under using std (0.5312ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'violation'
+  - 'pass'
+  
+      at TestContext.<anonymous> (file:///<tmp>/old/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'violation',
+    expected: 'pass',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\unit\hard-rules-declarators.test.mjs:11:3
+✖ template type parameter named like a banned function (0.6115ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + 'violation'
+  - 'pass'
+  
+      at TestContext.<anonymous> (file:///<tmp>/old/tests/unit/hard-rules-declarators.test.mjs:13:12)
+      at Test.runInAsyncScope (node:async_hooks:228:14)
+      at Test.run (node:internal/test_runner/test:1118:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:787:18)
+      at Test.postRun (node:internal/test_runner/test:1247:19)
+      at Test.run (node:internal/test_runner/test:1175:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:787:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'violation',
+    expected: 'pass',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
