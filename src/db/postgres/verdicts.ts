@@ -129,12 +129,6 @@ export function createVerdictStore(ctx: PostgresContext): VerdictStore {
       await ctx.ready;
 
       return transaction(pool, async (client) => {
-        const lockKey = JSON.stringify(['pa04-t03-lab-budget', input.labId]);
-        await client.query(
-          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-          [lockKey],
-        );
-
         const labRes = await client.query<{ model_cost_cap_usd: number }>(
           'SELECT model_cost_cap_usd FROM labs WHERE id = $1',
           [input.labId],
