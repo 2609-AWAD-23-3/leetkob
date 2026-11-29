@@ -49,7 +49,11 @@ export async function reviewHarness(
 ) {
   let now = Date.parse(BEFORE_DEADLINE);
   const clock = () => new Date(now);
-  const fixture = makeStore({ seed: createStoreSeed(), clock });
+  const fixture = makeStore({
+    seed: createStoreSeed(),
+    clock,
+    random: () => 0.99,
+  });
   await fixture.ready;
   const { store } = fixture;
   const headers = {};
@@ -157,6 +161,8 @@ export async function reviewHarness(
     setTime: (value) => {
       now = Date.parse(value);
     },
+    allItems: (userId = 'ta-1', labId = LAB) =>
+      request('GET', `/labs/${labId}/review-items`, userId),
     queue: (userId = 'ta-1', labId = LAB) =>
       request('GET', `/labs/${labId}/review-queue`, userId),
     item: (itemId, userId = 'ta-1') =>

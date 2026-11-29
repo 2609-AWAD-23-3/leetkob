@@ -88,6 +88,9 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
             ]),
           ],
         );
+        await client.query('SELECT 1 FROM labs WHERE id = $1 FOR UPDATE', [
+          input.labId,
+        ]);
         const lab = (
           await client.query<{ opens_at: Date; deadline: Date }>(
             `SELECT l.opens_at,l.deadline FROM labs l
@@ -120,6 +123,14 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
           if (!row) throw new Error('Missing idempotent submission');
           return { kind: 'replayed', submission: toSubmission(row) };
         }
+        if (
+          (
+            await client.query('SELECT 1 FROM publications WHERE lab_id = $1', [
+              input.labId,
+            ])
+          ).rowCount
+        )
+          return { kind: 'not-open' };
         const received = Date.parse(submittedAt);
         if (
           received < lab.opens_at.getTime() ||
@@ -220,6 +231,17 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
       if (typeof code !== 'string')
         throw new TypeError('code must be a string');
       return transaction(pool, async (client) => {
+        await client.query('SELECT 1 FROM labs WHERE id = $1 FOR UPDATE', [
+          labId,
+        ]);
+        if (
+          (
+            await client.query('SELECT 1 FROM publications WHERE lab_id = $1', [
+              labId,
+            ])
+          ).rowCount
+        )
+          throw new TypeError('Lab is already published');
         const refs = await client.query(
           `SELECT (SELECT count(*) FROM labs WHERE id = $1)::int AS labs,
                   (SELECT count(*) FROM users WHERE id = $2)::int AS users`,
@@ -270,6 +292,24 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
     async requeue(submissionId) {
       await ctx.ready;
       return transaction(pool, async (client) => {
+        const row = (
+          await client.query<{ lab_id: string }>(
+            'SELECT lab_id FROM submissions WHERE id = $1',
+            [submissionId],
+          )
+        ).rows[0];
+        if (!row) return false;
+        await client.query('SELECT 1 FROM labs WHERE id = $1 FOR UPDATE', [
+          row.lab_id,
+        ]);
+        if (
+          (
+            await client.query('SELECT 1 FROM publications WHERE lab_id = $1', [
+              row.lab_id,
+            ])
+          ).rowCount
+        )
+          return false;
         const updated = await client.query(
           `UPDATE submissions SET status = 'queued'
            WHERE id = $1 AND status = 'failed' RETURNING id`,

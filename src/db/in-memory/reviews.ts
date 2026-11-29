@@ -1,6 +1,12 @@
 import type { Lab, ReviewItem, TaDecision } from '../../shared/domain/index.js';
 import type { PublicationStore } from '../publication-store.js';
 import type { ReviewStore } from '../review-store.js';
+import {
+  decisionFingerprint,
+  requiredItems,
+  reviewFingerprint,
+  samplePassIds,
+} from '../review-sampling.js';
 import type { Publication, ReviewState } from '../types.js';
 import {
   copyEvidence,
@@ -97,9 +103,16 @@ function applyDecision(
   taId: string,
   evidence: StoredVerdict['taEvidence'],
 ): void {
+  const submission = ctx.state.submissions.get(verdict.submissionId)!;
+  const lab = ctx.state.labs.get(submission.labId)!;
+  const fingerprint = decisionFingerprint(
+    toReviewItem(ctx.state, lab, verdict),
+    submission.code,
+  );
   const changedAt = ctx.now();
   // Evidence is compared by line and text, so key order does not matter.
   const unchanged =
+    verdict.reviewInputFingerprint === fingerprint &&
     verdict.taDecision === decision &&
     verdict.reviewedBy === taId &&
     sameEvidence(verdict.taEvidence, evidence);
@@ -107,6 +120,7 @@ function applyDecision(
   // identical repeat changes nothing and is not logged.
   if (unchanged) return;
   ctx.state.decisionLog.push({
+    originalVerdict: verdict.verdict,
     itemId: verdict.id,
     changedBy: taId,
     changedAt,
@@ -114,16 +128,36 @@ function applyDecision(
     next: decision,
     evidence: copyEvidence(evidence),
   });
+  verdict.reviewInputFingerprint = fingerprint;
   verdict.taDecision = decision;
   verdict.taEvidence = copyEvidence(evidence);
   verdict.reviewedBy = taId;
   verdict.reviewedAt = changedAt;
 }
 
-function reviewState(ctx: Context, labId: string): ReviewState | undefined {
+function snapshot(ctx: Context, labId: string) {
   const lab = ctx.state.labs.get(labId);
   if (!lab) return undefined;
-  const items = queueVerdicts(ctx.state, lab);
+  const verdicts = queueVerdicts(ctx.state, lab);
+  for (const v of verdicts) {
+    if (ctx.state.publications.has(labId)) break;
+    const current = decisionFingerprint(
+      toReviewItem(ctx.state, lab, v),
+      ctx.state.submissions.get(v.submissionId)!.code,
+    );
+    if (
+      v.taDecision !== null &&
+      v.reviewInputFingerprint !== undefined &&
+      v.reviewInputFingerprint !== current
+    ) {
+      v.taDecision = null;
+      v.taEvidence = [];
+      v.reviewedBy = null;
+      v.reviewedAt = null;
+      delete v.reviewInputFingerprint;
+    }
+  }
+  const all = verdicts.map((v) => toReviewItem(ctx.state, lab, v));
   let unfinished = 0;
   for (const submission of countedSubmissions(ctx.state, labId)) {
     if (submission.status !== 'judged') {
@@ -135,26 +169,83 @@ function reviewState(ctx: Context, labId: string): ReviewState | undefined {
       }
     }
   }
+  const samplingReady =
+    ctx.nowMs() >= Date.parse(lab.deadline) && unfinished === 0;
+  const fingerprint = reviewFingerprint([
+    lab.constraints,
+    countedSubmissions(ctx.state, labId).map(
+      ({ id, code, status, judgeResult }) => ({
+        id,
+        code,
+        status,
+        judgeResult,
+      }),
+    ),
+    verdicts.map(
+      ({
+        id,
+        submissionId,
+        constraintId,
+        verdict,
+        evidence,
+        unsureCause,
+        reason,
+        source,
+      }) => ({
+        id,
+        submissionId,
+        constraintId,
+        verdict,
+        evidence,
+        unsureCause,
+        reason,
+        source,
+      }),
+    ),
+  ]);
+  let sample = ctx.state.reviewSamples.get(labId);
+  if (!ctx.state.publications.has(labId)) {
+    if (!samplingReady) {
+      ctx.state.reviewSamples.delete(labId);
+      sample = undefined;
+    } else if (sample?.fingerprint !== fingerprint) {
+      sample = {
+        fingerprint,
+        passIds: samplePassIds(all, ctx.random ?? Math.random),
+      };
+      ctx.state.reviewSamples.set(labId, sample);
+    }
+  }
+  const items = requiredItems(all, sample);
   const pass = items.filter((v) => v.taDecision === 'pass').length;
   const violation = items.filter((v) => v.taDecision === 'violation').length;
-  return {
+  const state: ReviewState = {
+    samplingReady,
     queueItemCount: items.length,
     passDecisionCount: pass,
     violationDecisionCount: violation,
     pendingCount: items.length - pass - violation + unfinished,
   };
+  return { state, items };
 }
 
 export function createReviewStore(
   ctx: Context,
 ): ReviewStore & PublicationStore {
   return {
-    async listReviewQueue(labId) {
+    async getReviewSnapshot(labId) {
+      return snapshot(ctx, labId);
+    },
+    async listReviewItems(labId) {
       const lab = ctx.state.labs.get(labId);
-      if (!lab) return [];
-      return queueVerdicts(ctx.state, lab).map((v) =>
-        toReviewItem(ctx.state, lab, v),
-      );
+      return lab
+        ? queueVerdicts(ctx.state, lab).map((v) =>
+            toReviewItem(ctx.state, lab, v),
+          )
+        : [];
+    },
+    async listReviewQueue(labId) {
+      return snapshot(ctx, labId)?.items ?? [];
     },
 
     async getReviewItem(itemId) {
@@ -165,7 +256,7 @@ export function createReviewStore(
     },
 
     async getReviewState(labId) {
-      return reviewState(ctx, labId);
+      return snapshot(ctx, labId)?.state;
     },
 
     async decide({ itemId, decision, taId, evidence }) {
@@ -185,7 +276,9 @@ export function createReviewStore(
       const lab = ctx.state.labs.get(labId);
       if (!lab || ctx.state.publications.has(labId)) return 0;
       let count = 0;
+      const mandatory = new Set(snapshot(ctx, labId)?.items.map((v) => v.id));
       for (const verdict of queueVerdicts(ctx.state, lab)) {
+        if (!mandatory.has(verdict.id)) continue;
         if (verdict.verdict !== 'pass' || verdict.taDecision !== null) continue;
         applyDecision(ctx, verdict, 'pass', taId, []);
         count += 1;
@@ -219,7 +312,7 @@ export function createReviewStore(
       const now = ctx.now(); // the clock is read once per new publication
       if (Date.parse(now) < Date.parse(lab.deadline))
         return { kind: 'before_deadline', deadline: lab.deadline };
-      const state = reviewState(ctx, labId);
+      const state = snapshot(ctx, labId)?.state;
       if (!state) return { kind: 'lab_not_found' };
       if (state.pendingCount > 0)
         return { kind: 'pending_reviews', pendingCount: state.pendingCount };

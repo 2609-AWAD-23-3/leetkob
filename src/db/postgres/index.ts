@@ -11,13 +11,14 @@ import {
 } from './client.js';
 import { createJobQueue } from './job-queue.js';
 import { createLabStore, insertLab } from './labs.js';
-import { createReviewStore } from './reviews.js';
+import { backfillReviewFingerprints, createReviewStore } from './reviews.js';
 import { createSubmissionStore } from './submissions.js';
 import { createVerdictStore } from './verdicts.js';
 
 export { migrate } from './client.js';
 
 export interface PostgresStoreOptions {
+  random?: () => number;
   connectionString: string;
   // Optional schema for an isolated test database; created if missing.
   schema?: string;
@@ -37,6 +38,7 @@ export interface PostgresStoreFixture {
 }
 
 const TABLES = [
+  'review_samples',
   'submission_intake_requests',
   'lab_creation_requests',
   'lab_cost_reservations',
@@ -98,6 +100,7 @@ export function createPostgresStore(
 
   const setup = async (): Promise<void> => {
     await migrate(pool, options.schema);
+    await backfillReviewFingerprints(pool);
     if (options.seed) {
       const seed = options.seed;
       await transaction(pool, (client) => loadSeed(client, seed));
@@ -108,6 +111,7 @@ export function createPostgresStore(
 
   let closed = false;
   const ctx: PostgresContext = {
+    random: options.random ?? Math.random,
     pool,
     ready,
     nowMs: readClock,

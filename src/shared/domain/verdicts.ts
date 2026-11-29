@@ -45,6 +45,7 @@ export interface ReviewItem extends ConstraintVerdict {
 
 // Every change of a TA decision, its evidence or its reviewer is logged (FAQ-10).
 export interface ReviewDecisionLog {
+  originalVerdict: VerdictValue;
   itemId: string;
   changedBy: string;
   changedAt: string;

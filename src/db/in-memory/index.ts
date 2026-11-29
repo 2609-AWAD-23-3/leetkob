@@ -16,6 +16,7 @@ import { createVerdictStore } from './verdicts.js';
 export type { SeedUser, StoreSeed } from './state.js';
 
 export interface InMemoryStoreOptions {
+  random?: () => number;
   seed?: StoreSeed;
   clock?: () => Date;
   idGenerator?: () => string;
@@ -41,6 +42,7 @@ export function createInMemoryStore(
     return ms;
   };
   const ctx: Context = {
+    random: options.random ?? Math.random,
     state: options.seed ? buildState(options.seed) : emptyState(),
     nowMs: readClock,
     now: () => new Date(readClock()).toISOString(),

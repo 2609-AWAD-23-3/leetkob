@@ -14,6 +14,7 @@ import {
 } from '../../shared/domain/index.js';
 import { normalizeUsername } from '../../shared/accounts.js';
 import type { Publication } from '../types.js';
+import type { ReviewSample } from '../review-sampling.js';
 import {
   copyNewLab,
   requireId,
@@ -44,6 +45,7 @@ export interface StoredJob extends Job {
 }
 
 export interface StoredVerdict extends ConstraintVerdict {
+  reviewInputFingerprint?: string;
   id: string;
   taDecision: TaDecision | null;
   taEvidence: Evidence[];
@@ -60,6 +62,7 @@ export interface LabCostReservation {
 }
 
 export interface State {
+  reviewSamples: Map<string, ReviewSample>;
   users: Map<string, SeedUser>;
   userIdsByUsername: Map<string, string>;
   classes: Map<string, ClassRoom>;
@@ -86,6 +89,7 @@ export interface State {
 }
 
 export interface Context {
+  random?: () => number;
   state: State;
   now(): string;
   nowMs(): number;
@@ -129,6 +133,7 @@ export function copyLab(lab: Lab): Lab {
 
 export function emptyState(): State {
   return {
+    reviewSamples: new Map(),
     users: new Map(),
     userIdsByUsername: new Map(),
     classes: new Map(),

@@ -86,6 +86,7 @@ function itemDto(item: ReviewItem) {
 
 function stateDto(state: ReviewState) {
   return {
+    samplingReady: state.samplingReady ?? false,
     queueItemCount: state.queueItemCount,
     passDecisionCount: state.passDecisionCount,
     violationDecisionCount: state.violationDecisionCount,
@@ -210,19 +211,32 @@ export function createReviewQueueModule(
           principals.get(request)!,
           request.params.labId,
         );
-        const [state, items, publication] = await Promise.all([
-          store.getReviewState(lab.id),
-          store.listReviewQueue(lab.id),
+        const [snapshot, publication] = await Promise.all([
+          store.getReviewSnapshot(lab.id),
           store.getPublication(lab.id),
         ]);
-        if (!state) return notFound();
+        if (!snapshot) return notFound();
         return {
           labId: lab.id,
           classId: lab.classId,
           published: publication !== undefined,
           publishedAt: publication?.publishedAt ?? null,
-          state: stateDto(state),
-          items: items.map(itemDto),
+          state: stateDto(snapshot.state),
+          items: snapshot.items.map(itemDto),
+        };
+      },
+    );
+
+    scope.get<{ Params: { labId: string } }>(
+      '/labs/:labId/review-items',
+      async (request) => {
+        const lab = await labForTa(
+          principals.get(request)!,
+          request.params.labId,
+        );
+        return {
+          labId: lab.id,
+          items: (await store.listReviewItems(lab.id)).map(itemDto),
         };
       },
     );

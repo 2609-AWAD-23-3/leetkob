@@ -1,0 +1,127 @@
+{
+  "base_commit": "21b60225dca0cc09496d55c7af8ad75f0d995215",
+  "scope": "Changed src/ and tests/ files including untracked additions; not a commit SHA",
+  "working_tree_sha256": "6bd370486a5c3864b1b1edc6b560be475c9875caf178ddffce10bb40b382669a",
+  "files": [
+    {
+      "path": "src/api/modules/api-docs/review-openapi.ts",
+      "sha256": "fbd619234a94f7e59705ce1730ad27fa2752e47fb2e1f6daf6aee838d39e2951"
+    },
+    {
+      "path": "src/api/modules/review-queue/index.ts",
+      "sha256": "b8097bb464a53241bfd7eb08392034fd4ee60ca8fa6a3c655d0c34603e5f720c"
+    },
+    {
+      "path": "src/db/in-memory/index.ts",
+      "sha256": "f0125d5be65dcb89f252175948faa5dc30337732ac9c4bc14fcd9512d016091d"
+    },
+    {
+      "path": "src/db/in-memory/job-queue.ts",
+      "sha256": "7bdba6b5f7ad17bd81928f4fcc38909c42275cf963cb5aa767a9fc40e6fe4925"
+    },
+    {
+      "path": "src/db/in-memory/reviews.ts",
+      "sha256": "05d77f1339eb8991cc861ebf95c61ea7c5d311dc09b179d18f578d512de52c20"
+    },
+    {
+      "path": "src/db/in-memory/state.ts",
+      "sha256": "a52c076c52e4d0ced64b57e6ada063cdc77a85035d503db2fcd69d429c6e61f6"
+    },
+    {
+      "path": "src/db/in-memory/submissions.ts",
+      "sha256": "817c294e9708a1718587332b001b43a948368d8d5de2768ce96c48fa4597f4f9"
+    },
+    {
+      "path": "src/db/migrations/0008_review_samples.ts",
+      "sha256": "498407369dc9237c238501a1ad5e28b3b2b513edefb9cecfb5656f7f98cd9941"
+    },
+    {
+      "path": "src/db/migrations/index.ts",
+      "sha256": "a55317bc8a65bcb27faeb546c0485e15a6712e29c254b4533fb72637e2f72488"
+    },
+    {
+      "path": "src/db/postgres/client.ts",
+      "sha256": "e7b81c059aec926cc126d4e4a5df42d94815a1ff1a45322853f85ca4e7013e73"
+    },
+    {
+      "path": "src/db/postgres/index.ts",
+      "sha256": "af1a0f07b3429f77ca665c724eb8bcbc37f279a8bbc7e35c25536b955fa1c8cd"
+    },
+    {
+      "path": "src/db/postgres/job-queue.ts",
+      "sha256": "2e7f83ccd7dc81192dbf248f53f9eeb49084213d22ffbb7222ba1dc39ad8586d"
+    },
+    {
+      "path": "src/db/postgres/reviews.ts",
+      "sha256": "bdd9e67250d3966d931445a221d63ad159f35f85b24c8c014dd1e8b05c3ba0b3"
+    },
+    {
+      "path": "src/db/postgres/submissions.ts",
+      "sha256": "8c91bb6674599da754b77b5ae0dd693c50fc5ff588a669cba410e2891c646449"
+    },
+    {
+      "path": "src/db/postgres/verdicts.ts",
+      "sha256": "d4072b18bd14068626b7aaeef8090ecc78195f3ccc905db0fecab3a7117853e2"
+    },
+    {
+      "path": "src/db/review-sampling.ts",
+      "sha256": "7d44a193f56aaa8452f7086e4ab0b2fc680784bb4c8d1f4ccb47d5a32be0a50e"
+    },
+    {
+      "path": "src/db/review-store.ts",
+      "sha256": "51b9354f6a637edb53100866fc01f9b1f5ea20f5b993e678ebb6c1a9419abbd8"
+    },
+    {
+      "path": "src/db/types.ts",
+      "sha256": "d5be936b833803b08bdbb304adf9fece74671ff3b680417dc21ca8c7dfb6cafc"
+    },
+    {
+      "path": "src/shared/domain/verdicts.ts",
+      "sha256": "ae90fde252236c05ff36a91edd804c3210a89018f338f679f472c516f5c256a9"
+    },
+    {
+      "path": "tests/contract/human-gate.test.mjs",
+      "sha256": "f1fcaa67bf77329c00855ebb321986efad4a8b150d4a83d3a2bc5c5b32b5b506"
+    },
+    {
+      "path": "tests/contract/review-queue.test.mjs",
+      "sha256": "a0b72ea124dc4da9f9771cdda7546aa0b8696cdebd92f799e42745321b9dd0de"
+    },
+    {
+      "path": "tests/e2e/pipeline.test.mjs",
+      "sha256": "450ae09b79d5150792fc34b13d1a9e72cf11ceb973fd82f6b778a6378e998473"
+    },
+    {
+      "path": "tests/integration/human-gate-http.test.mjs",
+      "sha256": "e4f62fa4df7c6379fe77cd2b8fd5657c7f9b13bbd8cf738388ec61f0bea7cb03"
+    },
+    {
+      "path": "tests/integration/postgres-store.test.mjs",
+      "sha256": "e5c4d82e8359a72c39941cc5a0edaa8bac3344798be183179dc4439abecfb0ed"
+    },
+    {
+      "path": "tests/integration/review-queue-postgres.test.mjs",
+      "sha256": "5183474505ce8c2071c8fe9b6fd1ff8134f2aa2312c1d2a05ab5d9c38c480111"
+    },
+    {
+      "path": "tests/support/human-gate.mjs",
+      "sha256": "80148e9aef9909c7af0a77649f702eab2a59cdec21e57bd0c80a1f3b375770cb"
+    },
+    {
+      "path": "tests/support/review-queue.mjs",
+      "sha256": "23c8c9ec3cb8af1d5a08282c095e769488a779cf94ecf1625e36d73cce4ae382"
+    },
+    {
+      "path": "tests/support/store-conformance.mjs",
+      "sha256": "a317d75e5ad98c5652fb3c75351b65ce301f7fa0a6bafc681b8ba6cc614919df"
+    },
+    {
+      "path": "tests/unit/human-gate.test.mjs",
+      "sha256": "10db46ccd7a3611aca7548bc4a14b6f363f78b06a9cf3b6842c09f9527366119"
+    },
+    {
+      "path": "tests/unit/worker.test.mjs",
+      "sha256": "4275de33a174c2d342819a2443e20aff6803464349f4540f6daa6957beabe963"
+    }
+  ]
+}

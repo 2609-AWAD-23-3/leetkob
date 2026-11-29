@@ -1,5 +1,6 @@
 import type { Job } from '../../shared/domain/index.js';
 import type { JobQueue } from '../job-queue.js';
+import { COUNTED_SUBMISSIONS_SQL } from './submissions.js';
 import {
   copyJudgeResult,
   copyNewVerdict,
@@ -122,6 +123,33 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
     async complete({ jobId, leaseToken, judgeResult, verdicts }) {
       await ctx.ready;
       return transaction(pool, async (client) => {
+        const lab = (
+          await client.query<{ lab_id: string; submission_id: string }>(
+            'SELECT s.lab_id, s.id AS submission_id FROM jobs j JOIN submissions s ON s.id = j.submission_id WHERE j.id = $1',
+            [jobId],
+          )
+        ).rows[0];
+        if (!lab) return false;
+        // Same order as Publish: lab before job/submission/verdict locks.
+        await client.query('SELECT 1 FROM labs WHERE id = $1 FOR UPDATE', [
+          lab.lab_id,
+        ]);
+        if (
+          (
+            await client.query('SELECT 1 FROM publications WHERE lab_id = $1', [
+              lab.lab_id,
+            ])
+          ).rowCount
+        ) {
+          // Publish freezes the counted grade, while an older in-flight job
+          // may still report its judge status to the student (FAQ-02).
+          const counted = await client.query<{ id: string }>(
+            COUNTED_SUBMISSIONS_SQL,
+            [lab.lab_id],
+          );
+          if (counted.rows.some((s) => s.id === lab.submission_id))
+            return false;
+        }
         const held = await client.query<JobRow>(HELD_JOB_SQL, [
           jobId,
           leaseToken,
