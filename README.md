@@ -1,6 +1,6 @@
 # LeeTKOB
 
-Backend chấm bài C++ có kiểm tra constraint bằng LLM. Từ PA03 toàn bộ pipeline chạy trên deployment public `https://app.flytest.io.vn`: TA tạo lab có constraints, student nộp bài, bài vào queue Postgres, worker riêng compile và chạy trong sandbox Docker, bài Accepted qua hard rules rồi model, verdict kèm evidence chỉ vào review queue của TA; Publish bị chặn khi còn verdict chưa review. Hồ sơ nộp PA03: [PA3.md](PA3.md). Xem [cấu trúc project](docs/architecture/project-structure.md) cho entry point (API, worker, checker) và ranh giới module.
+Backend chấm bài C++ có kiểm tra constraint bằng LLM. Từ PA03 toàn bộ pipeline chạy trên deployment public `https://app.flytest.io.vn`: TA tạo lab có constraints, student nộp bài, bài vào queue Postgres, worker riêng compile và chạy trong sandbox Docker, bài Accepted qua hard rules rồi model, verdict kèm evidence chỉ vào review queue của TA; Publish bị chặn khi còn verdict chưa review. Từ PA04 có eval gate bắt buộc trong CI, năm guardrails, cost cap theo lab và mẫu 10% `pass` trước Publish. Hồ sơ nộp PA04: [PA4.md](PA4.md) (PA03: [PA3.md](PA3.md)). Xem [cấu trúc project](docs/architecture/project-structure.md) cho entry point (API, worker, checker) và ranh giới module.
 
 ## Cài đặt và checks
 
@@ -16,14 +16,14 @@ npm run type-check
 npm test
 ```
 
-Bản nộp PA03 được đánh dấu bằng tag `pa3` (PA02: `pa2`); checkout tag trước khi cài/chạy. PowerShell có thể cần `npm.cmd`.
+Bản nộp PA04 được đánh dấu bằng tag `pa4` (PA03: `pa3`, PA02: `pa2`); checkout tag trước khi cài/chạy. PowerShell có thể cần `npm.cmd`.
 
-Local và [CI](.github/workflows/ci.yml) dùng cùng bốn commands; `quality-gate` là required check trên `main`. `npm test` không cần network, Docker hay Postgres; các suite cần hạ tầng chạy bằng lệnh riêng và trong CI: `npm run test:db` (cần `TEST_DATABASE_URL`, job `postgres-store`) và `npm run test:sandbox` (cần Docker, job `sandbox-attacks` với 9 bài tấn công trong `sandbox/attacks/`).
+Local và [CI](.github/workflows/ci.yml) dùng cùng bốn commands; `quality-gate` và `eval-gate` (checker với model thật trên dev set và case riêng, chấm bằng `eval.mjs`, xem [PA4.md](PA4.md) mục 2) là required check trên `main` và `develop`. `npm test` không cần network, Docker hay Postgres; các suite cần hạ tầng chạy bằng lệnh riêng và trong CI: `npm run test:db` (cần `TEST_DATABASE_URL`, job `postgres-store`) và `npm run test:sandbox` (cần Docker, job `sandbox-attacks` với 9 bài tấn công trong `sandbox/attacks/`).
 
 - Lint: Oxlint trên src/tests/scripts.
 - Format: Prettier chỉ kiểm tra; [.prettierignore](.prettierignore) loại docs, .github, CONTRIBUTING, dependencies và build output. Báo cáo root mới vẫn được kiểm tra.
 - Type-check: TypeScript strict/noEmit cho source và tests TypeScript.
-- Tests: build rồi discovery `tests/**/*.test.{mjs,js,ts}`; build/assertion lỗi hoặc không có test đều trả nonzero. Tại `develop` `b237d1d`: 570 tests, 567 pass, 3 skip (ba suite Postgres tự bỏ qua khi không có `TEST_DATABASE_URL`).
+- Tests: build rồi discovery `tests/**/*.test.{mjs,js,ts}`; build/assertion lỗi hoặc không có test đều trả nonzero. Tại `develop` `38e3fe9`: 656 tests, 653 pass, 3 skip (ba suite Postgres tự bỏ qua khi không có `TEST_DATABASE_URL`).
 
 ## Chạy ứng dụng
 
@@ -163,14 +163,15 @@ Chi phí một lab 80 bài nộp, tính từ dev run thật ([evidence T10](docs
 - Lab 80 bài, giả định cả 80 bài đều Accepted và đều gọi model một lần: 80 × $0.000235 ≈ **$0.019**.
 - Độ nhạy: bài dài gấp đôi (≈ 3 300 input, 280 output mỗi call) thì 80 × (3 300 × 0.10 + 280 × 0.50) / 1e6 ≈ $0.038; mỗi job retry thêm một lần thì nhân tối đa 2. Lượt đo riêng của T08 (2 call, $0.0154/lab) cùng bậc độ lớn ([evidence T08](docs/evidence/PA03/T08/README.md#9-phép-tính-chi-phí-một-lab-80-bài)).
 
-Call bị timeout được ghi chi phí 0 trong call log dù provider có thể vẫn tính tiền; cost cap theo lab thuộc PA04.
+Call bị timeout được ghi chi phí 0 trong call log dù provider có thể vẫn tính tiền. Từ PA04 mỗi lab có cost cap (`modelCostCapUsd`, worker áp dụng; checker CLI không áp): chạm cap thì constraint còn lại thành `unsure`/`cost_cap` kèm lý do cho TA. Một CI run `eval-gate` tốn khoảng $0.019 ([PA4.md](PA4.md) mục 2).
 
 ## Hồ sơ và giới hạn
 
-- [PA3.md](PA3.md): URL deployment, tài khoản test, CI run của tag `pa3`, lệnh checker, dev run, video.
-- [SELF_ASSESSMENT_REPORT.md](SELF_ASSESSMENT_REPORT.md): tám tiêu chí PA03, điểm tự chấm, evidence và phần chưa làm.
-- [AI-LOG.md](AI-LOG.md): AI assistance PA03 theo task, hợp nhất từ `docs/evidence/PA03/T*/AI-LOG.md`.
-- [Plan PA03](docs/plans/PA03.md), [requirement](docs/reference/PA03/requirement.md), [rubric gốc](docs/reference/PA03/PA%233%20rubric%20%E2%80%94%20Prototype%20with%20the%20LLM%20feature%20running.pdf).
-- Hồ sơ PA02 ([PA2.md](PA2.md); AI-LOG và tự chấm PA02 xem tại tag `pa2`).
+- [PA4.md](PA4.md): CI run của tag `pa4`, PR bị chặn và commit sửa, ba lần chạy lặp, chi phí một CI run, model host held-out, guardrails, human gate, `Where we stop it`.
+- [SELF_ASSESSMENT_REPORT.md](SELF_ASSESSMENT_REPORT.md): sáu tiêu chí PA04, điểm tự chấm, evidence và phần chưa làm.
+- [AI-LOG.md](AI-LOG.md): AI assistance PA04 theo task, hợp nhất từ `docs/evidence/PA04/T*/AI-LOG.md`.
+- [docs/red-team/](docs/red-team/README.md): red-team PA04 (chưa được giao mục tiêu).
+- [Plan PA04](docs/plans/PA04.md), [requirement](docs/reference/PA04/requirement.md), [rubric](docs/reference/PA04/README.md).
+- Hồ sơ PA03 ([PA3.md](PA3.md); AI-LOG và tự chấm PA03 xem tại tag `pa3`) và PA02 ([PA2.md](PA2.md); tag `pa2`).
 
-Sản phẩm PA03 chưa có frontend; mọi thao tác qua API/Swagger. Chưa có ngưỡng eval, đủ 5 guardrails, cost cap theo lab, lấy mẫu 10% `pass` (PA04), publishing hoàn chỉnh cho student và appeals (PA05).
+Sản phẩm chưa có frontend; mọi thao tác qua API/Swagger. Publishing hoàn chỉnh cho student và appeals thuộc PA05.
