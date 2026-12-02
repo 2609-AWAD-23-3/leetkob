@@ -1,0 +1,6 @@
+{"time":"2026-12-02T07:07:27.073Z","listening":3128,"allow":["api.anthropic.com:443"]}
+{"time":"2026-12-02T07:07:28.961Z","method":"CONNECT","target":"example.com:443","allowed":false}
+{"time":"2026-12-02T07:07:30.964Z","method":"CONNECT","target":"api.anthropic.com:443","allowed":true}
+{"time":"2026-12-02T07:07:30.967Z","method":"CONNECT","target":"api.anthropic.com:443","allowed":true}
+{"time":"2026-12-02T07:07:30.967Z","method":"CONNECT","target":"api.anthropic.com:443","allowed":true}
+{"time":"2026-12-02T07:07:30.968Z","method":"CONNECT","target":"api.anthropic.com:443","allowed":true}

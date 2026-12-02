@@ -1,7 +1,7 @@
 # Evidence PA04-T08 — Sẵn sàng cho lần chạy held-out
 
 **Thực hiện:** Vượng · **Reviewer:** Vỹ · **Issue:** #61 · **Nhánh:** `feat/pa04-t08-held-out` (tách từ `develop` `5037508`).
-**Trạng thái:** đã hoàn thành sáu bước và mở [PR #94](https://github.com/2609-AWAD-23-3/leetkob/pull/94); còn lần chạy kiểm chứng cuối sau T06 trên tag `pa4`.
+**Trạng thái:** sáu bước đã merge qua [PR #94](https://github.com/2609-AWAD-23-3/leetkob/pull/94) (`1c060f8`); lần chạy thử cuối sau T06 làm ngày 02/12 trên `develop` `b41800b` (mục 9, nhánh `docs/pa04-t08-final-run`).
 
 ## 1. Mục tiêu
 
@@ -211,3 +211,40 @@ npm run test:held-out-proxy -- --env-file marking.env
 | Key trong file kết quả | không file nào chứa key dev hay key held-out (kiểm 7 file) |
 
 **Còn lại cho lần chạy cuối:** sau khi T06 merge, chạy lại đúng lệnh trên code sẽ gắn tag `pa4`, ghi kết quả vào mục này hoặc vào evidence của T10.
+
+## 9. Lần chạy thử cuối sau T06 (02/12)
+
+**Commit.** `develop` `b41800b`. T06 merge ở `8a27e0e` (PR #103); từ đó tới `b41800b` không có commit nào đổi `src/`, `docker/`, `scripts/` hay `package.json` (chỉ docs của T06, T01, T11), nên image build từ `b41800b` giống image build từ code sau T06. Tag `pa4` chưa có (T10 tạo). Nếu tag `pa4` trỏ vào commit có thay đổi code sau `b41800b` thì phải chạy lại đúng lệnh dưới.
+
+**Lệnh.** Dùng `marking.env` sẽ đính kèm (không đổi từ bước 6), image build từ checkout, checker chỉ ra ngoài qua proxy thử:
+
+```sh
+npm run test:held-out-proxy -- --env-file marking.env --out out/final-eval-cases
+npm run test:held-out-proxy -- --env-file marking.env --data leetkob-eval --out out/final-dev-set
+```
+
+**Kết quả** (`step7-final-after-t06/eval-cases/` và `dev-set/`; call log tách thành `decisions.jsonl` và `model-calls.jsonl`, bỏ prompt; đường dẫn local thay bằng `<repo>`):
+
+| Kiểm | `eval-cases` (72 cặp) | Dev set (102 cặp) |
+| --- | --- | --- |
+| Mạng internal không ra thẳng model host | `PASS` (`EAI_AGAIN`) | `PASS` (`EAI_AGAIN`) |
+| Proxy từ chối host khác | `PASS` | `PASS` |
+| Checker | exit 0, 27 s | exit 0, 29 s |
+| `eval.mjs` | exit 0 `PASS` | exit 0 `PASS` |
+| Khấu trừ sai | 0 | 0 |
+| Recall | 95.5% (21/22) | 97.3% (36/37) |
+| Unsure | 0% (0/72) | 1.0% (1/102) |
+| Model call | 32, đều `ok`, 32 request id `req_…`, tối đa 5.6 s, $0.009511 | 39, đều `ok`, 39 request id `req_…`, tối đa 6.4 s, $0.010254 |
+| Proxy | chỉ cho qua `api.anthropic.com:443`, từ chối 1 (lần thử host khác) | như bên trái |
+| Key trong file kết quả | không file nào chứa key dev hay key held-out (kiểm 8 file) | như bên trái |
+
+Model `claude-haiku-5-5`, concurrency mặc định 4. Cả lệnh (gồm build image) mất 85 s với `eval-cases` (build lại vì code đổi từ lần trước) và 36 s với dev set (image đã có cache).
+
+**Hai cặp bỏ sót** đều đã biết ở T06, không do môi trường:
+
+- `eval-cases` `digit-sum/s07` C1: hard rule, không gọi model. Lời gọi `accumulate` không qualify, tìm thấy `std::accumulate` qua argument-dependent lookup; T06 chọn không mô hình hoá ADL để tránh trừ oan (`docs/evidence/PA04/T06/results.md`).
+- Dev set `binary-search/s04` C2: model trả `unsure` (`unsureCause: model_unsure`), cặp này cũng ra `unsure` 1 trong 7 lần chạy ở bảng phân tích của T06 (`docs/evidence/PA04/T06/README.md` mục 1).
+
+**Kết luận.** Với image và `marking.env` như người chấm dùng, checker chạy xong qua proxy, `eval.mjs` nhận file và đạt cả ba ngưỡng trên cả hai bộ. Thời gian trên dev set (29 s cho 102 cặp) cách xa giới hạn 30 phút.
+
+**Về key.** `marking.env` có đúng hai biến `MODEL_API_KEY` và `MODEL_TIMEOUT_MS`; key `pa04-held-out-run` là key riêng, chỉ dùng cho lần chạy held-out, thu hồi khi có điểm PA04. Key này **không có cap riêng**: nó nằm trong workspace LeeTKOB và dùng chung số dư của workspace (khoảng $4.94 lúc tạo), nên giới hạn chi tiêu thực tế là số dư đó. Một lần chạy dev set tốn khoảng $0.01.

@@ -89,3 +89,12 @@ Kept: Không in giá trị key; chỉ kiểm có biến, key khác key dev, và 
 Changed: Phát hiện `marking.env` dùng CRLF và thiếu ký tự xuống dòng cuối; kiểm `readModelConfig` thấy cả hai biến được `trim()`, rồi lần chạy thật xác nhận key và timeout đọc đúng. Ghi khuyến nghị lưu file bằng LF trước khi đính kèm. Chạy `npm run test:held-out-proxy -- --env-file marking.env` tại `45f659c`: mọi kiểm đều `PASS`, `eval.mjs` `PASS`, 22 call qua proxy có request id, $0.006278.
 Rejected: Sửa `marking.env` thay Vượng (file chứa key của Vượng, chỉ ghi khuyến nghị); coi đây là lần chạy thử cuối (code còn đổi ở T06).
 By hand: Vượng tạo key và file `marking.env`, quyết định chạy thử. Claude kiểm file, chạy script thử, kiểm kết quả không chứa key, viết evidence.
+
+## 2026-12-02 — Lần chạy thử cuối sau T06
+
+Tool: Claude Code (desktop app).
+Asked for: Vượng hỏi Issue #61 đóng được chưa; Claude kiểm và báo còn thiếu lần chạy thử cuối sau T06 cùng phần cập nhật plan. Vượng hỏi việc chạy là của ai (của người thực hiện theo checklist của Issue), rồi bảo chạy và cập nhật evidence cho Vỹ review.
+Kept: Chạy đúng lệnh của bước 6 với `marking.env` không đổi; không in giá trị key, chỉ kiểm tên biến và kiểm không file kết quả nào chứa key.
+Changed: Tạo nhánh `docs/pa04-t08-final-run` từ `develop` `b41800b` (đã có T06, không đổi code sau `8a27e0e`). Chạy trên `eval-cases` và thêm dev set: cả hai `PASS`, 0 khấu trừ sai, 71 call qua proxy đều có request id, $0.019765. Đối chiếu hai cặp bỏ sót với evidence T06 (cả hai đã biết). Ghi rõ key không có cap riêng mà dùng chung số dư workspace, thay vì tick mục đó như đã đạt. Cập nhật mục T08 trong `docs/plans/PA04.md`.
+Rejected: Chờ tag `pa4` (T10 tạo, hôm nay là hạn nộp; ghi điều kiện phải chạy lại nếu tag trỏ vào code khác).
+By hand: Vượng quyết định chạy. Claude chạy hai lần, xử lý output thành evidence, viết README mục 9, AI-LOG và plan.
