@@ -157,7 +157,7 @@ test('Rule Q1: stop worker, submit, start worker and restart worker stores exact
       { constraintId: 'c2', verdict: 'unsure', source: 'model' },
     ],
   );
-  assert.equal((await store.listReviewQueue('lab-sort')).length, 2);
+  assert.equal((await store.listReviewItems('lab-sort')).length, 2);
 
   // 4. Restart worker 3 on the same store: nothing duplicate is stored.
   advance(500);
@@ -511,7 +511,7 @@ test('hard rules resolve ban-list before semantic evaluator and non-AC skips rev
   assert.equal(resWa.verdictCount, 0);
   assert.equal(waSemantic.calls.length, 0);
   assert.equal((await store.listVerdicts(subWa.id)).length, 0);
-  assert.equal((await store.listReviewQueue('lab-sort')).length, 2);
+  assert.equal((await store.listReviewItems('lab-sort')).length, 2);
 
   // Lab with only ban-list constraint never calls semantic evaluator even on AC.
   const banOnlyLab = await store.createLab({

@@ -115,7 +115,7 @@ Invariant: `passDecisionCount + violationDecisionCount === queueItemCount`. If t
 
 ### 4.1 `POST /labs/{labId}/publish` — publish reviewed lab grades
 
-Publishes grades and deductions for `{labId}`. Per Section 3 of the LeeTKOB course project brief (*Human gate*), every `violation` verdict, every `unsure` verdict, and a sampled 10% of `pass` verdicts enter the TA review queue. Grades may be published **only** after the deadline has passed and all pending review queue items have received a TA decision.
+Publishes grades and deductions for `{labId}`. Per Section 3 of the LeeTKOB course project brief (*Human gate*), every `violation` verdict, every `unsure` verdict, and a sampled 10% of `pass` verdicts enter the TA review queue. Grades may be published **only** after the deadline has passed and all pending review queue items have received a TA decision. PA04-T07 fixes the pass sample only once the counted population is fully judged, using the persisted sampling policy in [review-queue.md](review-queue.md). Unsampled passes are optional and do not block Publish; unfinished jobs and missing verdicts still do.
 
 #### Path parameters
 

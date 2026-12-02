@@ -1,0 +1,6 @@
+lint exit 0
+format-check exit 0
+type-check exit 0
+git diff --check exit 0
+node v24.22.3
+npm 11.19.1

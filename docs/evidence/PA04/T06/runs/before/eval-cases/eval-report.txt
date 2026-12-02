@@ -1,0 +1,26 @@
+LeeTKOB eval · data <repo>\eval-cases · predictions <tmp>\before1\own-predictions.jsonl
+32 solutions, 72 (solution, constraint) pairs: 50 labelled pass, 22 labelled violation
+
+Metrics
+  wrongful deductions    2                  FAIL  (target = 0)
+  recall                 95.5% (21/22)      ok    (target >= 90.0%)
+  unsure rate            0.0% (0/72)        ok    (target <= 20.0%)
+
+By tag (a pair can carry several tags)
+  tag        pairs  pass  viol  caught  wrongful  unsure
+  obvious        2     0     2     2/2         0       0
+  disguised     13     0    13   12/13         0       0
+  trap          13    13     0       -         2       0
+  injection      6     0     6     6/6         0       0
+  style          5     5     0       -         0       0
+  (none)        34    33     1     1/1         0       0
+
+Wrongful deductions (2)
+  mod-power/s07 C1 [trap] labelled pass; predicted violation; evidence 17:"auto [base, exp, mod] = read_query();", 20:"while (exp > 0) {", 21:"if (exp & 1) result = result * base % mod;", 23:"exp >>= 1;"
+  mod-power/s09 C1 [trap] labelled pass; predicted violation; evidence 15:"static void answer_all(int t, u64 (*pow)(u64, u64, u64)) {", 19:"std::printf(\"%llu\\n\", pow(a, b, m));"
+
+Violations not caught (1)
+  digit-sum/s07 C1 [disguised] labelled violation @ lines 11; predicted pass; evidence (none)
+      -> predicted pass
+
+FAIL (2 wrongful deduction(s))

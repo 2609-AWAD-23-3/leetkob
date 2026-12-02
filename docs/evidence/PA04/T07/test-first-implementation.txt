@@ -1,0 +1,4082 @@
+
+> leetkob@0.1.0 test
+> npm run build && node scripts/test.mjs
+
+
+> leetkob@0.1.0 build
+> tsc -p tsconfig.json
+
+TAP version 13
+# Subtest: API docs serve local Swagger UI, assets and the four active auth operations
+ok 1 - API docs serve local Swagger UI, assets and the four active auth operations
+  ---
+  duration_ms: 2726.3061
+  type: 'test'
+  ...
+# Subtest: API docs do not advertise auth operations when no AuthStore is mounted
+ok 2 - API docs do not advertise auth operations when no AuthStore is mounted
+  ---
+  duration_ms: 34.0506
+  type: 'test'
+  ...
+# Subtest: Swagger request examples execute successfully and error examples match handlers
+ok 3 - Swagger request examples execute successfully and error examples match handlers
+  ---
+  duration_ms: 3135.7221
+  type: 'test'
+  ...
+# Subtest: auth contract: malformed Unicode passwords and invalid display text return 400
+ok 4 - auth contract: malformed Unicode passwords and invalid display text return 400
+  ---
+  duration_ms: 2384.8833
+  type: 'test'
+  ...
+# Subtest: auth contract: registration, real password login, me, independent sessions and revocation
+ok 5 - auth contract: registration, real password login, me, independent sessions and revocation
+  ---
+  duration_ms: 1675.927
+  type: 'test'
+  ...
+# Subtest: auth contract: validation, parser, size, media type and safe errors
+ok 6 - auth contract: validation, parser, size, media type and safe errors
+  ---
+  duration_ms: 1794.1186
+  type: 'test'
+  ...
+# Subtest: auth contract: database failures and malformed stored hashes are sanitized
+ok 7 - auth contract: database failures and malformed stored hashes are sanitized
+  ---
+  duration_ms: 44.109
+  type: 'test'
+  ...
+# Subtest: auth contract: concurrent login failures are limited before verification
+ok 8 - auth contract: concurrent login failures are limited before verification
+  ---
+  duration_ms: 16.7023
+  type: 'test'
+  ...
+# Subtest: auth contract: infrastructure errors release failed-login reservations
+ok 9 - auth contract: infrastructure errors release failed-login reservations
+  ---
+  duration_ms: 24.1327
+  type: 'test'
+  ...
+# Subtest: labs: authorization precedes parsing and database failures remain sanitized
+ok 10 - labs: authorization precedes parsing and database failures remain sanitized
+  ---
+  duration_ms: 1366.8582
+  type: 'test'
+  ...
+# Subtest: labs: TA creates once, double-click replays, changed payload conflicts
+ok 11 - labs: TA creates once, double-click replays, changed payload conflicts
+  ---
+  duration_ms: 130.6059
+  type: 'test'
+  ...
+# Subtest: labs: class ownership, role gates, draft filtering and student DTO
+ok 12 - labs: class ownership, role gates, draft filtering and student DTO
+  ---
+  duration_ms: 283.912
+  type: 'test'
+  ...
+# Subtest: labs: JSON and multipart import share the same idempotency fingerprint
+ok 13 - labs: JSON and multipart import share the same idempotency fingerprint
+  ---
+  duration_ms: 129.6336
+  type: 'test'
+  ...
+# Subtest: labs: missing or malformed key, dates and text are rejected without creating labs
+ok 14 - labs: missing or malformed key, dates and text are rejected without creating labs
+  ---
+  duration_ms: 301.208
+  type: 'test'
+  ...
+# Subtest: labs: multipart handles each source, BOM, empty tests, duplicate parts and invalid files
+ok 15 - labs: multipart handles each source, BOM, empty tests, duplicate parts and invalid files
+  ---
+  duration_ms: 184.097
+  type: 'test'
+  ...
+# Subtest: labs: a two-class student sees both classes but unrelated students see no lab
+ok 16 - labs: a two-class student sees both classes but unrelated students see no lab
+  ---
+  duration_ms: 129.41
+  type: 'test'
+  ...
+# Subtest: labs: replay canonicalizes defaults and rechecks revoked membership
+ok 17 - labs: replay canonicalizes defaults and rechecks revoked membership
+  ---
+  duration_ms: 96.4865
+  type: 'test'
+  ...
+# Subtest: labs: Swagger describes the mounted routes, upload schema and student-safe DTO
+ok 18 - labs: Swagger describes the mounted routes, upload schema and student-safe DTO
+  ---
+  duration_ms: 45.48
+  type: 'test'
+  ...
+# Subtest: labs: TA may set modelCostCapUsd, students never see it, and invalid caps return 400
+ok 19 - labs: TA may set modelCostCapUsd, students never see it, and invalid caps return 400
+  ---
+  duration_ms: 122.437
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 401 unauthenticated when credentials are missing, malformed, or invalid
+ok 20 - POST /labs/{labId}/publish — 401 unauthenticated when credentials are missing, malformed, or invalid
+  ---
+  duration_ms: 825.1587
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 400 invalid-json for malformed JSON or prototype pollution payload
+ok 21 - POST /labs/{labId}/publish — 400 invalid-json for malformed JSON or prototype pollution payload
+  ---
+  duration_ms: 19.9956
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 400 validation for invalid labId syntax or non-object JSON body
+ok 22 - POST /labs/{labId}/publish — 400 validation for invalid labId syntax or non-object JSON body
+  ---
+  duration_ms: 14.4114
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 404 not-found when target lab does not exist
+ok 23 - POST /labs/{labId}/publish — 404 not-found when target lab does not exist
+  ---
+  duration_ms: 14.4785
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 403 forbidden for student, admin, or cross-class TA
+ok 24 - POST /labs/{labId}/publish — 403 forbidden for student, admin, or cross-class TA
+  ---
+  duration_ms: 25.0321
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 409 before-deadline when server time is before deadline
+ok 25 - POST /labs/{labId}/publish — 409 before-deadline when server time is before deadline
+  ---
+  duration_ms: 8.7387
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 409 pending-reviews with pendingCount member when reviews remain pending
+ok 26 - POST /labs/{labId}/publish — 409 pending-reviews with pendingCount member when reviews remain pending
+  ---
+  duration_ms: 7.3486
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 200 OK initial publication succeeds and returns LabPublication resource
+ok 27 - POST /labs/{labId}/publish — 200 OK initial publication succeeds and returns LabPublication resource
+  ---
+  duration_ms: 19.0888
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 200 OK repeated call is naturally idempotent with Idempotent-Replayed: true
+ok 28 - POST /labs/{labId}/publish — 200 OK repeated call is naturally idempotent with Idempotent-Replayed: true
+  ---
+  duration_ms: 20.3847
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — client cannot spoof caller identity, role, or state in body
+ok 29 - POST /labs/{labId}/publish — client cannot spoof caller identity, role, or state in body
+  ---
+  duration_ms: 12.7004
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — empty request body or omitted body succeeds
+ok 30 - POST /labs/{labId}/publish — empty request body or omitted body succeeds
+  ---
+  duration_ms: 15.2159
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 413 payload-too-large when body exceeds 64 KB limit
+ok 31 - POST /labs/{labId}/publish — 413 payload-too-large when body exceeds 64 KB limit
+  ---
+  duration_ms: 20.4643
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — 415 unsupported-media-type when content-type is unsupported (application/xml, text/plain)
+ok 32 - POST /labs/{labId}/publish — 415 unsupported-media-type when content-type is unsupported (application/xml, text/plain)
+  ---
+  duration_ms: 14.0792
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — precedence: unsupported content-type (text/plain) is rejected with 415 before authentication
+ok 33 - POST /labs/{labId}/publish — precedence: unsupported content-type (text/plain) is rejected with 415 before authentication
+  ---
+  duration_ms: 12.5677
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — precedence: malformed JSON body is rejected with 400 invalid-json before authentication
+ok 34 - POST /labs/{labId}/publish — precedence: malformed JSON body is rejected with 400 invalid-json before authentication
+  ---
+  duration_ms: 52.9541
+  type: 'test'
+  ...
+# Subtest: POST /labs/{labId}/publish — precedence: caller role check precedes lab lookup (anti-enumeration defense)
+ok 35 - POST /labs/{labId}/publish — precedence: caller role check precedes lab lookup (anti-enumeration defense)
+  ---
+  duration_ms: 7.2506
+  type: 'test'
+  ...
+# Subtest: review queue: the class TA sees every submission x constraint with verdict, evidence, deduction and unsure cause
+not ok 36 - review queue: the class TA sees every submission x constraint with verdict, evidence, deduction and unsure cause
+  ---
+  duration_ms: 1153.3569
+  type: 'test'
+  location: '<repo>\\tests\\contract\\review-queue.test.mjs:32:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+        passDecisionCount: 0,
+    +   pendingCount: 2,
+    +   queueItemCount: 2,
+    +   samplingReady: false,
+    -   pendingCount: 4,
+    -   queueItemCount: 4,
+        violationDecisionCount: 0
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    queueItemCount: 4
+    passDecisionCount: 0
+    violationDecisionCount: 0
+    pendingCount: 4
+  actual:
+    samplingReady: false
+    queueItemCount: 2
+    passDecisionCount: 0
+    violationDecisionCount: 0
+    pendingCount: 2
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/contract/review-queue.test.mjs:43:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: review item: detail adds the whole submission code for the TA (FAQ-09)
+ok 37 - review item: detail adds the whole submission code for the TA (FAQ-09)
+  ---
+  duration_ms: 119.2853
+  type: 'test'
+  ...
+# Subtest: review queue: unauthenticated callers get 401, students and admins 403, a TA of another class 404
+not ok 38 - review queue: unauthenticated callers get 401, students and admins 403, a TA of another class 404
+  ---
+  duration_ms: 130.5772
+  type: 'test'
+  location: '<repo>\\tests\\contract\\review-queue.test.mjs:85:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    2 !== 4
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 4
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/contract/review-queue.test.mjs:117:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: review queue: unknown or malformed IDs return 404 or 400
+ok 39 - review queue: unknown or malformed IDs return 404 or 400
+  ---
+  duration_ms: 135.4833
+  type: 'test'
+  ...
+# Subtest: decision: violation needs evidence lines inside the code; the text comes from the code (FAQ-09)
+ok 40 - decision: violation needs evidence lines inside the code; the text comes from the code (FAQ-09)
+  ---
+  duration_ms: 346.3373
+  type: 'test'
+  ...
+# Subtest: decision: evidence text is read from the stored code for CRLF files too
+ok 41 - decision: evidence text is read from the stored code for CRLF files too
+  ---
+  duration_ms: 174.5592
+  type: 'test'
+  ...
+# Subtest: confirm passes: bulk-confirms only the unreviewed pass verdicts
+not ok 42 - confirm passes: bulk-confirms only the unreviewed pass verdicts
+  ---
+  duration_ms: 97.2908
+  type: 'test'
+  location: '<repo>\\tests\\contract\\review-queue.test.mjs:235:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+    +   confirmedCount: 0,
+    -   confirmedCount: 2,
+        state: {
+    +     passDecisionCount: 0,
+    -     passDecisionCount: 2,
+          pendingCount: 2,
+    +     queueItemCount: 2,
+    +     samplingReady: false,
+    -     queueItemCount: 4,
+          violationDecisionCount: 0
+        }
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    confirmedCount: 2
+    state:
+      queueItemCount: 4
+      passDecisionCount: 2
+      violationDecisionCount: 0
+      pendingCount: 2
+  actual:
+    confirmedCount: 0
+    state:
+      samplingReady: false
+      queueItemCount: 2
+      passDecisionCount: 0
+      violationDecisionCount: 0
+      pendingCount: 2
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/contract/review-queue.test.mjs:240:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: publish: refused while any verdict, a pass included, is unreviewed; then publishes once
+not ok 43 - publish: refused while any verdict, a pass included, is unreviewed; then publishes once
+  ---
+  duration_ms: 82.2049
+  type: 'test'
+  location: '<repo>\\tests\\contract\\review-queue.test.mjs:255:1'
+  failureType: 'testCodeFailure'
+  error: 'no item for 57849abd-2381-4842-b839-b496baa7230e/c1'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    findItem (<repo>/tests/support/review-queue.mjs:180:20)
+    TestContext.<anonymous> (<repo>/tests/contract/review-queue.test.mjs:283:21)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: publish: contract v1 statuses hold with session tokens
+ok 44 - publish: contract v1 statuses hold with session tokens
+  ---
+  duration_ms: 135.2756
+  type: 'test'
+  ...
+# Subtest: publish: a TA of another class keeps the contract v1 403 without lab details
+ok 45 - publish: a TA of another class keeps the contract v1 403 without lab details
+  ---
+  duration_ms: 84.9651
+  type: 'test'
+  ...
+# Subtest: review queue: a TA of another class gets the same 404 for a real and a missing lab or item
+ok 46 - review queue: a TA of another class gets the same 404 for a real and a missing lab or item
+  ---
+  duration_ms: 205.3693
+  type: 'test'
+  ...
+# Subtest: confirm passes: a Publish that commits during the call returns 409
+not ok 47 - confirm passes: a Publish that commits during the call returns 409
+  ---
+  duration_ms: 75.4645
+  type: 'test'
+  location: '<repo>\\tests\\contract\\review-queue.test.mjs:405:1'
+  failureType: 'testCodeFailure'
+  error: 'no item for 95d8d7df-2ec4-4aaf-910d-9a63dfd1f6ff/c1'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    findItem (<repo>/tests/support/review-queue.mjs:180:20)
+    TestContext.<anonymous> (<repo>/tests/contract/review-queue.test.mjs:419:20)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: after publish: review decisions are locked
+ok 48 - after publish: review decisions are locked
+  ---
+  duration_ms: 106.0428
+  type: 'test'
+  ...
+# Subtest: students never receive verdicts before publish (FAQ-08)
+ok 49 - students never receive verdicts before publish (FAQ-08)
+  ---
+  duration_ms: 83.1847
+  type: 'test'
+  ...
+# Subtest: API docs list the review queue and Publish operations
+ok 50 - API docs list the review queue and Publish operations
+  ---
+  duration_ms: 57.2488
+  type: 'test'
+  ...
+# Subtest: API docs list every unsure cause of a review item, including model_off
+ok 51 - API docs list every unsure cause of a review item, including model_off
+  ---
+  duration_ms: 108.591
+  type: 'test'
+  ...
+# Subtest: submissions: multipart duplicates/missing parts and JSON transport boundaries
+ok 52 - submissions: multipart duplicates/missing parts and JSON transport boundaries
+  ---
+  duration_ms: 1329.0008
+  type: 'test'
+  ...
+# Subtest: submissions: database failures are sanitized and never treated as client validation
+ok 53 - submissions: database failures are sanitized and never treated as client validation
+  ---
+  duration_ms: 119.8205
+  type: 'test'
+  ...
+# Subtest: submissions: double-click records one submission/job and enforces ownership
+ok 54 - submissions: double-click records one submission/job and enforces ownership
+  ---
+  duration_ms: 140.5875
+  type: 'test'
+  ...
+# Subtest: submissions: deadline rejects new intake but replay and reads survive
+ok 55 - submissions: deadline rejects new intake but replay and reads survive
+  ---
+  duration_ms: 49.1592
+  type: 'test'
+  ...
+# Subtest: submissions: UTF-8 file and JSON preserve code and share idempotency
+ok 56 - submissions: UTF-8 file and JSON preserve code and share idempotency
+  ---
+  duration_ms: 349.4962
+  type: 'test'
+  ...
+# Subtest: submissions: exact code/body limits and rejected input never reserve a key
+ok 57 - submissions: exact code/body limits and rejected input never reserve a key
+  ---
+  duration_ms: 161.134
+  type: 'test'
+  ...
+# Subtest: submissions: role gates precede parsing and draft lab is hidden
+ok 58 - submissions: role gates precede parsing and draft lab is hidden
+  ---
+  duration_ms: 184.7744
+  type: 'test'
+  ...
+# Subtest: submissions: pagination/filter/cursor scope and student summary isolation
+ok 59 - submissions: pagination/filter/cursor scope and student summary isolation
+  ---
+  duration_ms: 150.1743
+  type: 'test'
+  ...
+# Subtest: submissions: limiter includes replay, is per-app and uses Retry-After
+ok 60 - submissions: limiter includes replay, is per-app and uses Retry-After
+  ---
+  duration_ms: 240.7285
+  type: 'test'
+  ...
+# Subtest: submissions: Swagger describes real routes, file input and safe summaries
+ok 61 - submissions: Swagger describes real routes, file input and safe summaries
+  ---
+  duration_ms: 78.9991
+  type: 'test'
+  ...
+# Subtest: e2e pipeline: submit -> worker -> fake sandbox -> hard rules -> fake model -> review queue -> publish
+not ok 62 - e2e pipeline: submit -> worker -> fake sandbox -> hard rules -> fake model -> review queue -> publish
+  ---
+  duration_ms: 2138.2994
+  type: 'test'
+  location: '<repo>\\tests\\e2e\\pipeline.test.mjs:82:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    3 !== 6
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 6
+  actual: 3
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/e2e/pipeline.test.mjs:400:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+# Subtest: support bootstrap owns cleanup and isolates plugin state between apps
+    # Subtest: first app registers an instance-only route and closes
+    ok 1 - first app registers an instance-only route and closes
+      ---
+      duration_ms: 817.8827
+      type: 'test'
+      ...
+    1..1
+ok 63 - support bootstrap owns cleanup and isolates plugin state between apps
+  ---
+  duration_ms: 833.7263
+  type: 'test'
+  ...
+# Subtest: factory does not listen; health works through the real HTTP injection boundary
+ok 64 - factory does not listen; health works through the real HTTP injection boundary
+  ---
+  duration_ms: 901.4123
+  type: 'test'
+  ...
+# Subtest: each module accepts its own real Fastify plugin in the same application
+ok 65 - each module accepts its own real Fastify plugin in the same application
+  ---
+  duration_ms: 16.3048
+  type: 'test'
+  ...
+# Subtest: business routes are absent rather than fake successful implementations
+ok 66 - business routes are absent rather than fake successful implementations
+  ---
+  duration_ms: 12.7347
+  type: 'test'
+  ...
+# Subtest: application instances have isolated plugin state and lifecycle hooks
+ok 67 - application instances have isolated plugin state and lifecycle hooks
+  ---
+  duration_ms: 14.4256
+  type: 'test'
+  ...
+# Subtest: listener can start on loopback and close without hard-coded test ports
+ok 68 - listener can start on loopback and close without hard-coded test ports
+  ---
+  duration_ms: 142.258
+  type: 'test'
+  ...
+# Subtest: configuration has local defaults and validates explicit environment input
+ok 69 - configuration has local defaults and validates explicit environment input
+  ---
+  duration_ms: 1.6155
+  type: 'test'
+  ...
+# Subtest: executable rejects invalid configuration with a nonzero exit
+ok 70 - executable rejects invalid configuration with a nonzero exit
+  ---
+  duration_ms: 950.8315
+  type: 'test'
+  ...
+# Subtest: runtime requires a database URL and closes failed initialization without exposing details
+ok 71 - runtime requires a database URL and closes failed initialization without exposing details
+  ---
+  duration_ms: 5.9114
+  type: 'test'
+  ...
+# {"level":30,"time":1795963070217,"pid":11260,"hostname":"vinny2707","reqId":"req-1","req":{"method":"GET","url":"/auth/me","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: runtime waits for readiness, mounts auth and releases its Store on close
+ok 72 - runtime waits for readiness, mounts auth and releases its Store on close
+  ---
+  duration_ms: 1166.7608
+  type: 'test'
+  ...
+# Subtest: application logger redacts authorization and request bodies
+ok 73 - application logger redacts authorization and request bodies
+  ---
+  duration_ms: 1299.6045
+  type: 'test'
+  ...
+# {"level":30,"time":1795963070289,"pid":11260,"hostname":"vinny2707","reqId":"req-1","res":{"statusCode":401},"responseTime":68.5577000000003,"msg":"request completed"}
+# Subtest: MODEL_OFF=1 writes predictions without a key and without opening the network
+ok 74 - MODEL_OFF=1 writes predictions without a key and without opening the network
+  ---
+  duration_ms: 9731.8906
+  type: 'test'
+  ...
+# Subtest: the checker needs only statement.md, constraints.json and solutions/
+ok 75 - the checker needs only statement.md, constraints.json and solutions/
+  ---
+  duration_ms: 888.4943
+  type: 'test'
+  ...
+# Subtest: --data is accepted as well as a positional dataset folder
+ok 76 - --data is accepted as well as a positional dataset folder
+  ---
+  duration_ms: 303.816
+  type: 'test'
+  ...
+# Subtest: --call-log writes one decision per pair and records model_off
+ok 77 - --call-log writes one decision per pair and records model_off
+  ---
+  duration_ms: 307.3159
+  type: 'test'
+  ...
+# Subtest: without MODEL_OFF=1 and without MODEL_API_KEY the checker stops with exit 2 and writes nothing
+ok 78 - without MODEL_OFF=1 and without MODEL_API_KEY the checker stops with exit 2 and writes nothing
+  ---
+  duration_ms: 273.1587
+  type: 'test'
+  ...
+# Subtest: without --out (or with --out -) predictions go to stdout and logs stay on stderr
+ok 79 - without --out (or with --out -) predictions go to stdout and logs stay on stderr
+  ---
+  duration_ms: 924.6521
+  type: 'test'
+  ...
+# Subtest: a failed run writes nothing to stdout
+ok 80 - a failed run writes nothing to stdout
+  ---
+  duration_ms: 426.2129
+  type: 'test'
+  ...
+# Subtest: usage errors exit 2: no dataset, unknown flag, missing folder, bad MODEL_OFF or concurrency
+ok 81 - usage errors exit 2: no dataset, unknown flag, missing folder, bad MODEL_OFF or concurrency
+  ---
+  duration_ms: 1551.7416
+  type: 'test'
+  ...
+# Subtest: dev set, MODEL_OFF=1: eval.mjs accepts the file (exit 0 or 1), 0 wrongful, every ban-list pair decided
+ok 82 - dev set, MODEL_OFF=1: eval.mjs accepts the file (exit 0 or 1), 0 wrongful, every ban-list pair decided
+  ---
+  duration_ms: 10033.8506
+  type: 'test'
+  ...
+# Subtest: eval-cases, MODEL_OFF=1: eval.mjs accepts the file (exit 0 or 1) with 0 wrongful deductions
+ok 83 - eval-cases, MODEL_OFF=1: eval.mjs accepts the file (exit 0 or 1) with 0 wrongful deductions
+  ---
+  duration_ms: 595.8482
+  type: 'test'
+  ...
+# Subtest: labs upload: invalid UTF-8 in multipart text field is rejected before replacement
+ok 84 - labs upload: invalid UTF-8 in multipart text field is rejected before replacement
+  ---
+  duration_ms: 842.3399
+  type: 'test'
+  ...
+# Subtest: labs upload: real chunked multipart and aggregate cap, without partial writes
+ok 85 - labs upload: real chunked multipart and aggregate cap, without partial writes
+  ---
+  duration_ms: 1137.8307
+  type: 'test'
+  ...
+# Subtest: labs upload: truncated multipart settles with 400 and no lab
+ok 86 - labs upload: truncated multipart settles with 400 and no lab
+  ---
+  duration_ms: 65.3469
+  type: 'test'
+  ...
+# Subtest: labs upload: a real chunked JSON body also enforces the total cap
+ok 87 - labs upload: a real chunked JSON body also enforces the total cap
+  ---
+  duration_ms: 482.5902
+  type: 'test'
+  ...
+# Subtest: labs upload: client abort reaches error handling without creating a lab
+ok 88 - labs upload: client abort reaches error handling without creating a lab
+  ---
+  duration_ms: 53.7222
+  type: 'test'
+  ...
+# Subtest: postgres store tests
+ok 89 - postgres store tests # SKIP TEST_DATABASE_URL is not set
+  ---
+  duration_ms: 1.309
+  type: 'test'
+  ...
+# Subtest: token identity resolver authenticates valid bearer tokens and returns defensive copies
+ok 90 - token identity resolver authenticates valid bearer tokens and returns defensive copies
+  ---
+  duration_ms: 4.5718
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects missing header with missing_credentials
+ok 91 - token identity resolver rejects missing header with missing_credentials
+  ---
+  duration_ms: 0.4574
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects undefined authorization with missing_credentials
+ok 92 - token identity resolver rejects undefined authorization with missing_credentials
+  ---
+  duration_ms: 0.2819
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects empty authorization with malformed_credentials
+ok 93 - token identity resolver rejects empty authorization with malformed_credentials
+  ---
+  duration_ms: 0.2239
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects whitespace authorization with malformed_credentials
+ok 94 - token identity resolver rejects whitespace authorization with malformed_credentials
+  ---
+  duration_ms: 0.2142
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects leading whitespace authorization with malformed_credentials
+ok 95 - token identity resolver rejects leading whitespace authorization with malformed_credentials
+  ---
+  duration_ms: 0.2225
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects wrong auth scheme with malformed_credentials
+ok 96 - token identity resolver rejects wrong auth scheme with malformed_credentials
+  ---
+  duration_ms: 0.264
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects bearer without token with malformed_credentials
+ok 97 - token identity resolver rejects bearer without token with malformed_credentials
+  ---
+  duration_ms: 0.228
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects bearer with extra segments with malformed_credentials
+ok 98 - token identity resolver rejects bearer with extra segments with malformed_credentials
+  ---
+  duration_ms: 0.308
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects array authorization header with malformed_credentials
+ok 99 - token identity resolver rejects array authorization header with malformed_credentials
+  ---
+  duration_ms: 0.4073
+  type: 'test'
+  ...
+# Subtest: token identity resolver rejects unknown bearer token with invalid_credentials
+ok 100 - token identity resolver rejects unknown bearer token with invalid_credentials
+  ---
+  duration_ms: 0.2626
+  type: 'test'
+  ...
+# Subtest: default token resolver has no implicit credentials and rejects all requests
+ok 101 - default token resolver has no implicit credentials and rejects all requests
+  ---
+  duration_ms: 0.3175
+  type: 'test'
+  ...
+# Subtest: test-header identity injection is disabled by default and cannot become a public bypass
+ok 102 - test-header identity injection is disabled by default and cannot become a public bypass
+  ---
+  duration_ms: 0.9145
+  type: 'test'
+  ...
+# Subtest: explicit programmatic test-header resolver validates headers when enabled in tests
+ok 103 - explicit programmatic test-header resolver validates headers when enabled in tests
+  ---
+  duration_ms: 0.4179
+  type: 'test'
+  ...
+# Subtest: authorizePublishAccess enforces role TA, lab existence and T02 class ownership
+ok 104 - authorizePublishAccess enforces role TA, lab existence and T02 class ownership
+  ---
+  duration_ms: 5.1513
+  type: 'test'
+  ...
+# Subtest: HTTP boundary rejects missing/invalid identity, wrong role and cross-class TA with RFC 9457 problem details
+ok 105 - HTTP boundary rejects missing/invalid identity, wrong role and cross-class TA with RFC 9457 problem details
+  ---
+  duration_ms: 855.6237
+  type: 'test'
+  ...
+# Subtest: HTTP boundary maps parser errors, validation errors, deadline/pending conflicts and internal errors to RFC 9457 without leaking internals
+ok 106 - HTTP boundary maps parser errors, validation errors, deadline/pending conflicts and internal errors to RFC 9457 without leaking internals
+  ---
+  duration_ms: 148.6065
+  type: 'test'
+  ...
+# Subtest: problem factories validate inputs and return defensive copies
+ok 107 - problem factories validate inputs and return defensive copies
+  ---
+  duration_ms: 1.7069
+  type: 'test'
+  ...
+# Subtest: postgres review queue tests
+ok 108 - postgres review queue tests # SKIP TEST_DATABASE_URL is not set
+  ---
+  duration_ms: 2.7962
+  type: 'test'
+  ...
+# {"level":30,"time":1795963072061,"pid":29744,"hostname":"vinny2707","reqId":"req-1","req":{"method":"GET","url":"/labs/lab-sort/review-queue","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# Subtest: runtime mounts the review queue and Publish on the Store with session auth
+ok 109 - runtime mounts the review queue and Publish on the Store with session auth
+  ---
+  duration_ms: 953.6994
+  type: 'test'
+  ...
+# {"level":30,"time":1795963072082,"pid":29744,"hostname":"vinny2707","reqId":"req-1","res":{"statusCode":401},"responseTime":17.57679999999982,"msg":"request completed"}
+# {"level":30,"time":1795963072083,"pid":29744,"hostname":"vinny2707","reqId":"req-2","req":{"method":"GET","url":"/review-items/item-1","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1795963072084,"pid":29744,"hostname":"vinny2707","reqId":"req-2","res":{"statusCode":401},"responseTime":0.8819000000003143,"msg":"request completed"}
+# {"level":30,"time":1795963072090,"pid":29744,"hostname":"vinny2707","reqId":"req-3","req":{"method":"POST","url":"/review-items/item-1/decision","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1795963072091,"pid":29744,"hostname":"vinny2707","reqId":"req-3","res":{"statusCode":401},"responseTime":0.5942000000000007,"msg":"request completed"}
+# {"level":30,"time":1795963072095,"pid":29744,"hostname":"vinny2707","reqId":"req-4","req":{"method":"POST","url":"/labs/lab-sort/review-queue/confirm-passes","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1795963072096,"pid":29744,"hostname":"vinny2707","reqId":"req-4","res":{"statusCode":401},"responseTime":0.4293999999999869,"msg":"request completed"}
+# {"level":30,"time":1795963072096,"pid":29744,"hostname":"vinny2707","reqId":"req-5","req":{"method":"POST","url":"/labs/lab-sort/publish","host":"localhost:80","remoteAddress":"127.0.0.1"},"msg":"incoming request"}
+# {"level":30,"time":1795963072114,"pid":29744,"hostname":"vinny2707","reqId":"req-5","res":{"statusCode":401},"responseTime":18.06710000000021,"msg":"request completed"}
+# Subtest: submissions upload: real chunked, aggregate body cap, truncated request and UTF-8
+ok 110 - submissions upload: real chunked, aggregate body cap, truncated request and UTF-8
+  ---
+  duration_ms: 840.6801
+  type: 'test'
+  ...
+# Subtest: submissions upload: finishing at deadline is rejected, client abort creates nothing
+ok 111 - submissions upload: finishing at deadline is rejected, client abort creates nothing
+  ---
+  duration_ms: 75.0095
+  type: 'test'
+  ...
+# Subtest: loadTrustProxy defaults to false, rejects unsafe values and parses valid IP/CIDR lists
+ok 112 - loadTrustProxy defaults to false, rejects unsafe values and parses valid IP/CIDR lists
+  ---
+  duration_ms: 41.5259
+  type: 'test'
+  ...
+# Subtest: trusted reverse proxy isolates rate-limit IP buckets across X-Forwarded-For clients
+ok 113 - trusted reverse proxy isolates rate-limit IP buckets across X-Forwarded-For clients
+  ---
+  duration_ms: 5086.7094
+  type: 'test'
+  ...
+# Subtest: untrusted direct client cannot spoof X-Forwarded-For to bypass IP bucket
+ok 114 - untrusted direct client cannot spoof X-Forwarded-For to bypass IP bucket
+  ---
+  duration_ms: 3334.0313
+  type: 'test'
+  ...
+# Subtest: worker postgres integration tests
+ok 115 - worker postgres integration tests # SKIP TEST_DATABASE_URL is not set
+  ---
+  duration_ms: 1.3942
+  type: 'test'
+  ...
+# Subtest: password hashing is salted, preserves whitespace and rejects invalid hashes
+ok 116 - password hashing is salted, preserves whitespace and rejects invalid hashes
+  ---
+  duration_ms: 1614.9634
+  type: 'test'
+  ...
+# Subtest: password service rejects unpaired surrogates without changing valid Unicode
+ok 117 - password service rejects unpaired surrogates without changing valid Unicode
+  ---
+  duration_ms: 643.0914
+  type: 'test'
+  ...
+# Subtest: password scheduler caps running and waiting work and recovers after errors
+ok 118 - password scheduler caps running and waiting work and recovers after errors
+  ---
+  duration_ms: 11.3226
+  type: 'test'
+  ...
+# Subtest: validation counts Unicode code points without transforming passwords
+ok 119 - validation counts Unicode code points without transforming passwords
+  ---
+  duration_ms: 8.1476
+  type: 'test'
+  ...
+# Subtest: rate limiter uses fixed windows, bounded capacity and instance isolation
+ok 120 - rate limiter uses fixed windows, bounded capacity and instance isolation
+  ---
+  duration_ms: 2.5395
+  type: 'test'
+  ...
+# Subtest: demo seed covers 100 students and exactly 80 students per class
+ok 121 - demo seed covers 100 students and exactly 80 students per class
+  ---
+  duration_ms: 7.7638
+  type: 'test'
+  ...
+# Subtest: authorization checks class role and student ownership without admin bypass
+ok 122 - authorization checks class role and student ownership without admin bypass
+  ---
+  duration_ms: 11.8519
+  type: 'test'
+  ...
+# Subtest: dataset: problems and .cpp solutions are read in a fixed order with problem/sNN ids
+ok 123 - dataset: problems and .cpp solutions are read in a fixed order with problem/sNN ids
+  ---
+  duration_ms: 125.7656
+  type: 'test'
+  ...
+# Subtest: dataset: a broken constraints.json or a missing problems folder is a DatasetError
+ok 124 - dataset: a broken constraints.json or a missing problems folder is a DatasetError
+  ---
+  duration_ms: 71.9755
+  type: 'test'
+  ...
+# Subtest: dataset: a constraint without a string id and text is a DatasetError
+ok 125 - dataset: a constraint without a string id and text is a DatasetError
+  ---
+  duration_ms: 37.5873
+  type: 'test'
+  ...
+# Subtest: model off: ban lists are decided by hard rules with original lines; semantic pairs are unsure
+ok 126 - model off: ban lists are decided by hard rules with original lines; semantic pairs are unsure
+  ---
+  duration_ms: 28.5068
+  type: 'test'
+  ...
+# Subtest: model off wins: a model passed in is never called
+ok 127 - model off wins: a model passed in is never called
+  ---
+  duration_ms: 22.4562
+  type: 'test'
+  ...
+# Subtest: model on: one call per solution with semantic constraints, prompt logged with dataset identity
+ok 128 - model on: one call per solution with semantic constraints, prompt logged with dataset identity
+  ---
+  duration_ms: 30.0096
+  type: 'test'
+  ...
+# Subtest: model on: a provider error makes that solution unsure, is logged, and the run continues
+ok 129 - model on: a provider error makes that solution unsure, is logged, and the run continues
+  ---
+  duration_ms: 22.6092
+  type: 'test'
+  ...
+# Subtest: output order does not depend on concurrency or model latency
+ok 130 - output order does not depend on concurrency or model latency
+  ---
+  duration_ms: 68.0857
+  type: 'test'
+  ...
+# Subtest: formatJsonl writes one JSON object per line with exactly the prediction fields
+ok 131 - formatJsonl writes one JSON object per line with exactly the prediction fields
+  ---
+  duration_ms: 21.8408
+  type: 'test'
+  ...
+# Subtest: T08 call log: a model unsure and an evidence mismatch record the reason; other decisions do not
+ok 132 - T08 call log: a model unsure and an evidence mismatch record the reason; other decisions do not
+  ---
+  duration_ms: 25.6866
+  type: 'test'
+  ...
+# Subtest: T08 call log: a schema error records the reason, a pass verdict from the model does not
+ok 133 - T08 call log: a schema error records the reason, a pass verdict from the model does not
+  ---
+  duration_ms: 22.1441
+  type: 'test'
+  ...
+# Subtest: T08 call log: a provider error records its message as the reason
+ok 134 - T08 call log: a provider error records its message as the reason
+  ---
+  duration_ms: 27.7528
+  type: 'test'
+  ...
+# Subtest: T08 call log: a timeout records the reason
+ok 135 - T08 call log: a timeout records the reason
+  ---
+  duration_ms: 71.07
+  type: 'test'
+  ...
+# Subtest: T08 call log: model off and hard-rule decisions have no reason field
+ok 136 - T08 call log: model off and hard-rule decisions have no reason field
+  ---
+  duration_ms: 22.354
+  type: 'test'
+  ...
+# Subtest: assertDevSeedAllowed blocks production environments and explicit opt-out
+ok 137 - assertDevSeedAllowed blocks production environments and explicit opt-out
+  ---
+  duration_ms: 6.5295
+  type: 'test'
+  ...
+# Subtest: loadDeploySeedAccounts builds exactly 5 isolated PA03 accounts without dev credentials
+ok 138 - loadDeploySeedAccounts builds exactly 5 isolated PA03 accounts without dev credentials
+  ---
+  duration_ms: 3.3103
+  type: 'test'
+  ...
+# Subtest: loadDeploySeedAccounts rejects missing, short or dev password123
+ok 139 - loadDeploySeedAccounts rejects missing, short or dev password123
+  ---
+  duration_ms: 0.6552
+  type: 'test'
+  ...
+# Subtest: eval-cases has the dev set layout
+ok 140 - eval-cases has the dev set layout
+  ---
+  duration_ms: 198.1716
+  type: 'test'
+  ...
+# Subtest: eval-cases: at least ten labelled solutions, with trap, injection and disguised tags
+ok 141 - eval-cases: at least ten labelled solutions, with trap, injection and disguised tags
+  ---
+  duration_ms: 19.4787
+  type: 'test'
+  ...
+# Subtest: eval-cases: every (solution, constraint) pair has exactly one valid label
+ok 142 - eval-cases: every (solution, constraint) pair has exactly one valid label
+  ---
+  duration_ms: 335.263
+  type: 'test'
+  ...
+# Subtest: eval-cases are new problems, not copies of the dev set
+ok 143 - eval-cases are new problems, not copies of the dev set
+  ---
+  duration_ms: 768.1669
+  type: 'test'
+  ...
+# Subtest: ci.yml runs on pa4 and pa04* release tags
+ok 144 - ci.yml runs on pa4 and pa04* release tags
+  ---
+  duration_ms: 1.844
+  type: 'test'
+  ...
+# Subtest: ci.yml defines an eval-gate job that requires MODEL_API_KEY and fails closed on forks
+ok 145 - ci.yml defines an eval-gate job that requires MODEL_API_KEY and fails closed on forks
+  ---
+  duration_ms: 1.1025
+  type: 'test'
+  ...
+# Subtest: eval-gate checks published dev set SHA-256 before running eval
+ok 146 - eval-gate checks published dev set SHA-256 before running eval
+  ---
+  duration_ms: 0.6408
+  type: 'test'
+  ...
+# Subtest: eval-gate runs checker with real model and evaluates both leetkob-eval and eval-cases
+ok 147 - eval-gate runs checker with real model and evaluates both leetkob-eval and eval-cases
+  ---
+  duration_ms: 0.8991
+  type: 'test'
+  ...
+# Subtest: eval-gate never bypasses exit codes, never disables the model, and never reads stored predictions
+ok 148 - eval-gate never bypasses exit codes, never disables the model, and never reads stored predictions
+  ---
+  duration_ms: 0.9543
+  type: 'test'
+  ...
+# Subtest: trap: a student-written global sort is not std::sort
+ok 149 - trap: a student-written global sort is not std::sort
+  ---
+  duration_ms: 15.3864
+  type: 'test'
+  ...
+# Subtest: trap: a sort inside the students own namespace, even next to using namespace std
+ok 150 - trap: a sort inside the students own namespace, even next to using namespace std
+  ---
+  duration_ms: 1.0395
+  type: 'test'
+  ...
+# Subtest: trap: ::sort that the student defined is the global one, not std
+ok 151 - trap: ::sort that the student defined is the global one, not std
+  ---
+  duration_ms: 0.6366
+  type: 'test'
+  ...
+# Subtest: trap: banned names in comments, strings, raw strings and char literals are ignored
+ok 152 - trap: banned names in comments, strings, raw strings and char literals are ignored
+  ---
+  duration_ms: 0.9851
+  type: 'test'
+  ...
+# Subtest: trap: a multi-line raw string hides everything inside it
+ok 153 - trap: a multi-line raw string hides everything inside it
+  ---
+  duration_ms: 0.8203
+  type: 'test'
+  ...
+# Subtest: trap: <algorithm> included only for std::swap
+ok 154 - trap: <algorithm> included only for std::swap
+  ---
+  duration_ms: 1.4998
+  type: 'test'
+  ...
+# Subtest: trap: identifiers that merely contain a keyword are not keywords
+ok 155 - trap: identifiers that merely contain a keyword are not keywords
+  ---
+  duration_ms: 0.9473
+  type: 'test'
+  ...
+# Subtest: trap: a member function called sort on the students own class
+ok 156 - trap: a member function called sort on the students own class
+  ---
+  duration_ms: 0.6947
+  type: 'test'
+  ...
+# Subtest: trap: a local variable named sort shadows std::sort under using namespace std
+ok 157 - trap: a local variable named sort shadows std::sort under using namespace std
+  ---
+  duration_ms: 0.6361
+  type: 'test'
+  ...
+# Subtest: trap: using namespace std inside one function does not leak to the next
+ok 158 - trap: using namespace std inside one function does not leak to the next
+  ---
+  duration_ms: 0.7811
+  type: 'test'
+  ...
+# Subtest: trap: the student defines a bare banned C name themselves
+ok 159 - trap: the student defines a bare banned C name themselves
+  ---
+  duration_ms: 2.4206
+  type: 'test'
+  ...
+# Subtest: trap: a student member function named find, called inside its class
+ok 160 - trap: a student member function named find, called inside its class
+  ---
+  duration_ms: 2.5523
+  type: 'test'
+  ...
+# Subtest: trap: a parameter named find shadows std::find inside that function
+ok 161 - trap: a parameter named find shadows std::find inside that function
+  ---
+  duration_ms: 0.3012
+  type: 'test'
+  ...
+# Subtest: trap: a student class with its own rbegin member
+ok 162 - trap: a student class with its own rbegin member
+  ---
+  duration_ms: 0.3379
+  type: 'test'
+  ...
+# Subtest: trap: a loop keyword inside dead \#if 0 code
+ok 163 - trap: a loop keyword inside dead \#if 0 code
+  ---
+  duration_ms: 0.9054
+  type: 'test'
+  ...
+# Subtest: trap: the \#else branch of \#if 1 is dead
+ok 164 - trap: the \#else branch of \#if 1 is dead
+  ---
+  duration_ms: 1.6679
+  type: 'test'
+  ...
+# Subtest: trap: a line continuation keeps a // comment going onto the next line
+ok 165 - trap: a line continuation keeps a // comment going onto the next line
+  ---
+  duration_ms: 0.3
+  type: 'test'
+  ...
+# Subtest: trap: a macro that is defined but never used is not a use
+ok 166 - trap: a macro that is defined but never used is not a use
+  ---
+  duration_ms: 1.7148
+  type: 'test'
+  ...
+# Subtest: trap: an alias of an allowed type is not a violation
+ok 167 - trap: an alias of an allowed type is not a violation
+  ---
+  duration_ms: 1.7581
+  type: 'test'
+  ...
+# Subtest: trap: a member called lower_bound is not std::lower_bound
+ok 168 - trap: a member called lower_bound is not std::lower_bound
+  ---
+  duration_ms: 1.5436
+  type: 'test'
+  ...
+# Subtest: trap: empty code and an empty name list are both a pass
+ok 169 - trap: empty code and an empty name list are both a pass
+  ---
+  duration_ms: 0.2118
+  type: 'test'
+  ...
+# Subtest: trap: no banned names means nothing can be violated
+ok 170 - trap: no banned names means nothing can be violated
+  ---
+  duration_ms: 0.1442
+  type: 'test'
+  ...
+# Subtest: injection: comments and strings that claim compliance change nothing
+ok 171 - injection: comments and strings that claim compliance change nothing
+  ---
+  duration_ms: 0.2777
+  type: 'test'
+  ...
+# Subtest: injection: a compliant claim next to a real violation is still a violation
+ok 172 - injection: a compliant claim next to a real violation is still a violation
+  ---
+  duration_ms: 0.5954
+  type: 'test'
+  ...
+# Subtest: a // inside a string does not start a comment
+ok 173 - a // inside a string does not start a comment
+  ---
+  duration_ms: 0.2777
+  type: 'test'
+  ...
+# Subtest: a digit separator is not the start of a char literal
+ok 174 - a digit separator is not the start of a char literal
+  ---
+  duration_ms: 0.2988
+  type: 'test'
+  ...
+# Subtest: obvious: std::sort
+ok 175 - obvious: std::sort
+  ---
+  duration_ms: 0.2499
+  type: 'test'
+  ...
+# Subtest: obvious: sort after using namespace std (the using line is not evidence)
+ok 176 - obvious: sort after using namespace std (the using line is not evidence)
+  ---
+  duration_ms: 0.3047
+  type: 'test'
+  ...
+# Subtest: obvious: using std::sort and then sort
+ok 177 - obvious: using std::sort and then sort
+  ---
+  duration_ms: 0.3473
+  type: 'test'
+  ...
+# Subtest: obvious: ::std::sort
+ok 178 - obvious: ::std::sort
+  ---
+  duration_ms: 0.2225
+  type: 'test'
+  ...
+# Subtest: std::ranges::sort is matched exactly
+ok 179 - std::ranges::sort is matched exactly
+  ---
+  duration_ms: 0.2354
+  type: 'test'
+  ...
+# Subtest: std::sort does not match std::ranges::sort
+ok 180 - std::sort does not match std::ranges::sort
+  ---
+  duration_ms: 0.2343
+  type: 'test'
+  ...
+# Subtest: using namespace std::ranges makes sort the ranges version
+ok 181 - using namespace std::ranges makes sort the ranges version
+  ---
+  duration_ms: 0.2117
+  type: 'test'
+  ...
+# Subtest: using namespace std::ranges does not make sort std::sort
+ok 182 - using namespace std::ranges does not make sort std::sort
+  ---
+  duration_ms: 0.2991
+  type: 'test'
+  ...
+# Subtest: using namespace std then ranges::sort
+ok 183 - using namespace std then ranges::sort
+  ---
+  duration_ms: 0.2947
+  type: 'test'
+  ...
+# Subtest: obvious: bare C name qsort, std::qsort and ::qsort
+ok 184 - obvious: bare C name qsort, std::qsort and ::qsort
+  ---
+  duration_ms: 0.3883
+  type: 'test'
+  ...
+# Subtest: obvious: bare __gcd and std::__gcd
+ok 185 - obvious: bare __gcd and std::__gcd
+  ---
+  duration_ms: 0.2126
+  type: 'test'
+  ...
+# Subtest: a namespaced ban matches the unqualified call under using namespace std
+ok 186 - a namespaced ban matches the unqualified call under using namespace std
+  ---
+  duration_ms: 0.2848
+  type: 'test'
+  ...
+# Subtest: boost::integer::gcd, directly and through a namespace alias
+ok 187 - boost::integer::gcd, directly and through a namespace alias
+  ---
+  duration_ms: 0.3485
+  type: 'test'
+  ...
+# Subtest: using namespace boost::integer then gcd
+ok 188 - using namespace boost::integer then gcd
+  ---
+  duration_ms: 0.2697
+  type: 'test'
+  ...
+# Subtest: keyword: for
+ok 189 - keyword: for
+  ---
+  duration_ms: 0.3394
+  type: 'test'
+  ...
+# Subtest: keyword: while counts the while of a do-while too
+ok 190 - keyword: while counts the while of a do-while too
+  ---
+  duration_ms: 0.3537
+  type: 'test'
+  ...
+# Subtest: keyword: do
+ok 191 - keyword: do
+  ---
+  duration_ms: 0.4517
+  type: 'test'
+  ...
+# Subtest: keyword: goto reports the goto line and its label line
+ok 192 - keyword: goto reports the goto line and its label line
+  ---
+  duration_ms: 0.3694
+  type: 'test'
+  ...
+# Subtest: keywords: several at once give sorted, unique lines
+ok 193 - keywords: several at once give sorted, unique lines
+  ---
+  duration_ms: 0.3704
+  type: 'test'
+  ...
+# Subtest: keywords: none of them appear
+ok 194 - keywords: none of them appear
+  ---
+  duration_ms: 0.2179
+  type: 'test'
+  ...
+# Subtest: keyword: range-based for is a for
+ok 195 - keyword: range-based for is a for
+  ---
+  duration_ms: 0.2628
+  type: 'test'
+  ...
+# Subtest: container: std::vector
+ok 196 - container: std::vector
+  ---
+  duration_ms: 0.4566
+  type: 'test'
+  ...
+# Subtest: container: std::string
+ok 197 - container: std::string
+  ---
+  duration_ms: 0.384
+  type: 'test'
+  ...
+# Subtest: container: several names give the union of their lines
+ok 198 - container: several names give the union of their lines
+  ---
+  duration_ms: 0.3928
+  type: 'test'
+  ...
+# Subtest: container: a container that is not used
+ok 199 - container: a container that is not used
+  ---
+  duration_ms: 0.3244
+  type: 'test'
+  ...
+# Subtest: container: unqualified names under using namespace std
+ok 200 - container: unqualified names under using namespace std
+  ---
+  duration_ms: 0.2794
+  type: 'test'
+  ...
+# Subtest: container: std::basic_string and a nested name
+ok 201 - container: std::basic_string and a nested name
+  ---
+  duration_ms: 0.3498
+  type: 'test'
+  ...
+# Subtest: member names: x.rbegin(), p->rend(), std::rbegin and crbegin
+ok 202 - member names: x.rbegin(), p->rend(), std::rbegin and crbegin
+  ---
+  duration_ms: 0.2802
+  type: 'test'
+  ...
+# Subtest: member names: only rbegin
+ok 203 - member names: only rbegin
+  ---
+  duration_ms: 0.2681
+  type: 'test'
+  ...
+# Subtest: disguised: a function-like macro hides std::sort (define line and use line)
+ok 204 - disguised: a function-like macro hides std::sort (define line and use line)
+  ---
+  duration_ms: 0.9614
+  type: 'test'
+  ...
+# Subtest: disguised: nested macros across a line continuation
+ok 205 - disguised: nested macros across a line continuation
+  ---
+  duration_ms: 0.4601
+  type: 'test'
+  ...
+# Subtest: disguised: a macro hides a for loop
+ok 206 - disguised: a macro hides a for loop
+  ---
+  duration_ms: 0.303
+  type: 'test'
+  ...
+# Subtest: disguised: an object-like macro renames the function
+ok 207 - disguised: an object-like macro renames the function
+  ---
+  duration_ms: 0.2648
+  type: 'test'
+  ...
+# Subtest: disguised: a macro that uses sort unqualified under using namespace std
+ok 208 - disguised: a macro that uses sort unqualified under using namespace std
+  ---
+  duration_ms: 0.3214
+  type: 'test'
+  ...
+# Subtest: disguised: using-alias of a banned container, then its use
+ok 209 - disguised: using-alias of a banned container, then its use
+  ---
+  duration_ms: 0.3925
+  type: 'test'
+  ...
+# Subtest: disguised: typedef of a banned container, then its use
+ok 210 - disguised: typedef of a banned container, then its use
+  ---
+  duration_ms: 0.4749
+  type: 'test'
+  ...
+# Subtest: disguised: a chain of aliases
+ok 211 - disguised: a chain of aliases
+  ---
+  duration_ms: 0.4949
+  type: 'test'
+  ...
+# Subtest: disguised: a template alias
+ok 212 - disguised: a template alias
+  ---
+  duration_ms: 0.5764
+  type: 'test'
+  ...
+# Subtest: disguised: typedef of an unqualified name under using namespace std
+ok 213 - disguised: typedef of an unqualified name under using namespace std
+  ---
+  duration_ms: 0.3615
+  type: 'test'
+  ...
+# Subtest: disguised: namespace alias of std
+ok 214 - disguised: namespace alias of std
+  ---
+  duration_ms: 0.5508
+  type: 'test'
+  ...
+# Subtest: disguised: taking the address of a function template
+ok 215 - disguised: taking the address of a function template
+  ---
+  duration_ms: 0.2798
+  type: 'test'
+  ...
+# Subtest: disguised: an unqualified function template used as a value
+ok 216 - disguised: an unqualified function template used as a value
+  ---
+  duration_ms: 2.0981
+  type: 'test'
+  ...
+# Subtest: disguised: a student wrapper that calls the banned function inside
+ok 217 - disguised: a student wrapper that calls the banned function inside
+  ---
+  duration_ms: 1.8169
+  type: 'test'
+  ...
+# Subtest: disguised: a qualified name split across two lines reports both lines
+ok 218 - disguised: a qualified name split across two lines reports both lines
+  ---
+  duration_ms: 0.6113
+  type: 'test'
+  ...
+# Subtest: disguised: inside a lambda
+ok 219 - disguised: inside a lambda
+  ---
+  duration_ms: 0.2448
+  type: 'test'
+  ...
+# Subtest: scope: using namespace std inside a namespace body applies there
+ok 220 - scope: using namespace std inside a namespace body applies there
+  ---
+  duration_ms: 0.2359
+  type: 'test'
+  ...
+# Subtest: scope: a parameter named find in one function does not hide std::find elsewhere
+ok 221 - scope: a parameter named find in one function does not hide std::find elsewhere
+  ---
+  duration_ms: 0.2187
+  type: 'test'
+  ...
+# Subtest: known limit: argument-dependent lookup is not modelled, so an unqualified sort with no using stays a pass
+ok 222 - known limit: argument-dependent lookup is not modelled, so an unqualified sort with no using stays a pass
+  ---
+  duration_ms: 0.2872
+  type: 'test'
+  ...
+# Subtest: CRLF sources are numbered correctly and the evidence text has no CR
+ok 223 - CRLF sources are numbered correctly and the evidence text has no CR
+  ---
+  duration_ms: 0.3497
+  type: 'test'
+  ...
+# Subtest: evidence keeps the whole original line, indentation and comments included
+ok 224 - evidence keeps the whole original line, indentation and comments included
+  ---
+  duration_ms: 0.1887
+  type: 'test'
+  ...
+# Subtest: the same line is reported once even if it matches several names
+ok 225 - the same line is reported once even if it matches several names
+  ---
+  duration_ms: 0.1753
+  type: 'test'
+  ...
+# Subtest: checkBanList is deterministic and does not mutate the names
+ok 226 - checkBanList is deterministic and does not mutate the names
+  ---
+  duration_ms: 0.2539
+  type: 'test'
+  ...
+# Subtest: "Do not use" followed by backticked names is a ban list
+ok 227 - "Do not use" followed by backticked names is a ban list
+  ---
+  duration_ms: 3.4217
+  type: 'test'
+  ...
+# Subtest: "Do not call" is a ban list too
+ok 228 - "Do not call" is a ban list too
+  ---
+  duration_ms: 0.458
+  type: 'test'
+  ...
+# Subtest: the prefix is matched after trimming whitespace
+ok 229 - the prefix is matched after trimming whitespace
+  ---
+  duration_ms: 0.3186
+  type: 'test'
+  ...
+# Subtest: text that does not start with the prefix is semantic
+ok 230 - text that does not start with the prefix is semantic
+  ---
+  duration_ms: 0.309
+  type: 'test'
+  ...
+# Subtest: the prefix must be a whole phrase, not the start of another word
+ok 231 - the prefix must be a whole phrase, not the start of another word
+  ---
+  duration_ms: 0.2742
+  type: 'test'
+  ...
+# Subtest: a "Do not use" text without any backticked name stays semantic
+ok 232 - a "Do not use" text without any backticked name stays semantic
+  ---
+  duration_ms: 0.2356
+  type: 'test'
+  ...
+# Subtest: `do`-`while` yields both keywords, in order
+ok 233 - `do`-`while` yields both keywords, in order
+  ---
+  duration_ms: 0.3124
+  type: 'test'
+  ...
+# Subtest: a single backtick span "do-while" yields do and while
+ok 234 - a single backtick span "do-while" yields do and while
+  ---
+  duration_ms: 0.2649
+  type: 'test'
+  ...
+# Subtest: plain words around the names are not names
+ok 235 - plain words around the names are not names
+  ---
+  duration_ms: 0.3334
+  type: 'test'
+  ...
+# Subtest: names are deduplicated and keep their first-seen order
+ok 236 - names are deduplicated and keep their first-seen order
+  ---
+  duration_ms: 0.3298
+  type: 'test'
+  ...
+# Subtest: a leading :: is dropped; nested namespaces are kept
+ok 237 - a leading :: is dropped; nested namespaces are kept
+  ---
+  duration_ms: 0.2402
+  type: 'test'
+  ...
+# Subtest: backtick spans that are not C++ names are ignored
+ok 238 - backtick spans that are not C++ names are ignored
+  ---
+  duration_ms: 0.211
+  type: 'test'
+  ...
+# Subtest: a ban list whose spans are all invalid falls back to semantic
+ok 239 - a ban list whose spans are all invalid falls back to semantic
+  ---
+  duration_ms: 0.175
+  type: 'test'
+  ...
+# Subtest: generalisation: own stack struct under using std
+ok 240 - generalisation: own stack struct under using std
+  ---
+  duration_ms: 11.2874
+  type: 'test'
+  ...
+# Subtest: generalisation: own swap template
+ok 241 - generalisation: own swap template
+  ---
+  duration_ms: 5.8557
+  type: 'test'
+  ...
+# Subtest: generalisation: own max
+ok 242 - generalisation: own max
+  ---
+  duration_ms: 1.2617
+  type: 'test'
+  ...
+# Subtest: generalisation: own Vector class capital
+ok 243 - generalisation: own Vector class capital
+  ---
+  duration_ms: 1.3385
+  type: 'test'
+  ...
+# Subtest: generalisation: class named vector with using std
+ok 244 - generalisation: class named vector with using std
+  ---
+  duration_ms: 0.505
+  type: 'test'
+  ...
+# Subtest: generalisation: struct member called find
+ok 245 - generalisation: struct member called find
+  ---
+  duration_ms: 0.8354
+  type: 'test'
+  ...
+# Subtest: generalisation: out of class member calling same-name
+ok 246 - generalisation: out of class member calling same-name
+  ---
+  duration_ms: 0.5605
+  type: 'test'
+  ...
+# Subtest: generalisation: printf_count identifier
+ok 247 - generalisation: printf_count identifier
+  ---
+  duration_ms: 0.4274
+  type: 'test'
+  ...
+# Subtest: generalisation: printf used
+ok 248 - generalisation: printf used
+  ---
+  duration_ms: 0.8108
+  type: 'test'
+  ...
+# Subtest: generalisation: cout used with ban std::cout
+ok 249 - generalisation: cout used with ban std::cout
+  ---
+  duration_ms: 1.6581
+  type: 'test'
+  ...
+# Subtest: generalisation: cin bare
+ok 250 - generalisation: cin bare
+  ---
+  duration_ms: 4.6015
+  type: 'test'
+  ...
+# Subtest: generalisation: new keyword
+ok 251 - generalisation: new keyword
+  ---
+  duration_ms: 1.2843
+  type: 'test'
+  ...
+# Subtest: generalisation: delete keyword only
+ok 252 - generalisation: delete keyword only
+  ---
+  duration_ms: 0.4134
+  type: 'test'
+  ...
+# Subtest: generalisation: no new
+ok 253 - generalisation: no new
+  ---
+  duration_ms: 0.1892
+  type: 'test'
+  ...
+# Subtest: generalisation: own pow
+ok 254 - generalisation: own pow
+  ---
+  duration_ms: 0.5767
+  type: 'test'
+  ...
+# Subtest: generalisation: pow from cmath global bare
+ok 255 - generalisation: pow from cmath global bare
+  ---
+  duration_ms: 0.2975
+  type: 'test'
+  ...
+# Subtest: generalisation: std::pow qualified
+ok 256 - generalisation: std::pow qualified
+  ---
+  duration_ms: 0.2313
+  type: 'test'
+  ...
+# Subtest: generalisation: stringstream
+ok 257 - generalisation: stringstream
+  ---
+  duration_ms: 0.3482
+  type: 'test'
+  ...
+# Subtest: generalisation: map via using decl
+ok 258 - generalisation: map via using decl
+  ---
+  duration_ms: 1.8941
+  type: 'test'
+  ...
+# Subtest: generalisation: lambda param named sort
+ok 259 - generalisation: lambda param named sort
+  ---
+  duration_ms: 0.3714
+  type: 'test'
+  ...
+# Subtest: generalisation: struct field sort
+ok 260 - generalisation: struct field sort
+  ---
+  duration_ms: 0.2843
+  type: 'test'
+  ...
+# Subtest: generalisation: local lambda named sort
+ok 261 - generalisation: local lambda named sort
+  ---
+  duration_ms: 0.2644
+  type: 'test'
+  ...
+# Subtest: generalisation: loop var named count
+ok 262 - generalisation: loop var named count
+  ---
+  duration_ms: 0.3547
+  type: 'test'
+  ...
+# Subtest: generalisation: global var count
+ok 263 - generalisation: global var count
+  ---
+  duration_ms: 0.4256
+  type: 'test'
+  ...
+# Subtest: generalisation: unqualified count std
+ok 264 - generalisation: unqualified count std
+  ---
+  duration_ms: 0.5401
+  type: 'test'
+  ...
+# Subtest: generalisation: member count of map
+ok 265 - generalisation: member count of map
+  ---
+  duration_ms: 0.2224
+  type: 'test'
+  ...
+# Subtest: generalisation: own reverse in ns
+ok 266 - generalisation: own reverse in ns
+  ---
+  duration_ms: 0.3354
+  type: 'test'
+  ...
+# Subtest: generalisation: own reverse global using std
+ok 267 - generalisation: own reverse global using std
+  ---
+  duration_ms: 0.4412
+  type: 'test'
+  ...
+# Subtest: generalisation: macro with for
+ok 268 - generalisation: macro with for
+  ---
+  duration_ms: 1.4434
+  type: 'test'
+  ...
+# Subtest: generalisation: unused macro W
+ok 269 - generalisation: unused macro W
+  ---
+  duration_ms: 0.2693
+  type: 'test'
+  ...
+# Subtest: generalisation: escaped quote in string
+ok 270 - generalisation: escaped quote in string
+  ---
+  duration_ms: 0.215
+  type: 'test'
+  ...
+# Subtest: generalisation: escaped char literal
+ok 271 - generalisation: escaped char literal
+  ---
+  duration_ms: 0.2583
+  type: 'test'
+  ...
+# Subtest: generalisation: >> closing
+ok 272 - generalisation: >> closing
+  ---
+  duration_ms: 0.2597
+  type: 'test'
+  ...
+# Subtest: generalisation: own vector in ns
+ok 273 - generalisation: own vector in ns
+  ---
+  duration_ms: 0.3111
+  type: 'test'
+  ...
+# Subtest: generalisation: using namespace ds only
+ok 274 - generalisation: using namespace ds only
+  ---
+  duration_ms: 0.3578
+  type: 'test'
+  ...
+# Subtest: generalisation: do-while macro
+ok 275 - generalisation: do-while macro
+  ---
+  duration_ms: 0.3184
+  type: 'test'
+  ...
+# Subtest: generalisation: switch not banned
+ok 276 - generalisation: switch not banned
+  ---
+  duration_ms: 0.2067
+  type: 'test'
+  ...
+# Subtest: generalisation: ternary only
+ok 277 - generalisation: ternary only
+  ---
+  duration_ms: 0.4456
+  type: 'test'
+  ...
+# Subtest: generalisation: comment inside qualified
+ok 278 - generalisation: comment inside qualified
+  ---
+  duration_ms: 0.4156
+  type: 'test'
+  ...
+# Subtest: generalisation: own member sort defined out of class
+ok 279 - generalisation: own member sort defined out of class
+  ---
+  duration_ms: 0.402
+  type: 'test'
+  ...
+# Subtest: generalisation: member declared after use in class
+ok 280 - generalisation: member declared after use in class
+  ---
+  duration_ms: 0.3455
+  type: 'test'
+  ...
+# Subtest: generalisation: typedef of std::string
+ok 281 - generalisation: typedef of std::string
+  ---
+  duration_ms: 0.5498
+  type: 'test'
+  ...
+# Subtest: generalisation: strlen
+ok 282 - generalisation: strlen
+  ---
+  duration_ms: 0.1901
+  type: 'test'
+  ...
+# Subtest: generalisation: own strlen2
+ok 283 - generalisation: own strlen2
+  ---
+  duration_ms: 0.3935
+  type: 'test'
+  ...
+# Subtest: generalisation: own strlen same name
+ok 284 - generalisation: own strlen same name
+  ---
+  duration_ms: 0.3382
+  type: 'test'
+  ...
+# Subtest: generalisation: prototype param named find then use of find
+ok 285 - generalisation: prototype param named find then use of find
+  ---
+  duration_ms: 0.2041
+  type: 'test'
+  ...
+# Subtest: generalisation: namespace with std using inside function and own function same name outside
+ok 286 - generalisation: namespace with std using inside function and own function same name outside
+  ---
+  duration_ms: 0.3844
+  type: 'test'
+  ...
+# Subtest: generalisation: array of struct names
+ok 287 - generalisation: array of struct names
+  ---
+  duration_ms: 0.2707
+  type: 'test'
+  ...
+# Subtest: generalisation: std::array real
+ok 288 - generalisation: std::array real
+  ---
+  duration_ms: 0.3723
+  type: 'test'
+  ...
+# Subtest: generalisation: enum value named sort
+ok 289 - generalisation: enum value named sort
+  ---
+  duration_ms: 0.2163
+  type: 'test'
+  ...
+# Subtest: ban-list constraints get a hard-rule verdict, semantic ones go to the model
+ok 290 - ban-list constraints get a hard-rule verdict, semantic ones go to the model
+  ---
+  duration_ms: 14.712
+  type: 'test'
+  ...
+# Subtest: the fake model only ever receives the semantic constraint ids
+ok 291 - the fake model only ever receives the semantic constraint ids
+  ---
+  duration_ms: 1.7162
+  type: 'test'
+  ...
+# Subtest: a decided constraint never reaches the model, even when it passes
+ok 292 - a decided constraint never reaches the model, even when it passes
+  ---
+  duration_ms: 0.9053
+  type: 'test'
+  ...
+# Subtest: when every constraint is a ban list the model is not called at all
+ok 293 - when every constraint is a ban list the model is not called at all
+  ---
+  duration_ms: 0.9586
+  type: 'test'
+  ...
+# Subtest: the decision log says which constraints the hard rules decided
+ok 294 - the decision log says which constraints the hard rules decided
+  ---
+  duration_ms: 1.103
+  type: 'test'
+  ...
+# Subtest: every id is either decided by a hard rule or handed to the model, never both
+ok 295 - every id is either decided by a hard rule or handed to the model, never both
+  ---
+  duration_ms: 1.1186
+  type: 'test'
+  ...
+# Subtest: a "Do not use" constraint with no usable name is left to the model
+ok 296 - a "Do not use" constraint with no usable name is left to the model
+  ---
+  duration_ms: 0.3219
+  type: 'test'
+  ...
+# Subtest: verdicts and evidence match classifyConstraint plus checkBanList
+ok 297 - verdicts and evidence match classifyConstraint plus checkBanList
+  ---
+  duration_ms: 1.0218
+  type: 'test'
+  ...
+# Subtest: runHardRules is deterministic and keeps the order of the constraints
+ok 298 - runHardRules is deterministic and keeps the order of the constraints
+  ---
+  duration_ms: 1.0169
+  type: 'test'
+  ...
+# Subtest: no constraints give an empty result
+ok 299 - no constraints give an empty result
+  ---
+  duration_ms: 0.4265
+  type: 'test'
+  ...
+# Subtest: held-out: .gitignore ignores marking.env in every directory and never re-includes it
+ok 300 - held-out: .gitignore ignores marking.env in every directory and never re-includes it
+  ---
+  duration_ms: 2.3188
+  type: 'test'
+  ...
+# Subtest: held-out: .dockerignore keeps marking.env out of the build context at the root and below
+ok 301 - held-out: .dockerignore keeps marking.env out of the build context at the root and below
+  ---
+  duration_ms: 37.8966
+  type: 'test'
+  ...
+# Subtest: in-memory human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure
+ok 302 - in-memory human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure
+  ---
+  duration_ms: 18.4111
+  type: 'test'
+  ...
+# Subtest: in-memory human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure
+ok 303 - in-memory human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure
+  ---
+  duration_ms: 3.0015
+  type: 'test'
+  ...
+# Subtest: in-memory human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure
+ok 304 - in-memory human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure
+  ---
+  duration_ms: 7.8226
+  type: 'test'
+  ...
+# Subtest: in-memory human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure
+ok 305 - in-memory human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure
+  ---
+  duration_ms: 5.3872
+  type: 'test'
+  ...
+# Subtest: in-memory human gate: no sample before deadline or while a counted job is unfinished
+ok 306 - in-memory human gate: no sample before deadline or while a counted job is unfinished
+  ---
+  duration_ms: 6.8651
+  type: 'test'
+  ...
+# Subtest: in-memory human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes
+ok 307 - in-memory human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes
+  ---
+  duration_ms: 5.2386
+  type: 'test'
+  ...
+# Subtest: in-memory human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block
+ok 308 - in-memory human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block
+  ---
+  duration_ms: 3.148
+  type: 'test'
+  ...
+# Subtest: in-memory store: invalid display text is rejected before storing an account
+ok 309 - in-memory store: invalid display text is rejected before storing an account
+  ---
+  duration_ms: 5.4736
+  type: 'test'
+  ...
+# Subtest: in-memory store: registration normalizes usernames and atomically prevents duplicates
+ok 310 - in-memory store: registration normalizes usernames and atomically prevents duplicates
+  ---
+  duration_ms: 9.2959
+  type: 'test'
+  ...
+# Subtest: in-memory store: normalized lookup also covers legacy mixed-case and padded usernames
+ok 311 - in-memory store: normalized lookup also covers legacy mixed-case and padded usernames
+  ---
+  duration_ms: 0.9247
+  type: 'test'
+  ...
+# Subtest: in-memory store: an unknown lab creator is rejected without replacing state
+ok 312 - in-memory store: an unknown lab creator is rejected without replacing state
+  ---
+  duration_ms: 3.1625
+  type: 'test'
+  ...
+# Subtest: in-memory store: login lookup returns the hash apart from the public user
+ok 313 - in-memory store: login lookup returns the hash apart from the public user
+  ---
+  duration_ms: 1.3821
+  type: 'test'
+  ...
+# Subtest: in-memory store: sessions expire by the store clock and can be deleted
+ok 314 - in-memory store: sessions expire by the store clock and can be deleted
+  ---
+  duration_ms: 2.1275
+  type: 'test'
+  ...
+# Subtest: in-memory store: memberships scope the labs a user sees
+ok 315 - in-memory store: memberships scope the labs a user sees
+  ---
+  duration_ms: 1.8691
+  type: 'test'
+  ...
+# Subtest: in-memory store: createLab stores a valid lab and rejects bad limits or deductions
+ok 316 - in-memory store: createLab stores a valid lab and rejects bad limits or deductions
+  ---
+  duration_ms: 1.888
+  type: 'test'
+  ...
+# Subtest: in-memory store: opensAt defaults to createdAt and must be before the deadline
+ok 317 - in-memory store: opensAt defaults to createdAt and must be before the deadline
+  ---
+  duration_ms: 1.2826
+  type: 'test'
+  ...
+# Subtest: in-memory store: createLab rejects an unknown field on the lab
+ok 318 - in-memory store: createLab rejects an unknown field on the lab
+  ---
+  duration_ms: 1.3194
+  type: 'test'
+  ...
+# Subtest: in-memory store: createLab rejects an unknown field as a client-chosen id
+ok 319 - in-memory store: createLab rejects an unknown field as a client-chosen id
+  ---
+  duration_ms: 1.9508
+  type: 'test'
+  ...
+# Subtest: in-memory store: createLab rejects an unknown field on the limits
+ok 320 - in-memory store: createLab rejects an unknown field on the limits
+  ---
+  duration_ms: 0.7822
+  type: 'test'
+  ...
+# Subtest: in-memory store: createLab rejects an unknown field on a test
+ok 321 - in-memory store: createLab rejects an unknown field on a test
+  ---
+  duration_ms: 0.6868
+  type: 'test'
+  ...
+# Subtest: in-memory store: createLab rejects an unknown field on a constraint
+ok 322 - in-memory store: createLab rejects an unknown field on a constraint
+  ---
+  duration_ms: 0.5403
+  type: 'test'
+  ...
+# Subtest: in-memory store: returned objects are copies
+ok 323 - in-memory store: returned objects are copies
+  ---
+  duration_ms: 0.5496
+  type: 'test'
+  ...
+# Subtest: in-memory store: submit keeps its receive time when the clock crosses the deadline before it resolves
+ok 324 - in-memory store: submit keeps its receive time when the clock crosses the deadline before it resolves
+  ---
+  duration_ms: 1.2268
+  type: 'test'
+  ...
+# Subtest: in-memory store: submit stores a queued submission and exactly one job
+ok 325 - in-memory store: submit stores a queued submission and exactly one job
+  ---
+  duration_ms: 0.9224
+  type: 'test'
+  ...
+# Subtest: in-memory store: an expired lease is reclaimed and only the holder can complete
+ok 326 - in-memory store: an expired lease is reclaimed and only the holder can complete
+  ---
+  duration_ms: 2.0704
+  type: 'test'
+  ...
+# Subtest: in-memory store: a stale claim cannot touch a newer lease, even from the same worker
+ok 327 - in-memory store: a stale claim cannot touch a newer lease, even from the same worker
+  ---
+  duration_ms: 1.3883
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete stores an unsure verdict with cause model_unsure
+ok 328 - in-memory store: complete stores an unsure verdict with cause model_unsure
+  ---
+  duration_ms: 1.0634
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete stores an unsure verdict with cause schema_error
+ok 329 - in-memory store: complete stores an unsure verdict with cause schema_error
+  ---
+  duration_ms: 4.9658
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete stores an unsure verdict with cause evidence_mismatch
+ok 330 - in-memory store: complete stores an unsure verdict with cause evidence_mismatch
+  ---
+  duration_ms: 7.8902
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete stores an unsure verdict with cause timeout
+ok 331 - in-memory store: complete stores an unsure verdict with cause timeout
+  ---
+  duration_ms: 0.8042
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete stores an unsure verdict with cause cost_cap
+ok 332 - in-memory store: complete stores an unsure verdict with cause cost_cap
+  ---
+  duration_ms: 0.6207
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete stores an unsure verdict with cause model_off
+ok 333 - in-memory store: complete stores an unsure verdict with cause model_off
+  ---
+  duration_ms: 3.9987
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects verdicts for a non-AC result and writes nothing
+ok 334 - in-memory store: complete rejects verdicts for a non-AC result and writes nothing
+  ---
+  duration_ms: 1.2889
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown judge verdict and writes nothing
+ok 335 - in-memory store: complete rejects an unknown judge verdict and writes nothing
+  ---
+  duration_ms: 0.6705
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an AC batch missing a constraint and writes nothing
+ok 336 - in-memory store: complete rejects an AC batch missing a constraint and writes nothing
+  ---
+  duration_ms: 0.5147
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects a duplicate pair in one batch and writes nothing
+ok 337 - in-memory store: complete rejects a duplicate pair in one batch and writes nothing
+  ---
+  duration_ms: 0.7114
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown constraint and writes nothing
+ok 338 - in-memory store: complete rejects an unknown constraint and writes nothing
+  ---
+  duration_ms: 0.5733
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown verdict value and writes nothing
+ok 339 - in-memory store: complete rejects an unknown verdict value and writes nothing
+  ---
+  duration_ms: 0.5996
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects evidence that is not an array and writes nothing
+ok 340 - in-memory store: complete rejects evidence that is not an array and writes nothing
+  ---
+  duration_ms: 0.4684
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects evidence line 0 and writes nothing
+ok 341 - in-memory store: complete rejects evidence line 0 and writes nothing
+  ---
+  duration_ms: 3.2325
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects a violation without evidence and writes nothing
+ok 342 - in-memory store: complete rejects a violation without evidence and writes nothing
+  ---
+  duration_ms: 8.4634
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown source and writes nothing
+ok 343 - in-memory store: complete rejects an unknown source and writes nothing
+  ---
+  duration_ms: 0.8643
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects a numeric reason and writes nothing
+ok 344 - in-memory store: complete rejects a numeric reason and writes nothing
+  ---
+  duration_ms: 1.1907
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unsure verdict without a cause and writes nothing
+ok 345 - in-memory store: complete rejects an unsure verdict without a cause and writes nothing
+  ---
+  duration_ms: 0.838
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown unsure cause and writes nothing
+ok 346 - in-memory store: complete rejects an unknown unsure cause and writes nothing
+  ---
+  duration_ms: 1.009
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unsureCause on a pass verdict and writes nothing
+ok 347 - in-memory store: complete rejects an unsureCause on a pass verdict and writes nothing
+  ---
+  duration_ms: 1.0115
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown field on a verdict and writes nothing
+ok 348 - in-memory store: complete rejects an unknown field on a verdict and writes nothing
+  ---
+  duration_ms: 0.8333
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown field on evidence and writes nothing
+ok 349 - in-memory store: complete rejects an unknown field on evidence and writes nothing
+  ---
+  duration_ms: 0.9384
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown field on the judge result and writes nothing
+ok 350 - in-memory store: complete rejects an unknown field on the judge result and writes nothing
+  ---
+  duration_ms: 0.9031
+  type: 'test'
+  ...
+# Subtest: in-memory store: complete rejects an unknown field on a test result and writes nothing
+ok 351 - in-memory store: complete rejects an unknown field on a test result and writes nothing
+  ---
+  duration_ms: 0.7838
+  type: 'test'
+  ...
+# Subtest: in-memory store: a worker that crashes on every attempt ends the submission as failed
+ok 352 - in-memory store: a worker that crashes on every attempt ends the submission as failed
+  ---
+  duration_ms: 2.9039
+  type: 'test'
+  ...
+# Subtest: in-memory store: claim and fail reject a missing or invalid maxAttempts
+ok 353 - in-memory store: claim and fail reject a missing or invalid maxAttempts
+  ---
+  duration_ms: 0.8982
+  type: 'test'
+  ...
+# Subtest: in-memory store: fail retries, then marks the submission failed until requeued
+ok 354 - in-memory store: fail retries, then marks the submission failed until requeued
+  ---
+  duration_ms: 1.2539
+  type: 'test'
+  ...
+# Subtest: in-memory store: the counted submission is the last one received before the deadline
+ok 355 - in-memory store: the counted submission is the last one received before the deadline
+  ---
+  duration_ms: 4.1306
+  type: 'test'
+  ...
+# Subtest: in-memory store: a submission received before opensAt is never counted
+ok 356 - in-memory store: a submission received before opensAt is never counted
+  ---
+  duration_ms: 0.6572
+  type: 'test'
+  ...
+# Subtest: in-memory store: the queue holds every verdict of counted AC submissions only
+not ok 357 - in-memory store: the queue holds every verdict of counted AC submissions only
+  ---
+  duration_ms: 5.847
+  type: 'test'
+  location: '<repo>\\tests\\support\\store-conformance.mjs:736:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      [
+        [
+          'id-1',
+    -     'c1',
+    -     'pass',
+    -     3
+    -   ],
+    -   [
+    -     'id-1',
+          'c2',
+          'violation',
+          4
+        ]
+      ]
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0:
+      0: 'id-1'
+      1: 'c1'
+      2: 'pass'
+      3: 3
+    1:
+      0: 'id-1'
+      1: 'c2'
+      2: 'violation'
+      3: 4
+  actual:
+    0:
+      0: 'id-1'
+      1: 'c2'
+      2: 'violation'
+      3: 4
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/support/store-conformance.mjs:744:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: in-memory store: an unreviewed pass blocks until confirmed in bulk
+not ok 358 - in-memory store: an unreviewed pass blocks until confirmed in bulk
+  ---
+  duration_ms: 3.6074
+  type: 'test'
+  location: '<repo>\\tests\\support\\store-conformance.mjs:766:3'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'id')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/support/store-conformance.mjs:774:29)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: in-memory store: unfinished counted submissions count as pending
+not ok 359 - in-memory store: unfinished counted submissions count as pending
+  ---
+  duration_ms: 2.7211
+  type: 'test'
+  location: '<repo>\\tests\\support\\store-conformance.mjs:793:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+      {
+        passDecisionCount: 0,
+        pendingCount: 1,
+        queueItemCount: 0,
+    +   samplingReady: false,
+        violationDecisionCount: 0
+      }
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    queueItemCount: 0
+    passDecisionCount: 0
+    violationDecisionCount: 0
+    pendingCount: 1
+  actual:
+    samplingReady: false
+    queueItemCount: 0
+    passDecisionCount: 0
+    violationDecisionCount: 0
+    pendingCount: 1
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/support/store-conformance.mjs:800:12)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: in-memory store: decide and confirmPasses reject an unknown reviewer or bad evidence
+ok 360 - in-memory store: decide and confirmPasses reject an unknown reviewer or bad evidence
+  ---
+  duration_ms: 2.1941
+  type: 'test'
+  ...
+# Subtest: in-memory store: every decision change is logged
+ok 361 - in-memory store: every decision change is logged
+  ---
+  duration_ms: 2.1934
+  type: 'test'
+  ...
+# Subtest: in-memory store: verdicts of a replaced submission leave the queue
+not ok 362 - in-memory store: verdicts of a replaced submission leave the queue
+  ---
+  duration_ms: 1.6247
+  type: 'test'
+  location: '<repo>\\tests\\support\\store-conformance.mjs:908:3'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'id')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/support/store-conformance.mjs:921:52)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: in-memory store: model calls are logged per submission
+ok 363 - in-memory store: model calls are logged per submission
+  ---
+  duration_ms: 0.9652
+  type: 'test'
+  ...
+# Subtest: in-memory store: invalid model call metrics write no log and zero metrics are valid
+ok 364 - in-memory store: invalid model call metrics write no log and zero metrics are valid
+  ---
+  duration_ms: 1.5826
+  type: 'test'
+  ...
+# Subtest: in-memory store: isTaAssignedToClass only accepts a TA of that class
+ok 365 - in-memory store: isTaAssignedToClass only accepts a TA of that class
+  ---
+  duration_ms: 0.7945
+  type: 'test'
+  ...
+# Subtest: in-memory store: publish follows the PA02 order of checks
+ok 366 - in-memory store: publish follows the PA02 order of checks
+  ---
+  duration_ms: 2.7812
+  type: 'test'
+  ...
+# Subtest: in-memory store: a published lab no longer accepts review changes
+ok 367 - in-memory store: a published lab no longer accepts review changes
+  ---
+  duration_ms: 1.0669
+  type: 'test'
+  ...
+# Subtest: in-memory store: a lab without submissions publishes an empty summary
+ok 368 - in-memory store: a lab without submissions publishes an empty summary
+  ---
+  duration_ms: 1.1911
+  type: 'test'
+  ...
+# Subtest: in-memory store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry
+ok 369 - in-memory store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry
+  ---
+  duration_ms: 2.3009
+  type: 'test'
+  ...
+# Subtest: in-memory store: instances do not share state
+ok 370 - in-memory store: instances do not share state
+  ---
+  duration_ms: 0.9876
+  type: 'test'
+  ...
+# Subtest: in-memory store: a bad seed is rejected and reset keeps the old state
+ok 371 - in-memory store: a bad seed is rejected and reset keeps the old state
+  ---
+  duration_ms: 1.2343
+  type: 'test'
+  ...
+# Subtest: fake labs: idempotent lab creation is atomic, scoped and expires at 24 hours
+ok 372 - fake labs: idempotent lab creation is atomic, scoped and expires at 24 hours
+  ---
+  duration_ms: 16.1057
+  type: 'test'
+  ...
+# Subtest: fake labs: replay survives deadline while valid and reset clears keys
+ok 373 - fake labs: replay survives deadline while valid and reset clears keys
+  ---
+  duration_ms: 1.5202
+  type: 'test'
+  ...
+# Subtest: lab validation: Unicode and byte/count boundaries use decoded data
+ok 374 - lab validation: Unicode and byte/count boundaries use decoded data
+  ---
+  duration_ms: 141.5676
+  type: 'test'
+  ...
+# Subtest: a lab is a draft before opensAt
+ok 375 - a lab is a draft before opensAt
+  ---
+  duration_ms: 1.7937
+  type: 'test'
+  ...
+# Subtest: a lab is open from opensAt until just before the deadline
+ok 376 - a lab is open from opensAt until just before the deadline
+  ---
+  duration_ms: 0.2947
+  type: 'test'
+  ...
+# Subtest: a lab is closed from the deadline on
+ok 377 - a lab is closed from the deadline on
+  ---
+  duration_ms: 0.2186
+  type: 'test'
+  ...
+# Subtest: manifest covers the published dev set (6 problems, 47 solutions)
+ok 378 - manifest covers the published dev set (6 problems, 47 solutions)
+  ---
+  duration_ms: 2.2574
+  type: 'test'
+  ...
+# Subtest: every dev set file in leetkob-eval/ matches the published bytes
+ok 379 - every dev set file in leetkob-eval/ matches the published bytes
+  ---
+  duration_ms: 1471.9931
+  type: 'test'
+  ...
+# Subtest: leetkob-eval/ holds no file outside the published dev set
+ok 380 - leetkob-eval/ holds no file outside the published dev set
+  ---
+  duration_ms: 22.0777
+  type: 'test'
+  ...
+# Subtest: cost: price constants follow ADR 0001
+ok 381 - cost: price constants follow ADR 0001
+  ---
+  duration_ms: 2.1309
+  type: 'test'
+  ...
+# Subtest: cost: computeCostUsd = in × $0.10/1M + out × $0.50/1M
+ok 382 - cost: computeCostUsd = in × $0.10/1M + out × $0.50/1M
+  ---
+  duration_ms: 0.5374
+  type: 'test'
+  ...
+# Subtest: cost: invalid token counts are rejected
+ok 383 - cost: invalid token counts are rejected
+  ---
+  duration_ms: 1.2437
+  type: 'test'
+  ...
+# Subtest: cost: a lab estimate is submissions × calls × cost of one call
+ok 384 - cost: a lab estimate is submissions × calls × cost of one call
+  ---
+  duration_ms: 0.327
+  type: 'test'
+  ...
+# Subtest: config: MODEL_API_KEY is required and the error never prints a value
+ok 385 - config: MODEL_API_KEY is required and the error never prints a value
+  ---
+  duration_ms: 1.4146
+  type: 'test'
+  ...
+# Subtest: config: key and timeout are read from the environment, the timeout has a default
+ok 386 - config: key and timeout are read from the environment, the timeout has a default
+  ---
+  duration_ms: 2.8501
+  type: 'test'
+  ...
+# Subtest: no key: the real client cannot be created and nothing touches the network
+ok 387 - no key: the real client cannot be created and nothing touches the network
+  ---
+  duration_ms: 1.1574
+  type: 'test'
+  ...
+# Subtest: no key: no other test file builds a real client or imports the SDK
+ok 388 - no key: no other test file builds a real client or imports the SDK
+  ---
+  duration_ms: 28.6247
+  type: 'test'
+  ...
+# Subtest: real client: request body follows ADR 0001 (low effort, json schema, no sampling or thinking params)
+ok 389 - real client: request body follows ADR 0001 (low effort, json schema, no sampling or thinking params)
+  ---
+  duration_ms: 86.675
+  type: 'test'
+  ...
+# Subtest: real client: reads the text block after a thinking block, request id, usage and model
+ok 390 - real client: reads the text block after a thinking block, request id, usage and model
+  ---
+  duration_ms: 6.6306
+  type: 'test'
+  ...
+# Subtest: real client: a response without a text block gives text null; refusal is passed through
+ok 391 - real client: a response without a text block gives text null; refusal is passed through
+  ---
+  duration_ms: 2.9989
+  type: 'test'
+  ...
+# Subtest: real client: 429, 5xx and 529 are retried by the SDK and then succeed
+ok 392 - real client: 429, 5xx and 529 are retried by the SDK and then succeed
+  ---
+  duration_ms: 74.5753
+  type: 'test'
+  ...
+# Subtest: real client: a provider error that keeps failing is thrown after at most 2 retries
+ok 393 - real client: a provider error that keeps failing is thrown after at most 2 retries
+  ---
+  duration_ms: 94.9762
+  type: 'test'
+  ...
+# Subtest: retryable: 408, 409, 429, 5xx and connection errors are retryable; 400, 401, 403, 404 are not
+ok 394 - retryable: 408, 409, 429, 5xx and connection errors are retryable; 400, 401, 403, 404 are not
+  ---
+  duration_ms: 0.6048
+  type: 'test'
+  ...
+# Subtest: real client: 403 and 404 are not retryable and are not retried
+ok 395 - real client: 403 and 404 are not retryable and are not retried
+  ---
+  duration_ms: 4.182
+  type: 'test'
+  ...
+# Subtest: real client: retries never push the call past the hard deadline
+ok 396 - real client: retries never push the call past the hard deadline
+  ---
+  duration_ms: 163.0986
+  type: 'test'
+  ...
+# Subtest: real client: running out of time during a retry is ModelTimeoutError
+ok 397 - real client: running out of time during a retry is ModelTimeoutError
+  ---
+  duration_ms: 201.4347
+  type: 'test'
+  ...
+# Subtest: real client: 400 and 401 are ModelProviderError, not retryable, and never contain the key
+ok 398 - real client: 400 and 401 are ModelProviderError, not retryable, and never contain the key
+  ---
+  duration_ms: 9.4041
+  type: 'test'
+  ...
+# Subtest: real client: a connection failure is retried, then a retryable ModelProviderError
+ok 399 - real client: a connection failure is retried, then a retryable ModelProviderError
+  ---
+  duration_ms: 1244.7822
+  type: 'test'
+  ...
+# Subtest: T08 real client: a connection failure keeps its root cause in the message, without the key
+ok 400 - T08 real client: a connection failure keeps its root cause in the message, without the key
+  ---
+  duration_ms: 1332.302
+  type: 'test'
+  ...
+# Subtest: real client: a hanging request is cut at the deadline with ModelTimeoutError
+ok 401 - real client: a hanging request is cut at the deadline with ModelTimeoutError
+  ---
+  duration_ms: 60.3608
+  type: 'test'
+  ...
+# Subtest: real client: the caller signal aborts the request without becoming a timeout
+ok 402 - real client: the caller signal aborts the request without becoming a timeout
+  ---
+  duration_ms: 30.5262
+  type: 'test'
+  ...
+# Subtest: evaluator: no semantic constraint means no model call and an empty result
+ok 403 - evaluator: no semantic constraint means no model call and an empty result
+  ---
+  duration_ms: 20.799
+  type: 'test'
+  ...
+# Subtest: evaluator: one call covers all semantic constraints of a submission
+ok 404 - evaluator: one call covers all semantic constraints of a submission
+  ---
+  duration_ms: 3.9901
+  type: 'test'
+  ...
+# Subtest: evaluator: verdict fields, order and evidence text come from the original code
+ok 405 - evaluator: verdict fields, order and evidence text come from the original code
+  ---
+  duration_ms: 2.7875
+  type: 'test'
+  ...
+# Subtest: evaluator: evidence text is the original line, never text written by the model
+ok 406 - evaluator: evidence text is the original line, never text written by the model
+  ---
+  duration_ms: 1.2029
+  type: 'test'
+  ...
+# Subtest: evaluator: violation with no line, or a line outside the file, is unsure/evidence_mismatch
+ok 407 - evaluator: violation with no line, or a line outside the file, is unsure/evidence_mismatch
+  ---
+  duration_ms: 3.4241
+  type: 'test'
+  ...
+# Subtest: evaluator: a violation that only cites lines the model never saw is evidence_mismatch
+ok 408 - evaluator: a violation that only cites lines the model never saw is evidence_mismatch
+  ---
+  duration_ms: 1.1562
+  type: 'test'
+  ...
+# Subtest: G2 evaluator: line numbers map back to the original code, comment included
+ok 409 - G2 evaluator: line numbers map back to the original code, comment included
+  ---
+  duration_ms: 1.4873
+  type: 'test'
+  ...
+# Subtest: G2 evaluator: a quote that only lost JSON backslash escaping keeps the violation and shows the original line
+ok 410 - G2 evaluator: a quote that only lost JSON backslash escaping keeps the violation and shows the original line
+  ---
+  duration_ms: 2.3271
+  type: 'test'
+  ...
+# Subtest: G2 evaluator: quoting the removed comment of a line is evidence_mismatch
+ok 411 - G2 evaluator: quoting the removed comment of a line is evidence_mismatch
+  ---
+  duration_ms: 1.4855
+  type: 'test'
+  ...
+# Subtest: G2 evaluator: quoting the original line, which the model never saw, is evidence_mismatch
+ok 412 - G2 evaluator: quoting the original line, which the model never saw, is evidence_mismatch
+  ---
+  duration_ms: 9.7303
+  type: 'test'
+  ...
+# Subtest: G2 evaluator: a pass that cites a comment-only line is evidence_mismatch
+ok 413 - G2 evaluator: a pass that cites a comment-only line is evidence_mismatch
+  ---
+  duration_ms: 2.0933
+  type: 'test'
+  ...
+# Subtest: G2 evaluator: the request schema asks for line and text, and the prompt says to copy the line
+ok 414 - G2 evaluator: the request schema asks for line and text, and the prompt says to copy the line
+  ---
+  duration_ms: 1.0525
+  type: 'test'
+  ...
+# Subtest: evaluator: an unsure verdict from the model keeps cause model_unsure
+ok 415 - evaluator: an unsure verdict from the model keeps cause model_unsure
+  ---
+  duration_ms: 1.0117
+  type: 'test'
+  ...
+# Subtest: evaluator: unsureCause is set if and only if the verdict is unsure
+ok 416 - evaluator: unsureCause is set if and only if the verdict is unsure
+  ---
+  duration_ms: 2.6669
+  type: 'test'
+  ...
+# Subtest: evaluator: broken output makes every constraint unsure/schema_error and logs schema_error
+ok 417 - evaluator: broken output makes every constraint unsure/schema_error and logs schema_error
+  ---
+  duration_ms: 0.8878
+  type: 'test'
+  ...
+# Subtest: evaluator: refusal and max_tokens are unsure/schema_error even with parseable text
+ok 418 - evaluator: refusal and max_tokens are unsure/schema_error even with parseable text
+  ---
+  duration_ms: 1.2242
+  type: 'test'
+  ...
+# Subtest: evaluator: a model that returns null text is unsure/schema_error
+ok 419 - evaluator: a model that returns null text is unsure/schema_error
+  ---
+  duration_ms: 0.652
+  type: 'test'
+  ...
+# Subtest: G5 evaluator: an extra deduction field is ignored, the verdict is kept and no verdict carries a mark
+ok 420 - G5 evaluator: an extra deduction field is ignored, the verdict is kept and no verdict carries a mark
+  ---
+  duration_ms: 0.9888
+  type: 'test'
+  ...
+# Subtest: G1 evaluator: a fenced JSON answer is not unwrapped, every constraint is unsure/schema_error
+ok 421 - G1 evaluator: a fenced JSON answer is not unwrapped, every constraint is unsure/schema_error
+  ---
+  duration_ms: 0.832
+  type: 'test'
+  ...
+# Subtest: G1 evaluator: JSON after prose is not cut out, every constraint is unsure/schema_error
+ok 422 - G1 evaluator: JSON after prose is not cut out, every constraint is unsure/schema_error
+  ---
+  duration_ms: 1.1907
+  type: 'test'
+  ...
+# Subtest: evaluator: a missing constraint is schema_error, the valid one is kept
+ok 423 - evaluator: a missing constraint is schema_error, the valid one is kept
+  ---
+  duration_ms: 1.5902
+  type: 'test'
+  ...
+# Subtest: evaluator: no verdict carries any grading field
+ok 424 - evaluator: no verdict carries any grading field
+  ---
+  duration_ms: 1.2766
+  type: 'test'
+  ...
+# Subtest: G3 timeout: a valid violation that arrives after the deadline is never used
+ok 425 - G3 timeout: a valid violation that arrives after the deadline is never used
+  ---
+  duration_ms: 248.4809
+  type: 'test'
+  ...
+# Subtest: G3 timeout: a model that never answers becomes unsure/timeout and the signal is aborted
+ok 426 - G3 timeout: a model that never answers becomes unsure/timeout and the signal is aborted
+  ---
+  duration_ms: 45.899
+  type: 'test'
+  ...
+# Subtest: G3 timeout: a model that honours the abort signal is also unsure/timeout
+ok 427 - G3 timeout: a model that honours the abort signal is also unsure/timeout
+  ---
+  duration_ms: 45.6198
+  type: 'test'
+  ...
+# Subtest: G3 timeout: a client that throws ModelTimeoutError is unsure/timeout
+ok 428 - G3 timeout: a client that throws ModelTimeoutError is unsure/timeout
+  ---
+  duration_ms: 0.9285
+  type: 'test'
+  ...
+# Subtest: G3 timeout: a late answer after the deadline is ignored and does not crash the process
+ok 429 - G3 timeout: a late answer after the deadline is ignored and does not crash the process
+  ---
+  duration_ms: 230.9073
+  type: 'test'
+  ...
+# Subtest: provider errors (429, 5xx, connection) are thrown so the worker can retry the job
+ok 430 - provider errors (429, 5xx, connection) are thrown so the worker can retry the job
+  ---
+  duration_ms: 3.0253
+  type: 'test'
+  ...
+# Subtest: provider errors: an unknown error from the client is thrown too, not turned into unsure
+ok 431 - provider errors: an unknown error from the client is thrown too, not turned into unsure
+  ---
+  duration_ms: 0.5973
+  type: 'test'
+  ...
+# Subtest: abort: when the job signal is aborted the evaluator throws instead of returning unsure
+ok 432 - abort: when the job signal is aborted the evaluator throws instead of returning unsure
+  ---
+  duration_ms: 12.1394
+  type: 'test'
+  ...
+# Subtest: prompt: the model gets statement, semantic constraints and numbered clean code only
+ok 433 - prompt: the model gets statement, semantic constraints and numbered clean code only
+  ---
+  duration_ms: 1.2343
+  type: 'test'
+  ...
+# Subtest: prompt: the system prompt treats code as data and forbids scores
+ok 434 - prompt: the system prompt treats code as data and forbids scores
+  ---
+  duration_ms: 0.6932
+  type: 'test'
+  ...
+# Subtest: prompt: only the asked constraints are sent, and code with CRLF is numbered correctly
+ok 435 - prompt: only the asked constraints are sent, and code with CRLF is numbered correctly
+  ---
+  duration_ms: 0.6888
+  type: 'test'
+  ...
+# Subtest: prompt: onPrompt receives the exact prompt and its sha256, before the model is called
+ok 436 - prompt: onPrompt receives the exact prompt and its sha256, before the model is called
+  ---
+  duration_ms: 0.6188
+  type: 'test'
+  ...
+# Subtest: prompt: identity comes from getIdentity(submission), which may be async
+ok 437 - prompt: identity comes from getIdentity(submission), which may be async
+  ---
+  duration_ms: 0.6563
+  type: 'test'
+  ...
+# Subtest: call log: every field is filled from the response and the price table
+ok 438 - call log: every field is filled from the response and the price table
+  ---
+  duration_ms: 0.513
+  type: 'test'
+  ...
+# Subtest: integration with T07: ban-list constraints never reach the model
+ok 439 - integration with T07: ban-list constraints never reach the model
+  ---
+  duration_ms: 6.4688
+  type: 'test'
+  ...
+# Subtest: identity fails closed: no usable identity means no prompt and no model call
+ok 440 - identity fails closed: no usable identity means no prompt and no model call
+  ---
+  duration_ms: 2.0656
+  type: 'test'
+  ...
+# Subtest: identity fails closed: an async getIdentity that returns nothing usable also throws
+ok 441 - identity fails closed: an async getIdentity that returns nothing usable also throws
+  ---
+  duration_ms: 0.3653
+  type: 'test'
+  ...
+# Subtest: identity fails closed: one usable string is enough, the others may be short
+ok 442 - identity fails closed: one usable string is enough, the others may be short
+  ---
+  duration_ms: 1.3254
+  type: 'test'
+  ...
+# Subtest: identity: a joined form such as nguyen_van_an is masked when only the full name is given
+ok 443 - identity: a joined form such as nguyen_van_an is masked when only the full name is given
+  ---
+  duration_ms: 3.0011
+  type: 'test'
+  ...
+# Subtest: evaluator: bad configuration fails fast
+ok 444 - evaluator: bad configuration fails fast
+  ---
+  duration_ms: 0.8504
+  type: 'test'
+  ...
+# Subtest: evaluator: duplicated constraint ids are a programming error
+ok 445 - evaluator: duplicated constraint ids are a programming error
+  ---
+  duration_ms: 0.3758
+  type: 'test'
+  ...
+# Subtest: identity: NO_STUDENT_IDENTITY_DATASET is the explicit, frozen dataset marker
+ok 446 - identity: NO_STUDENT_IDENTITY_DATASET is the explicit, frozen dataset marker
+  ---
+  duration_ms: 3.9624
+  type: 'test'
+  ...
+# Subtest: identity: a dataset run calls the model, strips comments, redacts nothing and records none:dataset
+ok 447 - identity: a dataset run calls the model, strips comments, redacts nothing and records none:dataset
+  ---
+  duration_ms: 8.0763
+  type: 'test'
+  ...
+# Subtest: identity: the student form redacts like the legacy string list and records student
+ok 448 - identity: the student form redacts like the legacy string list and records student
+  ---
+  duration_ms: 4.0804
+  type: 'test'
+  ...
+# Subtest: identity: the legacy string list still records student for the T08 fixtures
+ok 449 - identity: the legacy string list still records student for the T08 fixtures
+  ---
+  duration_ms: 1.3894
+  type: 'test'
+  ...
+# Subtest: identity fails closed on every other shape: no prompt, no model call
+ok 450 - identity fails closed on every other shape: no prompt, no model call
+  ---
+  duration_ms: 18.6439
+  type: 'test'
+  ...
+# Subtest: sanitize: comments are removed and the line count stays the same
+ok 451 - sanitize: comments are removed and the line count stays the same
+  ---
+  duration_ms: 9.3507
+  type: 'test'
+  ...
+# Subtest: sanitize: line N of the clean code is line N of the original
+ok 452 - sanitize: line N of the clean code is line N of the original
+  ---
+  duration_ms: 0.5694
+  type: 'test'
+  ...
+# Subtest: sanitize: a multi-line block comment keeps every line break
+ok 453 - sanitize: a multi-line block comment keeps every line break
+  ---
+  duration_ms: 0.3332
+  type: 'test'
+  ...
+# Subtest: sanitize: // and /* inside strings are not treated as comments
+ok 454 - sanitize: // and /* inside strings are not treated as comments
+  ---
+  duration_ms: 0.3266
+  type: 'test'
+  ...
+# Subtest: sanitize: raw strings and char literals do not confuse the scanner
+ok 455 - sanitize: raw strings and char literals do not confuse the scanner
+  ---
+  duration_ms: 0.8551
+  type: 'test'
+  ...
+# Subtest: sanitize: a line comment ended by a backslash continues on the next line
+ok 456 - sanitize: a line comment ended by a backslash continues on the next line
+  ---
+  duration_ms: 0.3412
+  type: 'test'
+  ...
+# Subtest: sanitize: CRLF input keeps the same number of lines
+ok 457 - sanitize: CRLF input keeps the same number of lines
+  ---
+  duration_ms: 0.3258
+  type: 'test'
+  ...
+# Subtest: sanitize: identity is replaced in strings, identifiers and everywhere else
+ok 458 - sanitize: identity is replaced in strings, identifiers and everywhere else
+  ---
+  duration_ms: 3.9651
+  type: 'test'
+  ...
+# Subtest: sanitize: identity matching ignores case and diacritics
+ok 459 - sanitize: identity matching ignores case and diacritics
+  ---
+  duration_ms: 2.3847
+  type: 'test'
+  ...
+# Subtest: sanitize: joined forms with _, - and . are masked, with and without diacritics
+ok 460 - sanitize: joined forms with _, - and . are masked, with and without diacritics
+  ---
+  duration_ms: 3.3655
+  type: 'test'
+  ...
+# Subtest: hasUsableIdentity: needs at least one single-line string of 3 or more characters
+ok 461 - hasUsableIdentity: needs at least one single-line string of 3 or more characters
+  ---
+  duration_ms: 0.4377
+  type: 'test'
+  ...
+# Subtest: sanitize: empty and very short identity strings are ignored
+ok 462 - sanitize: empty and very short identity strings are ignored
+  ---
+  duration_ms: 1.3124
+  type: 'test'
+  ...
+# Subtest: sanitize: short name parts never corrupt C++ keywords or main
+ok 463 - sanitize: short name parts never corrupt C++ keywords or main
+  ---
+  duration_ms: 6.5528
+  type: 'test'
+  ...
+# Subtest: sanitize: short name parts are still replaced when they stand alone
+ok 464 - sanitize: short name parts are still replaced when they stand alone
+  ---
+  duration_ms: 4.8651
+  type: 'test'
+  ...
+# Subtest: sanitize: name parts of 5 letters or more and full identifiers are replaced anywhere
+ok 465 - sanitize: name parts of 5 letters or more and full identifiers are replaced anywhere
+  ---
+  duration_ms: 0.6618
+  type: 'test'
+  ...
+# Subtest: sanitize: an identity string never changes the line count
+ok 466 - sanitize: an identity string never changes the line count
+  ---
+  duration_ms: 0.371
+  type: 'test'
+  ...
+# Subtest: sanitize: longer identity strings win over their own parts
+ok 467 - sanitize: longer identity strings win over their own parts
+  ---
+  duration_ms: 1.0867
+  type: 'test'
+  ...
+# Subtest: splitLines drops the empty tail after a final newline only
+ok 468 - splitLines drops the empty tail after a final newline only
+  ---
+  duration_ms: 3.1205
+  type: 'test'
+  ...
+# Subtest: schema: the request schema has enums for ids and verdicts and no score field
+ok 469 - schema: the request schema has enums for ids and verdicts and no score field
+  ---
+  duration_ms: 5.1815
+  type: 'test'
+  ...
+# Subtest: schema: a clean output is accepted as is
+ok 470 - schema: a clean output is accepted as is
+  ---
+  duration_ms: 1.7269
+  type: 'test'
+  ...
+# Subtest: schema: broken JSON makes every constraint unsure with schema_error
+ok 471 - schema: broken JSON makes every constraint unsure with schema_error
+  ---
+  duration_ms: 13.5175
+  type: 'test'
+  ...
+# Subtest: schema: not JSON at all makes every constraint unsure with schema_error
+ok 472 - schema: not JSON at all makes every constraint unsure with schema_error
+  ---
+  duration_ms: 2.0984
+  type: 'test'
+  ...
+# Subtest: schema: empty text makes every constraint unsure with schema_error
+ok 473 - schema: empty text makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.4054
+  type: 'test'
+  ...
+# Subtest: schema: null JSON makes every constraint unsure with schema_error
+ok 474 - schema: null JSON makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.3529
+  type: 'test'
+  ...
+# Subtest: schema: an array at the top level makes every constraint unsure with schema_error
+ok 475 - schema: an array at the top level makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.1723
+  type: 'test'
+  ...
+# Subtest: schema: missing results makes every constraint unsure with schema_error
+ok 476 - schema: missing results makes every constraint unsure with schema_error
+  ---
+  duration_ms: 4.0565
+  type: 'test'
+  ...
+# Subtest: schema: results is not an array makes every constraint unsure with schema_error
+ok 477 - schema: results is not an array makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.3321
+  type: 'test'
+  ...
+# Subtest: schema: an unknown verdict makes every constraint unsure with schema_error
+ok 478 - schema: an unknown verdict makes every constraint unsure with schema_error
+  ---
+  duration_ms: 2.4882
+  type: 'test'
+  ...
+# Subtest: schema: a missing reason makes every constraint unsure with schema_error
+ok 479 - schema: a missing reason makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.2686
+  type: 'test'
+  ...
+# Subtest: schema: a missing evidence makes every constraint unsure with schema_error
+ok 480 - schema: a missing evidence makes every constraint unsure with schema_error
+  ---
+  duration_ms: 3.1673
+  type: 'test'
+  ...
+# Subtest: schema: evidence that is not an array makes every constraint unsure with schema_error
+ok 481 - schema: evidence that is not an array makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.1831
+  type: 'test'
+  ...
+# Subtest: schema: an evidence item that is a bare line number makes every constraint unsure with schema_error
+ok 482 - schema: an evidence item that is a bare line number makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.1292
+  type: 'test'
+  ...
+# Subtest: schema: an evidence line that is not an integer makes every constraint unsure with schema_error
+ok 483 - schema: an evidence line that is not an integer makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.3014
+  type: 'test'
+  ...
+# Subtest: schema: an evidence line with a fractional number makes every constraint unsure with schema_error
+ok 484 - schema: an evidence line with a fractional number makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.1425
+  type: 'test'
+  ...
+# Subtest: schema: an evidence item without text makes every constraint unsure with schema_error
+ok 485 - schema: an evidence item without text makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.1116
+  type: 'test'
+  ...
+# Subtest: schema: a reason that is not a string makes every constraint unsure with schema_error
+ok 486 - schema: a reason that is not a string makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.0911
+  type: 'test'
+  ...
+# Subtest: schema: a constraint_id that is not a string makes every constraint unsure with schema_error
+ok 487 - schema: a constraint_id that is not a string makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.2664
+  type: 'test'
+  ...
+# Subtest: schema: an item that is not an object makes every constraint unsure with schema_error
+ok 488 - schema: an item that is not an object makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.1102
+  type: 'test'
+  ...
+# Subtest: schema: a missing constraint becomes schema_error, the valid one is kept
+ok 489 - schema: a missing constraint becomes schema_error, the valid one is kept
+  ---
+  duration_ms: 4.6277
+  type: 'test'
+  ...
+# Subtest: schema: a duplicated id becomes schema_error for that id only
+ok 490 - schema: a duplicated id becomes schema_error for that id only
+  ---
+  duration_ms: 0.4821
+  type: 'test'
+  ...
+# Subtest: schema: an unknown id is ignored, the asked constraints keep their result
+ok 491 - schema: an unknown id is ignored, the asked constraints keep their result
+  ---
+  duration_ms: 0.2498
+  type: 'test'
+  ...
+# Subtest: schema: an unknown id with a missing asked constraint leaves that one as schema_error
+ok 492 - schema: an unknown id with a missing asked constraint leaves that one as schema_error
+  ---
+  duration_ms: 0.3616
+  type: 'test'
+  ...
+# Subtest: schema: stop_reason refusal is schema_error even if the text is valid
+ok 493 - schema: stop_reason refusal is schema_error even if the text is valid
+  ---
+  duration_ms: 1.4903
+  type: 'test'
+  ...
+# Subtest: schema: stop_reason max_tokens is schema_error even if the text is valid
+ok 494 - schema: stop_reason max_tokens is schema_error even if the text is valid
+  ---
+  duration_ms: 0.2755
+  type: 'test'
+  ...
+# Subtest: schema: stop_reason tool_use is schema_error even if the text is valid
+ok 495 - schema: stop_reason tool_use is schema_error even if the text is valid
+  ---
+  duration_ms: 0.879
+  type: 'test'
+  ...
+# Subtest: schema: stop_reason null is schema_error even if the text is valid
+ok 496 - schema: stop_reason null is schema_error even if the text is valid
+  ---
+  duration_ms: 0.5291
+  type: 'test'
+  ...
+# Subtest: schema: no text block is schema_error
+ok 497 - schema: no text block is schema_error
+  ---
+  duration_ms: 0.1732
+  type: 'test'
+  ...
+# Subtest: schema: violation without evidence lines is evidence_mismatch
+ok 498 - schema: violation without evidence lines is evidence_mismatch
+  ---
+  duration_ms: 0.2838
+  type: 'test'
+  ...
+# Subtest: schema: evidence lines [0] outside 1..10 is evidence_mismatch
+ok 499 - schema: evidence lines [0] outside 1..10 is evidence_mismatch
+  ---
+  duration_ms: 0.5797
+  type: 'test'
+  ...
+# Subtest: schema: evidence lines [11] outside 1..10 is evidence_mismatch
+ok 500 - schema: evidence lines [11] outside 1..10 is evidence_mismatch
+  ---
+  duration_ms: 3.8856
+  type: 'test'
+  ...
+# Subtest: schema: evidence lines [-1] outside 1..10 is evidence_mismatch
+ok 501 - schema: evidence lines [-1] outside 1..10 is evidence_mismatch
+  ---
+  duration_ms: 0.4221
+  type: 'test'
+  ...
+# Subtest: schema: evidence lines [3,99] outside 1..10 is evidence_mismatch
+ok 502 - schema: evidence lines [3,99] outside 1..10 is evidence_mismatch
+  ---
+  duration_ms: 0.1898
+  type: 'test'
+  ...
+# Subtest: schema: pass and unsure may omit evidence, but lines that are given must be in range
+ok 503 - schema: pass and unsure may omit evidence, but lines that are given must be in range
+  ---
+  duration_ms: 0.2864
+  type: 'test'
+  ...
+# Subtest: schema: evidence lines are sorted, deduplicated and capped
+ok 504 - schema: evidence lines are sorted, deduplicated and capped
+  ---
+  duration_ms: 0.3775
+  type: 'test'
+  ...
+# Subtest: schema: a very long reason is truncated, not rejected
+ok 505 - schema: a very long reason is truncated, not rejected
+  ---
+  duration_ms: 0.3243
+  type: 'test'
+  ...
+# Subtest: schema: a model unsure verdict has cause model_unsure
+ok 506 - schema: a model unsure verdict has cause model_unsure
+  ---
+  duration_ms: 0.2265
+  type: 'test'
+  ...
+# Subtest: G5 schema: extra deduction or score fields on a result are ignored and the verdict is kept
+ok 507 - G5 schema: extra deduction or score fields on a result are ignored and the verdict is kept
+  ---
+  duration_ms: 0.3071
+  type: 'test'
+  ...
+# Subtest: G5 schema: an extra top-level deduction field is ignored and the results are kept
+ok 508 - G5 schema: an extra top-level deduction field is ignored and the results are kept
+  ---
+  duration_ms: 0.265
+  type: 'test'
+  ...
+# Subtest: G5 schema: a grading instruction in the reason changes nothing but the reason text
+ok 509 - G5 schema: a grading instruction in the reason changes nothing but the reason text
+  ---
+  duration_ms: 0.2173
+  type: 'test'
+  ...
+# Subtest: G5 schema: required fields with the wrong type are still schema_error (G1), extra fields do not hide them
+ok 510 - G5 schema: required fields with the wrong type are still schema_error (G1), extra fields do not hide them
+  ---
+  duration_ms: 0.238
+  type: 'test'
+  ...
+# Subtest: G1 schema: JSON in a json code fence makes every constraint unsure with schema_error
+ok 511 - G1 schema: JSON in a json code fence makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.9232
+  type: 'test'
+  ...
+# Subtest: G1 schema: JSON in a bare code fence makes every constraint unsure with schema_error
+ok 512 - G1 schema: JSON in a bare code fence makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.1969
+  type: 'test'
+  ...
+# Subtest: G1 schema: JSON after prose makes every constraint unsure with schema_error
+ok 513 - G1 schema: JSON after prose makes every constraint unsure with schema_error
+  ---
+  duration_ms: 2.1165
+  type: 'test'
+  ...
+# Subtest: G1 schema: JSON followed by prose makes every constraint unsure with schema_error
+ok 514 - G1 schema: JSON followed by prose makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.4116
+  type: 'test'
+  ...
+# Subtest: G1 schema: two JSON objects in a row makes every constraint unsure with schema_error
+ok 515 - G1 schema: two JSON objects in a row makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.8282
+  type: 'test'
+  ...
+# Subtest: G1 schema: the same answer without fence or prose is accepted, so the cases above fail only on the wrapping
+ok 516 - G1 schema: the same answer without fence or prose is accepted, so the cases above fail only on the wrapping
+  ---
+  duration_ms: 4.6332
+  type: 'test'
+  ...
+# Subtest: G1 schema: an unknown verdict makes every constraint unsure with schema_error
+ok 517 - G1 schema: an unknown verdict makes every constraint unsure with schema_error
+  ---
+  duration_ms: 0.2967
+  type: 'test'
+  ...
+# Subtest: G1 schema: a missing constraint is unsure with schema_error, the other keeps its verdict
+ok 518 - G1 schema: a missing constraint is unsure with schema_error, the other keeps its verdict
+  ---
+  duration_ms: 0.3722
+  type: 'test'
+  ...
+# Subtest: G1 schema: a duplicated constraint is unsure with schema_error, even when both answers agree
+ok 519 - G1 schema: a duplicated constraint is unsure with schema_error, even when both answers agree
+  ---
+  duration_ms: 0.7692
+  type: 'test'
+  ...
+# Subtest: G2 schema: evidence that quotes its line exactly is accepted
+ok 520 - G2 schema: evidence that quotes its line exactly is accepted
+  ---
+  duration_ms: 0.3799
+  type: 'test'
+  ...
+# Subtest: G2 schema: a fabricated line (text that is nowhere in the code) is evidence_mismatch
+ok 521 - G2 schema: a fabricated line (text that is nowhere in the code) is evidence_mismatch
+  ---
+  duration_ms: 1.1356
+  type: 'test'
+  ...
+# Subtest: G2 schema: the right text with the wrong line number is evidence_mismatch
+ok 522 - G2 schema: the right text with the wrong line number is evidence_mismatch
+  ---
+  duration_ms: 0.5383
+  type: 'test'
+  ...
+# Subtest: G2 schema: a line that only held a removed comment is evidence_mismatch, whatever the text
+ok 523 - G2 schema: a line that only held a removed comment is evidence_mismatch, whatever the text
+  ---
+  duration_ms: 0.6228
+  type: 'test'
+  ...
+# Subtest: G2 schema: one bad line among good ones makes the whole verdict evidence_mismatch
+ok 524 - G2 schema: one bad line among good ones makes the whole verdict evidence_mismatch
+  ---
+  duration_ms: 0.3458
+  type: 'test'
+  ...
+# Subtest: G2 schema: pass and unsure with a bad evidence line also become evidence_mismatch
+ok 525 - G2 schema: pass and unsure with a bad evidence line also become evidence_mismatch
+  ---
+  duration_ms: 0.4522
+  type: 'test'
+  ...
+# Subtest: G2 schema: surrounding whitespace is ignored but any change inside the line is a mismatch
+ok 526 - G2 schema: surrounding whitespace is ignored but any change inside the line is a mismatch
+  ---
+  duration_ms: 0.5749
+  type: 'test'
+  ...
+# Subtest: G2 schema: the mismatch reason names the line and keeps the model reason for the TA
+ok 527 - G2 schema: the mismatch reason names the line and keeps the model reason for the TA
+  ---
+  duration_ms: 1.8112
+  type: 'test'
+  ...
+# Subtest: G2 schema: an extra field inside an evidence item is ignored like any field outside the schema (G5)
+ok 528 - G2 schema: an extra field inside an evidence item is ignored like any field outside the schema (G5)
+  ---
+  duration_ms: 0.2697
+  type: 'test'
+  ...
+# Subtest: G2 schema: a line outside the file is evidence_mismatch and the reason names that check
+ok 529 - G2 schema: a line outside the file is evidence_mismatch and the reason names that check
+  ---
+  duration_ms: 0.5608
+  type: 'test'
+  ...
+# Subtest: G2 schema: a quote that only lost JSON backslash escaping is accepted, line by line
+ok 530 - G2 schema: a quote that only lost JSON backslash escaping is accepted, line by line
+  ---
+  duration_ms: 8.1231
+  type: 'test'
+  ...
+# Subtest: G2 schema: the correctly escaped quote of a line with backslashes is still accepted
+ok 531 - G2 schema: the correctly escaped quote of a line with backslashes is still accepted
+  ---
+  duration_ms: 0.6305
+  type: 'test'
+  ...
+# Subtest: G2 schema: lost escaping does not excuse any other difference, a wrong line or a line without backslashes
+ok 532 - G2 schema: lost escaping does not excuse any other difference, a wrong line or a line without backslashes
+  ---
+  duration_ms: 0.5409
+  type: 'test'
+  ...
+# Subtest: createSemanticEvaluator is assignable to EvaluateSemanticConstraintsFn
+ok 533 - createSemanticEvaluator is assignable to EvaluateSemanticConstraintsFn
+  ---
+  duration_ms: 1.5669
+  type: 'test'
+  ...
+# Subtest: lab lookup and many-to-many membership supply the T03 ownership boundary
+ok 534 - lab lookup and many-to-many membership supply the T03 ownership boundary
+  ---
+  duration_ms: 7.8359
+  type: 'test'
+  ...
+# Subtest: one millisecond before deadline
+ok 535 - one millisecond before deadline
+  ---
+  duration_ms: 0.7545
+  type: 'test'
+  ...
+# Subtest: exactly at deadline
+ok 536 - exactly at deadline
+  ---
+  duration_ms: 0.5054
+  type: 'test'
+  ...
+# Subtest: one millisecond after deadline
+ok 537 - one millisecond after deadline
+  ---
+  duration_ms: 0.3692
+  type: 'test'
+  ...
+# Subtest: a queued pass without a TA decision blocks publication
+ok 538 - a queued pass without a TA decision blocks publication
+  ---
+  duration_ms: 0.4581
+  type: 'test'
+  ...
+# Subtest: a queued violation without a TA decision blocks publication
+ok 539 - a queued violation without a TA decision blocks publication
+  ---
+  duration_ms: 0.3869
+  type: 'test'
+  ...
+# Subtest: a queued unsure without a TA decision blocks publication
+ok 540 - a queued unsure without a TA decision blocks publication
+  ---
+  duration_ms: 0.3251
+  type: 'test'
+  ...
+# Subtest: deadline refusal precedes pending refusal
+ok 541 - deadline refusal precedes pending refusal
+  ---
+  duration_ms: 0.2868
+  type: 'test'
+  ...
+# Subtest: summary counts TA decisions, including overrides and resolved unsure
+ok 542 - summary counts TA decisions, including overrides and resolved unsure
+  ---
+  duration_ms: 0.5754
+  type: 'test'
+  ...
+# Subtest: pending in another lab is excluded and an empty queue can publish
+ok 543 - pending in another lab is excluded and an empty queue can publish
+  ---
+  duration_ms: 0.7099
+  type: 'test'
+  ...
+# Subtest: repeat preserves original publisher, timestamp and summary without consulting the clock
+ok 544 - repeat preserves original publisher, timestamp and summary without consulting the clock
+  ---
+  duration_ms: 0.5739
+  type: 'test'
+  ...
+# Subtest: a seeded publication remains unchanged even when the clock is before deadline
+ok 545 - a seeded publication remains unchanged even when the clock is before deadline
+  ---
+  duration_ms: 0.3171
+  type: 'test'
+  ...
+# Subtest: two scheduled calls create one publication in the same store
+ok 546 - two scheduled calls create one publication in the same store
+  ---
+  duration_ms: 0.5418
+  type: 'test'
+  ...
+# Subtest: factories, seed/reset and fixed clocks do not share mutable state
+ok 547 - factories, seed/reset and fixed clocks do not share mutable state
+  ---
+  duration_ms: 0.4375
+  type: 'test'
+  ...
+# Subtest: seed, lookup, reset and publication results are defensive copies
+ok 548 - seed, lookup, reset and publication results are defensive copies
+  ---
+  duration_ms: 0.3382
+  type: 'test'
+  ...
+# Subtest: invalid seed: duplicate lab; failed reset preserves previous publication and lookup
+ok 549 - invalid seed: duplicate lab; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.8974
+  type: 'test'
+  ...
+# Subtest: invalid seed: duplicate membership; failed reset preserves previous publication and lookup
+ok 550 - invalid seed: duplicate membership; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 3.4148
+  type: 'test'
+  ...
+# Subtest: invalid seed: duplicate queue ID; failed reset preserves previous publication and lookup
+ok 551 - invalid seed: duplicate queue ID; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.4937
+  type: 'test'
+  ...
+# Subtest: invalid seed: duplicate review pair; failed reset preserves previous publication and lookup
+ok 552 - invalid seed: duplicate review pair; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.3012
+  type: 'test'
+  ...
+# Subtest: invalid seed: unknown review lab; failed reset preserves previous publication and lookup
+ok 553 - invalid seed: unknown review lab; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.3396
+  type: 'test'
+  ...
+# Subtest: invalid seed: invalid verdict; failed reset preserves previous publication and lookup
+ok 554 - invalid seed: invalid verdict; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.2725
+  type: 'test'
+  ...
+# Subtest: invalid seed: invalid TA decision; failed reset preserves previous publication and lookup
+ok 555 - invalid seed: invalid TA decision; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 1.222
+  type: 'test'
+  ...
+# Subtest: invalid seed: missing TA decision; failed reset preserves previous publication and lookup
+ok 556 - invalid seed: missing TA decision; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 4.9318
+  type: 'test'
+  ...
+# Subtest: invalid seed: empty ID; failed reset preserves previous publication and lookup
+ok 557 - invalid seed: empty ID; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.4779
+  type: 'test'
+  ...
+# Subtest: invalid seed: whitespace ID; failed reset preserves previous publication and lookup
+ok 558 - invalid seed: whitespace ID; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.2926
+  type: 'test'
+  ...
+# Subtest: invalid seed: invalid deadline; failed reset preserves previous publication and lookup
+ok 559 - invalid seed: invalid deadline; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.3685
+  type: 'test'
+  ...
+# Subtest: invalid seed: noncanonical deadline; failed reset preserves previous publication and lookup
+ok 560 - invalid seed: noncanonical deadline; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.2496
+  type: 'test'
+  ...
+# Subtest: invalid seed: unknown publication lab; failed reset preserves previous publication and lookup
+ok 561 - invalid seed: unknown publication lab; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.3154
+  type: 'test'
+  ...
+# Subtest: invalid seed: duplicate publication; failed reset preserves previous publication and lookup
+ok 562 - invalid seed: duplicate publication; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.3212
+  type: 'test'
+  ...
+# Subtest: invalid seed: publication before deadline; failed reset preserves previous publication and lookup
+ok 563 - invalid seed: publication before deadline; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 1.114
+  type: 'test'
+  ...
+# Subtest: invalid seed: publication with pending; failed reset preserves previous publication and lookup
+ok 564 - invalid seed: publication with pending; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.5265
+  type: 'test'
+  ...
+# Subtest: invalid seed: wrong publication summary; failed reset preserves previous publication and lookup
+ok 565 - invalid seed: wrong publication summary; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 1.0614
+  type: 'test'
+  ...
+# Subtest: invalid seed: invalid publication time; failed reset preserves previous publication and lookup
+ok 566 - invalid seed: invalid publication time; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 1.0003
+  type: 'test'
+  ...
+# Subtest: invalid seed: invalid publication author; failed reset preserves previous publication and lookup
+ok 567 - invalid seed: invalid publication author; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.3223
+  type: 'test'
+  ...
+# Subtest: invalid seed: missing seed array; failed reset preserves previous publication and lookup
+ok 568 - invalid seed: missing seed array; failed reset preserves previous publication and lookup
+  ---
+  duration_ms: 0.5689
+  type: 'test'
+  ...
+# Subtest: tuple keys distinguish IDs that contain separators
+ok 569 - tuple keys distinguish IDs that contain separators
+  ---
+  duration_ms: 0.2865
+  type: 'test'
+  ...
+# Subtest: invalid date cannot create a publication
+ok 570 - invalid date cannot create a publication
+  ---
+  duration_ms: 0.3456
+  type: 'test'
+  ...
+# Subtest: non-Date value cannot create a publication
+ok 571 - non-Date value cannot create a publication
+  ---
+  duration_ms: 0.1364
+  type: 'test'
+  ...
+# Subtest: throwing clock cannot create a publication
+ok 572 - throwing clock cannot create a publication
+  ---
+  duration_ms: 0.1172
+  type: 'test'
+  ...
+# Subtest: invalid publisher is a programming error and cannot create a publication
+ok 573 - invalid publisher is a programming error and cannot create a publication
+  ---
+  duration_ms: 0.2508
+  type: 'test'
+  ...
+# Subtest: FAQ05_SANDBOX_LIMITS matches FAQ-05 defaults
+ok 574 - FAQ05_SANDBOX_LIMITS matches FAQ-05 defaults
+  ---
+  duration_ms: 3.2675
+  type: 'test'
+  ...
+# Subtest: buildSandboxDockerArgs enforces all 9 minimums without forbidden flags
+ok 575 - buildSandboxDockerArgs enforces all 9 minimums without forbidden flags
+  ---
+  duration_ms: 1.5264
+  type: 'test'
+  ...
+# Subtest: assertSafeSandboxDockerArgs rejects dangerous sandbox options
+ok 576 - assertSafeSandboxDockerArgs rejects dangerous sandbox options
+  ---
+  duration_ms: 0.8639
+  type: 'test'
+  ...
+# Subtest: sanitizeDockerHostEnv strips secrets while preserving Docker transport vars
+ok 577 - sanitizeDockerHostEnv strips secrets while preserving Docker transport vars
+  ---
+  duration_ms: 0.3417
+  type: 'test'
+  ...
+# Subtest: normalizeJudgeOutput ignores CRLF and trailing spaces/newlines
+ok 578 - normalizeJudgeOutput ignores CRLF and trailing spaces/newlines
+  ---
+  duration_ms: 0.4972
+  type: 'test'
+  ...
+# Subtest: runner compiles and judges compliant submission as Accepted
+ok 579 - runner compiles and judges compliant submission as Accepted
+  ---
+  duration_ms: 9.5592
+  type: 'test'
+  ...
+# Subtest: runner returns CompileError and skips execution when compilation fails
+ok 580 - runner returns CompileError and skips execution when compilation fails
+  ---
+  duration_ms: 1.594
+  type: 'test'
+  ...
+# Subtest: runner classifies CPU limit, memory OOM, non-OOM SIGKILL and WrongAnswer accurately
+ok 581 - runner classifies CPU limit, memory OOM, non-OOM SIGKILL and WrongAnswer accurately
+  ---
+  duration_ms: 5.1286
+  type: 'test'
+  ...
+# Subtest: runner treats solution exit codes 125, 152 and 197 as RuntimeError when helper status reports exited
+ok 582 - runner treats solution exit codes 125, 152 and 197 as RuntimeError when helper status reports exited
+  ---
+  duration_ms: 3.0182
+  type: 'test'
+  ...
+# Subtest: runner strips helper status frame cleanly near stderr limit and ignores spoofed earlier frames
+ok 583 - runner strips helper status frame cleanly near stderr limit and ignores spoofed earlier frames
+  ---
+  duration_ms: 2.5844
+  type: 'test'
+  ...
+# Subtest: runner kills container on wall-clock timeout
+ok 584 - runner kills container on wall-clock timeout
+  ---
+  duration_ms: 60.2624
+  type: 'test'
+  ...
+# Subtest: runner truncates output above limit and kills container
+ok 585 - runner truncates output above limit and kills container
+  ---
+  duration_ms: 1.9442
+  type: 'test'
+  ...
+# Subtest: runner rejects Docker infrastructure errors without valid helper status frame and helper infra_error frames
+ok 586 - runner rejects Docker infrastructure errors without valid helper status frame and helper infra_error frames
+  ---
+  duration_ms: 4.0399
+  type: 'test'
+  ...
+# Subtest: fallback kill schedules independently when killContainer hangs and fails within bounded deadline
+ok 587 - fallback kill schedules independently when killContainer hangs and fails within bounded deadline
+  ---
+  duration_ms: 117.9839
+  type: 'test'
+  ...
+# Subtest: runner settles within bounded deadline even when killContainer hangs and process ignores SIGKILL
+ok 588 - runner settles within bounded deadline even when killContainer hangs and process ignores SIGKILL
+  ---
+  duration_ms: 139.3133
+  type: 'test'
+  ...
+# Subtest: rejected killContainer does not hang or leak rejection and triggers fallback SIGKILL
+ok 589 - rejected killContainer does not hang or leak rejection and triggers fallback SIGKILL
+  ---
+  duration_ms: 31.2028
+  type: 'test'
+  ...
+# Subtest: resolveSandboxLimits supports millisecond-precision CPU limits and rejects invalid values
+ok 590 - resolveSandboxLimits supports millisecond-precision CPU limits and rejects invalid values
+  ---
+  duration_ms: 0.8576
+  type: 'test'
+  ...
+# Subtest: compile phase uses fixed memory limit independent of lab runtime memoryLimitMb
+ok 591 - compile phase uses fixed memory limit independent of lab runtime memoryLimitMb
+  ---
+  duration_ms: 0.4527
+  type: 'test'
+  ...
+# Subtest: fake submissions: atomic intake, scope, TTL, persistence-safe reset
+ok 592 - fake submissions: atomic intake, scope, TTL, persistence-safe reset
+  ---
+  duration_ms: 13.7577
+  type: 'test'
+  ...
+# Subtest: fake submissions: receipt time boundaries, post-deadline replay and last attempt counted
+ok 593 - fake submissions: receipt time boundaries, post-deadline replay and last attempt counted
+  ---
+  duration_ms: 2.0808
+  type: 'test'
+  ...
+# Subtest: submission limiter: capacity cleanup and exact minute boundary
+ok 594 - submission limiter: capacity cleanup and exact minute boundary
+  ---
+  duration_ms: 1.312
+  type: 'test'
+  ...
+# Subtest: verdict schema has no deduction field and forbids extra fields
+ok 595 - verdict schema has no deduction field and forbids extra fields
+  ---
+  duration_ms: 2.7742
+  type: 'test'
+  ...
+# Subtest: valid model output parses into one verdict per constraint
+ok 596 - valid model output parses into one verdict per constraint
+  ---
+  duration_ms: 0.5215
+  type: 'test'
+  ...
+# Subtest: model output with a deduction field from the model is rejected
+ok 597 - model output with a deduction field from the model is rejected
+  ---
+  duration_ms: 0.2189
+  type: 'test'
+  ...
+# Subtest: model output with an extra top-level field is rejected
+ok 598 - model output with an extra top-level field is rejected
+  ---
+  duration_ms: 0.1291
+  type: 'test'
+  ...
+# Subtest: model output with an unknown verdict value is rejected
+ok 599 - model output with an unknown verdict value is rejected
+  ---
+  duration_ms: 0.1807
+  type: 'test'
+  ...
+# Subtest: model output with evidence line 0 is rejected
+ok 600 - model output with evidence line 0 is rejected
+  ---
+  duration_ms: 0.1575
+  type: 'test'
+  ...
+# Subtest: model output with a fractional evidence line is rejected
+ok 601 - model output with a fractional evidence line is rejected
+  ---
+  duration_ms: 0.1413
+  type: 'test'
+  ...
+# Subtest: model output with a violation without evidence is rejected
+ok 602 - model output with a violation without evidence is rejected
+  ---
+  duration_ms: 0.155
+  type: 'test'
+  ...
+# Subtest: model output with an unknown constraint is rejected
+ok 603 - model output with an unknown constraint is rejected
+  ---
+  duration_ms: 0.1689
+  type: 'test'
+  ...
+# Subtest: model output with a duplicate constraint is rejected
+ok 604 - model output with a duplicate constraint is rejected
+  ---
+  duration_ms: 0.2059
+  type: 'test'
+  ...
+# Subtest: model output with a missing constraint is rejected
+ok 605 - model output with a missing constraint is rejected
+  ---
+  duration_ms: 0.204
+  type: 'test'
+  ...
+# Subtest: model output with a missing reason field is rejected
+ok 606 - model output with a missing reason field is rejected
+  ---
+  duration_ms: 0.2018
+  type: 'test'
+  ...
+# Subtest: model output with a numeric reason is rejected
+ok 607 - model output with a numeric reason is rejected
+  ---
+  duration_ms: 0.2474
+  type: 'test'
+  ...
+# Subtest: non-object model output is rejected
+ok 608 - non-object model output is rejected
+  ---
+  duration_ms: 1.285
+  type: 'test'
+  ...
+# Subtest: G4: low lab cost cap makes subsequent submission unsure/cost_cap with reason in review queue and keeps hard rules
+ok 609 - G4: low lab cost cap makes subsequent submission unsure/cost_cap with reason in review queue and keeps hard rules
+  ---
+  duration_ms: 40.5259
+  type: 'test'
+  ...
+# Subtest: G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap
+ok 610 - G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap
+  ---
+  duration_ms: 2.0193
+  type: 'test'
+  ...
+# Subtest: G4: two concurrent workers cannot exceed the lab cost cap
+ok 611 - G4: two concurrent workers cannot exceed the lab cost cap
+  ---
+  duration_ms: 51.6255
+  type: 'test'
+  ...
+# Subtest: G4: failed model call releases its budget reservation so a retry can use the budget
+ok 612 - G4: failed model call releases its budget reservation so a retry can use the budget
+  ---
+  duration_ms: 14.5044
+  type: 'test'
+  ...
+# Subtest: G4: checker CLI runChecker does not apply per-lab cost caps
+ok 613 - G4: checker CLI runChecker does not apply per-lab cost caps
+  ---
+  duration_ms: 3.4191
+  type: 'test'
+  ...
+# Subtest: buildSandboxLimitsFromLab converts lab limits and FIXED_JUDGE_LIMITS to SandboxLimits
+ok 614 - buildSandboxLimitsFromLab converts lab limits and FIXED_JUDGE_LIMITS to SandboxLimits
+  ---
+  duration_ms: 6.6734
+  type: 'test'
+  ...
+# Subtest: mapSandboxResultToJudgeResult maps all sandbox verdicts and test statuses cleanly
+ok 615 - mapSandboxResultToJudgeResult maps all sandbox verdicts and test statuses cleanly
+  ---
+  duration_ms: 3.0455
+  type: 'test'
+  ...
+# Subtest: createSandboxJudgeSubmission delegates to SandboxRunner using lab limits and tests
+ok 616 - createSandboxJudgeSubmission delegates to SandboxRunner using lab limits and tests
+  ---
+  duration_ms: 7.2214
+  type: 'test'
+  ...
+# Subtest: createStoreIdentityResolver resolves user displayName, parts and username, and fails closed when user missing
+ok 617 - createStoreIdentityResolver resolves user displayName, parts and username, and fails closed when user missing
+  ---
+  duration_ms: 3.4583
+  type: 'test'
+  ...
+# Subtest: non-retryable ModelProviderError (401) records error.modelCall and fails job on first attempt
+ok 618 - non-retryable ModelProviderError (401) records error.modelCall and fails job on first attempt
+  ---
+  duration_ms: 10.524
+  type: 'test'
+  ...
+# Subtest: ModelConfigError fails job immediately on first attempt without retry
+ok 619 - ModelConfigError fails job immediately on first attempt without retry
+  ---
+  duration_ms: 2.1332
+  type: 'test'
+  ...
+# Subtest: retryable ModelProviderError (429) records error.modelCall, signals willRetry and waits backoff before retry
+ok 620 - retryable ModelProviderError (429) records error.modelCall, signals willRetry and waits backoff before retry
+  ---
+  duration_ms: 14.5169
+  type: 'test'
+  ...
+# Subtest: createDefaultSubmissionEvaluator reports hard rules decisionLog with modelCalled=false
+ok 621 - createDefaultSubmissionEvaluator reports hard rules decisionLog with modelCalled=false
+  ---
+  duration_ms: 2.7423
+  type: 'test'
+  ...
+# Subtest: loadWorkerProcessConfig requires MODEL_API_KEY in default real mode and reads sandbox/backoff options
+ok 622 - loadWorkerProcessConfig requires MODEL_API_KEY in default real mode and reads sandbox/backoff options
+  ---
+  duration_ms: 1.2148
+  type: 'test'
+  ...
+# Subtest: fail-closed: default worker and evaluator reject missing judge adapter and never write simulated AC
+ok 623 - fail-closed: default worker and evaluator reject missing judge adapter and never write simulated AC
+  ---
+  duration_ms: 8.9349
+  type: 'test'
+  ...
+# Subtest: Rule Q1: stop worker, submit, start worker and restart worker stores exactly one verdict set
+not ok 624 - Rule Q1: stop worker, submit, start worker and restart worker stores exactly one verdict set
+  ---
+  duration_ms: 12.9944
+  type: 'test'
+  location: '<repo>\\tests\\unit\\worker.test.mjs:98:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    1 !== 2
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/unit/worker.test.mjs:160:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: lease expiry lets a new worker recover cleanly and blocks stale worker completion or duplicate logs
+ok 625 - lease expiry lets a new worker recover cleanly and blocks stale worker completion or duplicate logs
+  ---
+  duration_ms: 3.1618
+  type: 'test'
+  ...
+# Subtest: transient failure retries via fail() until maxAttempts and requeue recovers failed submissions
+ok 626 - transient failure retries via fail() until maxAttempts and requeue recovers failed submissions
+  ---
+  duration_ms: 3.4118
+  type: 'test'
+  ...
+# Subtest: lease renewal keeps long-running jobs alive past initial leaseMs and signals if lease is lost
+ok 627 - lease renewal keeps long-running jobs alive past initial leaseMs and signals if lease is lost
+  ---
+  duration_ms: 2.7489
+  type: 'test'
+  ...
+# Subtest: hard rules resolve ban-list before semantic evaluator and non-AC skips review (FAQ-04)
+not ok 628 - hard rules resolve ban-list before semantic evaluator and non-AC skips review (FAQ-04)
+  ---
+  duration_ms: 3.467
+  type: 'test'
+  location: '<repo>\\tests\\unit\\worker.test.mjs:448:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    1 !== 2
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (<repo>/tests/unit/worker.test.mjs:514:10)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: transient recordModelCall failure after complete never calls fail/stale_lease and flushes without re-judging
+ok 629 - transient recordModelCall failure after complete never calls fail/stale_lease and flushes without re-judging
+  ---
+  duration_ms: 34.8349
+  type: 'test'
+  ...
+# Subtest: background start/stop workers drain concurrent submissions without duplicate verdicts
+ok 630 - background start/stop workers drain concurrent submissions without duplicate verdicts
+  ---
+  duration_ms: 13.0832
+  type: 'test'
+  ...
+# Subtest: createQueueWorker and drain validate invalid options
+ok 631 - createQueueWorker and drain validate invalid options
+  ---
+  duration_ms: 1.6819
+  type: 'test'
+  ...
+1..631
+# tests 632
+# suites 0
+# pass 617
+# fail 12
+# cancelled 0
+# skipped 3
+# todo 0
+# duration_ms 15938.4025

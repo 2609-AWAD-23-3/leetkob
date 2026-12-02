@@ -13,6 +13,8 @@ import { migration0003 } from './0003_normalized_username.js';
 import { migration0004 } from './0004_lab_creation_idempotency.js';
 import { migration0005 } from './0005_submission_intake.js';
 import { migration0006 } from './0006_unsure_cause_model_off.js';
+import { migration0007 } from './0007_lab_model_cost_cap.js';
+import { migration0008 } from './0008_review_samples.js';
 
 export type { Migration } from './types.js';
 export const MIGRATIONS: readonly Migration[] = [
@@ -22,4 +24,6 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0004,
   migration0005,
   migration0006,
+  migration0007,
+  migration0008,
 ];

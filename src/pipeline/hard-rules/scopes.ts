@@ -89,7 +89,8 @@ export interface UsingDirective {
 
 export interface Scope {
   parent: Scope | null;
-  kind: 'global' | 'namespace' | 'class' | 'block';
+  /** `template`: chỉ giữ tham số template; tên khác khai báo trong đó thuộc scope bao ngoài. */
+  kind: 'global' | 'namespace' | 'class' | 'block' | 'template';
   name: string | null;
   /** Với thân hàm định nghĩa ngoài lớp (`Cls::f() {}`): tên lớp/namespace chứa nó. */
   classRef: string | null;
@@ -125,6 +126,13 @@ const newScope = (
   namespaceAliases: new Map(),
   bannedAliases: new Map(),
 });
+
+/** Scope nhận tên khai báo tại `scope`: bỏ qua scope tham số template. */
+export const declaringScope = (scope: Scope): Scope => {
+  let s = scope;
+  while (s.kind === 'template' && s.parent !== null) s = s.parent;
+  return s;
+};
 
 export const isOp = (tok: Token | undefined, text: string): boolean =>
   tok !== undefined && tok.kind === 'op' && tok.text === text;
@@ -200,6 +208,28 @@ const endsTemplateType = (tokens: readonly Token[], close: number): boolean => {
   return open > 0 && isTypeName(tokens[open - 1]);
 };
 
+/**
+ * Declarator trong ngoặc: `T (*name)(...)`, `T (&name)[N]`. Trả chỉ số `(` mở của declarator,
+ * hoặc -1. Lời gọi qua con trỏ (`(*f)(x)`) không khớp vì trước `(` không phải tên kiểu.
+ */
+const parenDeclaratorOpen = (tokens: readonly Token[], i: number): number => {
+  if (!isOp(tokens[i + 1], ')')) return -1;
+  const after = tokens[i + 2];
+  if (!isOp(after, '(') && !isOp(after, '[')) return -1;
+  let k = i - 1;
+  while (
+    tokens[k]?.kind === 'op' &&
+    ['*', '&', '&&'].includes((tokens[k] as Token).text)
+  ) {
+    k -= 1;
+  }
+  if (k === i - 1 || !isOp(tokens[k], '(')) return -1;
+  const before = tokens[k - 1];
+  if (isOp(before, '>') || isOp(before, '>>'))
+    return endsTemplateType(tokens, k - 1) ? k : -1;
+  return isTypeName(before) ? k : -1;
+};
+
 /** Token `i` có phải tên đang được khai báo (biến, hàm, tham số, thành viên) không. */
 const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
   const tok = tokens[i] as Token;
@@ -228,6 +258,7 @@ const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
     }
     const base = tokens[k];
     if (base === undefined) return false;
+    if (isOp(base, '(')) return parenDeclaratorOpen(tokens, i) >= 0;
     if (isOp(base, '>') || isOp(base, '>>')) return endsTemplateType(tokens, k);
     if (!isTypeName(base)) return false;
     if (BUILTIN_TYPES.has(base.text)) return true;
@@ -318,6 +349,13 @@ const signatureBefore = (
     const last = body[body.length - 1];
     if (body.length >= 2 && isId(last) && !KEYWORDS.has(last.text))
       params.push(last.text);
+    else {
+      // Tham số con trỏ hàm hoặc tham chiếu mảng: `T (*name)(...)`, `T (&name)[N]`.
+      const index = body.findIndex(
+        (tok, j) => isId(tok) && parenDeclaratorOpen(body, j) >= 0,
+      );
+      if (index >= 0) params.push((body[index] as Token).text);
+    }
     segment = [];
   };
   for (let j = open + 1; j < k; j += 1) {
@@ -351,7 +389,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
   let current = global;
 
   const declare = (name: string, scope: Scope = current): void => {
-    scope.declared.add(name);
+    declaringScope(scope).declared.add(name);
     declaredAnywhere.add(name);
   };
   const register = (scope: Scope): void => {
@@ -435,6 +473,87 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
       pending.set(j, { kind: 'class', name: nameTok.text });
   };
 
+  /** `auto [a, b] = ...` (có thể `auto &`, `auto &&`): mỗi tên trong ngoặc vuông là biến mới. */
+  const onStructuredBinding = (i: number): void => {
+    let k = i - 1;
+    if (isOp(tokens[k], '&') || isOp(tokens[k], '&&')) k -= 1;
+    const head = tokens[k];
+    if (!isId(head) || head.text !== 'auto') return;
+    for (let j = i + 1; j < tokens.length; j += 2) {
+      const name = tokens[j];
+      if (!isId(name) || KEYWORDS.has(name.text)) return;
+      declare(name.text);
+      declarators.add(j);
+      if (!isOp(tokens[j + 1], ',')) return;
+    }
+  };
+
+  /** Token cuối của khai báo bắt đầu sau `from`: `;` ở mức ngoài cùng, hoặc `}` đóng thân. */
+  const declarationEnd = (from: number): number => {
+    let depth = 0;
+    for (let k = from; k < tokens.length; k += 1) {
+      const tok = tokens[k] as Token;
+      if (tok.kind !== 'op') continue;
+      if (tok.text === '(' || tok.text === '[') depth += 1;
+      else if (tok.text === ')' || tok.text === ']') depth -= 1;
+      else if (tok.text === ';' && depth <= 0) return k;
+      else if (tok.text === '}') return k - 1;
+      else if (tok.text === '{' && depth <= 0) {
+        let braces = 0;
+        for (let j = k; j < tokens.length; j += 1) {
+          if (isOp(tokens[j], '{')) braces += 1;
+          else if (isOp(tokens[j], '}')) {
+            braces -= 1;
+            if (braces === 0) return j;
+          }
+        }
+        return tokens.length - 1;
+      }
+    }
+    return tokens.length - 1;
+  };
+
+  /** Scope của tham số template, đóng sau token `end` (xem `onTemplate`). */
+  const templateScopes: { scope: Scope; end: number }[] = [];
+
+  /**
+   * `template <typename T, int N = 2>`: tham số template là tên do sinh viên khai báo, nhưng
+   * chỉ trong khai báo ngay sau đó (signature và thân, kể cả template lồng bên trong). Tên được
+   * đặt trong một scope riêng mở tại `template` và đóng ở cuối khai báo; không vào
+   * `declaredAnywhere`, vì tập đó áp cho `.`/`->` trên toàn file.
+   */
+  const onTemplate = (i: number): void => {
+    if (!isOp(tokens[i + 1], '<')) return;
+    const close = findTemplateClose(tokens, i + 1);
+    if (close < 0) return;
+    const scope = newScope(current, 'template', null);
+    stack.push(scope);
+    current = scope;
+    templateScopes.push({ scope, end: declarationEnd(close + 1) });
+    let nesting = 0;
+    let segment: number[] = [];
+    const flush = (): void => {
+      const cut = segment.findIndex((index) => isOp(tokens[index], '='));
+      const body = cut >= 0 ? segment.slice(0, cut) : segment;
+      const last = body[body.length - 1];
+      const tok = last === undefined ? undefined : tokens[last];
+      if (body.length >= 2 && isId(tok) && !KEYWORDS.has(tok.text)) {
+        scope.declared.add(tok.text);
+        declarators.add(last as number);
+      }
+      segment = [];
+    };
+    for (let j = i + 2; j < close; j += 1) {
+      const tok = tokens[j] as Token;
+      if (isOp(tok, '<') || isOp(tok, '(')) nesting += 1;
+      else if (isOp(tok, '>') || isOp(tok, ')')) nesting -= 1;
+      else if (isOp(tok, '>>')) nesting -= 2;
+      if (nesting === 0 && isOp(tok, ',')) flush();
+      else segment.push(j);
+    }
+    flush();
+  };
+
   const openBrace = (i: number): void => {
     const mark = pending.get(i);
     let scope: Scope;
@@ -458,6 +577,17 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
 
   for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i] as Token;
+    // Đóng scope tham số template khi khai báo của nó đã hết.
+    for (
+      let top = templateScopes[templateScopes.length - 1];
+      top !== undefined && i > top.end;
+      top = templateScopes[templateScopes.length - 1]
+    ) {
+      templateScopes.pop();
+      const at = stack.lastIndexOf(top.scope);
+      if (at > 0) stack.splice(at, 1);
+      current = stack[stack.length - 1] as Scope;
+    }
     scopeAt.push(current);
     const parens = parenStacks[parenStacks.length - 1] as boolean[];
     if (tok.kind === 'op') {
@@ -477,6 +607,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
             isOp(before, ']'),
         );
       } else if (tok.text === ')') parens.pop();
+      else if (tok.text === '[') onStructuredBinding(i);
       continue;
     }
     if (tok.kind !== 'id') continue;
@@ -496,6 +627,9 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
       case 'struct':
       case 'union':
         onClass(i);
+        continue;
+      case 'template':
+        onTemplate(i);
         continue;
       case 'enum': {
         let j = i + 1;
@@ -547,9 +681,14 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
       default:
         break;
     }
+    // Tham số template đã được khai báo vào scope riêng trong `onTemplate`.
+    if (declarators.has(i)) continue;
     if (isDeclarationName(tokens, i)) {
       declarators.add(i);
-      if (!parens.includes(true)) declare(tok.text);
+      // `(` của chính declarator `T (*name)(...)` không phải danh sách tham số.
+      const outer =
+        parenDeclaratorOpen(tokens, i) >= 0 ? parens.slice(0, -1) : parens;
+      if (!outer.includes(true)) declare(tok.text);
     }
   }
   return { tokens, scopeAt, byName, declaredAnywhere, declarators };

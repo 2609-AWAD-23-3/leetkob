@@ -1,0 +1,25 @@
+✔ postgres human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure (322.8768ms)
+✔ postgres human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure (314.942ms)
+✔ postgres human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure (313.1698ms)
+✔ postgres human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure (339.5277ms)
+✔ postgres human gate: no sample before deadline or while a counted job is unfinished (346.2947ms)
+✔ postgres human gate: a replaced counted submission invalidates the sample without inheriting its review (356.9614ms)
+✔ postgres human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes (623.8448ms)
+✔ postgres human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block (407.4362ms)
+✔ postgres store: concurrent first starts create schema and apply migrations once (306.9299ms)
+✔ postgres store: Publish sees one snapshot when a worker completes during its reads (313.7047ms)
+✔ postgres store: decide waits for a concurrent Publish (587.0232ms)
+✔ postgres store: confirmPasses waits for a concurrent Publish (571.5257ms)
+✔ postgres review queue: TA sees the queue; others are refused (529.6685ms)
+✔ postgres review queue: evidence rule, pending pass blocks Publish, then publish once and lock (567.7983ms)
+✔ postgres review queue: publication and decisions survive a restart (553.6272ms)
+✔ postgres human gate: persisted sample survives a new RNG; changed criterion invalidates only affected reviews (620.2734ms)
+✔ postgres review queue: confirm-passes waiting behind a Publish returns 409 (478.787ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6386.9631

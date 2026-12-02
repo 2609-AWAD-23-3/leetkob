@@ -79,8 +79,14 @@ export function addReviewOpenApi(
           'passDecisionCount',
           'violationDecisionCount',
           'pendingCount',
+          'samplingReady',
         ],
         properties: {
+          samplingReady: {
+            type: 'boolean',
+            description:
+              'After deadline, all counted jobs judged and the pass sample fixed.',
+          },
           queueItemCount: { type: 'integer', minimum: 0 },
           passDecisionCount: { type: 'integer', minimum: 0 },
           violationDecisionCount: { type: 'integer', minimum: 0 },
@@ -206,6 +212,28 @@ export function addReviewOpenApi(
         },
       },
     };
+    document.paths['/labs/{labId}/review-items'] = {
+      get: {
+        tags: ['Review queue'],
+        operationId: 'listReviewItems',
+        summary: 'Mọi verdict của bài được tính, kể cả pass ngoài mẫu',
+        security,
+        parameters: [id('labId', 'replace-with-lab-id')],
+        description:
+          'Chỉ TA của lớp. Dùng item ID để xem code và đổi quyết định ngoài queue; mọi thay đổi có nhật ký.',
+        responses: {
+          ...reviewErrors,
+          200: json('All reviewable verdicts, without source code.', {
+            type: 'object',
+            required: ['labId', 'items'],
+            properties: {
+              labId: { type: 'string' },
+              items: { type: 'array', items: ref('ReviewItem') },
+            },
+          }),
+        },
+      },
+    };
     document.paths['/review-items/{itemId}'] = {
       get: {
         tags: ['Review queue'],
@@ -264,7 +292,7 @@ export function addReviewOpenApi(
       post: {
         tags: ['Review queue'],
         operationId: 'confirmReviewPasses',
-        summary: 'Xác nhận hàng loạt các verdict pass chưa duyệt',
+        summary: 'Xác nhận các verdict pass trong mẫu chưa duyệt',
         security,
         parameters: [id('labId', 'replace-with-lab-id')],
         responses: {
@@ -297,7 +325,7 @@ export function addReviewOpenApi(
         security,
         parameters: [id('labId', 'replace-with-lab-id')],
         description:
-          'Student/admin hoặc TA lớp khác: 403 (contract v1). Lab không tồn tại: 404. Trước deadline: 409 before-deadline. Còn mục chưa duyệt, kể cả pass: 409 pending-reviews. Gọi lại sau khi đã publish: 200 với Idempotent-Replayed: true.',
+          'Student/admin hoặc TA lớp khác: 403 (contract v1). Lab không tồn tại: 404. Trước deadline: 409 before-deadline. Còn mục bắt buộc chưa duyệt hoặc pipeline chưa xong: 409 pending-reviews. Gọi lại sau khi đã publish: 200 với Idempotent-Replayed: true.',
         responses: {
           200: {
             description: 'LabPublication.',

@@ -1,0 +1,29 @@
+✔ in-memory human gate: rounds the pass sample once across students, not once per student (8.6035ms)
+✖ in-memory human gate: a superseded job may finish after Publish without changing the counted result (1.5978ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 1
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 109.5097
+
+✖ failing tests:
+
+test at tests\support\human-gate.mjs:109:3
+✖ in-memory human gate: a superseded job may finish after Publish without changing the counted result (1.5978ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  false !== true
+
+      at TestContext.<anonymous> (<repo>/tests/support/human-gate.mjs:119:12)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

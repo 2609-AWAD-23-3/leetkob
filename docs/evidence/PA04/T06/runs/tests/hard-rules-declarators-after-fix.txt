@@ -1,0 +1,25 @@
+✔ structured binding: a binding named like a banned function is a variable (3.1004ms)
+✔ structured binding by const reference, then the binding is used (0.4043ms)
+✔ structured binding does not hide a real banned call in its initializer (1.2792ms)
+✔ a binding named log does not hide std::exp used later (0.336ms)
+✔ function pointer parameter named like a bare banned name (0.2784ms)
+✔ function pointer variable named like a banned function (0.244ms)
+✔ reference-to-array parameter named like a banned function, under using std (0.1827ms)
+✔ calling through a dereferenced pointer to a banned function is still a use (0.2379ms)
+✔ template type parameter named like a banned function (0.4208ms)
+✔ template non-type parameter with a default value (0.3746ms)
+✔ a top-level template parameter does not hide a banned call in main (0.2078ms)
+✔ the parameter of one function template does not reach the next template (0.2239ms)
+✔ a class template parameter is usable as a type and value inside the class (0.3678ms)
+✔ a nested member template parameter does not leak out of the class (0.1819ms)
+✔ a template default value is still checked (0.1083ms)
+✔ a structured binding in one function does not hide a banned call in another (0.1981ms)
+✔ a function pointer parameter does not hide the banned function in main (0.1675ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 85.3801

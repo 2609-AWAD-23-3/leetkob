@@ -733,14 +733,14 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal((await store.getReviewState(LAB)).pendingCount, 0);
   });
 
-  test(`${label}: the queue holds every verdict of counted AC submissions only`, async () => {
+  test(`${label}: the all-items view holds every verdict of counted AC submissions only`, async () => {
     const { store, judge } = setup();
     const accepted = await judge('student-1', AC, (id) => [
       verdict(id, 'c1', 'pass'),
       verdict(id, 'c2', 'violation'),
     ]);
     await judge('student-2', WA, () => []);
-    const queue = await store.listReviewQueue(LAB);
+    const queue = await store.listReviewItems(LAB);
     assert.deepEqual(
       queue.map((item) => [
         item.submissionId,
@@ -756,19 +756,21 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal(queue[1].constraintText, 'Implement merge sort yourself.');
     assert.equal(queue[1].studentId, 'student-1');
     assert.deepEqual(await store.getReviewState(LAB), {
-      queueItemCount: 2,
+      samplingReady: false,
+      queueItemCount: 1,
       passDecisionCount: 0,
       violationDecisionCount: 0,
-      pendingCount: 2,
+      pendingCount: 1,
     });
   });
 
   test(`${label}: an unreviewed pass blocks until confirmed in bulk`, async () => {
-    const { store, judge } = setup();
+    const { store, judge, time } = setup();
     await judge('student-1', AC, (id) => [
       verdict(id, 'c1', 'pass'),
       verdict(id, 'c2', 'violation'),
     ]);
+    time.set(FIXTURE_DEADLINE);
     const [passItem, violationItem] = await store.listReviewQueue(LAB);
     const decided = await store.decide({
       itemId: violationItem.id,
@@ -783,6 +785,7 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal(await store.confirmPasses({ labId: LAB, taId: 'ta-1' }), 0);
     assert.equal((await store.getReviewItem(passItem.id)).taDecision, 'pass');
     assert.deepEqual(await store.getReviewState(LAB), {
+      samplingReady: true,
       queueItemCount: 2,
       passDecisionCount: 1,
       violationDecisionCount: 1,
@@ -798,6 +801,7 @@ export function defineStoreConformance(label, makeFixture) {
       code: 'int main() {}',
     });
     assert.deepEqual(await store.getReviewState(LAB), {
+      samplingReady: false,
       queueItemCount: 0,
       passDecisionCount: 0,
       violationDecisionCount: 0,
@@ -911,7 +915,7 @@ export function defineStoreConformance(label, makeFixture) {
       verdict(id, 'c1', 'pass'),
       verdict(id, 'c2', 'pass'),
     ]);
-    const [oldItem] = await store.listReviewQueue(LAB);
+    const [oldItem] = await store.listReviewItems(LAB);
     await store.submit({
       labId: LAB,
       studentId: 'student-1',
@@ -1098,5 +1102,86 @@ export function defineStoreConformance(label, makeFixture) {
       passDecisionCount: 0,
       violationDecisionCount: 0,
     });
+  });
+
+  test(`${label}: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry`, async () => {
+    const { store, time } = setup();
+    const base = await store.getLab(LAB);
+    delete base.id;
+    delete base.createdAt;
+    const capped = await store.createLab({
+      ...base,
+      title: 'Budgeted lab',
+      modelCostCapUsd: 0.0008,
+    });
+    assert.equal(capped.modelCostCapUsd, 0.0008);
+
+    const s1 = await store.submit({
+      labId: capped.id,
+      studentId: 'student-1',
+      code: 'int main() { return 0; }',
+    });
+    const s2 = await store.submit({
+      labId: capped.id,
+      studentId: 'student-2',
+      code: 'int main() { return 1; }',
+    });
+
+    const rounds = 5;
+    const concurrency = 8;
+    for (let round = 0; round < rounds; round += 1) {
+      const results = await Promise.all(
+        Array.from({ length: concurrency }, (_, idx) =>
+          store.reserveLabModelBudget({
+            labId: capped.id,
+            submissionId: idx % 2 === 0 ? s1.id : s2.id,
+            estimatedCostUsd: 0.0005,
+            leaseMs: 10_000,
+          }),
+        ),
+      );
+      const allowed = results.filter((r) => r.allowed);
+      const denied = results.filter((r) => !r.allowed);
+      assert.equal(allowed.length, 1);
+      assert.equal(denied.length, concurrency - 1);
+      assert.ok(allowed[0].reservationId);
+      if (round < rounds - 1) {
+        await store.releaseLabModelBudget(allowed[0].reservationId);
+      }
+    }
+
+    // Expired reservation releases its hold automatically.
+    time.advance(10_001);
+    const afterExpiry = await store.reserveLabModelBudget({
+      labId: capped.id,
+      submissionId: s2.id,
+      estimatedCostUsd: 0.0005,
+      leaseMs: 10_000,
+    });
+    assert.equal(afterExpiry.allowed, true);
+    await store.releaseLabModelBudget(afterExpiry.reservationId);
+
+    // Recorded model calls count toward spentUsd even after reservation release.
+    await store.recordModelCall({
+      submissionId: s1.id,
+      constraintIds: ['c2'],
+      provider: 'fake',
+      model: 'fake-model',
+      requestId: 'req-cap-1',
+      inputTokens: 1000,
+      outputTokens: 500,
+      latencyMs: 50,
+      costUsd: 0.00045,
+      outcome: 'ok',
+    });
+    const blockedAfterSpend = await store.reserveLabModelBudget({
+      labId: capped.id,
+      submissionId: s2.id,
+      estimatedCostUsd: 0.0005,
+      leaseMs: 10_000,
+    });
+    assert.equal(blockedAfterSpend.allowed, false);
+    assert.equal(blockedAfterSpend.reservationId, null);
+    assert.ok(Math.abs(blockedAfterSpend.spentUsd - 0.00045) < 1e-12);
   });
 }

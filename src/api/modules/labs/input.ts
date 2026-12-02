@@ -1,6 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import {
   DEFAULT_LAB_LIMITS,
+  DEFAULT_LAB_MODEL_COST_CAP_USD,
   type NewLab,
 } from '../../../shared/domain/index.js';
 import { LAB_INPUT_LIMITS } from '../../../shared/lab-input.js';
@@ -87,7 +88,7 @@ export function normalizeLabPayload(
     body,
     ['title', 'statement', 'tests', 'constraints', 'deadline'],
     'lab',
-    ['opensAt', 'limits'],
+    ['opensAt', 'limits', 'modelCostCapUsd'],
   );
   const candidate = {
     ...body,
@@ -95,6 +96,9 @@ export function normalizeLabPayload(
     limits: Object.hasOwn(body, 'limits')
       ? body.limits
       : { ...DEFAULT_LAB_LIMITS },
+    modelCostCapUsd: Object.hasOwn(body, 'modelCostCapUsd')
+      ? body.modelCostCapUsd
+      : DEFAULT_LAB_MODEL_COST_CAP_USD,
     classId,
     createdBy,
   };

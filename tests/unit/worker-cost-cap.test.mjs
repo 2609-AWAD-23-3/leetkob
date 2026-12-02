@@ -1,0 +1,319 @@
+// PA04-T03 (G4): mỗi lab có cap chi phí model (`modelCostCapUsd`). Khi chạm cap,
+// worker không gọi model nữa; các constraint semantic thành `unsure`/`cost_cap` kèm lý do
+// hiển thị cho TA trong review queue; nhiều worker chạy song song không vượt cap.
+// Lệnh checker (CI, held-out) không áp cap theo lab. Test dùng model giả, không network.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  createInMemoryStore,
+  createStoreSeed,
+  STORE_FIXTURE_OPENS_AT,
+} from '../../dist/db/index.js';
+import { runChecker } from '../../dist/cli/run.js';
+import {
+  createSemanticEvaluator,
+  ModelProviderError,
+} from '../../dist/pipeline/model/index.js';
+import {
+  createQueueWorker,
+  createSimulatedJudgeSubmission,
+} from '../../dist/worker/index.js';
+import {
+  createFakeModel,
+  okCompletion,
+  result,
+} from '../support/model-fakes.mjs';
+
+const OPEN_MS = Date.parse(STORE_FIXTURE_OPENS_AT) + 60_000;
+const FUTURE_DEADLINE = '2027-01-01T00:00:00.000Z';
+
+function makeClock(initialMs = OPEN_MS) {
+  let nowMs = initialMs;
+  return {
+    clock: () => new Date(nowMs),
+    advance(ms) {
+      nowMs += ms;
+    },
+  };
+}
+
+function makeCostEvaluator(model, store) {
+  return createSemanticEvaluator({
+    client: model,
+    timeoutMs: 5_000,
+    getIdentity: async (submission) => {
+      const saved = await store.getSubmission(submission.id);
+      if (!saved) return [];
+      const user = await store.getUser(saved.studentId);
+      return user ? [user.displayName, user.username] : [];
+    },
+  });
+}
+
+async function createCappedLab(store, modelCostCapUsd) {
+  return store.createLab({
+    classId: 'class-1',
+    title: 'G4 cost cap lab',
+    statement: 'Read n integers and print them sorted.',
+    opensAt: STORE_FIXTURE_OPENS_AT,
+    deadline: FUTURE_DEADLINE,
+    limits: { cpuTimeMs: 1000, memoryMb: 256 },
+    tests: [{ id: 't1', input: '3\n3 1 2\n', expectedOutput: '1 2 3\n' }],
+    constraints: [
+      { id: 'c1', text: 'Do not use `std::sort`.', deduction: 3 },
+      { id: 'c2', text: 'Implement merge sort yourself.', deduction: 4 },
+    ],
+    createdBy: 'ta-1',
+    modelCostCapUsd,
+  });
+}
+
+test('G4: low lab cost cap makes subsequent submission unsure/cost_cap with reason in review queue and keeps hard rules', async () => {
+  const { clock, advance } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0.0006);
+
+  const s1 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+  advance(1_000);
+  const s2 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-2',
+    code: '#include <algorithm>\nint main() { int a[2]{2,1}; std::sort(a, a + 2); return 0; }\n',
+  });
+
+  // 2000 input + 500 output = $0.00045
+  const model = createFakeModel(() =>
+    okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    }),
+  );
+
+  const worker = createQueueWorker({
+    store,
+    workerId: 'g4-worker',
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: makeCostEvaluator(model, store),
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const first = await worker.runOnce();
+  assert.equal(first.outcome, 'completed');
+  assert.equal(model.calls.length, 1);
+
+  const second = await worker.runOnce();
+  assert.equal(second.outcome, 'completed');
+  assert.equal(model.calls.length, 1);
+
+  const s2Verdicts = await store.listVerdicts(s2.id);
+  const c1 = s2Verdicts.find((v) => v.constraintId === 'c1');
+  const c2 = s2Verdicts.find((v) => v.constraintId === 'c2');
+  assert.equal(c1?.verdict, 'violation');
+  assert.equal(c1?.source, 'hard_rule');
+  assert.equal(c2?.verdict, 'unsure');
+  assert.equal(c2?.unsureCause, 'cost_cap');
+  assert.deepEqual(c2?.evidence, []);
+  assert.match(c2?.reason ?? '', /cost cap/i);
+
+  const queue = await store.listReviewQueue(lab.id);
+  const item = queue.find(
+    (entry) => entry.submissionId === s2.id && entry.constraintId === 'c2',
+  );
+  assert.equal(item?.verdict, 'unsure');
+  assert.equal(item?.unsureCause, 'cost_cap');
+  assert.match(item?.reason ?? '', /cost cap/i);
+  assert.equal((await store.listModelCalls(s1.id)).length, 1);
+  assert.equal((await store.listModelCalls(s2.id)).length, 0);
+});
+
+test('G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap', async () => {
+  const { clock } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0);
+
+  const sub = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+
+  const model = createFakeModel(() => okCompletion([result('c2', 'pass')]));
+  const worker = createQueueWorker({
+    store,
+    workerId: 'g4-zero-cap',
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: makeCostEvaluator(model, store),
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const step = await worker.runOnce();
+  assert.equal(step.outcome, 'completed');
+  assert.equal(model.calls.length, 0);
+
+  const verdicts = await store.listVerdicts(sub.id);
+  assert.equal(verdicts.find((v) => v.constraintId === 'c1')?.verdict, 'pass');
+  const c2 = verdicts.find((v) => v.constraintId === 'c2');
+  assert.equal(c2?.verdict, 'unsure');
+  assert.equal(c2?.unsureCause, 'cost_cap');
+  assert.match(c2?.reason ?? '', /cost cap/i);
+});
+
+test('G4: two concurrent workers cannot exceed the lab cost cap', async () => {
+  const { clock, advance } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0.0008);
+
+  const s1 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+  advance(1_000);
+  const s2 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-2',
+    code: 'int main() { return 1; }\n',
+  });
+
+  const model = createFakeModel(
+    () =>
+      new Promise((resolve) => {
+        setTimeout(
+          () =>
+            resolve(
+              okCompletion([result('c2', 'pass')], {
+                inputTokens: 2000,
+                outputTokens: 500,
+              }),
+            ),
+          40,
+        );
+      }),
+  );
+
+  const evaluator = makeCostEvaluator(model, store);
+  const w1 = createQueueWorker({
+    store,
+    workerId: 'concurrent-1',
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+  const w2 = createQueueWorker({
+    store,
+    workerId: 'concurrent-2',
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const [r1, r2] = await Promise.all([w1.runOnce(), w2.runOnce()]);
+  assert.equal(r1.outcome, 'completed');
+  assert.equal(r2.outcome, 'completed');
+  assert.equal(model.calls.length, 1);
+
+  const calls = [
+    ...(await store.listModelCalls(s1.id)),
+    ...(await store.listModelCalls(s2.id)),
+  ];
+  assert.equal(calls.length, 1);
+  const totalCost = calls.reduce((sum, entry) => sum + entry.costUsd, 0);
+  assert.ok(totalCost <= 0.0008);
+
+  const allC2 = [
+    (await store.listVerdicts(s1.id)).find((v) => v.constraintId === 'c2'),
+    (await store.listVerdicts(s2.id)).find((v) => v.constraintId === 'c2'),
+  ];
+  assert.equal(allC2.filter((v) => v?.verdict === 'pass').length, 1);
+  assert.equal(
+    allC2.filter((v) => v?.verdict === 'unsure' && v.unsureCause === 'cost_cap')
+      .length,
+    1,
+  );
+});
+
+test('G4: failed model call releases its budget reservation so a retry can use the budget', async () => {
+  const { clock } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0.0006);
+
+  const sub = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+
+  let attempt = 0;
+  const model = createFakeModel(() => {
+    attempt += 1;
+    if (attempt === 1) {
+      throw new ModelProviderError('upstream 503', {
+        status: 503,
+        retryable: true,
+      });
+    }
+    return okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    });
+  });
+
+  const worker = createQueueWorker({
+    store,
+    workerId: 'g4-retry',
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: makeCostEvaluator(model, store),
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const first = await worker.runOnce();
+  assert.equal(first.outcome, 'failed');
+  assert.equal(first.willRetry, true);
+
+  const second = await worker.runOnce();
+  assert.equal(second.outcome, 'completed');
+  assert.equal(model.calls.length, 2);
+
+  const c2 = (await store.listVerdicts(sub.id)).find(
+    (v) => v.constraintId === 'c2',
+  );
+  assert.equal(c2?.verdict, 'pass');
+});
+
+test('G4: checker CLI runChecker does not apply per-lab cost caps', async () => {
+  const model = createFakeModel(() =>
+    okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    }),
+  );
+  const resultSet = await runChecker({
+    modelOff: false,
+    model: { client: model, timeoutMs: 5_000 },
+    problems: [
+      {
+        id: 'sort',
+        statement: 'Sort numbers.',
+        constraints: [
+          { id: 'c1', text: 'Do not use `std::sort`.', deduction: 3 },
+          { id: 'c2', text: 'Implement merge sort yourself.', deduction: 4 },
+        ],
+        solutions: [
+          { id: 'sort/s01', code: 'int main() { return 0; }\n' },
+          { id: 'sort/s02', code: 'int main() { return 1; }\n' },
+        ],
+      },
+    ],
+  });
+  assert.equal(model.calls.length, 2);
+  assert.equal(
+    resultSet.predictions.filter(
+      (p) => p.constraint === 'c2' && p.verdict === 'pass',
+    ).length,
+    2,
+  );
+});

@@ -6,6 +6,13 @@ import type {
 } from '../../shared/domain/index.js';
 import type { PublicationStore } from '../publication-store.js';
 import type { ReviewStore } from '../review-store.js';
+import {
+  decisionFingerprint,
+  requiredItems,
+  reviewFingerprint,
+  samplePassIds,
+  type ReviewSample,
+} from '../review-sampling.js';
 import type { Publication, ReviewState } from '../types.js';
 import {
   copyEvidence,
@@ -24,6 +31,7 @@ import { COUNTED_SUBMISSIONS_SQL } from './submissions.js';
 import type { VerdictRow } from './verdicts.js';
 
 interface QueueRow extends VerdictRow {
+  submission_code: string;
   lab_id: string;
   student_id: string;
   constraint_text: string;
@@ -34,7 +42,7 @@ interface QueueRow extends VerdictRow {
 // constraint order. $1 is the lab id; extra conditions go into `filter`.
 function queueSql(filter = ''): string {
   return `
-    SELECT v.*, s.lab_id, s.student_id, c.text AS constraint_text, c.deduction
+    SELECT v.*, s.code AS submission_code, s.lab_id, s.student_id, c.text AS constraint_text, c.deduction
     FROM (${COUNTED_SUBMISSIONS_SQL}) s
     JOIN lab_constraints c ON c.lab_id = s.lab_id
     JOIN verdicts v ON v.submission_id = s.id AND v.constraint_id = c.id
@@ -116,6 +124,33 @@ async function requireReviewer(db: Queryable, taId: string): Promise<void> {
   if (!rowCount) throw new TypeError('Unknown reviewer');
 }
 
+// Establish a baseline for PA03 reviews before the upgraded store accepts work.
+// A lab lock also serializes concurrent starts and decisions during rollout.
+export async function backfillReviewFingerprints(
+  pool: PostgresContext['pool'],
+): Promise<void> {
+  const labs = await pool.query<{ lab_id: string }>(
+    `SELECT DISTINCT s.lab_id FROM verdicts v JOIN submissions s ON s.id = v.submission_id
+     WHERE v.ta_decision IS NOT NULL AND v.review_input_fingerprint IS NULL`,
+  );
+  for (const { lab_id: labId } of labs.rows) {
+    await transaction(pool, async (client) => {
+      if (!(await lockLab(client, labId))) return;
+      const { rows } = await client.query<QueueRow>(
+        queueSql(
+          'AND v.ta_decision IS NOT NULL AND v.review_input_fingerprint IS NULL',
+        ),
+        [labId],
+      );
+      for (const row of rows)
+        await client.query(
+          'UPDATE verdicts SET review_input_fingerprint = $2 WHERE id = $1',
+          [row.id, decisionFingerprint(toReviewItem(row), row.submission_code)],
+        );
+    });
+  }
+}
+
 async function applyDecision(
   db: Queryable,
   ctx: PostgresContext,
@@ -124,7 +159,12 @@ async function applyDecision(
   taId: string,
   evidence: Evidence[],
 ): Promise<void> {
+  const fingerprint = decisionFingerprint(
+    toReviewItem(item),
+    item.submission_code,
+  );
   if (
+    item.review_input_fingerprint === fingerprint &&
     item.ta_decision === decision &&
     item.reviewed_by === taId &&
     sameEvidence(item.ta_evidence, evidence)
@@ -133,64 +173,146 @@ async function applyDecision(
   const changedAt = ctx.now();
   const stored = JSON.stringify(copyEvidence(evidence));
   await db.query(
-    `INSERT INTO review_decisions (item_id, changed_by, changed_at, previous, next, evidence)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [item.id, taId, changedAt, item.ta_decision, decision, stored],
+    `INSERT INTO review_decisions (item_id, changed_by, changed_at, previous, next, evidence, original_verdict)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      item.id,
+      taId,
+      changedAt,
+      item.ta_decision,
+      decision,
+      stored,
+      item.verdict,
+    ],
   );
   await db.query(
     `UPDATE verdicts SET ta_decision = $2, ta_evidence = $3, reviewed_by = $4,
-       reviewed_at = $5 WHERE id = $1`,
-    [item.id, decision, stored, taId, changedAt],
+       reviewed_at = $5, review_input_fingerprint = $6 WHERE id = $1`,
+    [item.id, decision, stored, taId, changedAt, fingerprint],
   );
 }
 
-export async function reviewState(
-  db: Queryable,
-  labId: string,
-): Promise<ReviewState | undefined> {
-  // One statement gives every count the same snapshot, even when a worker
-  // commits complete() while Publish is checking the pending gate.
-  const { rows } = await db.query<{
-    queue_item_count: number;
-    pass_decision_count: number;
-    violation_decision_count: number;
-    pending_count: number;
-  }>(
-    `WITH counted AS (${COUNTED_SUBMISSIONS_SQL}),
-     items AS (
-       SELECT v.ta_decision FROM counted s
-       JOIN lab_constraints c ON c.lab_id = s.lab_id
-       JOIN verdicts v ON v.submission_id = s.id AND v.constraint_id = c.id
-       WHERE s.status = 'judged' AND s.judge_result->>'verdict' = 'AC'
-     ), summary AS (
-       SELECT count(*)::int AS queue_item_count,
-         count(*) FILTER (WHERE ta_decision = 'pass')::int AS pass_decision_count,
-         count(*) FILTER (WHERE ta_decision = 'violation')::int AS violation_decision_count,
-         count(*) FILTER (WHERE ta_decision IS NULL)::int AS pending_reviews
-       FROM items
-     ), unfinished AS (
-       SELECT (SELECT count(*) FROM counted WHERE status <> 'judged')
-     + (SELECT count(*) FROM counted s
-          JOIN lab_constraints c ON c.lab_id = s.lab_id
-          LEFT JOIN verdicts v ON v.submission_id = s.id AND v.constraint_id = c.id
-        WHERE s.status = 'judged' AND s.judge_result->>'verdict' = 'AC'
-          AND v.id IS NULL) AS n
-     )
-     SELECT summary.queue_item_count, summary.pass_decision_count,
-       summary.violation_decision_count,
-       (summary.pending_reviews + unfinished.n)::int AS pending_count
-     FROM labs CROSS JOIN summary CROSS JOIN unfinished
-     WHERE labs.id = $1`,
-    [labId],
-  );
-  const state = rows[0];
-  if (!state) return undefined;
-  return {
-    queueItemCount: state.queue_item_count,
-    passDecisionCount: state.pass_decision_count,
-    violationDecisionCount: state.violation_decision_count,
-    pendingCount: state.pending_count,
+// Caller holds the lab row lock. All inputs and persisted selection share it
+// with submission intake, requeue and worker completion.
+async function snapshot(ctx: PostgresContext, db: Queryable, labId: string) {
+  const lab = (
+    await db.query<{ deadline: Date }>(
+      'SELECT deadline FROM labs WHERE id = $1',
+      [labId],
+    )
+  ).rows[0];
+  if (!lab) return undefined;
+  const counted = (
+    await db.query<Record<string, unknown>>(COUNTED_SUBMISSIONS_SQL, [labId])
+  ).rows;
+  const constraints = (
+    await db.query(
+      'SELECT id, text, deduction FROM lab_constraints WHERE lab_id = $1 ORDER BY position',
+      [labId],
+    )
+  ).rows;
+  const rows = (await db.query<QueueRow>(queueSql(), [labId])).rows;
+  const published = await isPublished(db, labId);
+  for (const row of rows) {
+    if (published) break;
+    if (
+      row.ta_decision !== null &&
+      row.review_input_fingerprint !== null &&
+      row.review_input_fingerprint !==
+        decisionFingerprint(toReviewItem(row), row.submission_code)
+    ) {
+      await db.query(
+        `UPDATE verdicts SET ta_decision = NULL, ta_evidence = '[]', reviewed_by = NULL,
+        reviewed_at = NULL, review_input_fingerprint = NULL WHERE id = $1`,
+        [row.id],
+      );
+      row.ta_decision = null;
+      row.ta_evidence = [];
+      row.reviewed_by = null;
+      row.reviewed_at = null;
+      row.review_input_fingerprint = null;
+    }
+  }
+  const all = rows.map(toReviewItem);
+  let unfinished = 0;
+  for (const s of counted) {
+    if (s.status !== 'judged') unfinished++;
+    else if ((s.judge_result as { verdict?: string } | null)?.verdict === 'AC')
+      unfinished += constraints.filter(
+        (c) =>
+          !rows.some(
+            (v) => v.submission_id === s.id && v.constraint_id === c.id,
+          ),
+      ).length;
+  }
+  const samplingReady =
+    ctx.nowMs() >= lab.deadline.getTime() && unfinished === 0;
+  const fingerprint = reviewFingerprint([
+    constraints,
+    counted.map(({ id, code, status, judge_result }) => ({
+      id,
+      code,
+      status,
+      judge_result,
+    })),
+    rows.map(
+      ({
+        id,
+        submission_id,
+        constraint_id,
+        verdict,
+        evidence,
+        unsure_cause,
+        reason,
+        source,
+      }) => ({
+        id,
+        submission_id,
+        constraint_id,
+        verdict,
+        evidence,
+        unsure_cause,
+        reason,
+        source,
+      }),
+    ),
+  ]);
+  const saved = (
+    await db.query<{ fingerprint: string; pass_ids: string[] }>(
+      'SELECT fingerprint, pass_ids FROM review_samples WHERE lab_id = $1',
+      [labId],
+    )
+  ).rows[0];
+  let sample: ReviewSample | undefined = saved
+    ? { fingerprint: saved.fingerprint, passIds: saved.pass_ids }
+    : undefined;
+  if (!published) {
+    if (!samplingReady) {
+      await db.query('DELETE FROM review_samples WHERE lab_id = $1', [labId]);
+      sample = undefined;
+    } else if (sample?.fingerprint !== fingerprint) {
+      sample = {
+        fingerprint,
+        passIds: samplePassIds(all, ctx.random ?? Math.random),
+      };
+      await db.query(
+        `INSERT INTO review_samples (lab_id, fingerprint, pass_ids) VALUES ($1, $2, $3)
+        ON CONFLICT (lab_id) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, pass_ids = EXCLUDED.pass_ids`,
+        [labId, fingerprint, JSON.stringify(sample.passIds)],
+      );
+    }
+  }
+  const items = requiredItems(all, sample);
+  const pass = items.filter((v) => v.taDecision === 'pass').length;
+  const violation = items.filter((v) => v.taDecision === 'violation').length;
+  const state: ReviewState = {
+    samplingReady,
+    queueItemCount: items.length,
+    passDecisionCount: pass,
+    violationDecisionCount: violation,
+    pendingCount: items.length - pass - violation + unfinished,
   };
+  return { state, items };
 }
 
 function toPublication(row: Record<string, unknown>): Publication {
@@ -211,21 +333,28 @@ export function createReviewStore(
 ): ReviewStore & PublicationStore {
   const { pool } = ctx;
   return {
-    async listReviewQueue(labId) {
+    async getReviewSnapshot(labId) {
+      await ctx.ready;
+      return transaction(pool, async (client) => {
+        if (!(await lockLab(client, labId))) return undefined;
+        return snapshot(ctx, client, labId);
+      });
+    },
+    async listReviewItems(labId) {
       await ctx.ready;
       const { rows } = await pool.query<QueueRow>(queueSql(), [labId]);
       return rows.map(toReviewItem);
     },
-
+    async listReviewQueue(labId) {
+      return (await this.getReviewSnapshot(labId))?.items ?? [];
+    },
     async getReviewItem(itemId) {
       await ctx.ready;
       const row = await findQueueItem(pool, itemId);
       return row ? toReviewItem(row) : undefined;
     },
-
     async getReviewState(labId) {
-      await ctx.ready;
-      return reviewState(pool, labId);
+      return (await this.getReviewSnapshot(labId))?.state;
     },
 
     async decide({ itemId, decision, taId, evidence }) {
@@ -252,14 +381,18 @@ export function createReviewStore(
         await requireReviewer(client, taId);
         if (!(await lockLab(client, labId))) return 0;
         if (await isPublished(client, labId)) return 0;
+        const mandatory = new Set(
+          (await snapshot(ctx, client, labId))?.items.map((v) => v.id),
+        );
         const { rows } = await client.query<QueueRow>(
           queueSql("AND v.verdict = 'pass' AND v.ta_decision IS NULL") +
             ' FOR UPDATE OF v',
           [labId],
         );
-        for (const item of rows)
+        const selected = rows.filter((v) => mandatory.has(v.id));
+        for (const item of selected)
           await applyDecision(client, ctx, item, 'pass', taId, []);
-        return rows.length;
+        return selected.length;
       });
     },
 
@@ -270,6 +403,7 @@ export function createReviewStore(
         [itemId],
       );
       return rows.map((row): ReviewDecisionLog => ({
+        originalVerdict: row.original_verdict,
         itemId: row.item_id,
         changedBy: row.changed_by,
         changedAt: isoRequired(row.changed_at),
@@ -322,7 +456,7 @@ export function createReviewStore(
         const now = ctx.now(); // the clock is read once per new publication
         if (Date.parse(now) < deadline.getTime())
           return { kind: 'before_deadline', deadline: isoRequired(deadline) };
-        const state = await reviewState(client, labId);
+        const state = (await snapshot(ctx, client, labId))?.state;
         if (!state) return { kind: 'lab_not_found' };
         if (state.pendingCount > 0)
           return { kind: 'pending_reviews', pendingCount: state.pendingCount };

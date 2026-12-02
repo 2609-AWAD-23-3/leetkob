@@ -30,6 +30,7 @@ export interface PublicationSummary {
 
 export interface ReviewState extends PublicationSummary {
   pendingCount: number;
+  samplingReady?: boolean;
 }
 
 export interface Publication {

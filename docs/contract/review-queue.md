@@ -1,4 +1,4 @@
-# Review queue — contract, version 1 (PA03-T09)
+# Review queue — contract, version 1 (PA03-T09, PA04-T07)
 
 The TA review queue of a lab. Verdicts from hard rules and the model only reach the TA of the lab's class through these endpoints; nothing here or elsewhere shows a verdict to a student before Publish, and Publish (`docs/contract/publish.md`) is refused while any queue item lacks a TA decision. Contract tests: `tests/contract/review-queue.test.mjs`.
 
@@ -22,7 +22,14 @@ How this contract applies them:
 
 **Known difference with Publish (decision of 2026-11-23).** `POST /labs/{labId}/publish` keeps contract v1 and answers a TA of another class with `403 forbidden`, while this queue answers `404`. The `403` body carries no lab data; it only tells a caller who already knows a lab ID that the lab exists. Labs created through the API (`POST /classes/{classId}/labs`) get random UUIDs that cannot be guessed; only labs loaded from a seed (for example `lab-sort` in the test seed) have fixed IDs. The risk was accepted to keep the Publish contract at version 1 (T09 acceptance: "giữ contract v1"); aligning Publish to `404` would be a separate, agreed contract change.
 
-PA03 scope: every verdict of each counted Accepted submission is in the queue (no 10% `pass` sampling yet, FAQ-10 is PA04), and a TA may confirm all unreviewed `pass` verdicts at once. Requiring evidence lines for `violation` was planned for PA04 and is enforced from PA03 on purpose, so this contract does not need a breaking change later.
+### PA04 sampling policy (Vượng approved, 2026-11-29)
+
+- The mandatory queue contains every original checker `violation`, every `unsure`, and exactly `ceil(pass verdict count / 10)` original `pass` verdicts, across the lab's counted Accepted submissions. This counts verdicts, not students or submissions. TA decisions do not change the sampling population.
+- Before the deadline or while any counted submission is `queued`, `judging`, `failed`, or missing a constraint verdict, `samplingReady` is false. Existing violation/unsure items can still be reviewed; passes remain accessible in the all-items view. Publish is refused before deadline or while the pipeline is unfinished.
+- At the first queue/state/confirmation/Publish access at or after the deadline with a complete population, the server samples without replacement using an injected RNG (production default `Math.random`). The selection is stored, not regenerated on reads, review changes or restart. Concurrent access shares a lab lock on Postgres.
+- A changed counted population or checker result invalidates the saved fingerprint; unfinished work removes the active sample, and completed work gets a new sample. Fingerprints exclude TA decisions. Unchanged verdict inputs keep their reviews; a replaced submission or newly generated verdict ID does not inherit a review. Each new TA decision stores an input fingerprint covering code, constraint text/deduction and checker result. Queue/state/Publish access resets affected decisions when that fingerprint changes, preserving historical audit entries. The current application only requeues failed submissions; T07 does not introduce a judged-submission rejudge API.
+- After Publish, reviews, new intake, requeue and completion of the counted submission are locked. An already-running job for an older, superseded submission may still finish and expose its judge status; it cannot change the counted submission, mandatory queue, sample or publication. The sample remains fixed. Any future rejudge feature must create fresh verdict records for changed inputs and use the same lab lock.
+- Unsampled passes need no TA confirmation to Publish. They remain available for voluntary inspection and correction, with the same authorization, evidence and audit rules.
 
 ## 2. Conventions
 
@@ -47,8 +54,8 @@ One item per (counted Accepted submission, constraint) pair.
 | `verdict` | `pass` \| `violation` \| `unsure` | Pipeline verdict |
 | `source` | `hard_rule` \| `model` | |
 | `evidence` | `{ line, text }[]` | Lines the pipeline cited, in the original code |
-| `unsureCause` | string \| null | `model_unsure`, `schema_error`, `evidence_mismatch`, `timeout`, `cost_cap`, `model_off` (model switched off with `MODEL_OFF=1`, PA03-T10); non-null only for `unsure` |
-| `reason` | string \| null | Untrusted model or rule text; clients must escape it |
+| `unsureCause` | string \| null | `model_unsure`, `schema_error`, `evidence_mismatch`, `timeout`, `cost_cap` (lab model cost cap reached before semantic evaluation; `reason` shows spent/reserved/cap USD for the TA), `model_off` (model switched off with `MODEL_OFF=1`, PA03-T10); non-null only for `unsure` |
+| `reason` | string \| null | Untrusted model or rule text, or deterministic system guardrail explanation (such as `Lab model cost cap reached ($X spent, $Y reserved of $Z cap); semantic evaluation skipped for TA review.` for `cost_cap`); clients must escape it |
 | `createdAt` | string | UTC ISO timestamp |
 | `taDecision` | `pass` \| `violation` \| null | `null` = not reviewed |
 | `taEvidence` | `{ line, text }[]` | Lines the TA pointed at; non-empty for `violation` |
@@ -56,7 +63,7 @@ One item per (counted Accepted submission, constraint) pair.
 
 ### ReviewState
 
-`{ queueItemCount, passDecisionCount, violationDecisionCount, pendingCount }`. `pendingCount` also counts counted submissions not judged yet (`queued`, `judging`, `failed`) and verdicts the pipeline has not produced, so Publish waits for the whole pipeline.
+`{ queueItemCount, passDecisionCount, violationDecisionCount, pendingCount, samplingReady }`. Counts refer to the mandatory queue; optional decisions do not inflate its summary. `pendingCount` also counts counted submissions not judged yet (`queued`, `judging`, `failed`) and verdicts the pipeline has not produced, so Publish waits for the whole pipeline.
 
 ## 4. Endpoints
 
@@ -70,16 +77,20 @@ One item per (counted Accepted submission, constraint) pair.
   "classId": "class-1",
   "published": false,
   "publishedAt": null,
-  "state": { "queueItemCount": 4, "passDecisionCount": 0, "violationDecisionCount": 0, "pendingCount": 4 },
+  "state": { "queueItemCount": 3, "passDecisionCount": 0, "violationDecisionCount": 0, "pendingCount": 3, "samplingReady": true },
   "items": [ { "id": "…", "verdict": "violation", "evidence": [{ "line": 4, "text": "  std::sort(a, a + 3);" }], "deduction": 3, "taDecision": null, "…": "…" } ]
 }
 ```
 
 Items are ordered by counted submission, then by constraint order of the lab. The list never contains the code.
 
+### `GET /labs/{labId}/review-items`
+
+`200 { "labId": string, "items": ReviewItem[] }`. Lists all verdicts of counted Accepted submissions, including unsampled passes; ordered by submission then constraint, without source code. Same authentication/class authorization as the mandatory queue. It does not select a sample.
+
 ### `GET /review-items/{itemId}`
 
-`200 { "item": ReviewItem, "code": "<whole submitted code>" }` (FAQ-09).
+`200 { "item": ReviewItem, "code": "<whole submitted code>" }` (FAQ-09). Includes unsampled passes; excludes verdicts of replaced submissions.
 
 ### `POST /review-items/{itemId}/decision`
 
@@ -89,7 +100,7 @@ Body (`application/json`): `{ "decision": "pass" | "violation", "evidenceLines"?
 - `pass`: no evidence lines (absent or `[]`). `null` is not accepted for either decision (`400`).
 - Any other field, a missing or other `decision`, or a non-object body: `400 validation`. Another content type: `415`.
 
-`200 { "item": ReviewItem }`. A TA may change a decision until Publish; every change of decision, evidence or reviewer is logged in the Store (FAQ-10). After Publish: `409 conflict`.
+`200 { "item": ReviewItem }`. A TA may change a decision until Publish; every change of decision, evidence or reviewer is logged in the Store (FAQ-10), including outside the mandatory queue. Each log records `itemId`, `originalVerdict`, `previous` TA decision (null for the first decision), `next`, `changedBy`, `changedAt` and evidence. The original checker verdict is retained separately; an identical repeat adds no log. After Publish: `409 conflict`.
 
 ### `POST /labs/{labId}/review-queue/confirm-passes`
 
