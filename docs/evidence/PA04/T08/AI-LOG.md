@@ -98,3 +98,12 @@ Kept: Chạy đúng lệnh của bước 6 với `marking.env` không đổi; kh
 Changed: Tạo nhánh `docs/pa04-t08-final-run` từ `develop` `b41800b` (đã có T06, không đổi code sau `8a27e0e`). Chạy trên `eval-cases` và thêm dev set: cả hai `PASS`, 0 khấu trừ sai, 71 call qua proxy đều có request id, $0.019765. Đối chiếu hai cặp bỏ sót với evidence T06 (cả hai đã biết). Ghi rõ key không có cap riêng mà dùng chung số dư workspace, thay vì tick mục đó như đã đạt. Cập nhật mục T08 trong `docs/plans/PA04.md`.
 Rejected: Chờ tag `pa4` (T10 tạo, hôm nay là hạn nộp; ghi điều kiện phải chạy lại nếu tag trỏ vào code khác).
 By hand: Vượng quyết định chạy. Claude chạy hai lần, xử lý output thành evidence, viết README mục 9, AI-LOG và plan.
+
+## 2026-12-02 — Cap cho key held-out
+
+Tool: Claude Code (desktop app).
+Asked for: Mục "key riêng có cap riêng" để trống ở PR #107 vì workspace chưa có spend limit. Vượng hỏi hạn mức có đặt lại được không, rồi đặt spend limit $5/tháng cho workspace LeeTKOB và bảo Claude tick mục đó.
+Kept: Không chạy lại checker (cap không đổi key hay code).
+Changed: Tick mục key trong `docs/plans/PA04.md`, ghi mức $5/tháng, ngày đặt, và việc cap đặt theo workspace nên dùng chung với key dev, ở plan và README mục 9.
+Rejected: Tạo workspace riêng cho key held-out để có cap riêng thật sự (phải đổi key trong `marking.env` và chạy lại lần thử cuối; Vượng chọn đặt limit cho workspace chung).
+By hand: Vượng đặt spend limit trên Anthropic Console. Claude cập nhật plan, evidence và AI-LOG.
