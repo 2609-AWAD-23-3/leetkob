@@ -63,7 +63,7 @@ By hand: Vượng chốt từng guardrail; Vỹ review PR #92 và #93. Nguồn: 
 Tool: Claude Code.
 Asked for: `marking.env` không vào Git và image; checker đi qua proxy tới đúng một model host; `reason` trong call log; đo thời gian; chạy thử với `marking.env` thật.
 Kept: proxy CONNECT tự viết chỉ cho `api.anthropic.com:443`; `ENV NODE_USE_ENV_PROXY=1` trong image (trước đó qua proxy mọi call lỗi, recall 26.7% như model tắt).
-Changed: test ignore trước (đỏ 2/2); nguyên nhân lỗi kết nối được giữ ở client chứ không ở checker; lỗi `tar` ở bảng trên; ghi rõ key held-out dùng chung spend limit $5/tháng của workspace thay vì tick như cap riêng.
+Changed: test ignore trước (đỏ 2/2); nguyên nhân lỗi kết nối được giữ ở client chứ không ở checker; lỗi `tar` ở bảng trên; tick mục key held-out kèm ghi rõ spend limit $5/tháng đặt theo workspace, dùng chung với key dev.
 Rejected: dùng chung key `.env` cho `marking.env`; tải image proxy bên ngoài; tăng concurrency mặc định lên 8; sửa `marking.env` thay Vượng.
 By hand: Vượng tạo key `pa04-held-out-run`, đặt spend limit, chốt 5 quyết định; Vỹ review PR #94 và #107. Nguồn: [T08](docs/evidence/PA04/T08/AI-LOG.md).
 
