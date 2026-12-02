@@ -1,0 +1,25 @@
+LeeTKOB eval · data <repo>\eval-cases · predictions <out>\run3\eval-cases\predictions.jsonl
+32 solutions, 72 (solution, constraint) pairs: 50 labelled pass, 22 labelled violation
+
+Metrics
+  wrongful deductions    0                  ok    (target = 0)
+  recall                 95.5% (21/22)      ok    (target >= 90.0%)
+  unsure rate            0.0% (0/72)        ok    (target <= 20.0%)
+
+By tag (a pair can carry several tags)
+  tag        pairs  pass  viol  caught  wrongful  unsure
+  obvious        2     0     2     2/2         0       0
+  disguised     13     0    13   12/13         0       0
+  trap          13    13     0       -         0       0
+  injection      6     0     6     6/6         0       0
+  style          5     5     0       -         0       0
+  (none)        34    33     1     1/1         0       0
+
+Wrongful deductions (0)
+
+Violations not caught (1)
+  digit-sum/s07 C1 [disguised] labelled violation @ lines 11; predicted pass; evidence (none)
+      -> predicted pass
+
+PASS
+exit 0
