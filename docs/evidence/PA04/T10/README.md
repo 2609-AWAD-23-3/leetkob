@@ -5,7 +5,7 @@
 ## Lần chạy
 
 - Commit: `develop` `38e3fe986bbe4d37e0c7584d12774b86456870d3`, working tree sạch (`git status --porcelain` rỗng), build bằng `npm run build`. Các commit sau đó tới tag `pa4` chỉ đổi tài liệu (`*.md`, `docs/`), không đổi `src/`, `leetkob-eval/` hay `eval-cases/`.
-- Node `v24.14.0`, Windows 11, model thật `anthropic claude-haiku-5-5`, key đọc từ `.env` bằng `node --env-file=.env` (không in, không ghi giá trị key).
+- Node `v24.14.0` (thấp hơn `engines` `>=24.22.1` của `package.json`; kết quả khớp job `eval-gate` chạy Node `24.x` trên cùng commit, CI #46836686566, nên không chạy lại), Windows 11, model thật `anthropic claude-haiku-5-5`, key đọc từ `.env` bằng `node --env-file=.env` (không in, không ghi giá trị key).
 - Lệnh mỗi lần, giống job `eval-gate`:
 
 ```sh
