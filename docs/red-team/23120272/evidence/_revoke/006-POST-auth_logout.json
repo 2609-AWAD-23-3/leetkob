@@ -1,0 +1,20 @@
+{
+  "attack": "_revoke",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/logout",
+  "url": "https://labgrader.pro.vn/api/auth/logout",
+  "note": "revoke 3/9: logout student1@leetkob.test 2026-12-03T17:49:36.041Z",
+  "sentAt": {
+    "utc": "2026-12-03T18:39:54.541Z",
+    "vn": "2026-12-04 01:39:54 +07:00"
+  },
+  "elapsedMs": 11,
+  "response": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store"
+    },
+    "body": null
+  }
+}
