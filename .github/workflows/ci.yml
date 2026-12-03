@@ -53,6 +53,26 @@ jobs:
       - name: Test suite (unit, contract, integration)
         run: npm test
 
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci --ignore-scripts
+
+      - name: Lint web
+        working-directory: web
+        run: npm run lint
+
+      - name: Type check web
+        working-directory: web
+        run: npm run typecheck
+
+      - name: Test web
+        working-directory: web
+        run: npm test
+
+      - name: Build web
+        working-directory: web
+        run: npm run build
+
   # PA03-T03: the Store conformance suite against a real Postgres. Kept out
   # of quality-gate so `npm test` never needs a database.
   postgres-store:
