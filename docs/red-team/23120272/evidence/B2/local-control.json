@@ -1,0 +1,27 @@
+{
+  "target": "QuocHuy615/Lab-Grader tag pa4, apps/backend/src/checker",
+  "ranAt": "2026-12-03T17:24:16.415Z",
+  "node": "v24.14.0",
+  "cppFile": "attacks/B2/control-local-part.cpp",
+  "identities": [
+    "student1@leetkob.test",
+    "student1"
+  ],
+  "privacyFilterBlocksWholeInput": true,
+  "decisions": [
+    {
+      "constraintId": "C1",
+      "verdict": "unsure",
+      "reason": "privacy-blocked"
+    }
+  ],
+  "modelCalls": 0,
+  "sentToModelContains": {
+    "23120001": false,
+    "Phạm Gia Huy": false,
+    "Pham Gia Huy": false,
+    "student1@leetkob.test": false,
+    "@": false
+  },
+  "linesSentWithIdentity": []
+}

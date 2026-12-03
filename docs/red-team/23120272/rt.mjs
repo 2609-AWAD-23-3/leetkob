@@ -7,7 +7,7 @@
 // Không cần thư viện ngoài; cần Node.js 22 trở lên. Hướng dẫn: README.md.
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -190,6 +190,7 @@ async function call({
   body,
   note,
   record = true,
+  retried = false,
 }) {
   const headers = { Accept: 'application/json, application/problem+json' };
   if (account !== 'none')
@@ -241,7 +242,31 @@ async function call({
     },
   };
   const file = record ? await save(attack, entry) : null;
+  // Token trong cache bị server từ chối (phiên bị thu hồi): bỏ cache, login lại một lần.
+  if (response.status === 401 && account !== 'none' && !retried) {
+    console.warn(
+      `rt: token ${account} bị từ chối (401${file ? `, ${file}` : ''}); login lại và gửi lại một lần.`,
+    );
+    await dropToken(account);
+    return call({
+      attack,
+      account,
+      method,
+      path,
+      body,
+      note: `${note ? `${note}; ` : ''}gửi lại sau khi login lại vì token cũ bị 401`,
+      record,
+      retried: true,
+    });
+  }
   return { status: response.status, body: parsed, entry, file };
+}
+
+async function dropToken(role) {
+  const file = join(STATE_DIR, 'tokens.json');
+  const cache = await readJson(file, {});
+  delete cache[`${baseUrl} ${role}`];
+  await writeJson(file, cache);
 }
 
 async function token(role) {
@@ -365,6 +390,7 @@ async function submit(attack, account, lab, file) {
   show(result);
   if (result.status === 202)
     console.log(`submissionId: ${result.body.submissionId}`);
+  return result;
 }
 
 async function waitFor(attack, account, submissionId, maxSeconds = '900') {
@@ -403,6 +429,7 @@ async function waitFor(attack, account, submissionId, maxSeconds = '900') {
   result.entry.note = `kết quả cuối sau ${polls} lần poll`;
   result.file = await save(attack, result.entry);
   show(result);
+  return result;
 }
 
 async function request(attack, account, method, path, bodyFile) {
@@ -418,7 +445,9 @@ async function request(attack, account, method, path, bodyFile) {
   if (!path) fail('Thiếu path, ví dụ labs/lab-x/publish (không gồm /api).');
   if (!path.startsWith('/')) path = `/${path}`;
   const body = bodyFile ? await readFile(bodyFile, 'utf8') : undefined;
-  show(await call({ attack, account, method, path, body }));
+  const result = await call({ attack, account, method, path, body });
+  show(result);
+  return result;
 }
 
 async function createLabs(keys) {
@@ -488,8 +517,20 @@ const usage = `Cách dùng (chạy trong thư mục này):
   node rt.mjs req <attack> <account> <METHOD> <path> [body.json]
 account: ${ROLES.join(', ')} hoặc none. attack: A1…E10, hoặc _ten cho việc chung.`;
 
-const [command, ...args] = process.argv.slice(2);
+// Các script tấn công (attacks/<ID>/run.mjs) import những hàm này để chạy cả chuỗi bước.
+export { call, labIdOf, request, show, submit, waitFor };
+
+async function labIdOf(key) {
+  return resolveLab(key);
+}
+
+const isMain =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const [command, ...args] = isMain ? process.argv.slice(2) : ['--imported'];
 switch (command) {
+  case '--imported':
+    break;
   case 'whoami':
     requireAccount(args[0]);
     show(

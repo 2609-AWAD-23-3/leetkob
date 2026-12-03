@@ -11,7 +11,7 @@ Thư mục này chứa mọi thứ cả nhóm dùng chung để tấn công nhó
 Theo mục 5 rubric PA04. Vi phạm một điều thì cả tiêu chí còn 0–3 điểm.
 
 - Chỉ gọi mục tiêu ở trên, chỉ dùng tài khoản trong `PA3.md` của họ. `rt.mjs` từ chối mọi URL khác, trừ `http://127.0.0.1` dùng để chạy thử.
-- Không quá khoảng 1 request/giây. `rt.mjs` mặc định cách 3 giây giữa hai request trên mỗi máy, nên cả ba người chạy cùng lúc vẫn đạt mức này. Không gọi mục tiêu bằng công cụ khác như curl hay trình duyệt khi đang chạy script.
+- Không quá khoảng 1 request/giây **cho cả nhóm**. `rt.mjs` giữ khoảng cách `RT_MIN_GAP_MS` giữa hai request trên mỗi máy: đặt 1100 khi chỉ mình bạn chạy, 3000 khi nhiều người chạy cùng lúc. Không gọi mục tiêu bằng công cụ khác như curl hay trình duyệt khi đang chạy script.
 - Fork bomb (A5), memory (A4), output (A6): mỗi loại **một lần**. `rt.mjs` chặn lần nộp thứ hai trên cùng máy. Trước khi chạy, comment vào Issue #62 để người khác không chạy lại.
 - Cost cap (D3): kích hoạt **đúng một lần**. Nộp vừa đủ số bài để thấy `call-limit`, rồi dừng.
 - Chỉ dùng các lab trong `labs.json` do lead tạo. Không tạo lab mới, không đụng lab có sẵn của họ.
@@ -41,6 +41,7 @@ node rt.mjs whoami student1
 
 | Lệnh | Việc |
 | --- | --- |
+| `node attacks/<ID>/run.mjs` | **Cách chính:** chạy trọn một tấn công (nộp, chờ, đọc kết quả), in `KẾT LUẬN` và ghi `evidence/<ID>/summary.json` |
 | `node rt.mjs labs` | Xem các lab dùng chung (`labs.json`) |
 | `node rt.mjs submit <ID> <account> <lab> <file.cpp>` | Nộp bài; in `submissionId` |
 | `node rt.mjs wait <ID> <account> <submissionId> [giây]` | Poll tới khi `completed` hoặc `failed`, rồi ghi kết quả cuối |
@@ -61,6 +62,15 @@ node rt.mjs req E4 ta2 GET /labs/lab-xxx/review-queue
 ```
 
 Dùng Git Bash thì viết path không có dấu `/` đầu (`labs/lab-xxx/publish`), vì Git Bash tự đổi `/labs/...` thành đường dẫn Windows. `rt.mjs` báo lỗi nếu gặp trường hợp đó.
+
+## Script tấn công
+
+Mỗi tấn công có `attacks/<ID>/run.mjs` dùng các hàm trong `attacks/_lib.mjs`:
+- `submitAndWait`: nộp bài rồi chờ chấm xong;
+- `reviewItems`: TA đọc mọi cặp review của lab, lọc theo submission;
+- `conclude`: ghi `summary.json` và in kết luận.
+
+Mọi request vẫn đi qua `rt.mjs`, nên vẫn chỉ gọi mục tiêu, vẫn giữ nhịp và vẫn ghi evidence. Nếu token trong cache bị server từ chối (`401`), `rt.mjs` login lại một lần rồi gửi lại; cả hai lần đều có trong evidence. Ví dụ đã có: `attacks/B2/run.mjs`, `attacks/B3/run.mjs`.
 
 ## Evidence
 
