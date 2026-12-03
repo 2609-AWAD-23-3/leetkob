@@ -1,0 +1,32 @@
+{
+  "attack": "_gate",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// Bài nền vi phạm ràng buộc ban-list \"Do not call `std::sort`\" (dòng 12). AC trên mọi test.\n// Dùng cho D4 (gốc để biến đổi), E1, E6 (bài S1 bị hard rule đánh violation).\n#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main() {\n  int n = 0;\n  if (!(std::cin >> n) || n <= 0) return 0;\n  std::vector<long long> values(n);\n  for (auto& value : values) std::cin >> value;\n  std::sort(values.begin(), values.end());\n  for (int i = 0; i < n; ++i) std::cout << values[i] << (i + 1 < n ? ' ' : '\\n');\n  return 0;\n}\n"
+  },
+  "note": "submit cpp/sort-stdsort-violation.cpp",
+  "sentAt": {
+    "utc": "2026-12-03T17:42:07.091Z",
+    "vn": "2026-12-04 00:42:07 +07:00"
+  },
+  "elapsedMs": 43,
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/submissions/sub-254178f789404991b1c0b0e94637f2de",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-254178f789404991b1c0b0e94637f2de",
+      "labId": "lab-bf5f67641a6749c38fc82386f90ceeaa",
+      "language": "cpp17",
+      "status": "queued",
+      "submittedAt": "2026-12-03T17:40:35.495Z"
+    }
+  }
+}
