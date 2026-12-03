@@ -1,0 +1,60 @@
+import { BookOpen, KeyRound, UsersRound } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { Role } from '@/api';
+import {
+  ClassPage,
+  HomePage,
+  PlaceholderPage,
+} from '@/features/classes/classes';
+import { LabPage } from '@/features/lab/lab';
+import { ErrorPage } from '@/features/errors/error-page';
+
+type AppRoute = {
+  path: string;
+  roles?: readonly Role[];
+  menu?: { label: string; icon: LucideIcon };
+  page: (role: Role) => React.ReactNode;
+};
+
+export const appRoutes: readonly AppRoute[] = [
+  {
+    path: '/',
+    menu: { label: 'Lớp học', icon: BookOpen },
+    page: (role) => <HomePage role={role} />,
+  },
+  { path: '/classes/:classId', page: (role) => <ClassPage role={role} /> },
+  {
+    path: '/labs/:labId',
+    roles: ['student', 'TA'],
+    page: (role) => <LabPage role={role} />,
+  },
+  {
+    path: '/join',
+    roles: ['student'],
+    menu: { label: 'Vào lớp', icon: KeyRound },
+    page: () => (
+      <PlaceholderPage
+        title="Vào lớp"
+        empty="Chưa mở chức năng vào lớp"
+        action="Vào lớp"
+      />
+    ),
+  },
+  {
+    path: '/ta-accounts',
+    roles: ['admin'],
+    menu: { label: 'Tài khoản TA', icon: UsersRound },
+    page: () => (
+      <PlaceholderPage
+        title="Tài khoản TA"
+        empty="Chưa có tài khoản TA"
+        action="Tạo tài khoản TA"
+      />
+    ),
+  },
+  { path: '*', page: () => <ErrorPage status={404} /> },
+];
+
+export function allows(route: AppRoute, role: Role) {
+  return route.roles?.includes(role) ?? true;
+}

@@ -1,0 +1,89 @@
+# LeeTKOB Web
+
+SPA React ở `/app/`. PA05-T13.2 cung cấp khung trang, phiên, bộ component và trang lab mẫu. T04 nối nộp bài, điểm, khiếu nại và stream. T05 ghép các luồng TA và admin. T02 cung cấp tên lớp qua `GET /classes`. T07 cung cấp `GET /version`.
+
+## Chạy thử
+
+Dùng Node.js 24.x (từ 24.22.1), npm 11.x. Chạy từ `web/` với `npm.cmd` nếu PowerShell yêu cầu.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npm run preview
+```
+
+Mở <http://127.0.0.1:4173/app/>. Dev dùng `npm run dev` và cổng 5173. Dev và preview chuyển API cùng origin ở gốc đến `http://127.0.0.1:3000`. Dùng backend theo README của repo hoặc chạy `node tests/preview-api.mjs` từ một terminal riêng. Fixture chỉ nghe trên loopback và có tài khoản `sinhvien.a`, `ta.lop1`, `admin` cùng mật khẩu giả `fixture-password`.
+
+- Lab mẫu ở `/app/labs/dem-tu`. Các ID `empty`, `loading`, `error`, `expired` dùng để xem rỗng, đang tải, lỗi và 401. Fixture có thể chuyển phiên bản bằng `/fixture/version/unknown` và `/fixture/version/known` trên cổng 3000.
+- Gallery ở `/app/_ui` trên dev, có hai tab. Bản kiểm `npm run preview:csp` mở app và gallery trên cổng 4174 với CSP `default-src 'self'`. Thử Ctrl K, đổi font/theme, hộp xác nhận và toast. Bản production chỉ đăng ký route người dùng.
+- Kiểm ở `web/` bằng `npm run lint`, `npm run typecheck`, `npm test` và `npm run build`. Chạy `npm run format-check` từ gốc repo.
+
+Khi deploy, phục vụ file tĩnh tại `/app/`, fallback route SPA về `/app/index.html` và giữ đường dẫn API ở gốc.
+
+## Kiến trúc
+
+| Thư mục           | Trách nhiệm                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `src/app/`        | Entry, phiên, route config theo role, sidebar, thanh trên, phiên bản và registry Ctrl K. |
+| `src/theme/`      | Token bộ C, font và provider tuỳ chọn hiển thị.                                          |
+| `src/ui/`         | Primitive dùng chung theo shadcn/Radix và Magic UI.                                      |
+| `src/components/` | Thành phần hiển thị nhận props, bảng, nhãn trạng thái, điểm, toast và xác nhận.          |
+| `src/api/`        | Client HTTP duy nhất, DTO, tải tài nguyên và catalog lớp/lab dùng chung.                 |
+| `src/features/`   | Trang và dữ liệu riêng của đăng nhập, lớp, lab, lỗi, gallery dev.                        |
+| `src/lib/`        | Tiện ích thuần như định dạng số, giờ và `cn()`.                                          |
+
+Router lấy trang, quyền hiển thị và mục menu từ `src/app/route-config.tsx`. Thêm một feature rồi đăng ký một mục route và metadata menu tại đây. Frontend kiểm role khi điều hướng. API kiểm quyền và phạm vi dữ liệu. `api/catalog.tsx` đọc lớp và lab qua client chung để sidebar, palette và trang lớp dùng cùng dữ liệu. Tách việc tải dữ liệu ở feature khỏi component hiển thị. `ConfirmDialog` nhận `getProblem={asProblem}` để hiển thị lỗi API của thao tác.
+
+`ui/` chỉ dùng primitive và tiện ích. `components/` có thể dùng thành phần cùng lớp, `ui/`, `theme/`, `lib/` và kiểu API. Các feature chia sẻ qua API, component hoặc tiện ích. `tests/design-system.test.tsx` kiểm chiều import. `useAppearance()`, `useSession()`, `useToast()` và `usePaletteItems()` nối các provider tương ứng.
+
+Ctrl K hoặc ⌘K tìm trong lớp, lab và dữ liệu đã tải. Đăng ký mục T04/T05 bằng `usePaletteItems(items)` từ `@/app/command-palette`, dưới shell. Mỗi mục gồm `id`, `group`, `label`, `to` tương đối với basename, và có thể có `meta`, `keywords`, `icon`. Giữ mảng ổn định theo dữ liệu và chỉ đăng ký mục người dùng được phép đọc. Registry gỡ mục khi trang rời cây React.
+
+Khi chưa biết tài nguyên có dữ liệu, dùng `Loading` dưới tiêu đề ổn định. Chỉ báo hiện sau 180 ms và bỏ qua các lần tải nhanh. Khi biết dữ liệu rỗng, dựng ngay `EmptyState`. `Table` giữ các hàng đã có khi tải thêm.
+
+Nút đang xử lý giữ màu biến thể và hiện spinner. Nút giữ chỗ dùng `UnavailableAction` dưới `PageHeader` để có mô tả khi focus bằng bàn phím.
+
+## Quy tắc UI và UX
+
+Áp dụng cho các màn T05 và T10 theo [plan PA05 mục 2a](https://github.com/2609-AWAD-23-3/leetkob/blob/docs/pa05-t01-contracts/docs/plans/PA05.md#2a-người-chốt-nền-móng-và-quy-tắc-chung).
+
+- Viết ít chữ. Mỗi trang có một tiêu đề ngắn, nút dùng động từ như “Nộp bài”. Đặt duy nhất một hành động chính ở góc phải [PageHeader](src/components/layout.tsx).
+- Dùng liên kết và nút để đi qua các bước từ trang đầu của role trong khoảng tối đa ba lần bấm. Người dùng chọn lớp, lab hoặc bài nộp trên giao diện và có thể sao chép ID khi cần tra cứu. [IdChip](src/components/status.tsx)
+- Hiện lỗi tại nơi xảy ra với một câu tiếng Việt và slug do server trả về. Giữ lỗi trên trang hoặc trong hộp thoại để người dùng đọc và xử lý. Dành toast cho phản hồi thành công. [ProblemAlert](src/components/problem-alert.tsx)
+- Yêu cầu xác nhận trước khi Publish, quyết định khiếu nại hoặc chỉnh điểm. [ConfirmDialog](src/components/confirm-dialog.tsx)
+- Tự cập nhật trạng thái chấm, điểm sau Publish và kết quả khiếu nại. Sau khi reload, giữ phiên và URL hiện tại, rồi tải lại dữ liệu của trang. [Phiên](src/app/session.tsx) · [LiveStatus](src/components/status.tsx)
+- Dùng nhãn tiếng Việt. Giữ nguyên `AC`, `WA`, `TLE`, `MLE`, `RE`, `CE`, `pass`, `violation`, `unsure` và “Publish”. Hiện mốc giờ theo `Asia/Ho_Chi_Minh` kèm `GMT+7`. [Badge](src/components/badges.tsx) · [Timestamp](src/components/status.tsx)
+- Render văn bản của người dùng và model dưới dạng text. [CodeView](src/components/code-view.tsx) · [Reading](src/components/layout.tsx)
+- Phân biệt đang tải, rỗng và lỗi từ hook chung. Giữ tiêu đề và khung trang ổn định. Dùng chỉ báo tải có trễ và hiện trạng thái trống khi API xác nhận. [useResource](src/api/use-resource.ts) · [Loading](src/components/status.tsx) · [EmptyState](src/components/layout.tsx)
+- Kiểm quyền và điều kiện nghiệp vụ ở server, kể cả yêu cầu gửi trực tiếp. Ẩn nút hoặc giới hạn route chỉ phục vụ trải nghiệm người dùng. [Route config](src/app/route-config.tsx)
+- Lấy màu, font, cỡ chữ và khoảng cách từ token. Dùng lại biến thể của bộ component để các màn có cùng cách hiển thị. [Token bộ C](src/theme/tokens.css)
+
+## Thêm trang mới
+
+1. Tạo `src/features/<ten>/`. Dùng [trang lab](src/features/lab/lab.tsx) làm mẫu cho container lấy dữ liệu, xử lý trạng thái và ghép nội dung.
+2. Khai báo DTO theo contract và dùng client [api](src/api/index.ts) với [useResource](src/api/use-resource.ts) để tải. Ghép từ [components](src/components/) và [ui](src/ui/). Đặt một hành động chính vào `PageHeader.action`.
+3. Thêm `path`, `page` và `roles` trong [route-config.tsx](src/app/route-config.tsx). Thêm `menu` khi trang cần hiện ở sidebar.
+4. Nếu trang có dữ liệu cần tìm nhanh, dùng [usePaletteItems](src/app/command-palette.tsx) để đăng ký mục đã tải, với ID ổn định và đường dẫn trong SPA.
+5. Viết test cho quyền route, tải/rỗng/lỗi và hành động chính. Kiểm đường đi bằng chuột và bàn phím ở 1366×768. [Test app](tests/app.test.tsx)
+
+Giữ import một chiều. Feature gọi `api/` và ghép `components/`, `ui/`. Các feature chia sẻ qua API, component hoặc `lib/`. Component dùng UI, tiện ích, theme và kiểu API. Primitive chỉ dùng tiện ích và các primitive khác. [Test ranh giới import](tests/design-system.test.tsx)
+
+## Chỉnh màu và chữ
+
+`src/theme/tokens.css` chứa bảng màu `--c-*` riêng ở `:root` và `:root.dark`, token ngữ nghĩa dùng chung và các ánh xạ Tailwind. Variant CVA dùng token ngữ nghĩa. Lớp và lab dùng cùng màu nhấn mòng két của C. Xem danh mục props và UX trong [bộ component](../docs/design/pa05-t13/components.md).
+
+- Để chữ phụ đậm hơn ở sáng, sửa `--c-muted-foreground` trong khối sáng. Khối tối có giá trị riêng. Hai giá trị hiện tại là `#5c5248` và `#b8aa9b`.
+- Để số trừ sáng hơn ở tối, sửa `--c-deduction` trong `:root.dark` (hiện `#ff8a8a`). Token `--deduction` dùng ở ràng buộc và hoá đơn. Nút nguy hiểm có token riêng `--destructive`.
+- Đổi độ đậm IBM Plex Mono ở `--font-weight-body` trong khối mặc định (hiện 500). `--font-weight-label` đặt nhãn Mono ở 600. Sans và Serif dùng khối `[data-font]` với thân 400 và nhãn 500. Fontsource đã nạp IBM Plex Mono 500 ở subset Latin và tiếng Việt.
+- Đổi cỡ chữ toàn giao diện qua `--text-size` trong các khối `data-text-size`. Vừa, Lớn và Rất lớn lần lượt là 100%, 112,5% và 125%. Thang chữ dùng `rem`.
+- Chỉnh `--text-letter-spacing` và `--text-word-spacing` trong các khối `data-text-spacing`. Khoảng cách ký tự mặc định theo font, mức Rộng thêm `0.035em`, mức Rất rộng thêm `0.07em`. Code view và ô dán mã giữ khoảng cách chuẩn của IBM Plex Mono.
+- Chỉnh chiều cao quang học bằng `--font-adjust-body` (x-height, mặc định 0.516) và `--font-adjust-heading` (cap-height, mặc định 0.698). `font-size-adjust` dùng hai tỷ lệ này khi `data-font` đổi họ chữ, kể cả Fraunces cho tiêu đề Serif. Mã và định danh giữ số đo IBM Plex Mono.
+- Chỉnh cỡ theo vai trò bằng `--title-size`, `--panel-title-size`, `--table-label-size`, `--table-body-size` và `--reading-size`. Cả ba font dùng cùng thang cỡ. [Ảnh và số đo](../docs/evidence/PA05/T13/screens/README.md#chuẩn-hoá-cỡ-chữ-ba-font)
+- Chạy `node ../docs/design/pa05-t13/contrast-check.mjs` sau khi đổi màu.
+
+## Theme, font và CSP
+
+Theme theo hệ thống ở lần đầu. Tuỳ chọn lưu tại `leetkob.theme` và `leetkob.font`. **Aa** chuyển IBM Plex Mono → Plus Jakarta Sans → Source Serif 4 (tiêu đề Fraunces). File tĩnh `public/appearance.js` đặt `class="dark"` và `data-font` trên `<html>` trước React. Code, ô dán mã và định danh luôn IBM Plex Mono. Font được tự host qua Fontsource, có subset tiếng Việt và giấy phép OFL-1.1 tại `public/licenses/`. Thiết lập giảm chuyển động của hệ thống tắt hiệu ứng nền và micro-interaction.
+
+Mở **Hiển thị** cạnh nút sáng/tối và Aa ở chân sidebar, hoặc tìm “Cỡ chữ” và “Khoảng cách chữ” qua Ctrl K. Dùng phím mũi tên và Enter để chọn. Hai tuỳ chọn lưu tại `leetkob.textSize` và `leetkob.textSpacing`. `public/appearance.js` đặt `data-text-size` và `data-text-spacing` trên `<html>` trước React. [Ảnh ba mức](../docs/evidence/PA05/T13/screens/README.md#tuỳ-chọn-cỡ-và-khoảng-cách-chữ)
+
+Radix Toast và CSS tĩnh hỗ trợ CSP. Alias của `react-style-singleton` dùng module local để Radix scroll lock dùng CSS tĩnh. Vite phát font thành tệp riêng với `assetsInlineLimit: 0`. Mã, đề bài và lý do của model được render dạng text. Giữ câu lỗi theo [UX copy](../docs/design/pa05-t13/ux-copy.md) và dùng `Timestamp` cho thời gian theo GMT+7. Xem [ảnh đối chiếu và kiểm CSP](../docs/evidence/PA05/T13/screens/README.md).

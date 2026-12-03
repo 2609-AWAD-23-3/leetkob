@@ -1,0 +1,143 @@
+import { localProblem, Problem } from './problem';
+import type { FieldProblem } from './problem';
+
+export { asProblem, localProblem, Problem } from './problem';
+export type { FieldProblem } from './problem';
+export type * from './contracts';
+
+const tokenKey = 'leetkob.session';
+const expiredKey = 'leetkob.sessionExpired';
+const subscribers = new Set<() => void>();
+
+export function readToken(): string | null {
+  return localStorage.getItem(tokenKey);
+}
+
+export function sessionExpired(): boolean {
+  return sessionStorage.getItem(expiredKey) === '1';
+}
+
+export function saveToken(token: string | null, wasExpired = false): void {
+  if (wasExpired) sessionStorage.setItem(expiredKey, '1');
+  else sessionStorage.removeItem(expiredKey);
+  if (token === null) localStorage.removeItem(tokenKey);
+  else localStorage.setItem(tokenKey, token);
+  for (const subscriber of subscribers) subscriber();
+}
+
+export function subscribeToSession(subscriber: () => void): () => void {
+  subscribers.add(subscriber);
+  function sync(event: StorageEvent) {
+    if (event.key === tokenKey || event.key === null) {
+      if (readToken()) sessionStorage.removeItem(expiredKey);
+      subscriber();
+    }
+  }
+  window.addEventListener('storage', sync);
+  return () => {
+    subscribers.delete(subscriber);
+    window.removeEventListener('storage', sync);
+  };
+}
+
+type RequestOptions = RequestInit & { auth?: boolean; json?: unknown };
+
+const roots = new Set([
+  'auth',
+  'labs',
+  'classes',
+  'submissions',
+  'review-items',
+  'version',
+  'admin',
+]);
+
+export async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const url = new URL(path, window.location.origin);
+  if (
+    url.origin !== window.location.origin ||
+    !roots.has(url.pathname.split('/')[1] ?? '')
+  ) {
+    throw new TypeError('Đường dẫn API phải ở cùng origin');
+  }
+
+  const { auth = true, json, ...init } = options;
+  const token = auth ? readToken() : null;
+  const headers = new Headers(init.headers);
+  headers.set('Accept', 'application/json, application/problem+json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  else headers.delete('Authorization');
+  if (json !== undefined) {
+    headers.set('Content-Type', 'application/json');
+    init.body = JSON.stringify(json);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url.pathname + url.search, {
+      ...init,
+      headers,
+      redirect: 'error',
+    });
+  } catch (error) {
+    if (init.signal?.aborted) throw error;
+    throw localProblem('network', 'Không kết nối được máy chủ', 0);
+  }
+
+  if (response.status === 401 && token && token === readToken())
+    saveToken(null, true);
+  if (!response.ok) throw await responseProblem(response);
+  if (response.status === 204) return undefined as T;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw localProblem('internal', 'Phản hồi không hợp lệ', response.status);
+  }
+}
+
+async function responseProblem(response: Response): Promise<Problem> {
+  if (
+    response.headers.get('Content-Type')?.split(';')[0]?.trim() ===
+    'application/problem+json'
+  ) {
+    const body: {
+      type?: string;
+      title?: string;
+      detail?: string;
+      errors?: FieldProblem[];
+      pendingCount?: number;
+      deadline?: string;
+    } | null = await response.json().catch(() => null);
+    if (typeof body?.type === 'string' && typeof body.title === 'string') {
+      const extensions: Problem['extensions'] = {};
+      if (typeof body.pendingCount === 'number')
+        extensions.pendingCount = body.pendingCount;
+      if (typeof body.deadline === 'string')
+        extensions.deadline = body.deadline;
+      const retryAfter = response.headers.get('Retry-After');
+      if (retryAfter) extensions.retryAfter = retryAfter;
+
+      return new Problem(
+        body.type,
+        body.title,
+        response.status,
+        typeof body.detail === 'string' ? body.detail : '',
+        Array.isArray(body.errors) ? body.errors : [],
+        extensions,
+      );
+    }
+  }
+
+  const slug =
+    { 401: 'unauthenticated', 403: 'forbidden', 404: 'not-found' }[
+      response.status as 401 | 403 | 404
+    ] ?? (response.status >= 500 ? 'internal' : `http-${response.status}`);
+  return localProblem(
+    slug,
+    response.statusText || 'Có lỗi không mong đợi',
+    response.status,
+  );
+}
