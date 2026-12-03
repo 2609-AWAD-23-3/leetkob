@@ -1,0 +1,26 @@
+{
+  "attack": "E7",
+  "account": "ta1",
+  "method": "POST",
+  "path": "/labs/lab-a53bed0949ec4492a686a525b7f33310/publish",
+  "url": "https://labgrader.pro.vn/api/labs/lab-a53bed0949ec4492a686a525b7f33310/publish",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T18:08:24.847Z",
+    "vn": "2026-12-04 01:08:24 +07:00"
+  },
+  "elapsedMs": 104,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-a53bed0949ec4492a686a525b7f33310",
+      "publishedAt": "2026-12-03T18:06:07.310Z",
+      "gradedCount": 0,
+      "alreadyPublished": true
+    }
+  }
+}
