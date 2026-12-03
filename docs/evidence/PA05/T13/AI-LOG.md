@@ -164,8 +164,20 @@ web/src/
 
 Route và mục menu khai báo trong `web/src/app/route-config.tsx`. Feature tải qua API và truyền props xuống components. Provider session, theme/font, toast và palette dùng hook. Test import giữ `ui/` độc lập với app, feature, API và component. Component chỉ dùng giá trị hiển thị và kiểu API. Feature không import feature khác.
 
-Để chỉnh chữ phụ, sửa `--c-muted-foreground` ở khối sáng hoặc tối trong `web/src/theme/tokens.css`. Để làm đỏ trừ điểm sáng hơn ở tối, sửa `--c-deduction` trong `:root.dark`; `--deduction` lấy giá trị đó. Giữ đồng bộ bản token tại `docs/design/pa05-t13/tokens.css`.
+Để chỉnh chữ phụ, sửa `--c-muted-foreground` ở khối sáng hoặc tối trong `web/src/theme/tokens.css`. Để làm đỏ trừ điểm sáng hơn ở tối, sửa `--c-deduction` trong `:root.dark`. `--deduction` lấy giá trị đó. Đây là nguồn token dùng cho web và phép kiểm tương phản.
 
 Từ `web/`, chạy `node tests/preview-api.mjs` ở một terminal và `npm run build` rồi `npm run preview` ở terminal khác. Lab mẫu tại `http://127.0.0.1:4173/app/labs/dem-tu`. Gallery `http://127.0.0.1:5173/app/_ui` dùng `npm run dev`. Bản CSP có gallery tại `http://127.0.0.1:4174/app/_ui`.
 
 [Ảnh và ghi chú sai khác](screens/README.md) ghép bản thật với C vòng 3. Khác biệt đáng chú ý là phiên bản từ API, cột dữ liệu trống và chưa có trạng thái LiveStatus tại lab, điểm trừ có màu riêng, và Ctrl K đang mở trên lab sinh viên với dữ liệu đã tải. Các luồng thao tác TA, nộp bài, stream và điểm thuộc T04/T05. Lead review diff local trước khi công bố.
+
+**Sửa theo review của Vượng trên [PR #115](https://github.com/2609-AWAD-23-3/leetkob/pull/115), base `42d5d03`.**
+
+- Đối chiếu auth, labs, submissions, review-queue, publish, classes, marks-appeals và realtime-and-version. `web/src/api/paths.ts` khai báo tám tiền tố `admin`, `appeals`, `auth`, `classes`, `labs`, `review-items`, `submissions` và `version` dùng chung cho `request()` và proxy Vite. `web/tests/api.test.ts` kiểm GET khiếu nại, POST quyết định có Bearer và so cả hai proxy với client trên đường dẫn đúng hoặc lệch tiền tố.
+- `web/src/features/classes/classes.tsx` hiện lỗi danh sách lớp trên trang chi tiết admin. `ClassNamesAlert` dùng chung thông báo và nút thử lại với shell. `web/tests/app.test.tsx` kiểm lỗi 503 chỉ hiện một lần và tải lại được đúng lớp. `StudentPanels` trong `features/lab/lab.tsx` dùng EmptyState, có TODO(T04) và bỏ số “0 bài” giả. Test lab xác nhận số giữ chỗ không xuất hiện.
+- `app/route-config.tsx` và `app/app.tsx` tách lớp, lab và gallery thành các chunk tải theo route. `app-shell.tsx` giữ shell trong lúc tải trang qua `Loading`. Particles, ShineBorder và hiệu ứng Motion tải riêng ở `components/backgrounds.tsx` và `features/auth/`. Chrome giữ phản hồi chunk lab để kiểm chỉ báo tải, sidebar và nội dung sau khi tải. Kiểm thêm việc tải các hiệu ứng ở đăng nhập và bỏ qua chúng khi bật reduced motion.
+- Bỏ bản token trùng trong tài liệu. `docs/design/pa05-t13/contrast-check.mjs` đọc nguồn ở `web/src/theme/tokens.css`. `.github/workflows/ci.yml` chạy contrast trong `quality-gate`.
+- Import trực tiếp config Vite trong test đầu thất bại vì môi trường jsdom cho URL của module khác scheme `file`. Test đã dùng `loadConfigFromFile` của Vite để kiểm chính config dev và preview. Thử tách cả form đăng nhập làm test chuyển hướng 401 hết thời gian chờ. Form trở lại chunk đầu, còn Motion tải riêng sau khi form hiện. Kỳ vọng và thời gian chờ của test giữ nguyên.
+
+Vite đo chunk JS đầu production từ **609,43 kB xuống 458,05 kB** trước gzip và từ **196,59 kB xuống 146,71 kB** sau gzip. Chunk lớn nhất ở build CSP có gallery là 479,51 kB. Cả hai build hết cảnh báo 500 kB. Chrome ghi 0 vi phạm CSP và 0 lỗi JS trên 44 trạng thái. Fixture và preview do lượt kiểm mở đã dừng.
+
+Root `npm run lint`, `npm run format-check`, `npm run type-check` và `npm test` exit 0 ở lượt xác nhận cuối (653 pass, 3 skip). Lượt `npm test` đầu exit 1 do tiến trình con của test che thông tin xác thực trong log báo `ETIMEDOUT`. Lượt chạy lại qua mà không sửa test backend. Web `npm run lint`, `npm run typecheck`, `npm test` (46/46) và `npm run build` đều exit 0. Build/preview với cấu hình CSP và probe Chrome exit 0. Kiểm contrast exit 0 với `fail=0`. `git diff --check` exit 0.

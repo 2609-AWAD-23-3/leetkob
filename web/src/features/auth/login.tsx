@@ -1,7 +1,13 @@
 import { ArrowRight, Lock, User } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useLocation, Navigate } from 'react-router-dom';
 import {
   asProblem,
@@ -13,11 +19,17 @@ import {
 import type { Login, Problem } from '@/api';
 import { BrandMark, BrandWord } from '@/components/brand';
 import { HeroBackground } from '@/components/backgrounds';
-import { ShineBorder } from '@/ui/shine-border';
 import { Button } from '@/ui/button';
 import { Field, focusFirstInvalid, Form, Input } from '@/ui/field';
 import { ProblemAlert } from '@/components/problem-alert';
+import { useReducedMotion } from '@/lib/motion-preference';
 import { usePageTitle } from '@/lib/page-title';
+
+const ShineBorder = lazy(() =>
+  import('@/ui/shine-border').then(({ ShineBorder }) => ({
+    default: ShineBorder,
+  })),
+);
 
 function returnPath(value: unknown): string {
   return typeof value === 'string' &&
@@ -49,8 +61,27 @@ export function LoginPage({
     Partial<Record<LoginField, string>>
   >({});
   const [pending, setPending] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
   usePageTitle('Đăng nhập');
+
+  useEffect(() => {
+    const element = panel.current;
+    if (!element || reduced) return;
+    let active = true;
+    let cancel: (() => void) | undefined;
+    void import('./login-motion')
+      .then(({ animateLogin }) => {
+        if (active) cancel = animateLogin(element);
+      })
+      .catch(() => {
+        // The sign-in form remains usable without its entrance animation.
+      });
+    return () => {
+      active = false;
+      cancel?.();
+    };
+  }, [reduced, signedIn]);
 
   useLayoutEffect(() => {
     if (form.current && Object.keys(fieldErrors).length)
@@ -112,12 +143,7 @@ export function LoginPage({
   return (
     <main className="relative flex min-h-svh items-center justify-center overflow-hidden px-6 py-8">
       <HeroBackground />
-      <motion.div
-        initial={reduced ? false : { y: 16, scale: 0.98 }}
-        animate={{ y: 0, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-        className="relative w-full max-w-[400px]"
-      >
+      <div ref={panel} className="relative w-full max-w-[400px]">
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <BrandMark className="size-11" />
           <div>
@@ -197,16 +223,18 @@ export function LoginPage({
             </Button>
           </div>
           {!reduced && (
-            <ShineBorder
-              aria-hidden
-              shineColor={[
-                'var(--shine-warm)',
-                'var(--brand-gold)',
-                'var(--shine-cool)',
-              ]}
-              borderWidth={1.5}
-              duration={12}
-            />
+            <Suspense fallback={null}>
+              <ShineBorder
+                aria-hidden
+                shineColor={[
+                  'var(--shine-warm)',
+                  'var(--brand-gold)',
+                  'var(--shine-cool)',
+                ]}
+                borderWidth={1.5}
+                duration={12}
+              />
+            </Suspense>
           )}
         </Form>
         <footer className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-muted-foreground sm:relative sm:left-1/2 sm:w-max sm:-translate-x-1/2 sm:flex-nowrap sm:whitespace-nowrap">
@@ -214,7 +242,7 @@ export function LoginPage({
           <span aria-hidden>·</span>
           {version}
         </footer>
-      </motion.div>
+      </div>
     </main>
   );
 }

@@ -1,6 +1,9 @@
-import { useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
-import { Particles } from '@/ui/particles';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useReducedMotion } from '@/lib/motion-preference';
+
+const Particles = lazy(() =>
+  import('@/ui/particles').then(({ Particles }) => ({ default: Particles })),
+);
 
 function Dust({ quantity, size }: { quantity: number; size: number }) {
   const [color, setColor] = useState('');
@@ -16,14 +19,16 @@ function Dust({ quantity, size }: { quantity: number; size: number }) {
     return () => observer.disconnect();
   }, []);
   return !reduced && color ? (
-    <Particles
-      className="absolute inset-0"
-      quantity={quantity}
-      size={size}
-      ease={70}
-      staticity={40}
-      color={color}
-    />
+    <Suspense fallback={null}>
+      <Particles
+        className="absolute inset-0"
+        quantity={quantity}
+        size={size}
+        ease={70}
+        staticity={40}
+        color={color}
+      />
+    </Suspense>
   ) : null;
 }
 

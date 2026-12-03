@@ -38,5 +38,5 @@ Qua ba vòng, prototype sửa ô tìm kiếm xuống dòng, cột ràng buộc b
 
 - shadcn/ui (MIT), Radix UI (MIT), cmdk (MIT) cho primitive, palette và overlay. Lucide dùng ISC. Particles và Shine Border từ Magic UI (MIT), Motion (MIT) cho chuyển cảnh vào trang đăng nhập.
 - Fontsource cung cấp IBM Plex Mono, Plus Jakarta Sans, Source Serif 4 và Fraunces. Giấy phép OFL-1.1 nằm trong `web/public/licenses/`.
-- `tokens.css` là bản sao của `web/src/theme/tokens.css`. Chạy `node docs/design/pa05-t13/contrast-check.mjs` để kiểm hai mode, các trạng thái và sai khác giữa hai file. Ngưỡng chữ 4.5:1, viền điều khiển và vòng focus 3:1.
+- [Token bộ C](../../../web/src/theme/tokens.css) là nguồn màu của web. Chạy `node docs/design/pa05-t13/contrast-check.mjs` để kiểm hai mode và các trạng thái. Job `quality-gate` cũng chạy phép kiểm này. Ngưỡng chữ 4.5:1, viền điều khiển và vòng focus 3:1.
 - [Component](components.md) · [UX copy](ux-copy.md) · [34 ảnh tham chiếu](screens/README.md) · [Ảnh web chạy với fixture](../../evidence/PA05/T13/screens/README.md)

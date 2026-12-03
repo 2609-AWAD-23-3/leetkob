@@ -12,7 +12,7 @@ import {
   Stack,
   UnavailableAction,
 } from '@/components/layout';
-import { ProblemAlert } from '@/components/problem-alert';
+import { ClassNamesAlert, ProblemAlert } from '@/components/problem-alert';
 import { Loading, Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
@@ -157,7 +157,8 @@ export function HomePage({ role }: { role: Role }) {
 
 export function ClassPage({ role }: { role: Role }) {
   const { classId } = useParams();
-  const { classes, namesLoading, namesError } = useCatalog();
+  const { classes, namesLoading, namesError, retryNames, retryingNames } =
+    useCatalog();
   const entry = classes.find(({ id }) => id === classId);
   const title = entry && classLabel(entry);
   usePageTitle(title ?? 'Lớp học');
@@ -168,7 +169,17 @@ export function ClassPage({ role }: { role: Role }) {
         <Loading label="Đang tải lớp" />
       </>
     );
-  if (role === 'admin' && namesError) return null;
+  if (role === 'admin' && namesError)
+    return (
+      <>
+        <PageHeader title="Lớp học" />
+        <ClassNamesAlert
+          problem={namesError}
+          retry={retryNames}
+          retrying={retryingNames}
+        />
+      </>
+    );
   if (!entry || !title)
     return (
       <>

@@ -53,11 +53,11 @@ function Constraints({ constraints }: { constraints: Lab['constraints'] }) {
 }
 
 function StudentPanels() {
+  // TODO(T04): Load the student's submissions and marks before showing a count or grade.
   return (
     <>
       <Panel
         title="Bài nộp của tôi"
-        side={<span className="text-xs text-muted-foreground">0 bài</span>}
         footer="Bài nộp cuối cùng trước hạn được tính."
         flush
       >

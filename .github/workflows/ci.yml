@@ -73,6 +73,10 @@ jobs:
         working-directory: web
         run: npm run build
 
+      - name: Check web color contrast
+        working-directory: web
+        run: node ../docs/design/pa05-t13/contrast-check.mjs
+
   # PA03-T03: the Store conformance suite against a real Postgres. Kept out
   # of quality-gate so `npm test` never needs a database.
   postgres-store:

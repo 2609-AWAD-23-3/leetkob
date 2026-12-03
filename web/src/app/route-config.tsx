@@ -1,13 +1,22 @@
 import { BookOpen, KeyRound, UsersRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { lazy } from 'react';
 import type { Role } from '@/api';
-import {
-  ClassPage,
-  HomePage,
-  PlaceholderPage,
-} from '@/features/classes/classes';
-import { LabPage } from '@/features/lab/lab';
 import { ErrorPage } from '@/features/errors/error-page';
+
+const loadClasses = () => import('@/features/classes/classes');
+const ClassPage = lazy(() =>
+  loadClasses().then(({ ClassPage }) => ({ default: ClassPage })),
+);
+const HomePage = lazy(() =>
+  loadClasses().then(({ HomePage }) => ({ default: HomePage })),
+);
+const PlaceholderPage = lazy(() =>
+  loadClasses().then(({ PlaceholderPage }) => ({ default: PlaceholderPage })),
+);
+const LabPage = lazy(() =>
+  import('@/features/lab/lab').then(({ LabPage }) => ({ default: LabPage })),
+);
 
 type AppRoute = {
   path: string;

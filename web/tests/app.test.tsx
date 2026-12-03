@@ -344,6 +344,7 @@ it('lab giữ khung, chỉ hiện panel khi DTO đã về', async () => {
   expect(screen.getByText('15/12/2026 23:59:00')).toBeVisible();
   expect(screen.getByText('Chưa có ràng buộc')).toBeVisible();
   expect(screen.getByText('Chưa có bài nộp')).toBeVisible();
+  expect(screen.queryByText('0 bài')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Nộp bài' })).toHaveAttribute(
     'aria-disabled',
     'true',
@@ -411,6 +412,44 @@ it('admin chờ danh sách lớp và hiện trạng thái rỗng khi API trả m
   await act(async () => finish(Response.json({ classes: [] })));
   expect(screen.getByText('Chưa có lớp nào')).toBeVisible();
   expect(screen.getByRole('main').querySelector('.surface')).toBeNull();
+});
+
+it('trang chi tiết lớp của admin hiện lỗi tải danh sách lớp và cho thử lại', async () => {
+  const classResponse = vi
+    .fn<() => Response>()
+    .mockReturnValueOnce(
+      Response.json(
+        {
+          type: 'https://leetkob.example/problems/internal',
+          title: 'Database unavailable',
+        },
+        {
+          status: 503,
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      ),
+    )
+    .mockReturnValue(
+      Response.json({ classes: [{ id: 'lop-1', name: 'Lớp 1' }] }),
+    );
+  signedIn({ role: 'admin', classResponse });
+  at('/classes/lop-1');
+
+  const pageTitle = await screen.findByRole('heading', { name: 'Lớp học' });
+  const main = screen.getByRole('main');
+  expect(main).toContainElement(pageTitle);
+  expect(within(main).getByRole('alert')).toHaveTextContent(
+    'Máy chủ đang gặp lỗi (internal)',
+  );
+  fireEvent.click(
+    within(main).getByRole('button', { name: 'Thử tải lại tên lớp' }),
+  );
+
+  expect(
+    await within(main).findByRole('heading', { name: 'Lớp 1' }),
+  ).toBeVisible();
+  expect(within(main).queryByRole('alert')).not.toBeInTheDocument();
+  expect(classResponse).toHaveBeenCalledTimes(2);
 });
 
 it('lab hiện lỗi tại trang, Thử lại lấy dữ liệu mới', async () => {

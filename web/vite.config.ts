@@ -2,17 +2,10 @@ import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { apiRoots } from './src/api/paths.ts';
 
 const api = Object.fromEntries(
-  [
-    '/auth',
-    '/labs',
-    '/classes',
-    '/submissions',
-    '/review-items',
-    '/version',
-    '/admin',
-  ].map((prefix) => [`^${prefix}(?:/|\\?|$)`, 'http://127.0.0.1:3000']),
+  apiRoots.map((root) => [`^/${root}(?:/|\\?|$)`, 'http://127.0.0.1:3000']),
 );
 
 export default defineConfig({

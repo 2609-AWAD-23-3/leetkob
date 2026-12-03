@@ -1,5 +1,6 @@
 import { localProblem, Problem } from './problem';
 import type { FieldProblem } from './problem';
+import { apiRoots } from './paths';
 
 export { asProblem, localProblem, Problem } from './problem';
 export type { FieldProblem } from './problem';
@@ -42,15 +43,7 @@ export function subscribeToSession(subscriber: () => void): () => void {
 
 type RequestOptions = RequestInit & { auth?: boolean; json?: unknown };
 
-const roots = new Set([
-  'auth',
-  'labs',
-  'classes',
-  'submissions',
-  'review-items',
-  'version',
-  'admin',
-]);
+const roots: ReadonlySet<string> = new Set(apiRoots);
 
 export async function request<T>(
   path: string,

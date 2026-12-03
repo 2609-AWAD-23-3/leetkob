@@ -1,8 +1,9 @@
 import { ChevronRight, PanelLeft } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
 import type { Problem, User } from '@/api';
-import { ProblemAlert } from '@/components/problem-alert';
+import { ClassNamesAlert, ProblemAlert } from '@/components/problem-alert';
+import { Loading } from '@/components/status';
 import { useAppearance } from '@/theme/appearance';
 import { Button } from '@/ui/button';
 import { AppSidebar } from './app-sidebar';
@@ -76,6 +77,7 @@ export function AppShell({
 }) {
   const appearance = useAppearance();
   const activeLab = useMatch('/labs/:labId')?.params.labId;
+  const isClassPage = useMatch('/classes/:classId') !== null;
   const { namesError, retryNames, retryingNames } = useCatalog();
   const [open, setOpen] = useState(() => matchMedia(wide).matches);
   useEffect(() => {
@@ -139,23 +141,16 @@ export function AppShell({
             </header>
             <main id="main-content" className="page-shell" tabIndex={-1}>
               {logoutProblem && <ProblemAlert problem={logoutProblem} />}
-              {namesError && (
-                <ProblemAlert
+              {namesError && !(user.role === 'admin' && isClassPage) && (
+                <ClassNamesAlert
                   problem={namesError}
-                  detail={
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-2"
-                      onClick={retryNames}
-                      loading={retryingNames}
-                    >
-                      {retryingNames ? 'Đang tải…' : 'Thử tải lại tên lớp'}
-                    </Button>
-                  }
+                  retry={retryNames}
+                  retrying={retryingNames}
                 />
               )}
-              <Outlet />
+              <Suspense fallback={<Loading label="Đang tải trang" />}>
+                <Outlet />
+              </Suspense>
             </main>
             <footer className="border-t px-(--page-padding-x) py-2">
               <VersionLabel />

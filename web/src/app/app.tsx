@@ -1,4 +1,3 @@
-import { MotionConfig } from 'motion/react';
 import { Component, lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -45,39 +44,37 @@ export function App({ preview }: { preview?: ReactNode }) {
   const ui = preview ?? (UI && <UI />);
   return (
     <ErrorBoundary>
-      <MotionConfig reducedMotion="user">
-        <AppearanceProvider>
-          <ToastProvider>
-            <Routes>
-              {ui && (
-                <Route
-                  path="/_ui"
-                  element={
-                    <Suspense
-                      fallback={<Loading label="Đang tải bộ component" />}
-                    >
-                      <div className="flex min-h-dvh flex-col">
-                        {ui}
-                        <footer className="border-t px-(--page-padding-x) py-2">
-                          <VersionLabel />
-                        </footer>
-                      </div>
-                    </Suspense>
-                  }
-                />
-              )}
+      <AppearanceProvider>
+        <ToastProvider>
+          <Routes>
+            {ui && (
               <Route
-                path="*"
+                path="/_ui"
                 element={
-                  <SessionProvider>
-                    <SessionRoutes />
-                  </SessionProvider>
+                  <Suspense
+                    fallback={<Loading label="Đang tải bộ component" />}
+                  >
+                    <div className="flex min-h-dvh flex-col">
+                      {ui}
+                      <footer className="border-t px-(--page-padding-x) py-2">
+                        <VersionLabel />
+                      </footer>
+                    </div>
+                  </Suspense>
                 }
               />
-            </Routes>
-          </ToastProvider>
-        </AppearanceProvider>
-      </MotionConfig>
+            )}
+            <Route
+              path="*"
+              element={
+                <SessionProvider>
+                  <SessionRoutes />
+                </SessionProvider>
+              }
+            />
+          </Routes>
+        </ToastProvider>
+      </AppearanceProvider>
     </ErrorBoundary>
   );
 }

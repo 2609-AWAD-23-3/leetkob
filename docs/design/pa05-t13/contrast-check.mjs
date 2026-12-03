@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 const appFile = new URL('../../../web/src/theme/tokens.css', import.meta.url);
-const designFile = new URL('./tokens.css', import.meta.url);
 const css = readFileSync(appFile, 'utf8');
-if (css !== readFileSync(designFile, 'utf8')) {
-  throw new Error('Token thiết kế và token web khác nhau');
-}
 
 function declarations(block) {
   return Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));

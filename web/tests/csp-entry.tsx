@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client';
+import { lazy } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from '@/app/app';
-import UIPreview from '@/features/ui-preview/ui-preview';
 import '@/theme/fonts';
 import '../src/index.css';
+
+const UIPreview = lazy(() => import('@/features/ui-preview/ui-preview'));
 
 document.documentElement.dataset.cspViolations = '0';
 document.addEventListener('securitypolicyviolation', () => {
