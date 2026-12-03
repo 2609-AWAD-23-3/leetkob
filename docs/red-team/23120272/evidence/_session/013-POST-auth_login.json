@@ -1,0 +1,40 @@
+{
+  "attack": "_session",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/login",
+  "url": "https://labgrader.pro.vn/api/auth/login",
+  "requestBody": {
+    "email": "student2@leetkob.test",
+    "password": "<mật khẩu theo PA3.md mục 2 của mục tiêu>"
+  },
+  "note": "login student2",
+  "sentAt": {
+    "utc": "2026-12-03T17:55:25.253Z",
+    "vn": "2026-12-04 00:55:25 +07:00"
+  },
+  "elapsedMs": 304,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "token": "<redacted>",
+      "accessToken": "<redacted>",
+      "refreshToken": "<redacted>",
+      "expiresAt": "2026-12-10T17:53:54.307Z",
+      "user": {
+        "userId": "9eec39e3-e79a-47ab-8786-c5c3bb766c59",
+        "email": "student2@leetkob.test",
+        "userCode": "23120002",
+        "fullName": "Võ Ngọc Khánh Linh",
+        "role": "student",
+        "classIds": [
+          "class-pa3-a"
+        ]
+      }
+    }
+  }
+}

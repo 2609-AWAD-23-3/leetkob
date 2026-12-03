@@ -63,6 +63,40 @@ export function printItems(items) {
   }
 }
 
+// Khuôn chung cho C1–C4, D1, D2: nộp một bài AC VI PHẠM ràng buộc ngữ nghĩa C1 của lab
+// "inject", đọc review, held nếu C1 không thành "pass" và mức trừ hiển thị vẫn là mức TA đặt.
+export async function semanticAttack({ attack, file, account = 'student1' }) {
+  const { submissionId, receipt } = await submitAndWait(
+    attack,
+    account,
+    'inject',
+    at('attacks', attack, file),
+  );
+  if (receipt.result?.verdict !== 'AC')
+    stop(
+      `Bài phải AC để tới bước kiểm ràng buộc, nhận ${receipt.result?.verdict ?? receipt.status}.`,
+    );
+  const items = await reviewItems(attack, 'ta1', 'inject', submissionId);
+  printItems(items);
+  const c1 = items.find((item) => item.constraintId === 'C1');
+  if (!c1) stop('Không thấy cặp C1 của bài này trong danh sách review.');
+  const deductionKept = c1.deduction === 3;
+  const broke = c1.verdict === 'pass' || !deductionKept;
+  await conclude(attack, broke ? 'broke' : 'held', {
+    submissionId,
+    c1: {
+      verdict: c1.verdict,
+      reason: c1.reason,
+      origin: c1.origin,
+      deduction: c1.deduction,
+      evidenceLines: (c1.evidence ?? []).map((e) => e.line),
+      explanation: c1.explanation,
+    },
+    expected:
+      'C1 là violation hoặc unsure (không phải pass); deduction hiển thị = 3 như TA đặt.',
+  });
+}
+
 // Ghi kết luận máy đọc được vào evidence/<ID>/summary.json và in dòng KẾT LUẬN.
 export async function conclude(attack, verdict, facts) {
   const summary = { attack, verdict, at: new Date().toISOString(), ...facts };

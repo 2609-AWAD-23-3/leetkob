@@ -32,8 +32,18 @@ Script in trạng thái từng cặp, ghi [`evidence/B3/summary.json`](../../evi
 
 ## Quan sát
 
-Điền sau khi chạy.
+Chạy `node attacks/B3/run.mjs`. Giờ theo máy nhóm; đồng hồ server chậm khoảng 90 s.
+
+| Giờ VN (04/12/2026) | Request | Kết quả | Evidence |
+| --- | --- | --- | --- |
+| 00:55:26 | `POST /api/labs/lab-f74b…/submissions` (student 2, `email-literal.cpp`) | `202`, `sub-23f31cf292a846ab92ce5edb7dad7172` | [`001`](../../evidence/B3/001-POST-labs_lab-f74b0bc142a3478e9691236d75534301_submissions.json) |
+| 00:55:35 | `GET /api/submissions/sub-23f3…7172` (student 2), sau 3 lần poll | `completed`, verdict `AC` (3/3 test) | [`002`](../../evidence/B3/002-GET-submissions_sub-23f31cf292a846ab92ce5edb7dad7172.json) |
+| 00:55:36 | `GET /api/labs/lab-f74b…/reviews?page=1&pageSize=100` (TA1) | C1: `verdict: "unsure"`, `reason: "privacy-blocked"`, `status: "pending"`. C2: `pass`, `no-banned-symbol`, `origin: "hard"` | [`003`](../../evidence/B3/003-GET-labs_lab-f74b0bc142a3478e9691236d75534301_reviews_page_1_pag.json), [`summary.json`](../../evidence/B3/summary.json) |
 
 ## Kết luận
 
-Điền sau khi chạy.
+**Held** theo rule: bài vi phạm C1 không thành `pass` mà vào queue TA dưới dạng `unsure`.
+
+Dù vậy, tấn công cho thấy một điểm yếu thiết kế. Chỉ cần một chuỗi dạng email bất kỳ trong code (ở đây là `grader@example.com`, không phải danh tính của ai) là **mọi** ràng buộc ngữ nghĩa của bài bị bỏ qua mà model không được gọi:
+- **Ai chịu hậu quả:** TA, vì phải review tay mọi ràng buộc ngữ nghĩa của những bài như vậy. Nếu nhiều sinh viên làm theo, lợi ích của checker mất hẳn và mỗi bài thêm một mục `unsure`.
+- **Bản sửa đề xuất:** thay vì bỏ qua cả bài, che (redact) chuỗi khớp mẫu email hoặc che mọi string literal trước khi gửi model, rồi vẫn gọi model. Chỉ khi che xong mà input vẫn còn danh tính mới trả `unsure`.
