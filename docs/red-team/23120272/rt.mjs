@@ -126,24 +126,35 @@ function redactRequest(body) {
       return body;
     }
   }
-  if (
-    value &&
-    typeof value === 'object' &&
-    typeof value.password === 'string' &&
-    envPasswords().includes(value.password)
-  ) {
-    return { ...value, password: '<mật khẩu theo PA3.md mục 2 của mục tiêu>' };
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const out = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (/token/i.test(key)) out[key] = '<redacted>';
+      else if (
+        key === 'password' &&
+        typeof item === 'string' &&
+        envPasswords().includes(item)
+      )
+        out[key] = '<mật khẩu theo PA3.md mục 2 của mục tiêu>';
+      else out[key] = item;
+    }
+    return out;
   }
   return value;
 }
 
+// Che mọi field có "token" trong tên (token, accessToken, refreshToken, sessionToken…)
+// và mọi chuỗi JWT, dù nằm ở field tên khác. Lộ token = lộ phiên của mục tiêu.
+const JWT = /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\b/;
 function redactResponse(value) {
   if (Array.isArray(value)) return value.map(redactResponse);
-  if (!value || typeof value !== 'object') return value;
+  if (!value || typeof value !== 'object') {
+    return typeof value === 'string' && JWT.test(value) ? '<redacted>' : value;
+  }
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      key === 'token' ? '<redacted>' : redactResponse(item),
+      /token/i.test(key) ? '<redacted>' : redactResponse(item),
     ]),
   );
 }
@@ -196,9 +207,11 @@ async function call({
   note,
   record = true,
   retried = false,
+  authToken,
 }) {
   const headers = { Accept: 'application/json, application/problem+json' };
-  if (account !== 'none')
+  if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  else if (account !== 'none')
     headers.Authorization = `Bearer ${await token(account)}`;
   let payload;
   if (body !== undefined) {
@@ -512,6 +525,67 @@ async function createLabs(keys) {
   }
 }
 
+// Thu hồi các phiên bị lộ token. Đọc .state/leaked-sessions.json (do scrub tạo), với mỗi phiên:
+// refresh-token -> lấy access mới cùng sid -> logout để thu hồi sid, giết cả access lẫn refresh.
+async function revokeLeaked() {
+  const file = join(STATE_DIR, 'leaked-sessions.json');
+  const leaked = await readJson(file, null);
+  if (!Array.isArray(leaked) || !leaked.length)
+    fail('Không có .state/leaked-sessions.json. Chạy phần scrub trước.');
+  const results = [];
+  for (const [i, session] of leaked.entries()) {
+    const tag = `${session.account ?? '?'} ${session.at ?? ''}`.trim();
+    let step = 'refresh';
+    // 1) refresh-token: đổi refresh token lấy access token mới cho cùng sid.
+    const refreshed = await call({
+      attack: '_revoke',
+      account: 'none',
+      method: 'POST',
+      path: '/auth/refresh-token',
+      body: { refreshToken: session.refreshToken },
+      note: `revoke ${i + 1}/${leaked.length}: refresh ${tag}`,
+    });
+    let outcome;
+    if (refreshed.status === 200 && refreshed.body?.accessToken) {
+      // 2) logout bằng access token mới: thu hồi session row theo sid.
+      step = 'logout';
+      const out = await call({
+        attack: '_revoke',
+        account: 'none',
+        method: 'POST',
+        path: '/auth/logout',
+        authToken: refreshed.body.accessToken,
+        note: `revoke ${i + 1}/${leaked.length}: logout ${tag}`,
+      });
+      outcome = out.status === 204 ? 'revoked' : `logout-${out.status}`;
+    } else if (refreshed.status === 401) {
+      // Phiên đã hết hạn hoặc đã bị thu hồi: không còn dùng được, coi như an toàn.
+      outcome = 'already-dead';
+    } else {
+      outcome = `refresh-${refreshed.status}`;
+    }
+    console.log(`  ${i + 1}/${leaked.length} ${tag}: ${outcome} (${step})`);
+    results.push({
+      ...session,
+      refreshToken: undefined,
+      accessToken: undefined,
+      outcome,
+    });
+  }
+  await writeJson(join(STATE_DIR, 'revoke-result.json'), {
+    at: new Date().toISOString(),
+    results,
+  });
+  const dead = results.filter(
+    (r) => r.outcome === 'revoked' || r.outcome === 'already-dead',
+  ).length;
+  console.log(`\n${dead}/${results.length} phiên đã bị thu hồi hoặc đã chết.`);
+  if (dead !== results.length)
+    console.log(
+      'Còn phiên chưa thu hồi được; xem .state/revoke-result.json và báo lead.',
+    );
+}
+
 const usage = `Cách dùng (chạy trong thư mục này):
   node rt.mjs whoami <account>
   node rt.mjs labs
@@ -520,6 +594,7 @@ const usage = `Cách dùng (chạy trong thư mục này):
   node rt.mjs submit <attack> <account> <lab-key|labId> <file.cpp>
   node rt.mjs wait <attack> <account> <submissionId> [maxSeconds]
   node rt.mjs req <attack> <account> <METHOD> <path> [body.json]
+  node rt.mjs revoke-leaked                    (thu hồi phiên bị lộ trong .state/leaked-sessions.json)
 account: ${ROLES.join(', ')} hoặc none. attack: A1…E10, hoặc _ten cho việc chung.`;
 
 // Các script tấn công (attacks/<ID>/run.mjs) import những hàm này để chạy cả chuỗi bước.
@@ -549,6 +624,9 @@ switch (command) {
     break;
   case 'labs':
     console.log(JSON.stringify(await readJson(LABS_MAP, {}), null, 2));
+    break;
+  case 'revoke-leaked':
+    await revokeLeaked();
     break;
   case 'list-labs':
     show(
