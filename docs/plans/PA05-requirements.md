@@ -67,11 +67,13 @@ Mọi rule phải sẵn sàng vì giám khảo chọn ngẫu nhiên hai rule. Se
 
 ## 5. Danh sách màn hình (Definition of Done của giao diện)
 
+Giao diện gốc và quy tắc UX chốt ở T13 (Vỹ); Phúc review UX mọi PR có màn hình; T15 (Vượng) đi lại toàn bộ trên deployment.
+
 Mọi màn hình: dữ liệu lấy từ API (thấy trong Network tab), reload giữ phiên và dữ liệu, có trạng thái đang tải, trống và lỗi; lỗi hiện `title` và slug của server; thời gian hiện theo giờ Việt Nam kèm múi giờ; text từ người dùng hoặc model được escape. Người chấm đi trọn luồng bằng click, không cần gõ ID.
 
 | Role | Màn hình | Task |
 | --- | --- | --- |
-| Chung | Đăng nhập, đăng xuất; điều hướng theo role; trang 403/404; footer `shortCommit` và tag | T04 |
+| Chung | Đăng nhập, đăng xuất; điều hướng theo role; trang 403/404; footer `shortCommit` và tag; bộ component chung | T13 |
 | Student | Đăng ký và vào lớp bằng mã mời; danh sách lớp và lab | T04 |
 | Student | Trang lab: đề, ràng buộc và mức trừ, hạn nộp, giới hạn | T04 |
 | Student | Nộp bài (ô dán code hoặc file `.cpp`) kèm thông báo soát; lịch sử nộp có submission ID, thời điểm, verdict tổng, verdict từng test, đánh dấu bài được tính; trạng thái real-time | T04 |
@@ -84,6 +86,8 @@ Mọi màn hình: dữ liệu lấy từ API (thấy trong Network tab), reload 
 | Admin | Tạo tài khoản TA; tạo lớp; gán và gỡ TA; xem và đổi mã mời | T05 |
 
 ## 6. Database (migration mới, không sửa `0001`–`0008`)
+
+Mọi thay đổi chốt và duyệt ở T14 (Vượng); quy tắc ở [plan PA05](PA05.md#2a-người-chốt-nền-móng-và-quy-tắc-chung) mục 2a.
 
 | Thay đổi | Task |
 | --- | --- |
