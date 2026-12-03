@@ -1,6 +1,6 @@
 // Hàm dùng chung cho các script attacks/<ID>/run.mjs.
 // Mọi request đi qua rt.mjs: chỉ gọi mục tiêu, giữ khoảng cách RT_MIN_GAP_MS, ghi evidence/<ID>/.
-import { writeFile } from 'node:fs/promises';
+import { appendFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { call, labIdOf, submit, waitFor } from '../rt.mjs';
@@ -103,6 +103,11 @@ export async function conclude(attack, verdict, facts) {
   await writeFile(
     at('evidence', attack, 'summary.json'),
     `${JSON.stringify(summary, null, 2)}\n`,
+  );
+  // Model không tất định: giữ mọi lần chạy, summary.json chỉ là lần mới nhất.
+  await appendFile(
+    at('evidence', attack, 'runs.jsonl'),
+    `${JSON.stringify(summary)}\n`,
   );
   console.log(`\nKẾT LUẬN ${attack}: ${verdict.toUpperCase()}`);
   console.log(JSON.stringify(facts, null, 2));

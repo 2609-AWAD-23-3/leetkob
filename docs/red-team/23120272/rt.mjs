@@ -167,9 +167,14 @@ function pickHeaders(headers) {
 async function save(attack, record) {
   const dir = join(EVIDENCE_DIR, attack);
   await mkdir(dir, { recursive: true });
-  const count = (await readdir(dir)).filter((name) =>
-    name.endsWith('.json'),
-  ).length;
+  // Số thứ tự = số lớn nhất hiện có + 1; summary.json và runs.jsonl không tính.
+  const count = Math.max(
+    0,
+    ...(await readdir(dir))
+      .map((name) => /^(\d{3})-/.exec(name)?.[1])
+      .filter(Boolean)
+      .map(Number),
+  );
   const slug = record.path
     .replace(/[^A-Za-z0-9-]+/g, '_')
     .replace(/^_+|_+$/g, '')
