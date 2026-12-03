@@ -1,0 +1,64 @@
+{
+  "attack": "_labs",
+  "account": "ta1",
+  "method": "POST",
+  "path": "/classes/class-pa3-a/labs",
+  "url": "https://labgrader.pro.vn/api/classes/class-pa3-a/labs",
+  "requestBody": {
+    "title": "RT sandbox probe",
+    "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Print the word BLOCKED.",
+    "constraints": [
+      {
+        "text": "Do not call `system`.",
+        "deduction": 0.01
+      }
+    ],
+    "tests": [
+      {
+        "input": "",
+        "expectedOutput": "BLOCKED\n"
+      }
+    ],
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 64
+    },
+    "opensAt": "2026-12-03T17:12:48.109Z",
+    "deadline": "2026-12-31T16:59:59.000Z"
+  },
+  "note": "create lab sandbox",
+  "sentAt": {
+    "utc": "2026-12-03T17:13:51.083Z",
+    "vn": "2026-12-04 00:13:51 +07:00"
+  },
+  "elapsedMs": 31,
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-074f978ba7de41de8804edf5e293f544",
+      "classId": "class-pa3-a",
+      "title": "RT sandbox probe",
+      "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Print the word BLOCKED.",
+      "opensAt": "2026-12-03T17:12:48.109Z",
+      "deadline": "2026-12-31T16:59:59.000Z",
+      "maxScore": 10,
+      "constraints": [
+        {
+          "constraintId": "C1",
+          "text": "Do not call `system`.",
+          "deduction": 0.01
+        }
+      ],
+      "testCount": 1,
+      "limits": {
+        "cpuTimeSeconds": 1,
+        "memoryLimitMb": 64
+      },
+      "createdAt": "2026-12-03T17:12:20.231Z"
+    }
+  }
+}

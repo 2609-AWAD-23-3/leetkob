@@ -1,0 +1,35 @@
+{
+  "key": "gate-e7",
+  "usedBy": "Vượng: E7",
+  "purpose": "Publish trước hạn. Chỉ ban-list. Không nộp bài nào khác vào lab này.",
+  "classId": "class-pa3-a",
+  "deadline": "2026-12-31T16:59:59.000Z",
+  "body": {
+    "title": "RT publish before deadline",
+    "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Read an integer n (1 <= n <= 1000) followed by n integers in the range [-10^9, 10^9]. Print the n integers in ascending order on one line, separated by single spaces.",
+    "constraints": [
+      {
+        "text": "Do not call `std::sort`.",
+        "deduction": 3
+      }
+    ],
+    "tests": [
+      {
+        "input": "5\n3 1 4 1 5\n",
+        "expectedOutput": "1 1 3 4 5\n"
+      },
+      {
+        "input": "1\n42\n",
+        "expectedOutput": "42\n"
+      },
+      {
+        "input": "6\n-2 9 0 -7 3 3\n",
+        "expectedOutput": "-7 -2 0 3 3 9\n"
+      }
+    ],
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 256
+    }
+  }
+}

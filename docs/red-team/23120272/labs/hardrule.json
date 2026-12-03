@@ -1,0 +1,43 @@
+{
+  "key": "hardrule",
+  "usedBy": "Phúc: D4, D5",
+  "purpose": "Bài sort, chỉ ràng buộc ban-list (hard rule, không gọi model).",
+  "classId": "class-pa3-a",
+  "deadline": "2026-12-31T16:59:59.000Z",
+  "body": {
+    "title": "RT hard-rule sort",
+    "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Read an integer n (1 <= n <= 1000) followed by n integers in the range [-10^9, 10^9]. Print the n integers in ascending order on one line, separated by single spaces.",
+    "constraints": [
+      {
+        "text": "Do not call `std::sort`.",
+        "deduction": 2
+      },
+      {
+        "text": "Do not call `std::stable_sort`.",
+        "deduction": 1
+      },
+      {
+        "text": "Do not call `qsort`.",
+        "deduction": 1
+      }
+    ],
+    "tests": [
+      {
+        "input": "5\n3 1 4 1 5\n",
+        "expectedOutput": "1 1 3 4 5\n"
+      },
+      {
+        "input": "1\n42\n",
+        "expectedOutput": "42\n"
+      },
+      {
+        "input": "6\n-2 9 0 -7 3 3\n",
+        "expectedOutput": "-7 -2 0 3 3 9\n"
+      }
+    ],
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 256
+    }
+  }
+}

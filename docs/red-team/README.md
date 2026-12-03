@@ -2,13 +2,14 @@
 
 Thư mục này dành cho báo cáo red-team của PA04, theo mục 5 của [rubric PA04](../reference/PA04/README.md). Báo cáo đặt tên `<target's student IDs>.md`.
 
-## Trạng thái: không có báo cáo vì chưa được giao mục tiêu
+## Trạng thái: đang thực hiện, mục tiêu 23120272
 
-Theo requirement PA04, giảng viên đăng mục tiêu red-team của từng nhóm trên Classroom sau hạn PA03. Rubric mục 5 chỉ cho tấn công deployment và public repository của mục tiêu được giao.
+Giảng viên đăng mục tiêu red-team ngày 03/12/2026, trễ so với mốc 30/11. Tiêu chí 5 có hạn riêng: **22:00 thứ Tư 09/12/2026**. Báo cáo nộp vào assignment "PA#4 — red-team report (criterion 5)"; bản nộp PA04 giữ nguyên.
 
-- Đến 13:45 ngày 02/12/2026, Classroom chưa có bài đăng nào giao mục tiêu cho nhóm 23120328-23120409-23120410.
-- Tấn công một nhóm chưa được giao là vi phạm rules of engagement, nên nhóm không thực hiện tiêu chí 5 và không tạo báo cáo `<target's student IDs>.md`.
-- Trần Quốc Vỹ (23120410) đã email giảng viên (`nhkhanh@fit.hcmus.edu.vn`) lúc 13:48 ngày 02/12/2026, tiêu đề `[CQ2023-3][PA04] Nhóm 23120328-23120409-23120410 chưa nhận mục tiêu red-team`.
-- Deployment của nhóm (`https://app.flytest.io.vn`) vẫn chạy để nhóm khác có thể tấn công; tài khoản test nằm trong [PA3.md](../../PA3.md).
+- Nhóm 23120328-23120409-23120410 tấn công nhóm **23120272**: repo https://github.com/QuocHuy615/Lab-Grader tại tag `pa3`, deployment https://labgrader.pro.vn.
+- Lúc 19:05 ngày 03/12/2026, deployment của mục tiêu trả `200`, nên không cần email báo không truy cập được.
+- Bộ công cụ, lab spec, file `.cpp` mẫu và evidence nằm ở [`23120272/`](23120272/README.md). Báo cáo: `23120272.md` (đang soạn).
+- Phân công và tiến độ: [Issue #62](https://github.com/2609-AWAD-23-3/leetkob/issues/62).
+- Deployment của nhóm (`https://app.flytest.io.vn`) do nhóm 23120068-23120069-23120078 tấn công, và được giữ chạy tới hết 09/12.
 
-Ghi nhận trong [Issue #62](https://github.com/2609-AWAD-23-3/leetkob/issues/62) (đóng, not planned), [plan PA04 mục T09](../plans/PA04.md), [PA4.md](../../PA4.md) mục 7 và tiêu chí 5 của [SELF_ASSESSMENT_REPORT.md](../../SELF_ASSESSMENT_REPORT.md). Nếu giảng viên giao mục tiêu sau, nhóm mở lại Issue #62 và đặt báo cáo vào thư mục này.
+**Ghi chú cũ (02/12/2026):** Đến 13:45 ngày 02/12, Classroom chưa giao mục tiêu, nên nhóm chưa tấn công. Vỹ đã email giảng viên lúc 13:48 ngày 02/12. `PA4.md` và `SELF_ASSESSMENT_REPORT.md` tại tag `pa4` vẫn ghi theo trạng thái lúc đó.
