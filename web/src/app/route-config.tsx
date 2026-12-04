@@ -18,6 +18,14 @@ const LabPage = lazy(() =>
   import('@/features/lab/lab').then(({ LabPage }) => ({ default: LabPage })),
 );
 
+const loadReview = () => import('@/features/review/review');
+const ReviewQueuePage = lazy(() =>
+  loadReview().then(({ ReviewQueuePage }) => ({ default: ReviewQueuePage })),
+);
+const ReviewItemPage = lazy(() =>
+  loadReview().then(({ ReviewItemPage }) => ({ default: ReviewItemPage })),
+);
+
 type AppRoute = {
   path: string;
   roles?: readonly Role[];
@@ -37,6 +45,16 @@ export const appRoutes: readonly AppRoute[] = [
     path: '/labs/:labId',
     roles: ['student', 'TA'],
     page: (role) => <LabPage role={role} />,
+  },
+  {
+    path: '/labs/:labId/review',
+    roles: ['TA'],
+    page: () => <ReviewQueuePage />,
+  },
+  {
+    path: '/review-items/:itemId',
+    roles: ['TA'],
+    page: () => <ReviewItemPage />,
   },
   {
     path: '/join',

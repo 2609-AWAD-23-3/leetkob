@@ -102,6 +102,57 @@ function problem(out, status, slug, title) {
     );
 }
 
+const reviewCode = [
+  '#include <bits/stdc++.h>',
+  'using namespace std;',
+  'int main() {',
+  '  vector<int> a(3);',
+  '  for (auto &x : a) cin >> x;',
+  '  sort(a.begin(), a.end());',
+  '  for (int x : a) cout << x << " ";',
+  '}',
+].join('\n');
+const reviewItems = [
+  {
+    id: 'item-c1',
+    labId: 'dem-tu',
+    submissionId: 'sub-0001',
+    studentId: 'sinhvien.a',
+    constraintId: 'C1',
+    constraintText: 'Không dùng std::sort; tự cài đặt thuật toán sắp xếp.',
+    deduction: 3,
+    verdict: 'violation',
+    source: 'hard_rule',
+    evidence: [{ line: 6, text: '  sort(a.begin(), a.end());' }],
+    unsureCause: null,
+    reason: 'Gọi std::sort ở dòng 6.',
+    createdAt,
+    taDecision: null,
+    taEvidence: [],
+    reviewedBy: null,
+    reviewedAt: null,
+  },
+  {
+    id: 'item-c2',
+    labId: 'dem-tu',
+    submissionId: 'sub-0001',
+    studentId: 'sinhvien.a',
+    constraintId: 'C2',
+    constraintText: 'Độ phức tạp O(n log n) trở xuống.',
+    deduction: 2,
+    verdict: 'unsure',
+    source: 'model',
+    evidence: [],
+    unsureCause: 'model_unsure',
+    reason: 'Không xác định được độ phức tạp của vòng nhập.',
+    createdAt,
+    taDecision: null,
+    taEvidence: [],
+    reviewedBy: null,
+    reviewedAt: null,
+  },
+];
+
 async function handle(req, out) {
   const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
   if (
@@ -176,6 +227,64 @@ async function handle(req, out) {
     return json(out, 200, {
       labs: labs.filter((lab) => lab.classId === classId),
     });
+
+  const queueLab = /^\/labs\/([^/]+)\/review-queue$/.exec(path)?.[1];
+  if (queueLab && user.role === 'TA') {
+    const pending = reviewItems.filter((item) => !item.taDecision).length;
+    return json(out, 200, {
+      labId: queueLab,
+      classId: 'lop-1',
+      published: false,
+      publishedAt: null,
+      state: {
+        queueItemCount: reviewItems.length,
+        passDecisionCount: 0,
+        violationDecisionCount: 0,
+        pendingCount: pending,
+        samplingReady: true,
+      },
+      items: reviewItems,
+    });
+  }
+  const publishLab = /^\/labs\/([^/]+)\/publish$/.exec(path)?.[1];
+  if (publishLab && req.method === 'POST') {
+    const pending = reviewItems.filter((item) => !item.taDecision).length;
+    if (pending)
+      return out
+        .writeHead(409, { 'Content-Type': 'application/problem+json' })
+        .end(
+          JSON.stringify({
+            type: 'https://leetkob.example/problems/pending-reviews',
+            title: 'Pending reviews block publication',
+            status: 409,
+            pendingCount: pending,
+          }),
+        );
+    return json(out, 200, { labId: publishLab, alreadyPublished: false });
+  }
+  const itemMatch = /^\/review-items\/([^/]+)(\/decision)?$/.exec(path);
+  const reviewItem =
+    itemMatch && reviewItems.find(({ id }) => id === itemMatch[1]);
+  if (reviewItem && user.role === 'TA') {
+    if (!itemMatch[2])
+      return json(out, 200, { item: reviewItem, code: reviewCode });
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const { decision, evidenceLines = [] } = JSON.parse(raw);
+    if (decision === 'violation' && evidenceLines.length === 0)
+      return problem(out, 400, 'validation', 'Invalid request');
+    const lines = reviewCode.split('\n');
+    Object.assign(reviewItem, {
+      taDecision: decision,
+      taEvidence: evidenceLines.map((line) => ({
+        line,
+        text: lines[line - 1],
+      })),
+      reviewedBy: user.id,
+      reviewedAt: new Date().toISOString(),
+    });
+    return json(out, 200, { item: reviewItem });
+  }
   if (path.startsWith('/labs/')) {
     const id = path.split('/').at(-1);
     if (user.role === 'admin')
