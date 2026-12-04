@@ -35,3 +35,6 @@ marking.env
 /.secrets/
 /secrets/
 /.npmrc
+
+# Tài khoản chấm PA05 (rubric PA05, "Những gì cần nộp" mục 4): chỉ nằm trong zip, không bao giờ vào Git.
+ACCESS.md
