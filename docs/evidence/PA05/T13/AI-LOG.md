@@ -5,15 +5,16 @@
 Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), chạy như worker do Orca giao (lead là một phiên Claude khác, Vỹ duyệt UI/UX).
 Asked for: Làm PA05-T13.1 theo Issue [#112](https://github.com/2609-AWAD-23-3/leetkob/issues/112): thiết kế giao diện ba vai trò trên canvas, không viết React; mức 1 (token, component, khung trang, đăng nhập, 403, 404, trang lab mẫu của sinh viên), mức 2 (nộp bài real-time, verdict từng test, điểm và khiếu nại; review queue, Publish, khiếu nại của TA), mức 3 (vào lớp, tạo lab, bảng điểm và chỉnh điểm, admin); viết `tokens.css` dạng shadcn, `components.md`, `ux-copy.md`, README có bảng WCAG. Không commit, không push, không sửa `src/`, `tests/`, contract hay plan.
 Kept:
+
 - Mỗi trang đúng một nút chính ở góc phải page header; lỗi là ProblemAlert một câu tiếng Việt + slug, đứng yên trên trang, không chỉ là toast (góp ý của lead trên hướng A, giữ qua mọi vòng).
 - Dữ liệu mẫu chỉ dùng field có trong contract; chỗ màn hình cần mà contract không có thì ghi `[CHƯA CÓ TRONG CONTRACT]` trên artboard và liệt kê 11 mục trong README.
 - Trước Publish trang sinh viên không có khoản trừ, `unsure` hay mẫu 10% (FAQ-08); nút Publish không bị khoá ở client, server trả `409 pending-reviews` (AGENTS: API phải từ chối).
 - Bảng WCAG tính bằng script (`contrast-check.mjs`) thay vì ước lượng: 3 màu lớp × sáng, tối, `fail=0`.
-Changed:
+  Changed:
 - Thêm `docs/design/pa05-t13/` (`README.md`, `tokens.css`, `components.css`, `components.md`, `ux-copy.md`, `contrast-check.mjs`) và file log này. Không đụng file nào khác của repo.
 - Canvas claude.ai có 53 artboard ở 5 page (Sinh viên, TA, Admin, Chung, Nền tảng) + page Lưu trữ cho các hướng cũ; bản cuối `1796290098-aa84`.
 - Đổi hướng ba lần theo lead và Vỹ: hướng A (tối giản) → shadcn + phong cách ghi chú kỹ thuật, 3 biến thể → V2 "Cân bằng" + đề bài serif → bảng màu "Mực" (bỏ tím theo Vỹ).
-Rejected:
+  Rejected:
 - Hướng A và B bị lead bỏ vì "quá an toàn, nhạt, không có cá tính"; V1, V3, bảng màu Cobalt, Thép, bảng màu có tím bị bỏ (lý do trong README).
 - Bản đầu của token trượt contrast ở nhiều chỗ: `WA` và `violation` chỉ khác độ sáng 1.21:1; chữ màu lam-lục và cam trên `primary-soft` dưới 4.5:1; `pass`, `violation`, `unsure` ở theme tối quá gần nhau. Đã làm `violation` sẫm hơn (#7a1640, tối #a3416d), giảm `primary-soft` còn 10% và thêm `--primary-text`, sửa `--muted-foreground` và `--input`, rồi chạy lại script tới khi `fail=0`.
 - Script contrast bản đầu tính sai giá trị suy ra vì biến CSS kế thừa đã được tính ở `:root`; phải khai lại `--ring`, `--primary-soft`, ... trong khối `:root, .dark, [data-accent]` và sửa script đọc khối đó (có một lần sửa bằng `sed` làm script lỗi `light is not defined`).
@@ -23,42 +24,44 @@ Rejected:
 - Dữ liệu mẫu tự mâu thuẫn: hộp chỉnh điểm ghi điểm hiện tại 7 trong khi bảng điểm phía sau ghi 3; Ctrl K có phím tắt "Ctrl Shift L" không có trong yêu cầu; Ctrl K của TA hiện kết quả không khớp chữ đã gõ. Đã sửa cả ba.
 - README bản đầu ghi lý do bỏ hướng B và các bảng màu theo trí nhớ và bị sai (mô tả B là "serif toàn trang"); đối chiếu lại với các tin đã gửi lead trong phiên rồi sửa.
 - Phát hiện muộn: ADR 0003 trên nhánh `docs/pa05-t01-contracts` ghi "Không thêm thư viện UI lớn; CSS thường", mâu thuẫn với stack shadcn + Tailwind lead chỉ định. Ghi thành quyết định chờ Vỹ, không tự sửa ADR.
-By hand: Lead chọn hướng, tạm dừng mức 1 giữa chừng (worker dừng ngay, không đăng thêm), duyệt màu lớp, cài skill `ui-ux-pro-max`. Vỹ chọn V2, đề bài serif và yêu cầu bỏ tím. Assistant viết token, CSS, script sinh artboard, script contrast, chụp bản xem thử để soát, và viết tài liệu. Font tải từ `github.com/google/fonts`, chỉ để trong scratchpad, chưa vào repo.
-Checks: `node docs/design/pa05-t13/contrast-check.mjs docs/design/pa05-t13/tokens.css` exit 0, `fail=0` (Node v24.14.0, thấp hơn mức tối thiểu 24.22.1 của backend; script không dùng tính năng mới). `git diff --no-index --check` trên 7 file mới: không lỗi khoảng trắng, tất cả xuống dòng LF. `npm run format-check` exit 1 trong worktree này, nhưng cả 17 file bị báo đều nằm ở `.claude/skills/ui-ux-pro-max/` (skill lead cài, bị loại bằng `.git/info/exclude`, không commit); không file mới nào của T13 bị báo vì `.prettierignore` loại `docs/`. Lint chỉ quét `src`, `tests`, `scripts`. Không chạy build hay test vì T13.1 không đổi code.
+  By hand: Lead chọn hướng, tạm dừng mức 1 giữa chừng (worker dừng ngay, không đăng thêm), duyệt màu lớp, cài skill `ui-ux-pro-max`. Vỹ chọn V2, đề bài serif và yêu cầu bỏ tím. Assistant viết token, CSS, script sinh artboard, script contrast, chụp bản xem thử để soát, và viết tài liệu. Font tải từ `github.com/google/fonts`, chỉ để trong scratchpad, chưa vào repo.
+  Checks: `node docs/design/pa05-t13/contrast-check.mjs docs/design/pa05-t13/tokens.css` exit 0, `fail=0` (Node v24.14.0, thấp hơn mức tối thiểu 24.22.1 của backend; script không dùng tính năng mới). `git diff --no-index --check` trên 7 file mới: không lỗi khoảng trắng, tất cả xuống dòng LF. `npm run format-check` exit 1 trong worktree này, nhưng cả 17 file bị báo đều nằm ở `.claude/skills/ui-ux-pro-max/` (skill lead cài, bị loại bằng `.git/info/exclude`, không commit); không file mới nào của T13 bị báo vì `.prettierignore` loại `docs/`. Lint chỉ quét `src`, `tests`, `scripts`. Không chạy build hay test vì T13.1 không đổi code.
 
 ## 2026-12-03 — T13.2: dựng nền web và trang lab mẫu
 
 Tool: OpenAI Codex CLI 0.172.0, model gpt-6.2-sol, reasoning effort medium.
 Asked for: Dựng nền `web/` theo thiết kế T13.1 cho Issue #112, thêm trang lab mẫu, luồng phiên và role, palette, trạng thái lỗi, test, CI và evidence trình duyệt trên nhánh `feat/pa05-t13-base-ui`. Để diff local cho lead review.
 Kept:
+
 - Dùng đúng giá trị token T13.1 và chữ lỗi theo slug. Nhãn meta tiếng Việt dùng sans theo điều chỉnh của lead.
 - Giữ API ở gốc, Bearer, DTO và quyền phía server. Tên lớp dùng `GET /classes` khi sẵn có, fallback mã lớp từ memberships theo mục 10 của thiết kế.
 - Để bài nộp, điểm và luồng TA/admin ở khung giữ chỗ theo task. Palette có điểm đăng ký mục cho T04/T05.
-Changed:
+  Changed:
 - Thêm package React 19 + Vite + TypeScript strict, Tailwind, component local theo shadcn/Radix, cmdk, font tự host kèm OFL và route dev `/app/_ui`.
 - Thêm kiểm tra web vào job `quality-gate`, fixture API loopback và bản preview riêng để kiểm CSP của các component.
 - Chụp và đối chiếu các trang ở 1366×768. Ghi các khác biệt về dữ liệu giữ chỗ, palette TA và gallery trong [báo cáo ảnh](screens/README.md).
-Rejected:
+  Rejected:
 - Probe Sonner 2.0.8 phát 2 sự kiện vi phạm CSP khi import. Chuyển sang Radix Toast và CSS tĩnh. Dialog dùng backdrop tĩnh để tránh stylesheet chèn lúc chạy của scroll lock.
 - Typecheck ban đầu phát hiện kiểu sự kiện của Slot và keyword cmdk không khớp. Sửa kiểu event của cả handler bubble/capture và xử lý keyword vắng mặt.
 - Kiểm phím mũi tên trên browser phát hiện Radix RadioGroup có thể đưa focus sang thẻ khác sau keyup mà chưa chọn. Xử lý chọn ngay khi nhận phím và kiểm lại trên browser thật.
 - Khi trang đăng nhập được tải lại sau 401, trình duyệt mất thông báo hết phiên lưu trong bộ nhớ dù đích quay lại vẫn có trong history. Lưu cờ hết phiên riêng cho tab trong `sessionStorage` và kiểm trường hợp có thêm sự kiện xoá token.
 - Prettier xuống dòng một số biểu thức token làm parser của script contrast T13.1 đọc bản đã format bị lỗi. Đối chiếu nội dung token theo ký tự bỏ khoảng trắng và chạy contrast trên bản nguồn thiết kế.
-By hand: Lead chốt stack, bố cục và giới hạn T13.2 qua brief. Assistant viết code và test, chạy kiểm tra local, dùng trình duyệt Orca với API giả và đối chiếu ảnh. Không có walkthrough với backend thật hoặc phê duyệt từ reviewer trong lần chạy này.
-Checks: Base SHA `745610d7cca892fb09f3420628e27d616f264a88`. Node 24.22.1, npm 11.21.0. Cài sạch root và web exit 0, sau khi dừng Vite giữ file native trên Windows. Root lint, format-check, type-check, test exit 0 (653 pass, 3 skip). Web lint, typecheck, test và build exit 0 (29 test). `git diff --check` exit 0. Contrast bản nguồn T13.1 exit 0 (`fail=0`). Browser preview gửi CSP `default-src 'self'`. Palette không phát sinh vi phạm, fixture gallery hiển thị toast và AlertDialog với 0 vi phạm quan sát được. Npm audit báo 1 lỗ hổng critical trong dependency root có sẵn. Không triển khai CI từ xa.
+  By hand: Lead chốt stack, bố cục và giới hạn T13.2 qua brief. Assistant viết code và test, chạy kiểm tra local, dùng trình duyệt Orca với API giả và đối chiếu ảnh. Không có walkthrough với backend thật hoặc phê duyệt từ reviewer trong lần chạy này.
+  Checks: Base SHA `745610d7cca892fb09f3420628e27d616f264a88`. Node 24.22.1, npm 11.21.0. Cài sạch root và web exit 0, sau khi dừng Vite giữ file native trên Windows. Root lint, format-check, type-check, test exit 0 (653 pass, 3 skip). Web lint, typecheck, test và build exit 0 (29 test). `git diff --check` exit 0. Contrast bản nguồn T13.1 exit 0 (`fail=0`). Browser preview gửi CSP `default-src 'self'`. Palette không phát sinh vi phạm, fixture gallery hiển thị toast và AlertDialog với 0 vi phạm quan sát được. Npm audit báo 1 lỗ hổng critical trong dependency root có sẵn. Không triển khai CI từ xa.
 
 ## 2026-12-03 — T13.1b: prototype vòng 2, làm lại phần nhìn bằng code chạy thật
 
 Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), chạy như worker do Orca giao.
 Asked for: Vỹ thấy bản T13.2 chạy thật "quá xấu" (màu, nút, bố cục). Lead yêu cầu làm lại phần nhìn bằng prototype chạy thật trong `prototype/` (React 19, Vite, TypeScript, Tailwind v4, shadcn/ui, Magic UI, Motion), không commit, không sửa `web/` hay `docs/` ngoài entry này. Yêu cầu: sidebar trái thu gọn được, theme tối có sắc (không đen thuần), ba bộ nhận diện khác hẳn nhau đổi bằng thanh prototype, nền động ở đăng nhập và vùng trống, giữ Ctrl K, Aa, sáng/tối; bốn màn (đăng nhập, lab sinh viên có nộp bài và trạng thái chấm chạy bằng timer giả, review queue có Publish và lỗi `pending-reviews`, chi tiết review item); tự phê bình ít nhất 2 vòng bằng ảnh chụp; kiểm tương phản; chạy dev ở 127.0.0.1:5180.
 Kept:
+
 - Khung bằng component có sẵn: shadcn `sidebar` (inset/sidebar/floating theo bộ), `command`, `dialog`, `alert-dialog`, `table`, `tabs`, `radio-group`; Magic UI `animated-grid-pattern`, `dot-pattern`, `ripple`, `particles`, `border-beam`, `shine-border`, `shimmer-button`, `number-ticker`; Motion cho chuyển trạng thái chấm, hàng mới, chip dòng bằng chứng. Nguồn và giấy phép ghi trong `prototype/NOTES.md`.
 - Quy tắc UX của brief cũ: một nút chính mỗi màn ở góc phải tiêu đề, lỗi là một câu + slug đứng yên trên trang, xác nhận trước Publish, nút Publish không bị ẩn hay khoá ở client.
 - Màu viết bằng hex trong một file CSS (`:root[data-theme]`, `.dark`) để script tương phản đọc được, như vòng 1.
-Changed:
+  Changed:
 - Tạo `prototype/` (không theo dõi bằng git, thêm vào `.git/info/exclude`), 66 ảnh 1366×768 ở `prototype/screens/` (3 bộ × sáng/tối × 11 trạng thái), `prototype/NOTES.md`, `prototype/contrast-report.md`. Dev server chạy trong một terminal Orca giữ mở.
 - Đề xuất bộ A · Lam (lý do trong `NOTES.md`); B · Graphite và C · Ấm để Vỹ so sánh.
-Rejected:
+  Rejected:
 - `retro-grid` của Magic UI: chèn thẻ `<style>` lúc chạy, trái CSP. Gỡ.
 - Lần chạy đầu của script tương phản trượt 7 cặp (viền ô nhập ở cả 6 tổ hợp dưới 3:1, mép sáng gradient nút của C 4.44:1). Sửa token rồi chạy lại tới `fail=0`.
 - Chụp ảnh bằng Chrome headless với virtual time làm animation Motion kẹt giữa chừng (badge `queued` và `judging` chồng nhau). Thêm chế độ `shot=1` bỏ animation; lần đầu chế độ này làm Chrome treo vì các animation `repeat: Infinity` chạy vòng lặp tức thời, phải tách "không chạy vòng lặp JS" khỏi "giảm chuyển động thật". Lần sau nữa thấy chế độ chụp làm mất hết nền động nên lại sửa để nền CSS và canvas vẫn hiện.
@@ -66,26 +69,27 @@ Rejected:
 - Mẫu code C++ của Sinh viên B: `'\n'` trong template literal thành xuống dòng thật; sửa escape.
 - Tôi viết trong `NOTES.md` rằng A có tương phản cao nhất; đối chiếu lại với `contrast-report.md` thì B cao hơn (đơn sắc), đã sửa câu đó.
 - Bản build chạy dưới CSP `default-src 'self'` có 3 vi phạm: font nhỏ bị nhúng thành `data:` URI; `react-remove-scroll` (Radix Dialog) chèn `<style>` qua `react-style-singleton`; `AnimatePresence mode="popLayout"` chèn `<style>`. Sửa bằng `assetsInlineLimit: 0`, alias `react-style-singleton` sang một module không chèn style (CSS khoá cuộn viết tĩnh), và `mode="wait"`. `web/` cũng dùng Radix Dialog nên có thể gặp vi phạm thứ hai; chưa kiểm `web/` vì ngoài phạm vi.
-By hand: Vỹ và lead đặt yêu cầu. Assistant chọn bộ màu, font, component, viết code, chụp và tự soát ảnh, chạy kiểm tra. Chưa ai ngoài assistant xem prototype tại thời điểm ghi log.
-Checks: `npm run typecheck` và `npm run build` trong `prototype/` exit 0 (cảnh báo bundle 632 KB). `node scripts/contrast.mjs` exit 0, `fail=0` cho 3 bộ × sáng/tối. Kiểm CSP bằng `node scripts/csp-serve.mjs` và Chrome headless trên 4 màn có dialog và Ctrl K: 0 vi phạm, 0 lỗi JS. Root `npm run format-check` exit 0 sau khi chạy Prettier của repo trên `prototype/`. Node v24.14.0 (thấp hơn mức 24.22.1 của backend). Không chạy test vì prototype không có test.
+  By hand: Vỹ và lead đặt yêu cầu. Assistant chọn bộ màu, font, component, viết code, chụp và tự soát ảnh, chạy kiểm tra. Chưa ai ngoài assistant xem prototype tại thời điểm ghi log.
+  Checks: `npm run typecheck` và `npm run build` trong `prototype/` exit 0 (cảnh báo bundle 632 KB). `node scripts/contrast.mjs` exit 0, `fail=0` cho 3 bộ × sáng/tối. Kiểm CSP bằng `node scripts/csp-serve.mjs` và Chrome headless trên 4 màn có dialog và Ctrl K: 0 vi phạm, 0 lỗi JS. Root `npm run format-check` exit 0 sau khi chạy Prettier của repo trên `prototype/`. Node v24.14.0 (thấp hơn mức 24.22.1 của backend). Không chạy test vì prototype không có test.
 
 ## 2026-12-03 — T13.1c: chốt bộ C, sáng dịu, IBM Plex Mono, tách AC khỏi màu nhấn
 
 Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), chạy như worker do Orca giao.
 Asked for: Vỹ chốt bộ C. Lead yêu cầu sửa trong `prototype/`, không thêm màn: mở C mặc định; làm theme sáng của C dịu và tách tầng rõ (nền bớt sáng và bớt vàng, card không trắng tinh, viền thấy được, ô nhập ≥ 3:1); IBM Plex Mono là font mặc định cho toàn giao diện, nút Aa đổi font toàn bộ chữ bằng biến CSS ở gốc, kiểm đủ dấu tiếng Việt; tách AC/pass khỏi màu nhấn mòng két và cho thẻ pass/violation đang chọn dùng màu của chính nó; ghi nguyên tắc kiến trúc vào `prototype/NOTES.md`.
 Kept:
+
 - Bố cục, các màn, nền động và component của vòng 2. A và B còn trong code, thanh Prototype đặt C lên đầu và mặc định C.
 - Cách kiểm cũ: `scripts/contrast.mjs`, chụp Chrome headless 1366×768, kiểm CSP bản build qua `scripts/csp-serve.mjs`.
-Changed:
+  Changed:
 - Token C sáng: nền `#fbf7f1 → #ebe7e1`, card `#fffdf9 → #f7f5f1`, sidebar `#f5efe6 → #e0dbd3`, viền `#ebe2d5 → #cbc3b7` (bỏ pha 70% trong suốt), ô nhập `#9a8b78 → #8a7e70`, màu nhấn `#0d6e66 → #275f5a`, bóng card mờ 28 px → `0 1px 0`; đầu bảng tô `--muted`, hàng hover dùng `--accent`. AC/pass của C: sáng `#17713e → #34700f`, tối `#5fd394 → #a3d45e`; màu nhấn tối `#5fd4c3 → #57b8aa`. Bảng đầy đủ trong `NOTES.md`.
 - Font: `data-font="mono|sans|serif"` trên `<html>`, mặc định mono; `font-mono` chỉ còn ở code view, ô dán mã và định danh. Mono rộng hơn nên bảng dùng 13px, cột Ràng buộc của queue xuống 2 dòng thay vì cắt, tiêu đề 26px.
 - Script tương phản thêm hàng hover, nút phụ, thẻ pass/violation đang chọn, khoảng cách sắc AC/màu nhấn (≥ 50°) và dòng tầng sáng. Script chụp mặc định chỉ chụp C, thêm ảnh Aa Sans và Serif.
-Rejected:
+  Rejected:
 - Lần chạy tương phản đầu sau khi đổi màu trượt 3 cặp: badge AC `#3a7614` 4.35:1, badge lỗi `#c4232f` 4.41:1, thẻ pass đang chọn 4.46:1 trên nền tint mới. Đổi sang `#34700f`, `#b51f2b` (chỉ bộ C) rồi chạy lại.
 - Dùng `truncate` 13px cho cột Ràng buộc vẫn cắt câu khi mono; ô bảng của shadcn có `whitespace-nowrap` nên `line-clamp-2` lúc đầu không có tác dụng, phải thêm `whitespace-normal`.
 - Một lệnh kiểm glyph viết sai heredoc làm Python mở chế độ tương tác và treo; dừng tác vụ, viết lại thành file script trong scratchpad.
-By hand: Vỹ chốt bộ và nêu góp ý, lead viết yêu cầu. Assistant chọn giá trị màu, sửa code, chụp và soát ảnh. Chưa ai ngoài assistant xem bản này tại thời điểm ghi log.
-Checks: IBM Plex Mono 5.3.0 (`@fontsource/ibm-plex-mono`, OFL-1.1): kiểm cmap bằng fontTools 4.69.1 trên subset latin, latin-ext, vietnamese, đủ 130/130 ký tự tiếng Việt kiểm ở 400/500/600/700. `npx tsc --noEmit` và `npm run build` trong `prototype/` exit 0. `node scripts/contrast.mjs` exit 0, `fail=0` cho 3 bộ × sáng/tối (C sáng: chữ 12.91:1 trên nền, viền ô nhập 3.64:1, nút chính 7.32:1). CSP bản build trên 6 màn (có dialog, Ctrl K, Aa Sans và Serif, theme tối): 0 vi phạm, 0 lỗi JS. Root `npm run format-check` exit 0. Chụp lại 34 ảnh C ở `prototype/screens/`. Node v24.14.0.
+  By hand: Vỹ chốt bộ và nêu góp ý, lead viết yêu cầu. Assistant chọn giá trị màu, sửa code, chụp và soát ảnh. Chưa ai ngoài assistant xem bản này tại thời điểm ghi log.
+  Checks: IBM Plex Mono 5.3.0 (`@fontsource/ibm-plex-mono`, OFL-1.1): kiểm cmap bằng fontTools 4.69.1 trên subset latin, latin-ext, vietnamese, đủ 130/130 ký tự tiếng Việt kiểm ở 400/500/600/700. `npx tsc --noEmit` và `npm run build` trong `prototype/` exit 0. `node scripts/contrast.mjs` exit 0, `fail=0` cho 3 bộ × sáng/tối (C sáng: chữ 12.91:1 trên nền, viền ô nhập 3.64:1, nút chính 7.32:1). CSP bản build trên 6 màn (có dialog, Ctrl K, Aa Sans và Serif, theme tối): 0 vi phạm, 0 lỗi JS. Root `npm run format-check` exit 0. Chụp lại 34 ảnh C ở `prototype/screens/`. Node v24.14.0.
 
 ## 2026-12-03 — T13.2: triển khai bộ C vào web
 
@@ -93,10 +97,12 @@ Tool: OpenAI Codex CLI, model gpt-6.2-sol, reasoning effort high.
 Asked for: Thay giao diện Mực bằng bộ C vòng 3 cho PA05-T13.2 (Issue #112), giữ bản local để lead review. Đối chiếu thiết kế đã chốt và contract trên nhánh T01.
 
 Kept:
+
 - Client HTTP duy nhất với Bearer, lỗi RFC 9457, phiên `localStorage`, luồng 401 quay lại trang đang xem, quyền theo role, Ctrl K và chỗ đăng ký mục của T04/T05. Giữ proxy cùng origin, CSP, fixture và các bước web trong `quality-gate`.
 - Phạm vi T13 với trang lab lấy DTO qua `GET /labs/{labId}`. Cột bài nộp/điểm hiện trạng thái trống. TA/admin có khung theo vai trò. Showcase quyết định, hoá đơn, dialog và toast nằm trong gallery dev.
 
 Changed:
+
 - Dựng sidebar nổi thu gọn, breadcrumb, đăng nhập và lab hai cột theo mẫu C. Theme và font đổi bằng thuộc tính trên `<html>`. Dùng IBM Plex Mono mặc định và giữ mono cho mã, ô dán mã và định danh. Token ngữ nghĩa nối bảng màu C với variant CVA. Dùng mòng két chung cho các lớp.
 - Chuyển nguồn thiết kế sang C, chép 34 ảnh prototype nguyên vẹn, chụp 44 ảnh web tương ứng và thêm hướng dẫn chỉnh token. Bổ sung test component, sidebar, Aa, lỗi phiên bản và chiều import.
 
@@ -108,6 +114,7 @@ Changed:
 - Thêm ba mức cỡ chữ và ba mức khoảng cách vào menu Hiển thị cạnh Aa và sáng/tối, có lệnh chọn trong Ctrl K. Token điều khiển cả hai qua `data-text-size` và `data-text-spacing`. Lựa chọn lưu và đặt trước React. Badge trung tính ở tối đổi chữ từ `#a7afc0` sang `#e5d0b9` và tỷ lệ nền/viền từ 12%/28% sang 18%/76%.
 
 Rejected:
+
 - Typecheck lần đầu phát hiện import vòng từ `components/layout` và test còn phụ thuộc props Mực. Sửa đường dẫn và cập nhật kỳ vọng đã đổi. TypeScript 7 trong lockfile cung cấp CLI, thiếu API parser cũ mà bản đầu của test ranh giới dùng. Dùng phép đọc import tĩnh.
 - Test ban đầu chụp nhầm phần tử main của trạng thái đang tải phiên. Login ban đầu ẩn trong frame đầu và Radix có thể chỉ di chuyển focus khi nhả phím mũi tên sớm. Sửa điều kiện chờ khi test, giữ form nhìn thấy khi vào trang và dùng chung cách xử lý phím của RadioGroup.
 - Đối chiếu Chrome cho thấy CSS Fontsource theo từng subset thiếu `unicode-range`. Đề bài xuống dòng khác mẫu do glyph Latin rơi về font dự phòng. Sửa bằng entry theo weight có dải Unicode, chỉnh lại nhịp form và chiều rộng shell, rồi chụp lại.
@@ -124,12 +131,9 @@ Rejected:
 By hand: Vỹ đã chốt mẫu C và lead giao phạm vi. Assistant chuyển giao diện, cập nhật test, kiểm trên Chrome và ghi evidence. Dữ liệu trình duyệt từ fixture loopback. Giữ công việc ở local để lead kiểm.
 Checks: Node 24.22.1, npm 11.9.0 trong lượt kiểm cuối. Cài sạch bằng `npm ci --ignore-scripts` ở root và web đều exit 0. Root `npm run lint`, `npm run format-check`, `npm run type-check`, `npm test` đều exit 0 (653 pass, 3 skip). Web `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` đều exit 0 (36 pass). `npm run preview:csp` build và khởi động ở 4174. Chạy lại bản build với `vite build --config tests/csp-preview.config.ts` exit 0, kiểm Chrome exit 0 trên 44 trạng thái với 0 vi phạm CSP, 0 lỗi JS. Preview production chạy ở 4173, kiểm lab có phiên, giảm chuyển động và route `_ui` chỉ dành cho dev đều exit 0. `node docs/design/pa05-t13/contrast-check.mjs` exit 0 (`fail=0`). `git diff --check` exit 0. Vite cảnh báo chunk JS production khoảng 605 kB trước nén. Npm báo một lỗ hổng critical có sẵn trong dependency root. CI từ xa và backend thật chưa được chạy.
 
-
 Kiểm lại sau góp ý, root lint, format-check, type-check, test exit 0 (653 pass, 3 skip). Web lint, typecheck, test và build exit 0 (42 pass). Build CSP và Chrome exit 0 trên 44 trạng thái, 0 vi phạm CSP và 0 lỗi JS. Kiểm tương phản exit 0 (`fail=0`) và `git diff --check` exit 0. [Ảnh trước/sau và ba font](screens/README.md#đối-chiếu-trước-và-sau-góp-ý).
 
-
 Kiểm lượt chuẩn hoá chữ: body x-height Mono/Sans/Serif từ 8,256 / 8,576 / 7,600 px về 8,256 / 8,254 / 8,255 px. Cap-height h1 từ 18,148 / 22,350 / 21,000 px về 18,148 / 18,141 / 18,144 px. Root lint, format-check, type-check, test exit 0 (653 pass, 3 skip). Web lint, typecheck, test và build exit 0 (42 pass). CSP build và Chrome exit 0 với 0 vi phạm trên 44 trạng thái. Contrast `fail=0` và `git diff --check` exit 0. [12 ảnh trước/sau và bảng số đo](screens/README.md#chuẩn-hoá-cỡ-chữ-ba-font). Preview riêng 4186 đã dừng.
-
 
 Kiểm lượt Hiển thị: root lint, format-check, type-check, test và web lint, typecheck, test, build exit 0 (root 653 pass, 3 skip, web 43 pass). CSP build và Chrome exit 0, 44 trạng thái có 0 vi phạm và 0 lỗi JS. Ba font ở mức lớn nhất và rộng nhất vừa khung 1366×768. Contrast exit 0 (`fail=0`), viền badge trung tính đạt 4,17:1 trên nền badge. `git diff --check` exit 0. [Ảnh và số đo](screens/README.md#tuỳ-chọn-cỡ-và-khoảng-cách-chữ). Đã dừng preview riêng ở 4187.
 
@@ -185,3 +189,9 @@ Root `npm run lint`, `npm run format-check`, `npm run type-check` và `npm test`
 **Sửa theo review UX của Phúc, base `efb2d9e`.** Đăng xuất chủ động chờ POST xong rồi về `/login` và bỏ trạng thái `from`. Hết phiên do 401 và mở URL khi chưa đăng nhập vẫn giữ đường dẫn, query và fragment. Chrome tái hiện lỗi trước sửa và xác nhận sau sửa có đúng một POST Bearer, HTTP 204, 0 request bị hủy và admin về `/app/`. Trường hợp 401 rồi đăng nhập bằng role thiếu quyền vẫn hiện 403 tại URL đã lưu. Nút “Hiển thị” hiện chữ cạnh icon khi sidebar mở và giữ tên truy cập khi thu gọn. Chrome kiểm đủ sáu tổ hợp mở/thu gọn ở 1366×768 với ba font, cỡ Rất lớn và khoảng cách Rất rộng. Ba nút hiển thị cùng hàng khi sidebar mở. Trang đầu TA/Admin do T05 xử lý. [Review trên PR #115](https://github.com/2609-AWAD-23-3/leetkob/pull/115#pullrequestreview-6184835876)
 
 Root lint, type-check và test (653 pass, 3 skip), web lint, typecheck, test (50/50), build, contrast (`fail=0`) và `git diff --check` exit 0. Lệnh format-check nguyên bản exit 1 do ba tệp trong `prototype/` ngoài Git. `npm run format-check -- '!prototype/**'` kiểm phần còn lại với exit 0. Probe Chrome CSP ghi 0 vi phạm trên 44 trạng thái. Test 401 hết thời gian ở lượt web đầu, sau đó qua ở lượt chạy riêng và lượt tuần tự với cùng timeout. Fixture và preview riêng của lượt kiểm đã dừng.
+
+**Áp B Stone v2 đã được Vỹ duyệt, base `3b6afe4`.** Đối chiếu đúng 130 token nguồn mỗi theme trong `web/src/theme/tokens.css`. CSS dùng các token ngữ nghĩa cho sidebar, hover/active, card, lớp nổi, ô nhập và hàng bảng. `SubmissionResultBadge` gộp trạng thái judged khi có verdict. `DecisionBadge` dùng chữ, icon và viền bậc 8. `DecisionCard` dùng nhóm radio với nền đặc khi đã chọn. Gallery có thêm mẫu lab và hộp nộp bài để đối chiếu trước khi lead đồng bộ T04.
+
+Chrome phát hiện hover ghi đè viền focus của textarea, và utility viền trong suốt của Button ghi đè kiểu ghost mở menu. Đã sửa thứ tự các trạng thái và kiểm lại màu thực tế. Animation hàng bảng chỉ chuyển vị trí nhẹ nên màu hover và hàng chọn giữ đúng. Script contrast kiểm viền badge màu và viền ô nhập ở ngưỡng 3:1, chữ nút đặc ở 4.5:1. Chênh lệch hue xanh lá và mòng két của palette sáng là hơn 40 độ, nên ngưỡng hue nội bộ được cập nhật theo palette duyệt. Các ngưỡng tương phản dùng cùng tiêu chuẩn với bảng đã duyệt.
+
+Root lint và type-check exit 0. Root test lần đầu exit 1 do test submit upload có lỗi “Abort was not observed”. Chạy lại nguyên lệnh exit 0 với 653 pass, 3 skip. Lệnh format-check nguyên bản exit 1 do sáu tệp `prototype/` ngoài Git. `npm run format-check -- '!prototype/**'` exit 0. Web lint, typecheck, test (50/50), build, contrast (`fail=0`) và `git diff --check` exit 0. Chunk JS đầu production 458,39 kB, gzip 146,84 kB. Chrome kiểm 44 trạng thái hồi quy cộng 10 ảnh Stone v2 với 0 vi phạm CSP. Fixture và preview riêng đã dừng. [So ảnh sáng và tối](screens/README.md#b-stone-v2)

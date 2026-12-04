@@ -489,7 +489,8 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
       data: { ...row, status: 'judged', verdict: 'AC' },
     }),
   );
-  expect(await screen.findByText('judged')).toBeVisible();
+  // Judged rows show one merged verdict badge instead of `judged` plus a verdict.
+  expect(await screen.findByText('AC')).toBeVisible();
   expect(screen.queryByText('queued')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Xem bài' }));
   expect(

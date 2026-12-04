@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { localProblem } from '@/api';
 import { fontLabel, useAppearance } from '@/theme/appearance';
 import { DisplayMenu } from '@/theme/display-menu';
-import { Badge, badgeValues } from '@/components/badges';
+import {
+  Badge,
+  badgeValues,
+  DecisionBadge,
+  SubmissionResultBadge,
+} from '@/components/badges';
 import { Button } from '@/ui/button';
 import { CodeView } from '@/components/code-view';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -25,6 +30,7 @@ import type { Decision } from '@/components/decision-card';
 import { ScoreReceipt } from '@/components/score-receipt';
 import { SubmissionRow } from '@/components/submission-row';
 import { ButtonExamples, FieldExamples } from './ui-preview-fields';
+import { LabExample } from './ui-preview-lab';
 
 const iso = '2026-12-14T14:42:08.000Z';
 const problem = localProblem('appeal-before-publish', 'Conflict', 409);
@@ -54,14 +60,9 @@ const columns = [
   { id: 'time', label: 'Nộp lúc', cell: () => <Timestamp iso={iso} /> },
   {
     id: 'status',
-    label: 'Trạng thái',
-    cell: () => <Badge kind="job" value="judged" />,
-  },
-  {
-    id: 'verdict',
-    label: 'Verdict',
+    label: 'Kết quả',
     cell: (row: (typeof rows)[number]) => (
-      <Badge kind="verdict" value={row.verdict} />
+      <SubmissionResultBadge status="judged" verdict={row.verdict} />
     ),
   },
 ];
@@ -99,9 +100,22 @@ function BadgeExamples() {
             ))}
           </Cluster>
         </Panel>
+        <Panel title="Quyết định của TA">
+          <Cluster>
+            <DecisionBadge />
+            <DecisionBadge decision="pass" />
+            <DecisionBadge decision="violation" />
+          </Cluster>
+        </Panel>
       </div>
       <Cluster>
-        {['Đang mở', 'Đã đóng', 'Chưa công bố', 'Đã công bố'].map((value) => (
+        {[
+          'Đang mở',
+          'Đã đóng',
+          'Chưa công bố',
+          'Đã công bố',
+          'Đã gỡ khoản trừ',
+        ].map((value) => (
           <Badge key={value} kind="neutral" value={value} />
         ))}
         {badgeValues.counted.map((value) => (
@@ -114,7 +128,7 @@ function BadgeExamples() {
 
 function OtherExamples() {
   const [selected, setSelected] = useState([23, 25]);
-  const [decision, setDecision] = useState<Decision>('pass');
+  const [decision, setDecision] = useState<Decision>();
   const toast = useToast();
   const status = (
     <Stack gap={3}>
@@ -155,7 +169,7 @@ function OtherExamples() {
           </Stack>
           <Panel title="Quyết định và điểm">
             <DecisionCard
-              value={decision}
+              {...(decision && { value: decision })}
               onChange={setDecision}
               deduction={4}
             />
@@ -336,6 +350,7 @@ export default function UIPreview() {
             label: 'Bảng, thông báo, code, lớp nổi',
             content: <OtherExamples />,
           },
+          { id: 'lab', label: 'Lab có điểm', content: <LabExample /> },
         ]}
       />
     </main>

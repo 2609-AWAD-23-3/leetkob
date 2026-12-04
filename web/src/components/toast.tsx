@@ -27,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               if (!open)
                 setItems((current) => current.filter((item) => item.id !== id));
             }}
-            className="flex min-w-80 items-center gap-3 rounded-lg border border-border bg-popover px-4 py-3 font-medium text-popover-foreground shadow-(--shadow-overlay)"
+            className="raised-surface flex min-w-80 items-center gap-3 rounded-lg px-4 py-3 font-medium"
           >
             <CircleCheck className="icon text-success-text" aria-hidden />
             <RadixToast.Title>{message}</RadixToast.Title>

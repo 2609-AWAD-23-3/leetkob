@@ -1,13 +1,17 @@
 import { RadioGroup } from 'radix-ui';
+import { Check, X } from 'lucide-react';
 import { useId } from 'react';
 import { RadioGroupRoot } from '@/ui/radio-group-root';
 import { cn } from '@/lib/utils';
+import { DecisionBadge } from './badges';
+import { formatNumber } from '@/lib/format';
 
 export type Decision = 'pass' | 'violation';
 const options = ['pass', 'violation'] as const;
 const tones = {
-  pass: '[--choice:var(--constraint-pass)]',
-  violation: '[--choice:var(--constraint-violation)]',
+  pass: 'border-(--success-outline) text-success-text data-[state=unchecked]:hover:bg-success-soft data-[state=checked]:border-(--success-solid) data-[state=checked]:bg-(--success-solid) data-[state=checked]:text-(--success-solid-foreground)',
+  violation:
+    'border-(--danger-outline) text-danger-text data-[state=unchecked]:hover:bg-danger-soft data-[state=checked]:border-(--danger-solid) data-[state=checked]:bg-(--danger-solid) data-[state=checked]:text-(--danger-solid-foreground)',
 };
 
 export function DecisionCard({
@@ -23,7 +27,7 @@ export function DecisionCard({
 }) {
   const id = useId();
   return (
-    <fieldset disabled={disabled}>
+    <fieldset disabled={disabled} className="min-w-0 space-y-2">
       <legend id={id} className="mb-2 text-sm font-medium">
         Quyết định của TA
       </legend>
@@ -34,43 +38,33 @@ export function DecisionCard({
         onValueChange={(next) => {
           if (next === 'pass' || next === 'violation') onChange(next);
         }}
-        className="grid gap-2 sm:grid-cols-2"
+        className="inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-border-strong bg-card p-1"
       >
-        {options.map((option) => (
-          <label
-            key={option}
-            className={cn(
-              'flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors',
-              tones[option],
-              value === option
-                ? 'border-[color:var(--choice)] bg-[color:color-mix(in_srgb,var(--choice)_10%,var(--card))] ring-1 ring-[color:var(--choice)]'
-                : 'hover:bg-accent',
-            )}
-          >
+        {options.map((option) => {
+          const Icon = option === 'pass' ? Check : X;
+          return (
             <RadioGroup.Item
+              key={option}
               value={option}
-              className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-input data-[state=checked]:border-[color:var(--choice)] data-[state=checked]:bg-[color:var(--choice)]"
+              aria-describedby={`${id}-${option}`}
+              className={cn(
+                'inline-flex min-h-(--control-height-sm) cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm font-semibold transition-colors disabled:cursor-not-allowed',
+                tones[option],
+              )}
             >
-              <RadioGroup.Indicator className="size-1.5 rounded-full bg-card" />
+              <Icon className="icon" aria-hidden />
+              {option}
             </RadioGroup.Item>
-            <span>
-              <span
-                className={cn(
-                  'block text-sm font-semibold',
-                  value === option && 'text-[color:var(--choice)]',
-                )}
-              >
-                {option}
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {option === 'pass'
-                  ? 'Không trừ điểm'
-                  : `Trừ ${deduction}, cần dòng bằng chứng`}
-              </span>
-            </span>
-          </label>
-        ))}
+          );
+        })}
       </RadioGroupRoot>
+      <span className="sr-only" id={`${id}-pass`}>
+        Không trừ điểm
+      </span>
+      <p className="text-xs text-muted-foreground" id={`${id}-violation`}>
+        violation: trừ {formatNumber(deduction)} điểm, cần dòng bằng chứng
+      </p>
+      {!value && <DecisionBadge />}
     </fieldset>
   );
 }

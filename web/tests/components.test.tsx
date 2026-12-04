@@ -65,7 +65,7 @@ it('Button có các biến thể, trạng thái bận và asChild giữ thẻ li
     </>,
   );
   expect(screen.getByRole('button', { name: 'Nộp bài' })).toHaveClass(
-    'btn-primary',
+    'bg-primary',
   );
   expect(screen.getByRole('button', { name: 'Huỷ' })).toHaveClass(
     'bg-secondary',
@@ -115,7 +115,7 @@ it('Button phân biệt disabled và loading cho mọi biến thể', async () =
     const pending = screen.getByRole('button', { name: variant + ' loading' });
     expect(inactive).toBeDisabled();
     expect(inactive).toHaveClass('bg-muted', 'text-muted-foreground');
-    expect(inactive).not.toHaveClass('btn-primary');
+    expect(inactive).not.toHaveClass('bg-primary');
     expect(pending).toBeDisabled();
     expect(pending).toHaveAttribute('aria-busy', 'true');
     expect(pending).not.toHaveClass('bg-muted');
@@ -244,7 +244,7 @@ it('Badge hiện đủ 16 giá trị theo họ, cùng trung tính và bài đư�
     'Được tính',
   ])
     expect(screen.getByText(value)).toBeVisible();
-  expect(screen.getByText('WA')).toHaveClass('[--tone:var(--status-wa)]');
+  expect(screen.getByText('WA')).toHaveClass('border-danger-border');
   expect(screen.getByText('unsure')).toHaveClass('border-dashed');
 });
 

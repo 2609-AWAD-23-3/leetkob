@@ -77,7 +77,7 @@ export function focusFirstInvalid(form: HTMLFormElement) {
 }
 
 const inputClasses =
-  'w-full rounded-md border border-input bg-transparent px-3 text-sm text-foreground focus-visible:border-ring aria-invalid:border-2 aria-invalid:border-destructive disabled:bg-muted disabled:text-muted-foreground';
+  'input-surface w-full rounded-md px-3 text-sm text-foreground aria-invalid:border-2 aria-invalid:border-destructive disabled:bg-muted disabled:text-muted-foreground';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return (
@@ -160,7 +160,7 @@ export function FileField({
       {(attrs) => (
         <div
           className={cn(
-            'flex flex-wrap items-center gap-3 rounded-md border border-dashed border-input bg-card px-4 py-3 text-sm focus-within:shadow-(--focus-ring)',
+            'input-surface flex flex-wrap items-center gap-3 rounded-md border-dashed px-4 py-3 text-sm',
             error && 'border-2 border-destructive',
           )}
         >

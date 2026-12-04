@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Badge, StatusBadge, VerdictBadge } from './badges';
+import { Badge, SubmissionResultBadge } from './badges';
 import type { TestVerdict, Verdict } from './badges';
 import { IdChip, Timestamp } from './status';
 import { cn } from '@/lib/utils';
@@ -28,7 +28,7 @@ export function SubmissionRow({
   return (
     <li
       className={cn(
-        'flex flex-col gap-2 border-b px-5 py-3 last:border-b-0 hover:bg-accent/40',
+        'table-row flex flex-col gap-2 border-b px-5 py-3 last:border-b-0',
         fresh && 'new-row',
       )}
     >
@@ -37,10 +37,11 @@ export function SubmissionRow({
         <Timestamp iso={submittedAt} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge status={status} />
-        {verdict && (
-          <VerdictBadge verdict={verdict} {...(tests && { tests })} />
-        )}
+        <SubmissionResultBadge
+          status={status}
+          {...(verdict && { verdict })}
+          {...(tests && { tests })}
+        />
         {counted && (
           <Badge
             kind="counted"

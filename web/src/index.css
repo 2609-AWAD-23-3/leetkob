@@ -58,16 +58,21 @@
     @apply size-4 shrink-0;
   }
   .surface {
-    @apply rounded-xl border bg-card text-card-foreground;
+    @apply rounded-xl border border-border-strong bg-card text-card-foreground;
     box-shadow: var(--shadow-card);
   }
-  .btn-primary {
-    background: var(--button-fill);
-    box-shadow: var(--button-shadow);
+  .raised-surface {
+    @apply border border-border-strong bg-surface-raised text-popover-foreground;
+    box-shadow: var(--shadow-overlay);
   }
-  .btn-primary[data-button-state='ready']:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--button-shadow-hover);
+  .btn-ghost {
+    @apply border-transparent text-muted-foreground;
+  }
+  .btn-ghost[data-button-state='ready']:hover {
+    @apply border-border-strong bg-surface-hover text-foreground;
+  }
+  .btn-ghost[data-button-state='ready'][aria-haspopup='menu'][aria-expanded='true'] {
+    @apply border-input bg-surface-active text-foreground;
   }
   .skip-link {
     @apply fixed top-2 left-2 z-60 -translate-y-20 rounded-md bg-card px-4 py-2 focus:translate-y-0;
@@ -83,7 +88,26 @@
     grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
   }
   .sidebar-button {
-    @apply flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-md px-2 text-left text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold;
+    @apply flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-md border border-transparent px-2 text-left text-sm;
+  }
+  .sidebar-button:hover {
+    @apply border-border-strong bg-surface-hover text-sidebar-accent-foreground;
+  }
+  .sidebar-button:is([aria-current='page'], :has(> [aria-current='page'])) {
+    @apply border-input bg-surface-active font-semibold text-sidebar-accent-foreground;
+    box-shadow: inset 3px 0 0 var(--primary);
+  }
+  .sidebar-button[aria-expanded='true'] {
+    @apply border-input bg-surface-active text-sidebar-accent-foreground;
+  }
+  .sidebar-button.search-trigger {
+    @apply border-border-strong bg-sidebar-group;
+  }
+  .sidebar-button.search-trigger:hover {
+    @apply border-input bg-surface-hover;
+  }
+  .sidebar-button.search-trigger[aria-expanded='true'] {
+    @apply border-input bg-surface-active;
   }
   .sidebar-button > svg {
     @apply size-4 shrink-0;
@@ -94,14 +118,39 @@
   .sidebar-button:disabled {
     @apply cursor-default opacity-60;
   }
+  .sidebar-tools {
+    @apply grid min-w-0 rounded-lg border border-border-strong bg-sidebar-group p-[3px];
+    box-shadow: var(--shadow-card);
+  }
+  .sidebar-tools[data-open='true'] {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  }
+  .sidebar-tools[data-open='true'] > * + * {
+    @apply border-l border-border;
+  }
+  .sidebar-tools[data-open='false'] > * + * {
+    @apply border-t border-border;
+  }
+  .sidebar-tools > div {
+    @apply flex min-w-0 justify-center;
+  }
+  .menu-option {
+    @apply rounded-md border border-transparent outline-none;
+  }
+  .menu-option:not([data-disabled]):is(:hover, [data-highlighted]) {
+    @apply border-border-strong bg-surface-raised-hover text-foreground;
+  }
+  .menu-option[data-state='checked'] {
+    @apply border-input bg-surface-active text-foreground;
+  }
   .display-option {
-    @apply relative cursor-pointer rounded-md py-2 pr-3 pl-9 outline-none data-highlighted:bg-accent;
+    @apply relative cursor-pointer py-2 pr-3 pl-9;
   }
   .display-option > svg {
     @apply absolute left-3;
   }
   .overlay {
-    @apply fixed inset-0 z-50 bg-(--backdrop);
+    @apply fixed inset-0 z-50 bg-(--backdrop) backdrop-blur-[2px];
   }
   body:has(.overlay),
   body[data-scroll-locked] {
@@ -109,10 +158,11 @@
     overscroll-behavior: contain;
   }
   .confirmation {
-    @apply fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[480px] max-w-[calc(100%-32px)] -translate-1/2 flex-col gap-4 overflow-y-auto rounded-xl border bg-card p-6 shadow-(--shadow-overlay);
+    @apply fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[480px] max-w-[calc(100%-32px)] -translate-1/2 flex-col gap-4 overflow-y-auto rounded-xl border border-border-strong bg-surface-raised p-6 text-popover-foreground;
+    box-shadow: var(--shadow-overlay);
   }
   .palette {
-    @apply fixed top-1/2 left-1/2 z-50 w-[512px] max-w-[calc(100%-32px)] -translate-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-(--shadow-overlay);
+    @apply fixed top-1/2 left-1/2 z-50 w-[512px] max-w-[calc(100%-32px)] -translate-1/2 overflow-hidden rounded-xl;
   }
   .palette input:focus-visible {
     outline: none;
@@ -124,25 +174,43 @@
     @apply px-2 pt-2 pb-1 text-xs text-muted-foreground;
   }
   .palette-item {
-    @apply flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-foreground aria-selected:bg-accent;
+    @apply flex min-h-8 cursor-pointer items-center gap-2 rounded-md border border-transparent px-2 text-sm text-foreground;
+  }
+  .palette-item:is(:hover, [aria-selected='true']) {
+    @apply border-border-strong bg-surface-raised-hover;
+  }
+  .palette-query {
+    @apply border-b border-input;
+  }
+  .palette-query:hover {
+    @apply border-border-hover;
+  }
+  .palette-query:focus-within {
+    @apply border-ring;
+  }
+  .input-surface {
+    @apply border border-input bg-card;
+  }
+  .input-surface:hover:not(:focus-within, :disabled) {
+    @apply border-border-hover;
+  }
+  .input-surface:is(:focus-visible, :focus-within) {
+    @apply border-ring outline-none;
+    box-shadow: var(--input-focus-ring);
   }
   .reading {
     @apply max-w-[68ch] wrap-anywhere whitespace-pre-wrap;
     font-size: var(--reading-size);
     line-height: var(--reading-leading);
   }
-  .tone {
-    color: var(--tone);
-    background: color-mix(
-      in srgb,
-      var(--tone) var(--badge-fill-weight),
-      var(--card)
-    );
-    border-color: color-mix(
-      in srgb,
-      var(--tone) var(--badge-border-weight),
-      var(--card)
-    );
+  .table-row:hover {
+    @apply bg-surface-hover;
+  }
+  .table-row[data-state='selected'] {
+    @apply bg-selected-bg;
+    box-shadow:
+      inset 3px 0 var(--primary),
+      inset 0 0 0 1px var(--selected-border);
   }
   .brand-mark {
     background: conic-gradient(
@@ -224,7 +292,7 @@
 }
 @keyframes mark-new {
   from {
-    background: var(--primary-soft);
+    transform: translateY(2px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

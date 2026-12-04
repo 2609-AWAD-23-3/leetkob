@@ -6,18 +6,17 @@ import type { ComponentProps, MouseEvent, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 const buttonStyles = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent px-4 text-sm leading-none font-semibold no-underline transition-colors duration-(--duration-fast)',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm leading-none font-semibold no-underline transition-colors duration-(--duration-fast)',
   {
     variants: {
       variant: {
         default:
-          'btn-primary text-primary-foreground transition-[transform,box-shadow]',
+          'border-transparent bg-primary text-primary-foreground data-[button-state=ready]:hover:bg-primary-hover',
         outline:
-          'bg-secondary text-foreground data-[button-state=ready]:hover:bg-accent',
+          'border-border-strong bg-secondary text-secondary-foreground data-[button-state=ready]:hover:border-input data-[button-state=ready]:hover:bg-secondary-hover',
         destructive:
-          'bg-destructive text-destructive-foreground data-[button-state=ready]:hover:bg-(--destructive-hover)',
-        ghost:
-          'text-muted-foreground data-[button-state=ready]:hover:bg-accent data-[button-state=ready]:hover:text-foreground',
+          'border-transparent bg-destructive text-destructive-foreground data-[button-state=ready]:hover:bg-(--destructive-hover)',
+        ghost: 'btn-ghost',
         unavailable: 'border-border bg-muted text-muted-foreground',
       },
       size: {

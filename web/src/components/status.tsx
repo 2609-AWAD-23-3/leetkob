@@ -159,7 +159,11 @@ export function Steps({ current }: { current: (typeof steps)[number] }) {
           aria-current={current === step ? 'step' : undefined}
           className={cn(
             'inline-flex items-center gap-1.5',
-            current === step && 'font-semibold text-judging-foreground',
+            current === step && 'font-semibold',
+            current === step &&
+              (step === 'judging'
+                ? 'text-judging-foreground'
+                : 'text-foreground'),
           )}
         >
           {index > 0 && (

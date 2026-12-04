@@ -51,7 +51,8 @@ export function Table<T>({
     <div
       className={cn(
         'overflow-x-auto bg-card',
-        !flush && 'rounded-lg border border-border',
+        !flush &&
+          'rounded-lg border border-border-strong shadow-(--shadow-card)',
       )}
     >
       {problem && <ProblemAlert problem={problem} />}
@@ -88,11 +89,9 @@ export function Table<T>({
             return (
               <tr
                 key={rowId(row)}
-                className={cn(
-                  'group hover:bg-accent',
-                  state === 'current' && 'bg-primary-soft',
-                  state === 'new' && 'new-row',
-                )}
+                data-state={state === 'current' ? 'selected' : undefined}
+                aria-current={state === 'current' ? 'true' : undefined}
+                className={cn('table-row group', state === 'new' && 'new-row')}
               >
                 {columns.map(({ id, cell, numeric }) => (
                   <td
