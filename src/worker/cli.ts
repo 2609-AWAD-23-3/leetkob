@@ -2,6 +2,13 @@ import { writeSync } from 'node:fs';
 import type { Store } from '../db/index.js';
 import { createPostgresStore } from '../db/postgres/index.js';
 import {
+  createLogger,
+  initTelemetry,
+  loadTelemetryConfig,
+  updateLabSpendMetricsSnapshot,
+  updateQueueMetricsSnapshot,
+} from '../observability/index.js';
+import {
   createAnthropicModelClient,
   createSemanticEvaluator,
   readModelConfig,
@@ -278,6 +285,12 @@ function buildProcessEvaluator(
 export async function runWorkerProcess(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<WorkerProcessRunResult> {
+  const telemetry = initTelemetry({ serviceName: 'leetkob-worker', env });
+  const telemetryConfig = loadTelemetryConfig('leetkob-worker', env);
+  const logger = createLogger({
+    service: 'leetkob-worker',
+    level: telemetryConfig.logLevel,
+  });
   const config = loadWorkerProcessConfig(env);
   const storeOptions: Parameters<typeof createPostgresStore>[0] = {
     connectionString: config.connectionString,
@@ -291,8 +304,32 @@ export async function runWorkerProcess(
   }
 
   const { store, ready } = createPostgresStore(storeOptions);
+  let metricsTimer: NodeJS.Timeout | null = null;
+  const refreshMetrics = async (): Promise<void> => {
+    try {
+      if (store.getQueueMetrics) {
+        updateQueueMetricsSnapshot(await store.getQueueMetrics());
+      }
+      if (store.listLabSpendMetrics) {
+        updateLabSpendMetricsSnapshot(await store.listLabSpendMetrics());
+      }
+    } catch (error) {
+      logger.warn(
+        {
+          event: 'worker.metrics_poll_failed',
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'Failed to refresh queue and lab spend metrics',
+      );
+    }
+  };
   try {
     await ready;
+    await refreshMetrics();
+    metricsTimer = setInterval(() => {
+      void refreshMetrics();
+    }, 15_000);
+    metricsTimer.unref();
 
     const worker = createQueueWorker({
       store,
@@ -303,8 +340,15 @@ export async function runWorkerProcess(
       retryBackoffMs: config.retryBackoffMs,
       modelCallJournalPath: config.modelCallJournalPath,
       evaluator: buildProcessEvaluator(config, store),
+      logger,
       onError: (error) => {
-        console.error('[worker] error:', error);
+        logger.error(
+          {
+            event: 'worker.error',
+            error: error instanceof Error ? error.message : String(error),
+          },
+          'Worker error',
+        );
       },
     });
 
@@ -312,6 +356,7 @@ export async function runWorkerProcess(
       const results = await worker.drain(
         config.maxJobs !== undefined ? { maxJobs: config.maxJobs } : undefined,
       );
+      await refreshMetrics();
       return {
         workerId: worker.workerId,
         results,
@@ -339,6 +384,10 @@ export async function runWorkerProcess(
       results: [],
     };
   } finally {
+    if (metricsTimer) {
+      clearInterval(metricsTimer);
+    }
     await store.close();
+    await telemetry.shutdown();
   }
 }
