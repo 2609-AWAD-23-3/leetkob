@@ -188,13 +188,16 @@ export function AppSidebar({
       </nav>
       <div
         className={cn(
-          'flex gap-1 border-t border-sidebar-border pt-2',
-          open ? 'justify-between' : 'flex-col',
+          'flex border-t border-sidebar-border pt-2',
+          open
+            ? 'flex-wrap items-center justify-between gap-0.5'
+            : 'flex-col gap-1',
         )}
       >
         <Button
           variant="ghost"
           size="icon"
+          className={open ? 'size-8' : undefined}
           aria-label={dark ? 'Bật giao diện sáng' : 'Bật giao diện tối'}
           onClick={appearance.toggleTheme}
         >
@@ -203,6 +206,7 @@ export function AppSidebar({
         <Button
           variant="ghost"
           size={open ? 'sm' : 'icon'}
+          className={open ? 'gap-0.5 px-1 text-xs' : undefined}
           aria-label={`Đổi font (hiện tại: ${fontLabel[appearance.font]})`}
           title={fontLabel[appearance.font]}
           onClick={appearance.cycleFont}
@@ -220,7 +224,7 @@ export function AppSidebar({
             </>
           )}
         </Button>
-        <DisplayMenu />
+        <DisplayMenu showLabel={open} />
       </div>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger

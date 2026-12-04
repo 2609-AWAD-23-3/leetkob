@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { readToken, saveToken } from '@/api';
 import type { Lab, Role } from '@/api';
@@ -34,6 +34,8 @@ function signedIn({
   classResponse = notFound,
   labsResponse = () => Response.json({ labs: [lab] }),
   memberships = ['lop-1'],
+  logoutResponse = () => new Response(null, { status: 204 }),
+  nextRole = role,
 }: {
   role?: Role;
   version?: () => Response;
@@ -41,14 +43,16 @@ function signedIn({
   classResponse?: () => Response | Promise<Response>;
   labsResponse?: () => Response | Promise<Response>;
   memberships?: string[];
+  logoutResponse?: () => Response | Promise<Response>;
+  nextRole?: Role;
 } = {}) {
-  const user = {
+  let user = {
     id: 'u1',
     username: 'sinhvien.a',
     displayName: 'Sinh viên A',
     role,
   };
-  const mock = vi.fn(async (path: string) => {
+  const mock = vi.fn(async (path: string, _options?: RequestInit) => {
     switch (path) {
       case '/auth/me':
         return Response.json({
@@ -56,13 +60,14 @@ function signedIn({
           memberships: memberships.map((classId) => ({
             userId: 'u1',
             classId,
-            role,
+            role: user.role,
           })),
         });
       case '/auth/login':
+        user = { ...user, role: nextRole };
         return Response.json({ accessToken: 'restored', user });
       case '/auth/logout':
-        return new Response(null, { status: 204 });
+        return logoutResponse();
       case '/classes':
         return classResponse();
       case '/classes/lop-1/labs':
@@ -80,10 +85,20 @@ function signedIn({
   return mock;
 }
 
-function at(path: string) {
+function LocationProbe() {
+  const { pathname, search, hash, state } = useLocation();
+  return (
+    <output hidden data-testid="route" data-from={state?.from}>
+      {pathname + search + hash}
+    </output>
+  );
+}
+
+function at(path: string, observeLocation = false) {
   return render(
     <MemoryRouter basename="/app/" initialEntries={[`/app${path}`]}>
       <App />
+      {observeLocation && <LocationProbe />}
     </MemoryRouter>,
   );
 }
@@ -163,6 +178,8 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
   const toggle = screen.getByRole('button', {
     name: 'Thu gọn hoặc mở sidebar',
   });
+  const display = screen.getByRole('button', { name: 'Hiển thị' });
+  expect(display).toHaveTextContent('Hiển thị');
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(
     await within(sidebar).findByRole('link', { name: 'Đếm từ' }),
@@ -175,11 +192,14 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
   ).not.toBeInTheDocument();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(display).toHaveAccessibleName('Hiển thị');
+  expect(display).toHaveTextContent(/^$/);
   expect(
     within(sidebar).queryByRole('link', { name: 'Đếm từ' }),
   ).not.toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(display).toHaveTextContent('Hiển thị');
   const classButton = within(sidebar).getByRole('button', {
     name: 'Thu gọn hoặc mở lab của lop-1',
   });
@@ -473,11 +493,13 @@ it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', 
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
     .mockResolvedValue(Response.json({ lab }));
   const fetch = signedIn({ labResponse: response });
-  at('/labs/dem-tu?mode=reading#de-bai');
+  const from = '/labs/dem-tu?mode=reading#de-bai';
+  at(from, true);
   expect(
     await screen.findByRole('heading', { name: 'Đăng nhập' }),
   ).toBeVisible();
   expect(screen.getByRole('alert')).toHaveTextContent('Phiên đăng nhập đã hết');
+  expect(screen.getByTestId('route')).toHaveAttribute('data-from', from);
   expect(readToken()).toBeNull();
   fireEvent.change(screen.getByLabelText('Tên đăng nhập'), {
     target: { value: 'sinhvien.a' },
@@ -487,11 +509,110 @@ it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', 
   });
   fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
   expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
+  expect(screen.getByTestId('route')).toHaveTextContent(from);
   expect(fetch.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(
     2,
   );
   expect(readToken()).toBe('restored');
 });
+
+it('mở thẳng URL lúc chưa đăng nhập giữ cả query và fragment', async () => {
+  const path = '/labs/dem-tu?mode=reading#de-bai';
+  signedIn();
+  saveToken(null);
+  at(path, true);
+  expect(
+    await screen.findByRole('heading', { name: 'Đăng nhập' }),
+  ).toBeVisible();
+  expect(screen.getByTestId('route')).toHaveAttribute('data-from', path);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  loginAs('sinhvien.a');
+  expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
+  expect(screen.getByTestId('route')).toHaveTextContent(path);
+});
+
+it.each([
+  { status: 204, concurrentExpiry: false },
+  { status: 401, concurrentExpiry: false },
+  { status: 204, concurrentExpiry: true },
+])(
+  'đăng xuất chờ POST ($status, 401 đồng thời: $concurrentExpiry) rồi bỏ URL cũ',
+  async ({ status, concurrentExpiry }) => {
+    let complete!: (response: Response) => void;
+    let expire!: (response: Response) => void;
+    const classResponse = vi.fn<() => Response | Promise<Response>>(notFound);
+    if (concurrentExpiry) {
+      classResponse.mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            expire = resolve;
+          }),
+      );
+    }
+    const fetch = signedIn({
+      role: 'TA',
+      nextRole: 'admin',
+      classResponse,
+      logoutResponse: () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    });
+    at('/labs/dem-tu?mode=reading#de-bai', true);
+    const user = userEvent.setup();
+    expect(
+      await screen.findByRole('heading', { name: 'Đếm từ' }),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Tài khoản Sinh viên A' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Đăng xuất' }),
+    );
+    expect(screen.getByTestId('route')).toHaveTextContent('/labs/dem-tu');
+    expect(readToken()).toBe('fixture');
+    const requests = () =>
+      fetch.mock.calls.filter(([url]) => url === '/auth/logout');
+    expect(requests()).toHaveLength(1);
+    const options = requests()[0]?.[1];
+    expect(options?.method).toBe('POST');
+    expect(new Headers(options?.headers).get('Authorization')).toBe(
+      'Bearer fixture',
+    );
+    expect(options?.signal).toBeUndefined();
+    if (concurrentExpiry) {
+      await act(async () => expire(new Response(null, { status: 401 })));
+      expect(readToken()).toBeNull();
+      expect(screen.getByTestId('route')).toHaveTextContent('/labs/dem-tu');
+      expect(screen.getByLabelText('Đang đăng xuất')).toBeInTheDocument();
+    }
+    await act(async () => complete(new Response(null, { status })));
+    expect(
+      await screen.findByRole('heading', { name: 'Đăng nhập' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('route')).not.toHaveAttribute('data-from');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    loginAs('admin');
+    expect(
+      await screen.findByRole('link', { name: 'Tài khoản TA' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('route').textContent).toBe('/');
+    expect(
+      screen.queryByRole('heading', { name: 'Không có quyền xem trang này' }),
+    ).not.toBeInTheDocument();
+    expect(requests()).toHaveLength(1);
+  },
+);
+
+function loginAs(username: string) {
+  fireEvent.change(screen.getByLabelText('Tên đăng nhập'), {
+    target: { value: username },
+  });
+  fireEvent.change(screen.getByLabelText('Mật khẩu'), {
+    target: { value: 'fixture-password' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+}
 
 it('đăng nhập sai giữ dữ liệu và hiện lỗi; đăng xuất yêu cầu API xoá phiên', async () => {
   const user = userEvent.setup();

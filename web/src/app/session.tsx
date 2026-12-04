@@ -10,6 +10,7 @@ import {
   readToken,
   request,
   saveToken,
+  sessionEndReason,
   subscribeToSession,
 } from '@/api';
 import type { Me, Problem } from '@/api';
@@ -22,22 +23,36 @@ function useSessionState() {
   const [logoutProblem, setLogoutProblem] = useState<Problem>();
 
   async function logout() {
-    if (leaving) return;
+    if (!token || leaving) return;
     setLeaving(true);
     setLogoutProblem(undefined);
     try {
-      await request<void>('/auth/logout', { method: 'POST' });
-      if (readToken() === token) saveToken(null);
+      await request<void>('/auth/logout', {
+        method: 'POST',
+        unauthorizedReason: 'logout',
+      });
+      const current = readToken();
+      if (current === token || current === null) saveToken(null, 'logout');
     } catch (error) {
       const problem = asProblem(error);
-      if (problem.status !== 401 && readToken() === token)
+      const current = readToken();
+      if (current === null) saveToken(null, 'logout');
+      else if (problem.status !== 401 && current === token)
         setLogoutProblem(problem);
     } finally {
       setLeaving(false);
     }
   }
 
-  return { token, resource, retry, leaving, logoutProblem, logout };
+  return {
+    token,
+    endReason: sessionEndReason(),
+    resource,
+    retry,
+    leaving,
+    logoutProblem,
+    logout,
+  };
 }
 
 const SessionContext = createContext<ReturnType<typeof useSessionState> | null>(
