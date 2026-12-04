@@ -5,33 +5,6 @@ import { Button } from '@/ui/button';
 import { Timestamp } from './status';
 import { cn } from '@/lib/utils';
 
-export function ClassNamesAlert({
-  problem,
-  retry,
-  retrying,
-}: {
-  problem: Problem;
-  retry: () => void;
-  retrying: boolean;
-}) {
-  return (
-    <ProblemAlert
-      problem={problem}
-      detail={
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2"
-          onClick={retry}
-          loading={retrying}
-        >
-          {retrying ? 'Đang tải…' : 'Thử tải lại tên lớp'}
-        </Button>
-      }
-    />
-  );
-}
-
 const copy: Readonly<Partial<Record<string, string>>> = {
   unauthenticated: 'Phiên đăng nhập đã hết',
   forbidden: 'Không có quyền xem trang này',

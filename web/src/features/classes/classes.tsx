@@ -12,7 +12,8 @@ import {
   Stack,
   UnavailableAction,
 } from '@/components/layout';
-import { ClassNamesAlert, ProblemAlert } from '@/components/problem-alert';
+import { ProblemAlert } from '@/components/problem-alert';
+import { ClassNamesAlert } from './class-names-alert';
 import { Loading, Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
