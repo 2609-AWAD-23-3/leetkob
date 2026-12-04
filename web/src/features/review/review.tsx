@@ -6,7 +6,7 @@ import { Link, useParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
 import type { Problem } from '@/api';
 import { useResource } from '@/api/use-resource';
-import { Badge, ConstraintBadge } from '@/components/badges';
+import { Badge, ConstraintBadge, DeductionBadge } from '@/components/badges';
 import { CodeView } from '@/components/code-view';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DecisionCard } from '@/components/decision-card';
@@ -77,7 +77,7 @@ const columns: readonly Column<ReviewItem>[] = [
     id: 'deduction',
     label: 'Trừ',
     numeric: true,
-    cell: (item) => `−${item.deduction}`,
+    cell: (item) => <DeductionBadge amount={item.deduction} />,
   },
   {
     id: 'ta',
@@ -236,7 +236,7 @@ function useDecision({
       >
         <Stack>
           <DecisionCard
-            {...(decision ? { value: decision } : {})}
+            value={decision}
             onChange={setDecision}
             deduction={item.deduction}
             disabled={saving}
@@ -300,7 +300,7 @@ function ItemDetail({
           <>
             <Panel
               title="Ràng buộc"
-              side={<Badge kind="outline" value={`−${item.deduction}`} />}
+              side={<DeductionBadge amount={item.deduction} />}
             >
               <Reading>{item.constraintText}</Reading>
             </Panel>

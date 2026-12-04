@@ -49,11 +49,13 @@ export const appRoutes: readonly AppRoute[] = [
   {
     path: '/labs/:labId/review',
     roles: ['TA'],
+    breadcrumb: 'Hàng đợi review',
     page: () => <ReviewQueuePage />,
   },
   {
     path: '/review-items/:itemId',
     roles: ['TA'],
+    breadcrumb: 'Chi tiết review',
     page: () => <ReviewItemPage />,
   },
   {
