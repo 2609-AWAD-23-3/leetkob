@@ -38,6 +38,8 @@ export interface PostgresStoreFixture {
 }
 
 const TABLES = [
+  'mark_events',
+  'appeals',
   'review_samples',
   'submission_intake_requests',
   'lab_creation_requests',
