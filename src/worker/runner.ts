@@ -350,6 +350,9 @@ export function createDefaultSubmissionEvaluator(
         });
         allowed = reservation.allowed;
         budgetReservationId = reservation.reservationId;
+        if (budgetReservationId !== null) {
+          context.onBudgetReserved?.(budgetReservationId);
+        }
         if (!allowed) {
           costCapReason = formatCostCapReason(reservation);
         }
@@ -468,7 +471,13 @@ export function createDefaultSubmissionEvaluator(
           }
           modelCalls = semanticOutput.modelCalls ?? [];
         } catch (error) {
-          await releaseLabBudgetSafely(labBudgetStore, budgetReservationId);
+          const workerWillHandlePendingModelCall =
+            error instanceof ModelProviderError &&
+            error.modelCall !== undefined &&
+            context.onBudgetReserved !== undefined;
+          if (!workerWillHandlePendingModelCall) {
+            await releaseLabBudgetSafely(labBudgetStore, budgetReservationId);
+          }
           throw error;
         }
       }
@@ -547,6 +556,12 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       ? {
           reserveLabModelBudget: store.reserveLabModelBudget.bind(store),
           releaseLabModelBudget: store.releaseLabModelBudget.bind(store),
+          ...(typeof store.extendLabModelBudgetLease === 'function'
+            ? {
+                extendLabModelBudgetLease:
+                  store.extendLabModelBudgetLease.bind(store),
+              }
+            : {}),
         }
       : undefined;
 
@@ -574,6 +589,8 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
     });
 
   const pendingModelCalls: NewModelCallLog[] = readPendingJournal(journalPath);
+  const pendingBudgetReleases = new Map<string, Set<NewModelCallLog>>();
+  const entryToReservation = new Map<NewModelCallLog, string>();
   const persistPendingModelCalls = (): void => {
     try {
       writePendingJournal(journalPath, pendingModelCalls);
@@ -617,6 +634,22 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
         pendingModelCalls.splice(idx, 1);
         persistPendingModelCalls();
         flushed += 1;
+        const reservationId = entryToReservation.get(entry);
+        if (reservationId !== undefined) {
+          entryToReservation.delete(entry);
+          const entries = pendingBudgetReleases.get(reservationId);
+          if (entries !== undefined) {
+            entries.delete(entry);
+            if (entries.size === 0) {
+              pendingBudgetReleases.delete(reservationId);
+              await releaseLabBudgetSafely(
+                labBudgetStore,
+                reservationId,
+                options.onError,
+              );
+            }
+          }
+        }
       } else {
         options.onError?.(lastError);
         idx += 1;
@@ -635,6 +668,29 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
     const next = flushChain.then(runFlush, runFlush);
     flushChain = next;
     return next;
+  };
+
+  const queueModelCallsForFlush = async (
+    calls: readonly NewModelCallLog[],
+    reservationId: string | null,
+  ): Promise<void> => {
+    if (calls.length === 0) {
+      return;
+    }
+    if (reservationId !== null) {
+      let entries = pendingBudgetReleases.get(reservationId);
+      if (!entries) {
+        entries = new Set();
+        pendingBudgetReleases.set(reservationId, entries);
+      }
+      for (const call of calls) {
+        entries.add(call);
+        entryToReservation.set(call, reservationId);
+      }
+    }
+    pendingModelCalls.push(...calls);
+    persistPendingModelCalls();
+    await flushPendingModelCalls();
   };
 
   let running = false;
@@ -770,6 +826,8 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
         let leaseLost = false;
         let renewalChain: Promise<boolean> = Promise.resolve(true);
 
+        let budgetReservationId: string | null = null;
+
         const renewLease = (): Promise<boolean> => {
           renewalChain = renewalChain.then(async (stillValid) => {
             if (!stillValid || leaseLost || abortController.signal.aborted) {
@@ -784,6 +842,14 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
               if (!extended) {
                 leaseLost = true;
                 abortController.abort(new Error('Worker job lease expired'));
+              } else if (
+                budgetReservationId !== null &&
+                labBudgetStore?.extendLabModelBudgetLease !== undefined
+              ) {
+                await labBudgetStore.extendLabModelBudgetLease(
+                  budgetReservationId,
+                  leaseMs,
+                );
               }
               return extended;
             } catch (error) {
@@ -808,17 +874,20 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
           lab,
           signal: abortController.signal,
           renewLease,
+          onBudgetReserved: (reservationId) => {
+            budgetReservationId = reservationId;
+          },
         };
 
         let completed = false;
         let judgeVerdict: JudgeVerdict;
         let verdictCount = 0;
         let evaluatedModelCalls: readonly NewModelCallLog[] = [];
-        let budgetReservationId: string | null = null;
 
         try {
           const output = await evaluator(context);
-          budgetReservationId = output.budgetReservationId ?? null;
+          budgetReservationId =
+            output.budgetReservationId ?? budgetReservationId;
           if (heartbeatTimer) {
             clearInterval(heartbeatTimer);
             heartbeatTimer = null;
@@ -917,15 +986,21 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
             error instanceof ModelProviderError &&
             error.modelCall !== undefined
           ) {
-            pendingModelCalls.push(error.modelCall);
-            persistPendingModelCalls();
-            await flushPendingModelCalls();
+            await queueModelCallsForFlush(
+              [error.modelCall],
+              budgetReservationId,
+            );
           }
-          await releaseLabBudgetSafely(
-            labBudgetStore,
-            budgetReservationId,
-            options.onError,
-          );
+          if (
+            budgetReservationId !== null &&
+            !pendingBudgetReleases.has(budgetReservationId)
+          ) {
+            await releaseLabBudgetSafely(
+              labBudgetStore,
+              budgetReservationId,
+              options.onError,
+            );
+          }
 
           const nonRetryable =
             error instanceof ModelConfigError ||
@@ -992,16 +1067,17 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
 
         // Job is already committed in store.complete(): never call store.fail() or report
         // stale_lease if recording model call logs fails transiently afterward.
-        if (evaluatedModelCalls.length > 0) {
-          pendingModelCalls.push(...evaluatedModelCalls);
-          persistPendingModelCalls();
-          await flushPendingModelCalls();
+        await queueModelCallsForFlush(evaluatedModelCalls, budgetReservationId);
+        if (
+          budgetReservationId !== null &&
+          !pendingBudgetReleases.has(budgetReservationId)
+        ) {
+          await releaseLabBudgetSafely(
+            labBudgetStore,
+            budgetReservationId,
+            options.onError,
+          );
         }
-        await releaseLabBudgetSafely(
-          labBudgetStore,
-          budgetReservationId,
-          options.onError,
-        );
 
         logger.info(
           {

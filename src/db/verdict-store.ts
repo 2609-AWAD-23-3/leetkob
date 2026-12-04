@@ -27,5 +27,9 @@ export interface VerdictStore {
   reserveLabModelBudget(
     input: LabBudgetReservationInput,
   ): Promise<LabBudgetReservationResult>;
+  extendLabModelBudgetLease(
+    reservationId: string,
+    leaseMs: number,
+  ): Promise<boolean>;
   releaseLabModelBudget(reservationId: string): Promise<void>;
 }

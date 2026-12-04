@@ -15,7 +15,8 @@ import type {
 export type LabBudgetStore = Pick<
   Store,
   'reserveLabModelBudget' | 'releaseLabModelBudget'
->;
+> &
+  Partial<Pick<Store, 'extendLabModelBudgetLease'>>;
 
 export type WorkerStore = Pick<
   Store,
@@ -35,6 +36,7 @@ export interface WorkerJobContext {
   readonly lab: Lab;
   readonly signal: AbortSignal;
   renewLease(): Promise<boolean>;
+  readonly onBudgetReserved?: ((reservationId: string) => void) | undefined;
 }
 
 export interface WorkerEvaluationOutput {

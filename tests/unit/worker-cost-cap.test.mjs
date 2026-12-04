@@ -317,3 +317,197 @@ test('G4: checker CLI runChecker does not apply per-lab cost caps', async () => 
     2,
   );
 });
+
+test('G4 regression: renewLease keeps budget reservation alive past initial leaseMs', async () => {
+  const { clock, advance } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0.0006);
+
+  const s1 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+  advance(1_000);
+  const s2 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-2',
+    code: 'int main() { return 1; }\n',
+  });
+
+  let signalSlowStarted;
+  const slowStarted = new Promise((resolve) => {
+    signalSlowStarted = resolve;
+  });
+  let releaseSlowModel;
+  const slowModel = createFakeModel(
+    () =>
+      new Promise((resolve) => {
+        signalSlowStarted();
+        releaseSlowModel = resolve;
+      }),
+  );
+  const fastModel = createFakeModel(() =>
+    okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    }),
+  );
+
+  let renewW1Lease;
+  const slowEval = makeCostEvaluator(slowModel, store);
+  const w1 = createQueueWorker({
+    store,
+    workerId: 'g4-slow-lease',
+    leaseMs: 5_000,
+    heartbeatIntervalMs: null,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: async (context, constraints) => {
+      renewW1Lease = () => context.renewLease();
+      return slowEval(context, constraints);
+    },
+    estimatedModelCallCostUsd: 0.0005,
+  });
+  const w2 = createQueueWorker({
+    store,
+    workerId: 'g4-fast-competitor',
+    leaseMs: 5_000,
+    heartbeatIntervalMs: null,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: makeCostEvaluator(fastModel, store),
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const w1Promise = w1.runOnce();
+  await slowStarted;
+
+  // Advance close to initial 5s lease, then renew lease (both job and budget reservation).
+  advance(4_000);
+  assert.equal(await renewW1Lease(), true);
+
+  // Advance another 3s (7s total > 5s initial leaseMs, still within renewed 9s lease).
+  advance(3_000);
+  const r2 = await w2.runOnce();
+  assert.equal(r2.outcome, 'completed');
+  assert.equal(
+    fastModel.calls.length,
+    0,
+    'Worker 2 must not bypass cost cap while Worker 1 lease is renewed',
+  );
+
+  const s2c2 = (await store.listVerdicts(s2.id)).find(
+    (v) => v.constraintId === 'c2',
+  );
+  assert.equal(s2c2?.verdict, 'unsure');
+  assert.equal(s2c2?.unsureCause, 'cost_cap');
+
+  releaseSlowModel(
+    okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    }),
+  );
+  const r1 = await w1Promise;
+  assert.equal(r1.outcome, 'completed');
+
+  const allCalls = [
+    ...(await store.listModelCalls(s1.id)),
+    ...(await store.listModelCalls(s2.id)),
+  ];
+  assert.equal(allCalls.length, 1);
+  assert.ok(allCalls[0].costUsd <= 0.0006);
+});
+
+test('G4 regression: failed recordModelCall retains reservation until flush succeeds', async () => {
+  const { clock, advance } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0.00095);
+
+  const s1 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+  advance(1_000);
+  const s2 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-2',
+    code: 'int main() { return 1; }\n',
+  });
+
+  let failRecord = true;
+  const baseRecordModelCall = store.recordModelCall.bind(store);
+  store.recordModelCall = async (log) => {
+    if (failRecord) {
+      throw new Error('transient model_calls write failure');
+    }
+    return baseRecordModelCall(log);
+  };
+
+  // 2000 input + 500 output = $0.00045; estimated = $0.0005; cap = $0.00095.
+  // While s1's model_call is pending, reserved ($0.0005) + estimated ($0.0005) > $0.00095.
+  const model = createFakeModel(() =>
+    okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    }),
+  );
+  const evaluator = makeCostEvaluator(model, store);
+  const w1 = createQueueWorker({
+    store,
+    workerId: 'g4-pending-1',
+    modelCallRetryAttempts: 1,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+  const w2 = createQueueWorker({
+    store,
+    workerId: 'g4-pending-2',
+    modelCallRetryAttempts: 1,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const r1 = await w1.runOnce();
+  assert.equal(r1.outcome, 'completed');
+  assert.equal(r1.pendingModelCallCount, 1);
+  assert.equal(model.calls.length, 1);
+
+  // s2 arrives before s1's model call is persisted: reservation must still block s2.
+  const r2 = await w2.runOnce();
+  assert.equal(r2.outcome, 'completed');
+  assert.equal(
+    model.calls.length,
+    1,
+    'Worker 2 must not call model while Worker 1 model call cost is still pending',
+  );
+  const s2c2 = (await store.listVerdicts(s2.id)).find(
+    (v) => v.constraintId === 'c2',
+  );
+  assert.equal(s2c2?.verdict, 'unsure');
+  assert.equal(s2c2?.unsureCause, 'cost_cap');
+
+  // Once DB write recovers and pending call flushes, actual cost ($0.00045) is recorded
+  // and the reservation ($0.0005) is released so a third submission fits under $0.00095.
+  failRecord = false;
+  const flushed = await w1.flushPendingModelCalls();
+  assert.equal(flushed.flushed, 1);
+  assert.equal(flushed.remaining, 0);
+  assert.equal((await store.listModelCalls(s1.id)).length, 1);
+
+  advance(1_000);
+  const s3 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 2; }\n',
+  });
+  const r3 = await w2.runOnce();
+  assert.equal(r3.outcome, 'completed');
+  assert.equal(model.calls.length, 2);
+  const s3c2 = (await store.listVerdicts(s3.id)).find(
+    (v) => v.constraintId === 'c2',
+  );
+  assert.equal(s3c2?.verdict, 'pass');
+});

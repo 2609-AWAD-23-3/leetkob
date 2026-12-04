@@ -215,6 +215,22 @@ export function createVerdictStore(ctx: PostgresContext): VerdictStore {
       });
     },
 
+    async extendLabModelBudgetLease(reservationId, leaseMs) {
+      requireId(reservationId, 'reservationId');
+      requirePositiveInteger(leaseMs, 'leaseMs');
+      await ctx.ready;
+      const nowMs = ctx.nowMs();
+      const nowIso = new Date(nowMs).toISOString();
+      const expiresAtIso = new Date(nowMs + leaseMs).toISOString();
+      const result = await pool.query(
+        `UPDATE lab_cost_reservations
+         SET expires_at = $2::timestamptz
+         WHERE id = $1 AND expires_at > $3::timestamptz`,
+        [reservationId, expiresAtIso, nowIso],
+      );
+      return (result.rowCount ?? 0) > 0;
+    },
+
     async releaseLabModelBudget(reservationId) {
       requireId(reservationId, 'reservationId');
       await ctx.ready;
