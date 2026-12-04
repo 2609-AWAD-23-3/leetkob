@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store.js';
+import type { RealtimeListener } from '../realtime-store.js';
+import { submissionSummary } from '../submission-intake.js';
 import { createAuthStore } from './auth.js';
 import { createJobQueue } from './job-queue.js';
 import { createLabStore } from './labs.js';
@@ -35,6 +37,7 @@ export function createInMemoryStore(
 ): InMemoryStoreFixture {
   const clock = options.clock ?? (() => new Date());
   const newId = options.idGenerator ?? (() => randomUUID());
+  const listeners = new Set<RealtimeListener>();
   const readClock = (): number => {
     const ms = clock().getTime();
     if (!Number.isFinite(ms))
@@ -47,6 +50,9 @@ export function createInMemoryStore(
     nowMs: readClock,
     now: () => new Date(readClock()).toISOString(),
     newId,
+    notify(notice) {
+      for (const listener of listeners) listener(notice);
+    },
   };
   const store: Store = {
     ...createAuthStore(ctx),
@@ -55,13 +61,25 @@ export function createInMemoryStore(
     ...createJobQueue(ctx),
     ...createVerdictStore(ctx),
     ...createReviewStore(ctx),
-    async close() {},
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async getSubmissionSummary({ labId, studentId, submissionId }) {
+      const submission = ctx.state.submissions.get(submissionId);
+      if (submission?.labId === labId && submission.studentId === studentId)
+        return submissionSummary(submission);
+    },
+    async close() {
+      listeners.clear();
+    },
   };
   return {
     store,
     reset(nextSeed) {
       // buildState throws before anything is replaced, so a bad seed keeps the old state.
       ctx.state = nextSeed ? buildState(nextSeed) : emptyState();
+      for (const listener of listeners) listener({ type: 'snapshot' });
     },
   };
 }

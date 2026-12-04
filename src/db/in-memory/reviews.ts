@@ -327,6 +327,7 @@ export function createReviewStore(
         },
       };
       ctx.state.publications.set(labId, publication);
+      ctx.notify?.({ type: 'published', labId });
       return { kind: 'published', publication: clone(publication) };
     },
   };

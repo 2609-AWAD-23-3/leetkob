@@ -7,6 +7,7 @@ export interface PostgresContext {
   random?: () => number;
   pool: pg.Pool;
   ready: Promise<void>; // migrations (and seed) applied
+  realtimeChannel?: string;
   now(): string;
   nowMs(): number;
   newId(): string;

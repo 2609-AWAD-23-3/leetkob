@@ -8,6 +8,7 @@ import {
   SUBMISSION_TTL_MS,
 } from '../submission-intake.js';
 import { requireId } from '../validation.js';
+import { notifySubmissionChanged } from './realtime.js';
 import {
   isoRequired,
   transaction,
@@ -168,6 +169,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
             new Date(keyCreatedAt + SUBMISSION_TTL_MS).toISOString(),
           ],
         );
+        await notifySubmissionChanged(client, row.id, ctx.realtimeChannel);
         return { kind: 'created', submission: toSubmission(row) };
       });
     },
@@ -257,6 +259,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
         );
         const row = rows[0] as SubmissionRow;
         await enqueueJob(client, ctx, row.id);
+        await notifySubmissionChanged(client, row.id, ctx.realtimeChannel);
         return toSubmission(row);
       });
     },
@@ -317,6 +320,11 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
         );
         if (!updated.rowCount) return false;
         await enqueueJob(client, ctx, submissionId);
+        await notifySubmissionChanged(
+          client,
+          submissionId,
+          ctx.realtimeChannel,
+        );
         return true;
       });
     },

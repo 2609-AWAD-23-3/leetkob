@@ -28,6 +28,7 @@ import {
   type Queryable,
 } from './client.js';
 import { COUNTED_SUBMISSIONS_SQL } from './submissions.js';
+import { notifyRealtime } from './realtime.js';
 import type { VerdictRow } from './verdicts.js';
 
 interface QueueRow extends VerdictRow {
@@ -472,6 +473,12 @@ export function createReviewStore(
             state.passDecisionCount,
             state.violationDecisionCount,
           ],
+        );
+        // T04 owns this publication event. T03 only emits mark changes.
+        await notifyRealtime(
+          client,
+          { type: 'published', labId },
+          ctx.realtimeChannel,
         );
         return { kind: 'published', publication: toPublication(rows[0]) };
       });

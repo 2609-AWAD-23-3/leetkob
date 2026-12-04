@@ -1,0 +1,186 @@
+import { PassThrough } from 'node:stream';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { PublicationStore } from '../../../db/publication-store.js';
+import type {
+  RealtimeSignal,
+  RealtimeStore,
+} from '../../../db/realtime-store.js';
+import type { SubmissionStore } from '../../../db/submission-store.js';
+import { ProblemError } from '../../auth/problem-details.js';
+import { submissionQuery } from './pagination.js';
+
+export const submissionEventsPath = '/labs/:labId/submissions/mine/events';
+const heartbeatMs = 15_000;
+const maxStreams = 5;
+
+type Dependencies = RealtimeStore &
+  Pick<SubmissionStore, 'listSubmissionSummaries'> &
+  Pick<PublicationStore, 'getPublication'>;
+
+type Connection = {
+  labId: string;
+  studentId: string;
+  close(force?: boolean): void;
+  enqueue(task: () => Promise<void>): void;
+  send(value: string): void;
+};
+
+function frame(event: string, data: object): string {
+  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+}
+
+export function createSubmissionEvents(
+  scope: FastifyInstance,
+  store: Dependencies,
+  interval = heartbeatMs,
+) {
+  const byStudent = new Map<string, Set<Connection>>();
+  let unsubscribe: (() => void) | undefined;
+  let stopping = false;
+
+  async function snapshot({ labId, studentId }: Connection) {
+    const { submissions } = await store.listSubmissionSummaries(
+      submissionQuery({}, labId, studentId),
+    );
+    return frame('snapshot', { labId, submissions });
+  }
+
+  function broadcast(notice: RealtimeSignal) {
+    const connections =
+      'studentId' in notice
+        ? [...(byStudent.get(notice.studentId) ?? [])]
+        : [...byStudent.values()].flatMap((set) => [...set]);
+    const audience = connections.filter(
+      (connection) =>
+        notice.type === 'snapshot' || notice.labId === connection.labId,
+    );
+    if (audience.length === 0) return;
+    if (notice.type === 'snapshot') {
+      for (const connection of audience)
+        connection.enqueue(async () =>
+          connection.send(await snapshot(connection)),
+        );
+      return;
+    }
+    // Lookup committed state once, even if the student has several tabs open.
+    const frameForAudience = (async () => {
+      if (notice.type === 'published') {
+        const published = await store.getPublication(notice.labId);
+        return (
+          published &&
+          frame('published', {
+            labId: published.labId,
+            publishedAt: published.publishedAt,
+          })
+        );
+      }
+      const summary = await store.getSubmissionSummary(notice);
+      if (!summary) return;
+      return notice.type === 'submission'
+        ? frame('submission', summary)
+        : frame('mark', { labId: summary.labId, submissionId: summary.id });
+    })().catch(() => {
+      for (const connection of audience) connection.close(true);
+      return undefined;
+    });
+    for (const connection of audience)
+      connection.enqueue(async () => {
+        const value = await frameForAudience;
+        if (value) connection.send(value);
+      });
+  }
+
+  scope.addHook('preClose', async () => {
+    stopping = true;
+    for (const connections of byStudent.values())
+      for (const connection of connections) connection.close(true);
+  });
+
+  return {
+    async open(
+      reply: FastifyReply,
+      labId: string,
+      studentId: string,
+      authorized: () => Promise<boolean>,
+    ) {
+      if (stopping) throw new Error('Server is closing');
+      const connections = byStudent.get(studentId) ?? new Set();
+      if (connections.size >= maxStreams)
+        throw new ProblemError({
+          type: 'https://leetkob.example/problems/rate-limited',
+          status: 429,
+          title: 'Too many open submission streams.',
+          detail: 'Close an existing stream before opening another.',
+        });
+
+      const body = new PassThrough();
+      let closed = false;
+      let pending = 0;
+      let heartbeat: ReturnType<typeof setInterval> | undefined;
+      let tasks: Promise<void>;
+      const connection: Connection = {
+        labId,
+        studentId,
+        close(force = false) {
+          if (closed) return;
+          closed = true;
+          if (heartbeat) clearInterval(heartbeat);
+          connections.delete(connection);
+          if (connections.size === 0) byStudent.delete(studentId);
+          if (byStudent.size === 0) {
+            unsubscribe?.();
+            unsubscribe = undefined;
+          }
+          reply.raw.off('close', onDisconnect);
+          if (force) {
+            reply.raw.destroy();
+            body.destroy();
+          } else body.end();
+        },
+        enqueue(task) {
+          if (closed) return;
+          if (pending >= 64) return connection.close(true);
+          pending += 1;
+          tasks = tasks
+            .then(async () => {
+              if (closed) return;
+              if (await authorized()) await task();
+              else connection.close();
+            })
+            .catch(() => connection.close())
+            .finally(() => {
+              pending -= 1;
+            });
+        },
+        send(value) {
+          if (!closed && !body.write(value)) connection.close(true);
+        },
+      };
+      const onDisconnect = () => connection.close(true);
+      reply.raw.once('close', onDisconnect);
+      connections.add(connection);
+      byStudent.set(studentId, connections);
+      const initial = snapshot(connection).then((value) =>
+        connection.send(value),
+      );
+      tasks = initial;
+      unsubscribe ??= store.subscribe(broadcast);
+      try {
+        await initial;
+        if (closed) return reply;
+        heartbeat = setInterval(
+          () => connection.enqueue(async () => connection.send(': ping\n\n')),
+          interval,
+        );
+        heartbeat.unref();
+        return reply
+          .type('text/event-stream; charset=utf-8')
+          .header('X-Accel-Buffering', 'no')
+          .send(body);
+      } catch (error) {
+        connection.close();
+        throw error;
+      }
+    },
+  };
+}

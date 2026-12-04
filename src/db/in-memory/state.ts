@@ -15,6 +15,7 @@ import {
 import { normalizeUsername } from '../../shared/accounts.js';
 import type { Publication } from '../types.js';
 import type { ReviewSample } from '../review-sampling.js';
+import type { RealtimeNotice } from '../realtime-store.js';
 import {
   copyNewLab,
   requireId,
@@ -94,6 +95,7 @@ export interface Context {
   now(): string;
   nowMs(): number;
   newId(): string;
+  notify?(notice: RealtimeNotice): void;
 }
 
 // Tuple encoding avoids collisions when IDs contain separators.

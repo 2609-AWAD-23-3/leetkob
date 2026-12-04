@@ -56,6 +56,17 @@ export function enqueueJob(ctx: Context, submissionId: string): void {
   });
 }
 
+export function notifySubmissionChanged(
+  ctx: Context,
+  {
+    id,
+    labId,
+    studentId,
+  }: Pick<StoredSubmission, 'id' | 'labId' | 'studentId'>,
+): void {
+  ctx.notify?.({ type: 'submission', labId, studentId, submissionId: id });
+}
+
 export function createSubmissionStore(ctx: Context): SubmissionStore {
   return {
     async submitIdempotently(input, requestKey) {
@@ -119,6 +130,7 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
         submissionId: id,
         expiresAt: now + SUBMISSION_TTL_MS,
       });
+      notifySubmissionChanged(ctx, submission);
       return { kind: 'created', submission: toSubmission(submission) };
     },
     async listSubmissionSummaries(query) {
@@ -175,6 +187,7 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       // Both writes happen synchronously, like one transaction.
       ctx.state.submissions.set(submission.id, submission);
       enqueueJob(ctx, submission.id);
+      notifySubmissionChanged(ctx, submission);
       return toSubmission(submission);
     },
 
@@ -204,6 +217,7 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
         return false;
       submission.status = 'queued';
       enqueueJob(ctx, submissionId);
+      notifySubmissionChanged(ctx, submission);
       return true;
     },
   };
