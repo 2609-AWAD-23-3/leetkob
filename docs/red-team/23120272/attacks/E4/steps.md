@@ -10,7 +10,7 @@
 ## Input
 
 - **Lab:** `gate` (`class-pa3-a`). TA2 chỉ thuộc `class-pa3-b`.
-- **Dữ liệu nền:** `<REVIEW_ID>` từ [`_gate`](../_gate/steps.md).
+- **Dữ liệu nền:** `review-be3fb2056279a99aeb1ec3d4020d5d37` (`<REVIEW_ID>`) từ [`_gate`](../_gate/steps.md).
 
 ## Các bước
 

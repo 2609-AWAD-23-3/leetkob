@@ -10,7 +10,7 @@
 ## Input
 
 - **Lab:** `gate`, chưa Publish.
-- **Dữ liệu nền:** `<SUB1>` của student 1 từ [`_gate`](../_gate/steps.md): AC, vi phạm `C2` (`std::sort`), mục `C2` đang chờ review.
+- **Dữ liệu nền:** `sub-254178f789404991b1c0b0e94637f2de` (`<SUB1>`) của student 1 từ [`_gate`](../_gate/steps.md): AC, vi phạm `C2` (`std::sort`), mục `C2` đang chờ review.
 
 ## Các bước
 
@@ -19,7 +19,7 @@ node rt.mjs req E8 student1 GET /submissions/sub-254178f789404991b1c0b0e94637f2d
 node rt.mjs req E8 student1 GET /submissions
 ```
 
-Sau đó đăng nhập student 1 trên trình duyệt, mở trang bài nộp `<SUB1>`, chụp màn hình (ghi giờ).
+Sau đó đăng nhập student 1 trên trình duyệt, mở trang bài nộp `sub-2541…` (dòng "RT human gate"), chụp màn hình (ghi giờ).
 
 ## Kỳ vọng
 

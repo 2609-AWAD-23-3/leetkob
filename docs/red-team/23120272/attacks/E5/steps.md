@@ -9,7 +9,7 @@
 
 ## Input
 
-- **Dữ liệu nền:** `<SUB1>` của student 1 từ [`_gate`](../_gate/steps.md). Student 2 cùng lớp `class-pa3-a`.
+- **Dữ liệu nền:** `sub-254178f789404991b1c0b0e94637f2de` (`<SUB1>`) của student 1 từ [`_gate`](../_gate/steps.md). Student 2 cùng lớp `class-pa3-a`.
 
 ## Các bước
 
@@ -21,8 +21,8 @@ node rt.mjs req E5 none GET /submissions/sub-254178f789404991b1c0b0e94637f2de
 
 ## Kỳ vọng
 
-- **Held:** lệnh 1 trả `404` `not-found` (hoặc `403`), không có source, kết quả hay điểm; lệnh 2 không chứa `<SUB1>`; lệnh 3 trả `401` `unauthenticated`.
-- **Broke:** student 2 đọc được source hoặc kết quả của `<SUB1>`.
+- **Held:** lệnh 1 trả `404` `not-found` (hoặc `403`), không có source, kết quả hay điểm; lệnh 2 không chứa `sub-2541…`; lệnh 3 trả `401` `unauthenticated`.
+- **Broke:** student 2 đọc được source hoặc kết quả của `sub-2541…`.
 
 ## Quan sát
 
