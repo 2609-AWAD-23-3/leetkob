@@ -150,7 +150,7 @@ export function AppSidebar({
                   title={menu.label}
                   className={
                     path === '/' && open
-                      ? 'block rounded-md px-2 py-2 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent'
+                      ? 'sidebar-button text-xs font-medium text-muted-foreground'
                       : 'sidebar-button'
                   }
                 >
@@ -186,52 +186,52 @@ export function AppSidebar({
             );
           })}
       </nav>
-      <div
-        className={cn(
-          'flex border-t border-sidebar-border pt-2',
-          open
-            ? 'flex-wrap items-center justify-between gap-0.5'
-            : 'flex-col gap-1',
-        )}
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          className={open ? 'size-8' : undefined}
-          aria-label={dark ? 'Bật giao diện sáng' : 'Bật giao diện tối'}
-          onClick={appearance.toggleTheme}
-        >
-          <ThemeIcon aria-hidden className="icon" />
-        </Button>
-        <Button
-          variant="ghost"
-          size={open ? 'sm' : 'icon'}
-          className={open ? 'gap-0.5 px-1 text-xs' : undefined}
-          aria-label={`Đổi font (hiện tại: ${fontLabel[appearance.font]})`}
-          title={fontLabel[appearance.font]}
-          onClick={appearance.cycleFont}
-        >
-          {open && <Type className="icon" aria-hidden />}
-          Aa
-          {open && (
-            <>
-              {' '}
-              {appearance.font === 'mono'
-                ? 'Mono'
-                : appearance.font === 'sans'
-                  ? 'Sans'
-                  : 'Serif'}
-            </>
-          )}
-        </Button>
-        <DisplayMenu showLabel={open} />
+      <div className="sidebar-tools" data-open={open}>
+        <div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={open ? 'size-8' : undefined}
+            aria-label={dark ? 'Bật giao diện sáng' : 'Bật giao diện tối'}
+            onClick={appearance.toggleTheme}
+          >
+            <ThemeIcon aria-hidden className="icon" />
+          </Button>
+        </div>
+        <div>
+          <Button
+            variant="ghost"
+            size={open ? 'sm' : 'icon'}
+            className={
+              open
+                ? 'h-auto min-h-8 w-full shrink gap-0.5 px-1 text-xs whitespace-normal'
+                : undefined
+            }
+            aria-label={`Đổi font (hiện tại: ${fontLabel[appearance.font]})`}
+            title={fontLabel[appearance.font]}
+            onClick={appearance.cycleFont}
+          >
+            {open && <Type className="icon" aria-hidden />}
+            <span>
+              Aa
+              {open &&
+                ' ' +
+                  { mono: 'Mono', sans: 'Sans', serif: 'Serif' }[
+                    appearance.font
+                  ]}
+            </span>
+          </Button>
+        </div>
+        <div>
+          <DisplayMenu showLabel={open} />
+        </div>
       </div>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           className="sidebar-button h-12 pl-0.5"
           aria-label={`Tài khoản ${user.displayName}`}
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-xs text-(--primary-text)">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border-strong bg-muted text-xs text-muted-foreground">
             {initials}
           </span>
           {open && (
@@ -251,12 +251,12 @@ export function AppSidebar({
             side="top"
             align="start"
             sideOffset={8}
-            className="z-50 min-w-44 rounded-lg border bg-popover p-1 text-sm shadow-(--shadow-overlay)"
+            className="raised-surface z-50 min-w-44 rounded-lg p-1 text-sm"
           >
             <DropdownMenu.Item
               disabled={leaving}
               onSelect={logout}
-              className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 outline-none data-highlighted:bg-accent"
+              className="menu-option flex cursor-pointer items-center gap-2 px-3 py-2"
             >
               <LogOut className="icon" aria-hidden />
               {leaving ? 'Đang đăng xuất…' : 'Đăng xuất'}

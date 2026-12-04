@@ -13,31 +13,17 @@ import type { Phase } from '@/api';
 import { cn } from '@/lib/utils';
 
 const styles = cva(
-  'tone inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs leading-none font-medium [&_svg]:size-3.5',
+  'inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs leading-none font-medium [&_svg]:size-3.5',
   {
     variants: {
       tone: {
-        queued: '[--tone:var(--status-queued)]',
-        judging: '[--tone:var(--status-judging)]',
-        judged: '[--tone:var(--status-judged)]',
-        failed: '[--tone:var(--status-failed)]',
-        AC: '[--tone:var(--status-ac)]',
-        WA: '[--tone:var(--status-wa)]',
-        TLE: '[--tone:var(--status-tle)]',
-        MLE: '[--tone:var(--status-mle)]',
-        RE: '[--tone:var(--status-re)]',
-        CE: '[--tone:var(--status-ce)]',
-        pass: '[--tone:var(--constraint-pass)]',
-        violation: '[--tone:var(--constraint-violation)]',
-        unsure: 'border-dashed [--tone:var(--constraint-unsure)]',
-        pending: 'border-dashed [--tone:var(--appeal-pending)]',
-        accepted: '[--tone:var(--appeal-accepted)]',
-        rejected: '[--tone:var(--appeal-rejected)]',
-        neutral: '[--tone:var(--status-neutral)]',
-        outline: '[--tone:var(--status-neutral)]',
-        tentative: 'border-dashed [--tone:var(--primary-text)]',
-        final: '[--tone:var(--primary-text)]',
+        neutral: 'border-border-strong bg-muted text-neutral-badge-foreground',
+        success: 'border-success-border bg-success-soft text-success-text',
+        danger: 'border-danger-border bg-danger-soft text-danger-text',
+        warning: 'border-warning-border bg-warning-soft text-warning-text',
+        info: 'border-info-border bg-info-soft text-info-text',
       },
+      dashed: { true: 'border-dashed' },
     },
   },
 );
@@ -57,6 +43,28 @@ type BadgeProps =
       [K in keyof typeof badgeValues]: { kind: K; value: BadgeValue<K> };
     }[keyof typeof badgeValues]
   | { kind: 'neutral' | 'outline'; value: string };
+
+type BadgeStatus = BadgeValue<keyof typeof badgeValues>;
+const tones = {
+  queued: 'neutral',
+  judging: 'info',
+  judged: 'neutral',
+  failed: 'danger',
+  AC: 'success',
+  WA: 'danger',
+  TLE: 'warning',
+  MLE: 'warning',
+  RE: 'danger',
+  CE: 'neutral',
+  pass: 'success',
+  violation: 'danger',
+  unsure: 'warning',
+  pending: 'warning',
+  accepted: 'success',
+  rejected: 'danger',
+  tentative: 'neutral',
+  final: 'neutral',
+} as const satisfies Record<BadgeStatus, string>;
 
 const marks: Readonly<
   Partial<Record<BadgeValue<keyof typeof badgeValues>, ReactNode>>
@@ -87,11 +95,24 @@ export function Badge(props: BadgeProps & { className?: string }) {
   const { kind, value, className } = props;
   if (kind === 'neutral' || kind === 'outline')
     return (
-      <span className={cn(styles({ tone: kind }), className)}>{value}</span>
+      <span className={cn(styles({ tone: 'neutral' }), className)}>
+        {value}
+      </span>
     );
   const status = value as BadgeValue<keyof typeof badgeValues>;
   return (
-    <span className={cn(styles({ tone: status }), className)}>
+    <span
+      className={cn(
+        styles({
+          tone: tones[status],
+          dashed:
+            status === 'tentative' ||
+            status === 'unsure' ||
+            status === 'pending',
+        }),
+        className,
+      )}
+    >
       {marks[status]}
       {labels[status] ?? status}
     </span>
@@ -125,7 +146,7 @@ export function VerdictBadge({
             <span
               key={id}
               className={cn(
-                styles({ tone: result }),
+                styles({ tone: tones[result] }),
                 'h-5 gap-1 rounded-sm px-1.5',
               )}
             >
@@ -134,6 +155,47 @@ export function VerdictBadge({
           ))}
         </span>
       )}
+    </span>
+  );
+}
+
+export function SubmissionResultBadge({
+  status,
+  verdict,
+  tests,
+}: {
+  status: BadgeValue<'job'>;
+  verdict?: Verdict;
+  tests?: readonly TestVerdict[];
+}) {
+  return status === 'judged' && verdict ? (
+    <VerdictBadge verdict={verdict} {...(tests && { tests })} />
+  ) : (
+    <StatusBadge status={status} />
+  );
+}
+
+export function DecisionBadge({
+  decision,
+}: {
+  decision?: 'pass' | 'violation' | null;
+}) {
+  const Icon =
+    decision === 'pass' ? Check : decision === 'violation' ? X : CircleHelp;
+  return (
+    <span
+      className={styles({
+        tone:
+          decision === 'pass'
+            ? 'success'
+            : decision === 'violation'
+              ? 'danger'
+              : 'warning',
+        dashed: !decision,
+      })}
+    >
+      <Icon aria-hidden />
+      {decision ?? 'Chưa quyết định'}
     </span>
   );
 }
@@ -157,9 +219,5 @@ const phases: Record<Phase, string> = {
 };
 
 export function PhaseBadge({ phase }: { phase: Phase }) {
-  return (
-    <span className={styles({ tone: phase === 'open' ? 'AC' : 'neutral' })}>
-      {phases[phase]}
-    </span>
-  );
+  return <Badge kind="neutral" value={phases[phase]} />;
 }

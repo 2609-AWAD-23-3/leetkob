@@ -28,7 +28,7 @@ export function CodeView({
       role="region"
       aria-label="Mã nguồn"
       tabIndex={0}
-      className="code-text overflow-auto rounded-lg border border-border bg-card font-mono text-code leading-(--leading-code)"
+      className="code-text input-surface overflow-auto rounded-lg font-mono text-code leading-(--leading-code)"
     >
       <div className="w-max min-w-full">
         {skipBefore && (

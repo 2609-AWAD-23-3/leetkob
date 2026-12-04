@@ -15,7 +15,7 @@ npm run preview
 Mở <http://127.0.0.1:4173/app/>. Dev dùng `npm run dev` và cổng 5173. Dev và preview chuyển API cùng origin ở gốc đến `http://127.0.0.1:3000`. Dùng backend theo README của repo hoặc chạy `node tests/preview-api.mjs` từ một terminal riêng. Fixture chỉ nghe trên loopback và có tài khoản `sinhvien.a`, `ta.lop1`, `admin` cùng mật khẩu giả `fixture-password`.
 
 - Lab mẫu ở `/app/labs/dem-tu`. Các ID `empty`, `loading`, `error`, `expired` dùng để xem rỗng, đang tải, lỗi và 401. Fixture có thể chuyển phiên bản bằng `/fixture/version/unknown` và `/fixture/version/known` trên cổng 3000.
-- Gallery ở `/app/_ui` trên dev, có hai tab. Bản kiểm `npm run preview:csp` mở app và gallery trên cổng 4174 với CSP `default-src 'self'`. Thử Ctrl K, đổi font/theme, hộp xác nhận và toast. Bản production chỉ đăng ký route người dùng.
+- Gallery ở `/app/_ui` trên dev, có ví dụ bảng, quyết định TA và lab có điểm. Bản kiểm `npm run preview:csp` mở app và gallery trên cổng 4174 với CSP `default-src 'self'`. Thử Ctrl K, đổi font/theme, hộp xác nhận và toast. Bản production chỉ đăng ký route người dùng.
 - Kiểm ở `web/` bằng `npm run lint`, `npm run typecheck`, `npm test` và `npm run build`. Chạy `npm run format-check` từ gốc repo.
 
 Khi deploy, phục vụ file tĩnh tại `/app/`, fallback route SPA về `/app/index.html` và giữ đường dẫn API ở gốc.
@@ -25,7 +25,7 @@ Khi deploy, phục vụ file tĩnh tại `/app/`, fallback route SPA về `/app/
 | Thư mục           | Trách nhiệm                                                                              |
 | ----------------- | ---------------------------------------------------------------------------------------- |
 | `src/app/`        | Entry, phiên, route config theo role, sidebar, thanh trên, phiên bản và registry Ctrl K. |
-| `src/theme/`      | Token bộ C, font và provider tuỳ chọn hiển thị.                                          |
+| `src/theme/`      | Token Stone v2, font và provider tuỳ chọn hiển thị.                                      |
 | `src/ui/`         | Primitive dùng chung theo shadcn/Radix và Magic UI.                                      |
 | `src/components/` | Thành phần hiển thị nhận props, bảng, nhãn trạng thái, điểm, toast và xác nhận.          |
 | `src/api/`        | Client HTTP duy nhất, DTO, tải tài nguyên và catalog lớp/lab dùng chung.                 |
@@ -55,7 +55,7 @@ Nút đang xử lý giữ màu biến thể và hiện spinner. Nút giữ chỗ
 - Render văn bản của người dùng và model dưới dạng text. [CodeView](src/components/code-view.tsx) · [Reading](src/components/layout.tsx)
 - Phân biệt đang tải, rỗng và lỗi từ hook chung. Giữ tiêu đề và khung trang ổn định. Dùng chỉ báo tải có trễ và hiện trạng thái trống khi API xác nhận. [useResource](src/api/use-resource.ts) · [Loading](src/components/status.tsx) · [EmptyState](src/components/layout.tsx)
 - Kiểm quyền và điều kiện nghiệp vụ ở server, kể cả yêu cầu gửi trực tiếp. Ẩn nút hoặc giới hạn route chỉ phục vụ trải nghiệm người dùng. [Route config](src/app/route-config.tsx)
-- Lấy màu, font, cỡ chữ và khoảng cách từ token. Dùng lại biến thể của bộ component để các màn có cùng cách hiển thị. [Token bộ C](src/theme/tokens.css)
+- Lấy màu, font, cỡ chữ và khoảng cách từ token. Dùng lại biến thể của bộ component để các màn có cùng cách hiển thị. [Token Stone v2](src/theme/tokens.css)
 
 ## Thêm trang mới
 
@@ -69,10 +69,13 @@ Giữ import một chiều. Feature gọi `api/` và ghép `components/`, `ui/`.
 
 ## Chỉnh màu và chữ
 
-`src/theme/tokens.css` chứa bảng màu `--c-*` riêng ở `:root` và `:root.dark`, token ngữ nghĩa dùng chung và các ánh xạ Tailwind. Variant CVA dùng token ngữ nghĩa. Lớp và lab dùng cùng màu nhấn mòng két của C. Xem danh mục props và UX trong [bộ component](../docs/design/pa05-t13/components.md).
+`src/theme/tokens.css` chứa bảng màu B Stone v2 riêng cho sáng và tối. Token `--c-*` là bảng màu, token ngữ nghĩa chỉ vai trò hiển thị, và các variant dùng token ngữ nghĩa qua CSS hoặc Tailwind. Bố cục bộ C dùng chung màu nhấn mòng két cho lớp và lab. [Bộ component](../docs/design/pa05-t13/components.md)
 
-- Để chữ phụ đậm hơn ở sáng, sửa `--c-muted-foreground` trong khối sáng. Khối tối có giá trị riêng. Hai giá trị hiện tại là `#5c5248` và `#b8aa9b`.
-- Để số trừ sáng hơn ở tối, sửa `--c-deduction` trong `:root.dark` (hiện `#ff8a8a`). Token `--deduction` dùng ở ràng buộc và hoá đơn. Nút nguy hiểm có token riêng `--destructive`.
+- Chỉnh chữ phụ qua `--c-muted-foreground`. Sáng dùng `#545351`, tối dùng `#a7a5a2`.
+- Chỉnh số trừ qua `--c-deduction` (sáng `#b42a27`, tối `#d27e74`). `--deduction` dùng trong ràng buộc và hoá đơn. Nút nguy hiểm dùng `--destructive`.
+- Dùng `--border` cho đường phân cách, `--border-strong` cho viền card, nhãn trung tính và lớp nổi, `--input` cho viền ô nhập, `--border-hover` khi rê chuột và `--ring` khi focus. `--sidebar-group` dùng cho khung nút Hiển thị và ô Tìm kiếm.
+- `--surface-raised` và `--surface-raised-hover` dùng cho lớp nổi và mục bên trong. `--surface-hover` và `--surface-active` tách trạng thái rê chuột và đang dùng. `--selected-bg` và `--selected-border` đánh dấu hàng bảng được chọn. `--secondary-hover` dùng cho nút phụ. Bóng theo theme qua `--shadow-card` và `--shadow-overlay`.
+- Badge màu dùng `--success-border`, `--danger-border`, `--warning-border`, `--info-border` ở bậc 8. Radio quyết định đang chọn dùng `--success-solid` hoặc `--danger-solid` và foreground tương ứng. `--warning-solid` sẵn cho cảnh báo cần nền đặc. Badge “Chưa quyết định” luôn có chữ, icon và viền đứt.
 - Đổi độ đậm IBM Plex Mono ở `--font-weight-body` trong khối mặc định (hiện 500). `--font-weight-label` đặt nhãn Mono ở 600. Sans và Serif dùng khối `[data-font]` với thân 400 và nhãn 500. Fontsource đã nạp IBM Plex Mono 500 ở subset Latin và tiếng Việt.
 - Đổi cỡ chữ toàn giao diện qua `--text-size` trong các khối `data-text-size`. Vừa, Lớn và Rất lớn lần lượt là 100%, 112,5% và 125%. Thang chữ dùng `rem`.
 - Chỉnh `--text-letter-spacing` và `--text-word-spacing` trong các khối `data-text-spacing`. Khoảng cách ký tự mặc định theo font, mức Rộng thêm `0.035em`, mức Rất rộng thêm `0.07em`. Code view và ô dán mã giữ khoảng cách chuẩn của IBM Plex Mono.

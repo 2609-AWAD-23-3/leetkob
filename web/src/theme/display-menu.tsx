@@ -26,7 +26,7 @@ export function DisplayMenu({ showLabel = true }: { showLabel?: boolean }) {
           sideOffset={8}
           collisionPadding={12}
           align="end"
-          className="z-50 min-w-44 max-w-[calc(100vw-24px)] rounded-lg border bg-popover p-1 text-sm shadow-(--shadow-overlay)"
+          className="raised-surface z-50 min-w-44 max-w-[calc(100vw-24px)] rounded-lg p-1 text-sm"
         >
           <DropdownMenu.Label className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
             Cỡ chữ
@@ -38,7 +38,7 @@ export function DisplayMenu({ showLabel = true }: { showLabel?: boolean }) {
                   key={size}
                   value={size}
                   aria-label={'Cỡ chữ: ' + textSizes[size]}
-                  className="display-option"
+                  className="display-option menu-option"
                   onSelect={() => changeTextSize(size)}
                 >
                   <DropdownMenu.ItemIndicator asChild>
@@ -63,7 +63,7 @@ export function DisplayMenu({ showLabel = true }: { showLabel?: boolean }) {
                   key={spacing}
                   value={spacing}
                   aria-label={'Khoảng cách chữ: ' + textSpacings[spacing]}
-                  className="display-option"
+                  className="display-option menu-option"
                   onSelect={() => changeTextSpacing(spacing)}
                 >
                   <DropdownMenu.ItemIndicator asChild>

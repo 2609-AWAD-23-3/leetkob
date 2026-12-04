@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import {
   AppealBadge,
   ConstraintBadge,
+  PhaseBadge,
   StatusBadge,
   VerdictBadge,
 } from '@/components/badges';
@@ -31,43 +32,43 @@ it('badge công khai giữ nhãn, tách màu ngữ nghĩa và hiện chip từng
       <AppealBadge state="accepted" />
     </>,
   );
-  expect(screen.getByText('judging')).toHaveClass(
-    '[--tone:var(--status-judging)]',
-  );
+  expect(screen.getByText('judging')).toHaveClass('border-info-border');
   const tests = screen.getByRole('group', { name: 'Kết quả từng test' });
   expect(tests).toHaveTextContent('t1 WA');
   expect(tests).toHaveTextContent('t2 AC');
-  expect(screen.getByText('pass')).toHaveClass(
-    '[--tone:var(--constraint-pass)]',
-  );
-  expect(screen.getByText('violation')).toHaveClass(
-    '[--tone:var(--constraint-violation)]',
-  );
-  expect(screen.getByText('Đã chấp nhận')).toHaveClass(
-    '[--tone:var(--appeal-accepted)]',
-  );
+  expect(screen.getByText('pass')).toHaveClass('border-success-border');
+  expect(screen.getByText('violation')).toHaveClass('border-danger-border');
+  expect(screen.getByText('Đã chấp nhận')).toHaveClass('border-success-border');
 });
 
 it('DecisionCard chọn radio qua bàn phím và lấy màu của lựa chọn', async () => {
   function Example() {
-    const [choice, setChoice] = useState<Decision>('pass');
-    return <DecisionCard value={choice} onChange={setChoice} deduction={4} />;
+    const [choice, setChoice] = useState<Decision>();
+    return (
+      <DecisionCard
+        {...(choice && { value: choice })}
+        onChange={setChoice}
+        deduction={4}
+      />
+    );
   }
   const user = userEvent.setup();
   render(<Example />);
   const pass = screen.getByRole('radio', { name: /pass/ });
   const violation = screen.getByRole('radio', { name: /violation/ });
-  expect(pass).toBeChecked();
-  expect(pass.closest('label')).toHaveClass(
-    '[--choice:var(--constraint-pass)]',
+  expect(pass).not.toBeChecked();
+  expect(violation).not.toBeChecked();
+  expect(screen.getByText('Chưa quyết định')).toHaveClass(
+    'border-warning-border',
+    'border-dashed',
   );
   await user.click(violation);
   expect(violation).toBeChecked();
-  expect(violation.closest('label')).toHaveClass(
-    '[--choice:var(--constraint-violation)]',
-  );
+  expect(violation).toHaveClass('data-[state=checked]:bg-(--danger-solid)');
   await user.keyboard('{ArrowLeft}');
   expect(pass).toBeChecked();
+  expect(pass).toHaveClass('data-[state=checked]:bg-(--success-solid)');
+  expect(screen.queryByText('Chưa quyết định')).not.toBeInTheDocument();
 });
 
 it('ScoreReceipt tính tổng, dùng màu khoản trừ và giữ lý do dưới dạng text', () => {
@@ -90,19 +91,22 @@ it('ScoreReceipt tính tổng, dùng màu khoản trừ và giữ lý do dưới
   expect(screen.getByText('dòng 21, 25')).toBeVisible();
 });
 
-it('SubmissionRow hiển thị ID, giờ, trạng thái, verdict và bài được tính', () => {
+it('SubmissionRow gộp judged vào verdict và giữ các nhãn trung tính', () => {
   const id = '3f9c2a17-6b1e-4f0a-9d42-0c5e8b7a1d63';
   render(
-    <ul>
-      <SubmissionRow
-        id={id}
-        submittedAt="2026-12-14T14:42:08.000Z"
-        status="judged"
-        verdict="AC"
-        counted="final"
-        fresh
-      />
-    </ul>,
+    <div>
+      <ul>
+        <SubmissionRow
+          id={id}
+          submittedAt="2026-12-14T14:42:08.000Z"
+          status="judged"
+          verdict="AC"
+          counted="final"
+          fresh
+        />
+      </ul>
+      <PhaseBadge phase="open" />
+    </div>,
   );
   const row = screen.getByRole('listitem');
   expect(row).toHaveClass('new-row');
@@ -110,9 +114,12 @@ it('SubmissionRow hiển thị ID, giờ, trạng thái, verdict và bài đư�
     within(row).getByRole('button', { name: `Sao chép submission ID ${id}` }),
   ).toBeVisible();
   expect(row).toHaveTextContent('14/12/2026 21:42:08 GMT+7');
-  expect(row).toHaveTextContent('judged');
+  expect(row).not.toHaveTextContent('judged');
   expect(row).toHaveTextContent('AC');
-  expect(row).toHaveTextContent('Được tính');
+  expect(within(row).getByText('Được tính')).toHaveClass(
+    'border-border-strong',
+  );
+  expect(screen.getByText('Đang mở')).toHaveClass('border-border-strong');
 });
 
 it('giữ ranh giới import giữa UI, component, API và các feature', () => {

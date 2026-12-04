@@ -186,7 +186,7 @@ export function LoginPage({
                   autoComplete="username"
                   autoCapitalize="off"
                   required
-                  className="h-10 rounded-lg pl-9 dark:bg-input/30"
+                  className="h-10 rounded-lg pl-9"
                   onChange={() => clear('username')}
                 />
               </div>
@@ -205,7 +205,7 @@ export function LoginPage({
                   type="password"
                   autoComplete="current-password"
                   required
-                  className="h-10 rounded-lg pl-9 dark:bg-input/30"
+                  className="h-10 rounded-lg pl-9"
                   onChange={() => clear('password')}
                 />
               </div>

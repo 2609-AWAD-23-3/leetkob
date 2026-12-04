@@ -41,7 +41,7 @@ function Constraints({ constraints }: { constraints: Lab['constraints'] }) {
               <p className="flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
                 {text}
               </p>
-              <span className="tone inline-flex h-6 items-center rounded-md border px-2 text-xs font-semibold tabular-nums [--tone:var(--deduction)]">
+              <span className="inline-flex h-6 items-center rounded-md border border-border-strong bg-muted px-2 text-xs font-semibold text-deduction tabular-nums">
                 −{formatNumber(deduction)}
               </span>
             </li>

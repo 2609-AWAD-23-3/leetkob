@@ -186,7 +186,7 @@ export function CommandPalette({
       <Dialog.Root open={open} onOpenChange={setOpen}>
         {children(
           <Dialog.Trigger
-            className="sidebar-button h-9 shrink-0 border border-sidebar-border bg-background/60 text-muted-foreground"
+            className="sidebar-button search-trigger h-9 shrink-0 text-muted-foreground"
             aria-label={searchLabel}
             title={searchLabel}
           >
@@ -201,7 +201,10 @@ export function CommandPalette({
         )}
         <Dialog.Portal>
           <div className="overlay" aria-hidden />
-          <Dialog.Content className="palette" aria-describedby={undefined}>
+          <Dialog.Content
+            className="palette raised-surface"
+            aria-describedby={undefined}
+          >
             <Dialog.Title className="sr-only">Tìm nhanh</Dialog.Title>
             <Command
               label={searchLabel}
@@ -213,7 +216,7 @@ export function CommandPalette({
                   : 0
               }
             >
-              <div className="flex h-[52px] items-center gap-2 border-b border-border px-4">
+              <div className="palette-query flex h-[52px] items-center gap-2 px-4">
                 <Search className="icon" aria-hidden />
                 <Command.Input
                   className="min-w-0 flex-1 text-sm"
