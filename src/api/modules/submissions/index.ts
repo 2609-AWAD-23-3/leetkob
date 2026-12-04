@@ -1,4 +1,6 @@
+import { trace } from '@opentelemetry/api';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import { captureTraceparent } from '../../../observability/index.js';
 import type { AuthStore } from '../../../db/auth-store.js';
 import type { LabStore } from '../../../db/lab-store.js';
 import type { SubmissionStore } from '../../../db/submission-store.js';
@@ -185,11 +187,13 @@ export function createSubmissionsModule(
           request.raw.resume();
           inputError(error);
         }
+        const traceContext = captureTraceparent();
         const result = await options.store.submitIdempotently(
           {
             labId: request.params.labId,
             studentId: users.get(request)!.id,
             code,
+            traceContext,
           },
           keys.get(request)!,
         );
@@ -205,6 +209,24 @@ export function createSubmissionsModule(
           );
         if (result.kind === 'replayed')
           reply.header('Idempotent-Replayed', 'true');
+        const activeSpan = trace.getActiveSpan();
+        if (activeSpan) {
+          activeSpan.setAttributes({
+            'leetkob.submission_id': result.submission.id,
+            'leetkob.lab_id': request.params.labId,
+            'leetkob.intake_kind': result.kind,
+          });
+        }
+        request.log.info(
+          {
+            event: 'submission.enqueued',
+            submissionId: result.submission.id,
+            labId: request.params.labId,
+            kind: result.kind,
+            requestId: request.id,
+          },
+          'Submission enqueued',
+        );
         return reply
           .code(201)
           .header('Location', `/submissions/${result.submission.id}`)

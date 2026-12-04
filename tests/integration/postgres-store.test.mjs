@@ -607,6 +607,7 @@ if (!url) {
         '0006_unsure_cause_model_off',
         '0007_lab_model_cost_cap',
         '0008_review_samples',
+        '0009_jobs_trace_context',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -619,7 +620,7 @@ if (!url) {
       await reopened.ready;
       assert.equal(
         (await db.query('SELECT * FROM schema_migrations')).rowCount,
-        8,
+        9,
       );
     } finally {
       await db.end();
@@ -689,6 +690,7 @@ if (!url) {
           '0006_unsure_cause_model_off',
           '0007_lab_model_cost_cap',
           '0008_review_samples',
+          '0009_jobs_trace_context',
         ],
       );
     } finally {
