@@ -1,6 +1,12 @@
 import { ChevronRight, PanelLeft } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
-import { Link, Outlet, useLocation, useMatch } from 'react-router-dom';
+import {
+  Link,
+  matchPath,
+  Outlet,
+  useLocation,
+  useMatch,
+} from 'react-router-dom';
 import type { Problem, User } from '@/api';
 import { ProblemAlert } from '@/components/problem-alert';
 import { ClassNamesAlert } from '@/features/classes/class-names-alert';
@@ -30,38 +36,46 @@ function Breadcrumbs() {
   const lab =
     entry?.list.state === 'ready' &&
     entry.list.labs.find(({ id }) => id === labId);
-  const label = appRoutes.find(({ path }) => path === pathname)?.menu?.label;
+  const route = appRoutes.find(
+    ({ path }) => path !== '*' && matchPath(path, pathname),
+  );
   const className = entry ? classLabel(entry) : classId;
+  const label = className ?? route?.breadcrumb ?? route?.menu?.label;
+  if (!labId && !label) return null;
+
   return (
-    <nav aria-label="Đường dẫn" className="min-w-0">
-      <ol className="flex items-center gap-2 text-sm">
-        {labId ? (
-          <>
-            <li className="min-w-0 truncate text-muted-foreground">
-              <Link
-                to={entry ? `/classes/${encodeURIComponent(entry.id)}` : '/'}
-                className="hover:underline"
-              >
-                {className ?? 'Lớp học'}
-              </Link>
-            </li>
-            <li>
-              <ChevronRight
-                aria-hidden
-                className="size-3.5 text-muted-foreground"
-              />
-            </li>
+    <>
+      <span aria-hidden className="mr-1 h-4 border-l" />
+      <nav aria-label="Đường dẫn" className="min-w-0">
+        <ol className="flex items-center gap-2 text-sm">
+          {labId ? (
+            <>
+              <li className="min-w-0 truncate text-muted-foreground">
+                <Link
+                  to={entry ? `/classes/${encodeURIComponent(entry.id)}` : '/'}
+                  className="hover:underline"
+                >
+                  {className ?? 'Lớp học'}
+                </Link>
+              </li>
+              <li>
+                <ChevronRight
+                  aria-hidden
+                  className="size-3.5 text-muted-foreground"
+                />
+              </li>
+              <li className="min-w-0 truncate" aria-current="page">
+                {lab ? lab.title : 'Lab'}
+              </li>
+            </>
+          ) : (
             <li className="min-w-0 truncate" aria-current="page">
-              {lab ? lab.title : 'Lab'}
+              {label}
             </li>
-          </>
-        ) : (
-          <li className="min-w-0 truncate" aria-current="page">
-            {className ?? label ?? 'Lỗi'}
-          </li>
-        )}
-      </ol>
-    </nav>
+          )}
+        </ol>
+      </nav>
+    </>
   );
 }
 
@@ -137,7 +151,6 @@ export function AppShell({
               >
                 <PanelLeft className="icon" aria-hidden />
               </Button>
-              <span aria-hidden className="mr-1 h-4 border-l" />
               <Breadcrumbs />
             </header>
             <main id="main-content" className="page-shell" tabIndex={-1}>

@@ -6,10 +6,10 @@ export type Deduction = {
   id: string;
   description: string;
   amount: number;
-  reason?: string;
-  lines?: readonly number[];
+  reason?: string | undefined;
+  lines?: readonly number[] | undefined;
   action?: ReactNode;
-  removed?: boolean;
+  removed?: boolean | undefined;
 };
 
 export function ScoreReceipt({
@@ -19,9 +19,9 @@ export function ScoreReceipt({
   score,
 }: {
   deductions: readonly Deduction[];
-  appealDeadline?: string;
-  baseScore?: number;
-  score?: number;
+  appealDeadline?: string | undefined;
+  baseScore?: number | undefined;
+  score?: number | undefined;
 }) {
   const total =
     score ??

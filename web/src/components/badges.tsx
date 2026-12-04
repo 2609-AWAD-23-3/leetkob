@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Phase } from '@/api';
+import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const styles = cva(
@@ -92,7 +93,10 @@ const labels: Readonly<
 };
 
 export function Badge(
-  props: BadgeProps & { className?: string; label?: string },
+  props: BadgeProps & {
+    className?: string | undefined;
+    label?: string | undefined;
+  },
 ) {
   const { kind, value, className, label } = props;
   if (kind === 'neutral' || kind === 'outline')
@@ -121,6 +125,14 @@ export function Badge(
   );
 }
 
+export function DeductionBadge({ amount }: { amount: number }) {
+  return (
+    <span className="inline-flex h-6 items-center rounded-md border border-border-strong bg-muted px-2 text-xs font-semibold text-deduction tabular-nums">
+      −{formatNumber(amount)}
+    </span>
+  );
+}
+
 export function StatusBadge({ status }: { status: BadgeValue<'job'> }) {
   return <Badge kind="job" value={status} />;
 }
@@ -133,7 +145,7 @@ export function VerdictBadge({
   tests,
 }: {
   verdict: Verdict;
-  tests?: readonly TestVerdict[];
+  tests?: readonly TestVerdict[] | undefined;
 }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -167,11 +179,11 @@ export function SubmissionResultBadge({
   tests,
 }: {
   status: BadgeValue<'job'>;
-  verdict?: Verdict;
-  tests?: readonly TestVerdict[];
+  verdict?: Verdict | undefined;
+  tests?: readonly TestVerdict[] | undefined;
 }) {
   return status === 'judged' && verdict ? (
-    <VerdictBadge verdict={verdict} {...(tests && { tests })} />
+    <VerdictBadge verdict={verdict} tests={tests} />
   ) : (
     <StatusBadge status={status} />
   );
@@ -180,7 +192,7 @@ export function SubmissionResultBadge({
 export function DecisionBadge({
   decision,
 }: {
-  decision?: 'pass' | 'violation' | null;
+  decision?: 'pass' | 'violation' | null | undefined;
 }) {
   const Icon =
     decision === 'pass' ? Check : decision === 'violation' ? X : CircleHelp;

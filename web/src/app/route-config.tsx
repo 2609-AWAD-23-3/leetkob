@@ -27,6 +27,7 @@ type AppRoute = {
   path: string;
   roles?: readonly Role[];
   menu?: { label: string; icon: LucideIcon };
+  breadcrumb?: string;
   page: (role: Role) => React.ReactNode;
 };
 

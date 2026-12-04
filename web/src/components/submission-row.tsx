@@ -18,11 +18,11 @@ export function SubmissionRow({
   id: string;
   submittedAt: string;
   status: 'queued' | 'judging' | 'judged' | 'failed';
-  verdict?: Verdict;
-  tests?: readonly TestVerdict[];
-  counted?: 'tentative' | 'final';
-  countedLabel?: string;
-  fresh?: boolean;
+  verdict?: Verdict | undefined;
+  tests?: readonly TestVerdict[] | undefined;
+  counted?: 'tentative' | 'final' | undefined;
+  countedLabel?: string | undefined;
+  fresh?: boolean | undefined;
   action?: ReactNode;
 }) {
   return (
@@ -39,15 +39,11 @@ export function SubmissionRow({
       <div className="flex flex-wrap items-center gap-2">
         <SubmissionResultBadge
           status={status}
-          {...(verdict && { verdict })}
-          {...(tests && { tests })}
+          verdict={verdict}
+          tests={tests}
         />
         {counted && (
-          <Badge
-            kind="counted"
-            value={counted}
-            {...(countedLabel && { label: countedLabel })}
-          />
+          <Badge kind="counted" value={counted} label={countedLabel} />
         )}
         {action}
       </div>

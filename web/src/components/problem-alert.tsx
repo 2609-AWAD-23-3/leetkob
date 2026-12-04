@@ -71,13 +71,13 @@ export function ProblemAlert({
   context,
   onClose,
 }: {
-  problem?: Problem;
-  title?: string;
-  slug?: string;
+  problem?: Problem | undefined;
+  title?: string | undefined;
+  slug?: string | undefined;
   detail?: ReactNode;
-  variant?: keyof typeof tone;
-  context?: 'login' | keyof typeof conflict;
-  onClose?: () => void;
+  variant?: keyof typeof tone | undefined;
+  context?: 'login' | keyof typeof conflict | undefined;
+  onClose?: (() => void) | undefined;
 }) {
   const { icon: Icon, classes } = tone[variant];
   const extensions = problem?.extensions;

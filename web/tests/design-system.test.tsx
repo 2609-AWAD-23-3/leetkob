@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import {
   AppealBadge,
   ConstraintBadge,
+  DeductionBadge,
   PhaseBadge,
   StatusBadge,
   VerdictBadge,
@@ -44,13 +45,7 @@ it('badge công khai giữ nhãn, tách màu ngữ nghĩa và hiện chip từng
 it('DecisionCard chọn radio qua bàn phím và lấy màu của lựa chọn', async () => {
   function Example() {
     const [choice, setChoice] = useState<Decision>();
-    return (
-      <DecisionCard
-        {...(choice && { value: choice })}
-        onChange={setChoice}
-        deduction={4}
-      />
-    );
+    return <DecisionCard value={choice} onChange={setChoice} deduction={4} />;
   }
   const user = userEvent.setup();
   render(<Example />);
@@ -69,6 +64,11 @@ it('DecisionCard chọn radio qua bàn phím và lấy màu của lựa chọn',
   expect(pass).toBeChecked();
   expect(pass).toHaveClass('data-[state=checked]:bg-(--success-solid)');
   expect(screen.queryByText('Chưa quyết định')).not.toBeInTheDocument();
+});
+
+it('DeductionBadge định dạng số theo tiếng Việt và dùng màu điểm trừ', () => {
+  render(<DeductionBadge amount={1.5} />);
+  expect(screen.getByText('−1,5')).toHaveClass('text-deduction');
 });
 
 it('ScoreReceipt tính tổng, dùng màu khoản trừ và giữ lý do dưới dạng text', () => {

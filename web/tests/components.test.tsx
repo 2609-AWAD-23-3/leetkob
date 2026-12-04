@@ -318,9 +318,9 @@ it('CodeView hiển thị text thuần, số dòng bấm được, evidence và 
   const toggle = vi.fn();
   render(
     <CodeView
-      source={'<img src=x>\nreturn a -> b;'}
+      source={'<img src=x>\nreturn a -> b;\nevidence_only();'}
       start={23}
-      evidence={[24]}
+      evidence={[24, 25]}
       selected={[24]}
       selectable
       onToggleLine={toggle}
@@ -332,11 +332,13 @@ it('CodeView hiển thị text thuần, số dòng bấm được, evidence và 
     name: 'Chọn dòng 24 làm bằng chứng',
   });
   expect(line).toHaveAttribute('aria-pressed', 'true');
-  expect(line.closest('[data-evidence]')).toHaveAttribute(
-    'data-selected',
-    'true',
-  );
-  expect(screen.getByText('return a -> b;')).toHaveClass('bg-evidence');
+  const selectedEvidence = line.closest('[data-evidence]');
+  expect(selectedEvidence).toHaveAttribute('data-selected', 'true');
+  expect(selectedEvidence?.firstElementChild).toHaveClass('bg-evidence-marker');
+  const selectedCode = screen.getByText('return a -> b;');
+  expect(selectedCode).toHaveClass('bg-line-selected');
+  expect(selectedCode).not.toHaveClass('bg-evidence');
+  expect(screen.getByText('evidence_only();')).toHaveClass('bg-evidence');
   expect(screen.getByText('<img src=x>')).toBeVisible();
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
   expect(screen.getByText('Ghi chú')).toBeVisible();
@@ -433,6 +435,18 @@ it('Loading có aria-busy; EmptyState, Timestamp, Steps, LiveStatus và IdChip c
     screen.getByRole('button', { name: `Sao chép submission ID ${id}` }),
   );
   expect(writeText).toHaveBeenCalledWith(id);
+});
+
+it('IdChip dùng nhãn riêng cho thao tác sao chép mà vẫn chép ID đầy đủ', async () => {
+  const id = 'review-item-42';
+  const user = userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+  render(<IdChip id={id} label="ID mục review" />);
+
+  await user.click(
+    screen.getByRole('button', { name: `Sao chép ID mục review ${id}` }),
+  );
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(id);
 });
 
 it('Tabs điều hướng trong trang bằng phím; PageTabs và primitive giữ cấu trúc', async () => {

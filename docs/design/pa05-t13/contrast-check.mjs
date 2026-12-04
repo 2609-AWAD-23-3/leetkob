@@ -102,6 +102,9 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
   check('chữ / evidence', 'foreground', 'evidence-bg');
   check('vạch evidence / nền code', 'evidence-marker', 'card', 3);
   check('chữ / dòng được chọn', 'foreground', 'line-selected-bg');
+  check('viền dòng được chọn / nền code', 'selected-border', 'card', 3);
+  check('số dòng được chọn / nền evidence', 'primary-text', 'card');
+  check('số dòng được chọn / nền cột số dòng', 'primary-text', 'muted');
   check('chữ / hàng bảng được chọn', 'foreground', 'selected-bg');
   check('lỗi theo slug', 'destructive-text', 'destructive-soft');
   check('chữ nhấn', 'primary-text', 'primary-soft');

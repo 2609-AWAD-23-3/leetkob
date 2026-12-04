@@ -13,13 +13,13 @@ export function CodeView({
   skipBefore,
 }: {
   source: string;
-  start?: number;
-  evidence?: readonly number[];
-  selected?: readonly number[];
-  selectable?: boolean;
-  onToggleLine?: (line: number) => void;
-  notes?: Readonly<Record<number, ReactNode>>;
-  skipBefore?: string;
+  start?: number | undefined;
+  evidence?: readonly number[] | undefined;
+  selected?: readonly number[] | undefined;
+  selectable?: boolean | undefined;
+  onToggleLine?: ((line: number) => void) | undefined;
+  notes?: Readonly<Record<number, ReactNode>> | undefined;
+  skipBefore?: string | undefined;
 }) {
   const cited = new Set(evidence);
   const picked = new Set(selected);
@@ -41,7 +41,8 @@ export function CodeView({
           const isEvidence = cited.has(line);
           const isSelected = picked.has(line);
           const gutter = cn(
-            'bg-muted pr-3 text-right text-muted-foreground tabular-nums select-none',
+            'pr-3 text-right text-muted-foreground tabular-nums select-none',
+            isEvidence ? 'bg-card' : 'bg-muted',
             (isEvidence || isSelected) && 'font-bold text-foreground',
             isSelected && 'text-(--primary-text)',
           );
@@ -55,9 +56,9 @@ export function CodeView({
                 <span
                   aria-hidden
                   className={cn(
-                    isSelected
-                      ? 'bg-primary'
-                      : isEvidence && 'bg-evidence-marker',
+                    isEvidence
+                      ? 'bg-evidence-marker'
+                      : isSelected && 'bg-selected-border',
                   )}
                 />
                 {selectable ? (
@@ -76,9 +77,9 @@ export function CodeView({
                 <code
                   className={cn(
                     'px-4 text-sm whitespace-pre',
-                    isEvidence
-                      ? 'bg-evidence'
-                      : isSelected && 'bg-line-selected',
+                    isSelected
+                      ? 'bg-line-selected shadow-[inset_0_-1px_var(--selected-border)]'
+                      : isEvidence && 'bg-evidence',
                   )}
                 >
                   {text}

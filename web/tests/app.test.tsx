@@ -21,6 +21,21 @@ import type {
 import { App } from '@/app/app';
 import { CommandPalette, usePaletteItems } from '@/app/command-palette';
 
+vi.mock('@/app/route-config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/route-config')>();
+  return {
+    ...actual,
+    appRoutes: [
+      {
+        path: '/review-items/:itemId',
+        breadcrumb: 'Chi tiết review',
+        page: () => <h1>Mục review</h1>,
+      },
+      ...actual.appRoutes,
+    ],
+  };
+});
+
 const deadline = '2026-12-15T16:59:00.000Z';
 const lab: Lab = {
   id: 'dem-tu',
@@ -158,12 +173,32 @@ it('route khác vai trò trả 403 và không gọi API lab với admin', async 
   expect(fetch.mock.calls.map(([url]) => url)).not.toContain('/labs/dem-tu');
 });
 
+it('route có tham số và chỉ khai báo breadcrumb hiện nhãn trên thanh trên', async () => {
+  signedIn({ role: 'TA' });
+  at('/review-items/item-1');
+  expect(
+    await screen.findByRole('heading', { name: 'Mục review' }),
+  ).toBeVisible();
+  const path = screen.getByRole('navigation', { name: 'Đường dẫn' });
+  expect(within(path).getByText('Chi tiết review')).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const sidebar = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+  expect(
+    within(sidebar).queryByText('Chi tiết review'),
+  ).not.toBeInTheDocument();
+});
+
 it('route không tồn tại và footer version unknown khi 404', async () => {
   signedIn();
   at('/missing');
   expect(
     await screen.findByRole('heading', { name: 'Không tìm thấy' }),
   ).toBeVisible();
+  expect(
+    screen.queryByRole('navigation', { name: 'Đường dẫn' }),
+  ).not.toBeInTheDocument();
   expect(
     await within(screen.getByRole('contentinfo')).findByText('version unknown'),
   ).toBeVisible();

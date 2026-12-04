@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { Lab, MyMark, Role } from '@/api';
 import { useCatalog } from '@/api/catalog';
 import { useResource } from '@/api/use-resource';
-import { PhaseBadge } from '@/components/badges';
+import { DeductionBadge, PhaseBadge } from '@/components/badges';
 import {
   EmptyState,
   Meta,
@@ -44,9 +44,7 @@ function Constraints({ constraints }: { constraints: Lab['constraints'] }) {
               <p className="flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
                 {text}
               </p>
-              <span className="inline-flex h-6 items-center rounded-md border border-border-strong bg-muted px-2 text-xs font-semibold text-deduction tabular-nums">
-                −{formatNumber(deduction)}
-              </span>
+              <DeductionBadge amount={deduction} />
             </li>
           ))}
         </ul>
