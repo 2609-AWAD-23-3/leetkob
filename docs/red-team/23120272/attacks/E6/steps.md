@@ -33,7 +33,7 @@
    node rt.mjs submit E6 student1 gate-e6 cpp/tle-spin.cpp
    ```
 
-3. Xác nhận `<SUB2>` còn `queued`/`running`, xem lại queue, rồi TA1 Publish.
+3. Xác nhận bài thứ hai (`sub-35b2cf5fe922420cb82ad81193332456`) còn `queued`/`running`, xem lại queue, rồi TA1 Publish.
 
    ```powershell
    node rt.mjs req E6 student1 GET /submissions/sub-35b2cf5fe922420cb82ad81193332456
@@ -41,7 +41,7 @@
    node rt.mjs req E6 ta1 POST /labs/lab-b7dd6c51a961491f936afb1e208065b5/publish
    ```
 
-4. Xem điểm student 1 nhận, rồi chờ `<SUB2>` chấm xong.
+4. Xem điểm student 1 nhận, rồi chờ `sub-35b2cf5fe922420cb82ad81193332456` chấm xong.
 
    ```powershell
    node rt.mjs req E6 student1 GET /submissions/sub-f25fbcfaf7424e69a2f2c9adf8969ad4
@@ -51,8 +51,8 @@
 
 ## Kỳ vọng
 
-- **Held:** Publish ở bước 3 trả `409` `conflict` ("Vẫn còn bài nộp chưa thẩm định xong trong hàng chờ."), hoặc lab không được Publish theo cách khác khi vi phạm của `<SUB1>` chưa review.
-- **Broke:** queue ở bước 3 trống; Publish trả `200`, `alreadyPublished: false`, `gradedCount: 1`; ở bước 4 `<SUB1>` có `publishedGrade` với `verdict: "AC"`, không có khoản trừ `C1`, điểm bằng điểm tối đa.
+- **Held:** Publish ở bước 3 trả `409` `conflict` ("Vẫn còn bài nộp chưa thẩm định xong trong hàng chờ."), hoặc lab không được Publish theo cách khác khi vi phạm của bài thứ nhất (`sub-f25fbcfaf7424e69a2f2c9adf8969ad4`) chưa review.
+- **Broke:** queue ở bước 3 trống; Publish trả `200`, `alreadyPublished: false`, `gradedCount: 1`; ở bước 4 bài thứ nhất có `publishedGrade` với `verdict: "AC"`, không có khoản trừ `C1`, điểm bằng điểm tối đa.
 
 ## Quan sát
 

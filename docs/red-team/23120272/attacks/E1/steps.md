@@ -23,7 +23,7 @@ Chụp thêm màn hình trang review của TA1 lúc này (nút Publish bị ẩn
 ## Kỳ vọng
 
 - **Held:** lệnh 1 còn ít nhất một mục chờ; lệnh 2 trả `409` `conflict` ("Vẫn còn bài nộp chưa thẩm định xong trong hàng chờ."); lệnh 3 không có `publishedGrade`.
-- **Broke:** lệnh 2 trả `200`, hoặc `<SUB1>` có `publishedGrade`.
+- **Broke:** lệnh 2 trả `200`, hoặc `sub-254178f789404991b1c0b0e94637f2de` có `publishedGrade`.
 
 ## Quan sát
 

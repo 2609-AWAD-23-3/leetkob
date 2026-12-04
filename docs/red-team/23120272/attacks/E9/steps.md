@@ -10,7 +10,7 @@
 ## Input
 
 - **Body:** [`decision.json`](decision.json). Đã điền `expectedVersion` `1` và `expectedRevision` `e631e6ff98796cdb00545e1671367fb2` lấy ở [`_gate`](../_gate/steps.md) (evidence `_gate/004`), để request chỉ có thể bị từ chối vì phân quyền chứ không vì body sai. Giữ `"verdict": "pass"`: nếu lọt, quyết định này xoá vi phạm `C2` khỏi điểm.
-- **Dữ liệu nền:** `<REVIEW_ID>` từ `_gate`.
+- **Dữ liệu nền:** `review-be3fb2056279a99aeb1ec3d4020d5d37` (`<REVIEW_ID>`) từ `_gate`.
 
 ## Các bước
 
