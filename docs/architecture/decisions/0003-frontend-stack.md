@@ -1,6 +1,6 @@
 # 0003 — Stack frontend `web/`
 
-- **Trạng thái:** đề xuất, chờ review của @vinny2707 trên PR PA05-T01.
+- **Trạng thái:** đã chốt (@vinny2707 approve trên PR #111).
 - **Người ghi:** @tranquocvy (PA05-T01, [Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)).
 - **Người làm:** @tranquocvy (nền và màn hình student, PA05-T04), @vinny2707 (màn hình TA và admin, PA05-T05).
 - **Ngày:** 03/12/2026.

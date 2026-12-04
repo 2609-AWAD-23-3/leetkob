@@ -28,7 +28,7 @@ Server-Sent Events of the caller's own submissions in one lab. PA05 criterion 2:
 
 A comment line `: ping` is sent every 15 seconds. The server ends the stream when the session expires or is revoked; the next connection gets `401`.
 
-**Never in the stream** (FAQ-08, FAQ-01): constraint verdicts, `unsure`, sampling, model output, source code, test input/output, or anything about another student's submission. Events go only to streams whose `(labId, studentId)` match the submission.
+**Never in the stream** (FAQ-08, FAQ-01): constraint verdicts, `unsure`, sampling, model output, source code, test input/output, or anything about another student's submission. Submission and `mark` events go only to streams whose `(labId, studentId)` match the submission. The exception is `published`, a lab-wide event: it goes to every open stream of that lab and carries only `{ labId, publishedAt }`, never another student's data.
 
 **Reconnect.** No `id` field and no replay by `Last-Event-ID`. A dropped connection is reopened by the client with backoff (1 s, 2 s, 5 s, then every 10 s); the new `snapshot` covers anything missed. If the server's own database listener reconnects, it sends a fresh `snapshot` on every open stream.
 

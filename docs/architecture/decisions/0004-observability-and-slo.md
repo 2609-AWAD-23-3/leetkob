@@ -1,6 +1,6 @@
 # 0004 — Observability (logs, metrics, traces) và SLO
 
-- **Trạng thái:** đề xuất, chờ review của @vinny2707 trên PR PA05-T01; @BHVPhuc (người làm T06) xác nhận khi bắt đầu T06.
+- **Trạng thái:** đã chốt (@vinny2707 approve trên PR #111); @BHVPhuc (người làm T06) xác nhận khi bắt đầu T06.
 - **Người ghi:** @tranquocvy (PA05-T01, [Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)).
 - **Người làm:** @BHVPhuc (PA05-T06, [Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70)); reviewer T06: @tranquocvy.
 - **Ngày:** 03/12/2026.

@@ -1,6 +1,6 @@
 # 0002 — Real-time judge status: SSE và Postgres `LISTEN/NOTIFY`
 
-- **Trạng thái:** đề xuất, chờ review của @vinny2707 trên PR PA05-T01.
+- **Trạng thái:** đã chốt (@vinny2707 approve trên PR #111).
 - **Người ghi:** @tranquocvy (PA05-T01, [Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)).
 - **Người làm:** @tranquocvy (PA05-T04, [Issue #68](https://github.com/2609-AWAD-23-3/leetkob/issues/68)); reviewer T04: @BHVPhuc.
 - **Ngày:** 03/12/2026.
@@ -25,7 +25,7 @@
 ## Quyết định
 
 1. **Worker phát sự kiện trong cùng transaction đổi trạng thái:** `SELECT pg_notify('leetkob_events', $json)` với payload chỉ gồm `{ type, labId, submissionId, studentId }` (ID nội bộ, không tên, không MSSV, không code). Publish và quyết định appeal ở API phát `published` và `mark` theo cùng cách, nên chạy được nhiều process API.
-2. **API giữ một kết nối Postgres riêng chạy `LISTEN leetkob_events`.** Khi có notification, API đọc `SubmissionSummary` một lần từ database rồi ghi tới mọi stream có `(labId, studentId)` khớp. Không tin dữ liệu trong payload ngoài ID.
+2. **API giữ một kết nối Postgres riêng chạy `LISTEN leetkob_events`.** Khi có notification, API đọc `SubmissionSummary` một lần từ database rồi ghi tới mọi stream có `(labId, studentId)` khớp. Ngoại lệ là `published`: sự kiện của cả lab, gửi tới mọi stream đang mở của lab đó và chỉ mang `{ labId, publishedAt }`. Không tin dữ liệu trong payload ngoài ID.
 3. **Mỗi kết nối bắt đầu bằng `snapshot`**, nên không cần replay theo `Last-Event-ID`. Mất kết nối LISTEN thì API kết nối lại rồi gửi `snapshot` mới cho mọi stream đang mở, vì `NOTIFY` không lưu lại cho listener đang offline.
 4. **Auth bằng header Bearer qua `fetch` streaming.** `EventSource` của trình duyệt không gửi được header; đưa token vào query string sẽ làm token xuất hiện trong access log của Caddy. Phương án ticket ngắn hạn (`POST /realtime/tickets` rồi `?ticket=`) được cân nhắc nhưng thêm một endpoint và bảng mà không cần thiết khi client tự đọc stream.
 5. **Giới hạn 5 stream mỗi người dùng**, heartbeat 15 giây, server kiểm session mỗi heartbeat và đóng stream khi session hết hạn.

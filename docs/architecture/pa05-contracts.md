@@ -1,6 +1,6 @@
 # PA05 — Contract và quyết định kiến trúc (T01)
 
-Chốt ở PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)) để T02–T06 làm song song. Trạng thái: **đề xuất, chờ review của @vinny2707**; sau khi PR merge thì đây là bản chuẩn, đổi gì phải sửa contract trong cùng PR với code.
+Chốt ở PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)) để T02–T06 làm song song. Trạng thái: **đã chốt** (@vinny2707 approve trên PR #111); đây là bản chuẩn, đổi gì phải sửa contract trong cùng PR với code.
 
 ## 1. Tài liệu
 
