@@ -3,7 +3,7 @@ import { DropdownMenu } from 'radix-ui';
 import { Button } from '@/ui/button';
 import { textSizes, textSpacings, useAppearance } from './appearance';
 
-export function DisplayMenu() {
+export function DisplayMenu({ showLabel = true }: { showLabel?: boolean }) {
   const { textSize, textSpacing, changeTextSize, changeTextSpacing } =
     useAppearance();
 
@@ -11,12 +11,14 @@ export function DisplayMenu() {
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <Button
-          size="icon"
+          size={showLabel ? 'sm' : 'icon'}
+          className={showLabel ? 'gap-0.5 px-1 text-xs' : undefined}
           variant="ghost"
           aria-label="Hiển thị"
           title="Hiển thị"
+          icon={<Settings2 className="icon" aria-hidden />}
         >
-          <Settings2 className="icon" aria-hidden />
+          {showLabel && 'Hiển thị'}
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

@@ -85,7 +85,7 @@ export function App({ preview }: { preview?: ReactNode }) {
 }
 
 function SessionRoutes() {
-  const { token, resource, retry, logout, leaving, logoutProblem } =
+  const { token, endReason, resource, retry, logout, leaving, logoutProblem } =
     useSession();
   const location = useLocation();
   if (location.pathname === '/login')
@@ -102,12 +102,20 @@ function SessionRoutes() {
         <RegisterPage signedIn={token !== null} version={<VersionLabel />} />
       </Suspense>
     );
+  if (!token && leaving)
+    return (
+      <main className="page-shell">
+        <Loading label="Đang đăng xuất" />
+      </main>
+    );
   if (!token)
     return (
       <Navigate
         to="/login"
         replace
-        state={{ from: location.pathname + location.search + location.hash }}
+        {...(endReason !== 'logout' && {
+          state: { from: location.pathname + location.search + location.hash },
+        })}
       />
     );
   if (resource.state === 'loading')

@@ -127,7 +127,7 @@ describe('request', () => {
   it('giữ thông báo hết phiên khi nhận thêm sự kiện xoá token', () => {
     const unsubscribe = subscribeToSession(() => {});
     try {
-      saveToken(null, true);
+      saveToken(null, 'expired');
       window.dispatchEvent(
         new StorageEvent('storage', { key: 'leetkob.session' }),
       );

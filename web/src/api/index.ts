@@ -9,6 +9,8 @@ export type * from './contracts';
 const tokenKey = 'leetkob.session';
 const expiredKey = 'leetkob.sessionExpired';
 const subscribers = new Set<() => void>();
+type SessionEndReason = 'expired' | 'logout';
+let endReason: SessionEndReason | undefined;
 
 export function readToken(): string | null {
   return localStorage.getItem(tokenKey);
@@ -18,8 +20,18 @@ export function sessionExpired(): boolean {
   return sessionStorage.getItem(expiredKey) === '1';
 }
 
-export function saveToken(token: string | null, wasExpired = false): void {
-  if (wasExpired) sessionStorage.setItem(expiredKey, '1');
+export function sessionEndReason(): SessionEndReason | undefined {
+  return endReason;
+}
+
+export function saveToken(
+  token: string | null,
+  reason?: SessionEndReason,
+): void {
+  // Logout is a navigation event in this document. A later direct page load
+  // must still be able to return to its requested URL after login.
+  endReason = token === null ? reason : undefined;
+  if (endReason === 'expired') sessionStorage.setItem(expiredKey, '1');
   else sessionStorage.removeItem(expiredKey);
   if (token === null) localStorage.removeItem(tokenKey);
   else localStorage.setItem(tokenKey, token);
@@ -30,7 +42,10 @@ export function subscribeToSession(subscriber: () => void): () => void {
   subscribers.add(subscriber);
   function sync(event: StorageEvent) {
     if (event.key === tokenKey || event.key === null) {
-      if (readToken()) sessionStorage.removeItem(expiredKey);
+      if (readToken()) {
+        endReason = undefined;
+        sessionStorage.removeItem(expiredKey);
+      }
       subscriber();
     }
   }
@@ -41,7 +56,11 @@ export function subscribeToSession(subscriber: () => void): () => void {
   };
 }
 
-type RequestOptions = RequestInit & { auth?: boolean; json?: unknown };
+type RequestOptions = RequestInit & {
+  auth?: boolean;
+  json?: unknown;
+  unauthorizedReason?: SessionEndReason;
+};
 
 const roots: ReadonlySet<string> = new Set(apiRoots);
 
@@ -58,7 +77,12 @@ async function requestResponse(
     throw new TypeError('Đường dẫn API phải ở cùng origin');
   }
 
-  const { auth = true, json, ...init } = options;
+  const {
+    auth = true,
+    json,
+    unauthorizedReason = 'expired',
+    ...init
+  } = options;
   const token = auth ? readToken() : null;
   const headers = new Headers(init.headers);
   headers.set('Accept', accept);
@@ -82,7 +106,7 @@ async function requestResponse(
   }
 
   if (response.status === 401 && token && token === readToken())
-    saveToken(null, true);
+    saveToken(null, unauthorizedReason);
   if (!response.ok) throw await responseProblem(response);
   return response;
 }
