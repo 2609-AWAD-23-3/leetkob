@@ -1,6 +1,7 @@
 import { trace } from '@opentelemetry/api';
 import Fastify from 'fastify';
 import type { FastifyLoggerOptions, FastifyPluginAsync } from 'fastify';
+import { loadBuildVersion, type BuildVersion } from '../shared/config.js';
 import {
   createLoggerOptions,
   createOtelLogStream,
@@ -39,6 +40,7 @@ export interface AppOptions {
   publish?: PublishModuleOptions;
   logger?: boolean | FastifyLoggerOptions;
   trustProxy?: false | string | readonly string[] | undefined;
+  version?: BuildVersion | undefined;
   modules?: Partial<AppModules>;
 }
 
@@ -80,7 +82,12 @@ export function createApp(options: AppOptions = {}) {
     });
   });
 
+  const version = options.version ?? loadBuildVersion();
   app.get('/health', async () => ({ status: 'ok' }));
+  app.get('/version', async (_request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return version;
+  });
   if (options.submissions && options.modules?.submissions)
     throw new TypeError('Choose submissions dependencies or a module override');
   if (options.reviewQueue && options.modules?.reviewQueue)

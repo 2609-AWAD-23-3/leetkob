@@ -5,6 +5,33 @@ export interface ServerConfig {
   port: number;
 }
 
+export interface BuildVersion {
+  commit: string;
+  shortCommit: string;
+  tag: string | null;
+  builtAt: string;
+}
+
+const COMMIT_HEX_RE = /^[0-9a-f]{40}$/i;
+
+/**
+ * Loads build version metadata injected as container build arguments.
+ * Missing or malformed commit hashes fall back to "unknown" with tag null.
+ */
+export function loadBuildVersion(
+  env: NodeJS.ProcessEnv = process.env,
+): BuildVersion {
+  const rawCommit = env.APP_BUILD_COMMIT?.trim() ?? '';
+  const validCommit = COMMIT_HEX_RE.test(rawCommit);
+  const commit = validCommit ? rawCommit.toLowerCase() : 'unknown';
+  const shortCommit = validCommit ? commit.slice(0, 7) : 'unknown';
+  const rawTag = env.APP_BUILD_TAG?.trim() ?? '';
+  const tag = validCommit && rawTag ? rawTag : null;
+  const rawBuiltAt = env.APP_BUILD_BUILT_AT?.trim() ?? '';
+  const builtAt = rawBuiltAt || 'unknown';
+  return { commit, shortCommit, tag, builtAt };
+}
+
 // Explicit environment input keeps configuration testable without mutating process.env.
 // npm runtime/database entry commands load optional .env using Node's CLI;
 // this module only validates its explicit input and never reads files.

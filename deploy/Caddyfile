@@ -1,6 +1,26 @@
 {$LEETKOB_SITE} {
-	encode zstd gzip
-	reverse_proxy api:3000 {
-		header_up X-Forwarded-For {remote_host}
+	redir /app /app/ 308
+
+	@sse path /labs/*/submissions/mine/events
+	handle @sse {
+		reverse_proxy api:3000 {
+			flush_interval -1
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+	handle_path /app/* {
+		root * /srv/web
+		encode zstd gzip
+		header Content-Security-Policy "default-src 'self'"
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy api:3000 {
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 }
