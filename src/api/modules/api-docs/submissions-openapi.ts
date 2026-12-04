@@ -121,6 +121,27 @@ export function addSubmissionsOpenApi(document: Document): void {
         nextCursor: { type: 'string', nullable: true },
       },
     },
+    MySubmissionPage: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['submissions', 'nextCursor', 'counted'],
+      properties: {
+        submissions: { type: 'array', items: ref('SubmissionSummary') },
+        nextCursor: { type: 'string', nullable: true },
+        counted: {
+          type: 'object',
+          nullable: true,
+          additionalProperties: false,
+          description:
+            'The current student’s selected attempt for the whole lab, independent of pagination.',
+          required: ['submissionId', 'final'],
+          properties: {
+            submissionId: properties.id,
+            final: { type: 'boolean' },
+          },
+        },
+      },
+    },
   });
   document.tags!.push({
     name: 'Submissions',
@@ -249,7 +270,7 @@ export function addSubmissionsOpenApi(document: Document): void {
         ...errors,
         200: response(
           'Own attempts only, including after deadline',
-          ref('SubmissionPage'),
+          ref('MySubmissionPage'),
         ),
       },
     },
@@ -260,7 +281,7 @@ export function addSubmissionsOpenApi(document: Document): void {
       operationId: 'streamMySubmissions',
       summary: 'Theo dõi bài nộp của mình (student)',
       description:
-        'Bearer via header. Starts with snapshot, then submission, published and mark events. Sends a ping comment every 15 seconds. A new connection sends a fresh snapshot.',
+        'Bearer via header. Starts with snapshot, then submission, published and mark events. Snapshot, submission and published carry only the current student’s counted selection. A new connection sends a fresh snapshot.',
       parameters: [parameter('labId')],
       responses: {
         200: {

@@ -58,17 +58,33 @@ export type Submission = Omit<SubmissionSummary, 'verdict'> & {
     tests: { testId: string; verdict: Exclude<JudgeVerdict, 'CE'> }[];
   } | null;
 };
+export type CountedSubmission = { submissionId: string; final: boolean };
 export type SubmissionPage = {
   submissions: SubmissionSummary[];
   nextCursor: string | null;
+  counted: CountedSubmission | null;
 };
 export type SubmissionEvent =
   | {
       type: 'snapshot';
-      data: { labId: string; submissions: SubmissionSummary[] };
+      data: {
+        labId: string;
+        submissions: SubmissionSummary[];
+        counted: CountedSubmission | null;
+      };
     }
-  | { type: 'submission'; data: SubmissionSummary }
-  | { type: 'published'; data: { labId: string; publishedAt: string } }
+  | {
+      type: 'submission';
+      data: SubmissionSummary & { counted: CountedSubmission | null };
+    }
+  | {
+      type: 'published';
+      data: {
+        labId: string;
+        publishedAt: string;
+        counted: CountedSubmission | null;
+      };
+    }
   | { type: 'mark'; data: { labId: string; submissionId: string } };
 
 type MarkActor = { id: string; displayName: string };

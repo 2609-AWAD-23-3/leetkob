@@ -1,4 +1,5 @@
 // Fixture HTTP cho kiểm tra thủ công. Chỉ nghe trên loopback.
+// Dán mã có comment // fixture-wa để mô phỏng một bài WA sau bài AC.
 import { createServer } from 'node:http';
 import { createStudentFixture } from './preview-student.mjs';
 

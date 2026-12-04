@@ -14,7 +14,7 @@ const heartbeatMs = 15_000;
 const maxStreams = 5;
 
 type Dependencies = RealtimeStore &
-  Pick<SubmissionStore, 'listSubmissionSummaries'> &
+  Pick<SubmissionStore, 'listSubmissionSummaries' | 'getCountedSubmission'> &
   Pick<PublicationStore, 'getPublication'>;
 
 type Connection = {
@@ -39,10 +39,25 @@ export function createSubmissionEvents(
   let stopping = false;
 
   async function snapshot({ labId, studentId }: Connection) {
-    const { submissions } = await store.listSubmissionSummaries(
+    const { submissions, counted } = await store.listSubmissionSummaries(
       submissionQuery({}, labId, studentId),
     );
-    return frame('snapshot', { labId, submissions });
+    return frame('snapshot', { labId, submissions, counted });
+  }
+
+  function deliver(
+    audience: Connection[],
+    read: () => Promise<string | undefined>,
+  ) {
+    const value = read().catch(() => {
+      for (const connection of audience) connection.close(true);
+      return undefined;
+    });
+    for (const connection of audience)
+      connection.enqueue(async () => {
+        const message = await value;
+        if (message) connection.send(message);
+      });
   }
 
   function broadcast(notice: RealtimeSignal) {
@@ -62,32 +77,40 @@ export function createSubmissionEvents(
         );
       return;
     }
-    // Lookup committed state once, even if the student has several tabs open.
-    const frameForAudience = (async () => {
-      if (notice.type === 'published') {
-        const published = await store.getPublication(notice.labId);
-        return (
-          published &&
-          frame('published', {
+    if (notice.type === 'published') {
+      const publication = store.getPublication(notice.labId);
+      // Share reads across tabs of the same student, never across students.
+      for (const [studentId, tabs] of Map.groupBy(audience, (c) => c.studentId))
+        deliver(tabs, async () => {
+          const published = await publication;
+          if (!published) return;
+          const counted = await store.getCountedSubmission(
+            notice.labId,
+            studentId,
+          );
+          return frame('published', {
             labId: published.labId,
             publishedAt: published.publishedAt,
-          })
-        );
-      }
+            counted,
+          });
+        });
+      return;
+    }
+    // Lookup committed state once, even if the student has several tabs open.
+    deliver(audience, async () => {
       const summary = await store.getSubmissionSummary(notice);
       if (!summary) return;
-      return notice.type === 'submission'
-        ? frame('submission', summary)
-        : frame('mark', { labId: summary.labId, submissionId: summary.id });
-    })().catch(() => {
-      for (const connection of audience) connection.close(true);
-      return undefined;
+      if (notice.type === 'mark')
+        return frame('mark', {
+          labId: summary.labId,
+          submissionId: summary.id,
+        });
+      const counted = await store.getCountedSubmission(
+        notice.labId,
+        notice.studentId,
+      );
+      return frame('submission', { ...summary, counted });
     });
-    for (const connection of audience)
-      connection.enqueue(async () => {
-        const value = await frameForAudience;
-        if (value) connection.send(value);
-      });
   }
 
   scope.addHook('preClose', async () => {

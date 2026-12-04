@@ -263,6 +263,7 @@ export function createSubmissionsModule(
       return {
         submissions: page.submissions,
         nextCursor: encodeSubmissionCursor(query, page.next ?? undefined),
+        ...(mine && { counted: page.counted }),
       };
     };
     scope.get<{ Params: { labId: string } }>(

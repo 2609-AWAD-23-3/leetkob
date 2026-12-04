@@ -117,11 +117,7 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
           asideLabel="Bài nộp và điểm"
           aside={
             <>
-              <SubmissionHistory
-                lab={visibleLab}
-                marks={record}
-                history={history}
-              />
+              <SubmissionHistory lab={visibleLab} history={history} />
               <MarksPanel marks={marks} />
             </>
           }

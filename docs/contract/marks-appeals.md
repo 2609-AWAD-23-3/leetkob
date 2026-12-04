@@ -20,6 +20,10 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 
 Walkthrough step 5 of PA05 criterion 2 says "reopen and accept, if the FAQ allows". FAQ-14 does not allow it, so the deployment has no reopen. `PA5.md` cites FAQ-14 and FAQ-12.
 
+### Hướng mở rộng (chưa làm)
+
+An instructor could choose which attempt counts, for example an earlier attempt instead of the last one. Such a change must revise FAQ-02 and use the same selection in the review queue, Publish and appeals. The student client already reads `counted` from the server and can display the selected attempt without a client-side rule change. After Publish, `counted.submissionId` matches `mark.submissionId` when a submission is counted.
+
 ## 2. Conventions
 
 Same as [classes.md](classes.md) section 2: session Bearer auth, RFC 9457 errors under `https://leetkob.example/problems/<slug>`, `Cache-Control: no-store`, random UUID IDs. A lab, submission or appeal the caller may not see answers `404`, the same as one that does not exist (FAQ-01). Wrong role: `403 forbidden`, checked before any lookup.

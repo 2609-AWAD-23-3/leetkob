@@ -14,6 +14,7 @@ export function SubmissionRow({
   countedLabel,
   fresh,
   action,
+  note,
 }: {
   id: string;
   submittedAt: string;
@@ -24,6 +25,7 @@ export function SubmissionRow({
   countedLabel?: string | undefined;
   fresh?: boolean | undefined;
   action?: ReactNode;
+  note?: ReactNode;
 }) {
   return (
     <li
@@ -47,6 +49,7 @@ export function SubmissionRow({
         )}
         {action}
       </div>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
     </li>
   );
 }

@@ -1,9 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { readToken, saveToken } from '@/api';
-import type { MyMark, SubmissionSummary } from '@/api';
+import type { SubmissionSummary } from '@/api';
 import { readSubmissionEvents } from '@/api/submission-events';
-import { countedSubmission } from '@/features/lab/counted';
 import { useHistory } from '@/features/lab/use-history';
 
 const summary: SubmissionSummary = {
@@ -16,11 +15,14 @@ const summary: SubmissionSummary = {
 };
 
 it('đọc snapshot và update khi UTF-8 và CRLF bị cắt qua nhiều chunk', async () => {
+  const counted = { submissionId: summary.id, final: false };
+  const update = { ...summary, counted };
   const snapshot = {
     labId: summary.labId,
     submissions: [{ ...summary, id: 'mã' }],
+    counted,
   };
-  const source = `event: snapshot\r\ndata: ${JSON.stringify(snapshot)}\r\n\r\n: ping\n\nevent: unknown\ndata: ignore\n\nevent: submission\ndata: ${JSON.stringify(summary)}\n\n`;
+  const source = `event: snapshot\r\ndata: ${JSON.stringify(snapshot)}\r\n\r\n: ping\n\nevent: unknown\ndata: ignore\n\nevent: submission\ndata: ${JSON.stringify(update)}\n\n`;
   const bytes = new TextEncoder().encode(source);
   const reader = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -45,7 +47,7 @@ it('đọc snapshot và update khi UTF-8 và CRLF bị cắt qua nhiều chunk',
   );
   expect(accept.mock.calls).toEqual([
     [{ type: 'snapshot', data: snapshot }],
-    [{ type: 'submission', data: summary }],
+    [{ type: 'submission', data: update }],
   ]);
   expect(fetch).toHaveBeenCalledWith(
     '/labs/dem-tu/submissions/mine/events',
@@ -93,7 +95,11 @@ it('thử kết nối lại theo 1/2/5/10 giây rồi dừng khi gặp 401', asy
     vi.fn(async (path: string) => {
       if (path.endsWith('/mine/events'))
         return new Response(null, { status: status[streamCalls++] ?? 500 });
-      return Response.json({ submissions: [], nextCursor: null });
+      return Response.json({
+        submissions: [],
+        nextCursor: null,
+        counted: null,
+      });
     }),
   );
   try {
@@ -123,53 +129,4 @@ it('thử kết nối lại theo 1/2/5/10 giây rồi dừng khi gặp 401', asy
   } finally {
     vi.useRealTimers();
   }
-});
-
-it('chọn bài trong khoảng nộp theo thứ tự server và dùng mark sau Publish', () => {
-  const lab = {
-    opensAt: '2026-12-04T09:00:00.000Z',
-    deadline: '2026-12-04T10:00:00.000Z',
-  };
-  const rows = [
-    { ...summary, id: 'late', submittedAt: lab.deadline },
-    { ...summary, id: 'server-tie-winner' },
-    { ...summary, id: 'server-tie-older', verdict: 'AC' as const },
-  ];
-  expect(countedSubmission(lab, rows, undefined)).toEqual({
-    id: 'server-tie-winner',
-    kind: 'tentative',
-  });
-  expect(
-    countedSubmission(
-      lab,
-      [{ ...summary, submittedAt: lab.opensAt }],
-      undefined,
-    )?.id,
-  ).toBe('1');
-  expect(
-    countedSubmission(
-      lab,
-      [{ ...summary, submittedAt: '2026-12-04T08:59:59.000Z' }],
-      undefined,
-    ),
-  ).toBeUndefined();
-  const marks: MyMark = {
-    labId: 'dem-tu',
-    published: true,
-    publishedAt: lab.deadline,
-    appealDeadline: '2026-12-11T10:00:00.000Z',
-    mark: {
-      submissionId: 'confirmed-by-server',
-      judgeVerdict: 'WA',
-      baseScore: 0,
-      computedScore: 0,
-      score: 0,
-      deductions: [],
-      history: [],
-    },
-  };
-  expect(countedSubmission(lab, rows, marks)).toEqual({
-    id: 'confirmed-by-server',
-    kind: 'final',
-  });
 });

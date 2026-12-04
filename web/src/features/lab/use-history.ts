@@ -1,6 +1,11 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { asProblem, request } from '@/api';
-import type { Problem, SubmissionPage, SubmissionSummary } from '@/api';
+import type {
+  CountedSubmission,
+  Problem,
+  SubmissionPage,
+  SubmissionSummary,
+} from '@/api';
 import {
   readSubmissionEvents,
   reconnectSeconds,
@@ -30,6 +35,8 @@ export function useHistory(
   const [live, setLive] = useState<Live>('starting');
   const [streamProblem, setStreamProblem] = useState<Problem>();
   const [head, setHead] = useState<SubmissionSummary[]>();
+  const [streamCounted, setStreamCounted] =
+    useState<CountedSubmission | null>();
   const [changes, setChanges] = useState<
     ReadonlyMap<string, SubmissionSummary>
   >(new Map());
@@ -100,6 +107,7 @@ export function useHistory(
               updates.clear();
               setChanges(new Map());
               updateRows(event.data.submissions);
+              setStreamCounted(event.data.counted);
               nextSnapshot((number) => number + 1);
               setMoreProblem(undefined);
               setStreamProblem(undefined);
@@ -109,7 +117,8 @@ export function useHistory(
               refreshCursor();
               break;
             case 'submission': {
-              const row = event.data;
+              const { counted, ...row } = event.data;
+              setStreamCounted(counted);
               const known = current?.some(({ id }) => id === row.id);
               updates.set(row.id, row);
               setChanges(new Map(updates));
@@ -125,6 +134,9 @@ export function useHistory(
               break;
             }
             case 'published':
+              setStreamCounted(event.data.counted);
+              refreshMarks();
+              break;
             case 'mark':
               refreshMarks();
           }
@@ -184,6 +196,7 @@ export function useHistory(
 
   return {
     rows,
+    counted: streamCounted === undefined ? firstPage?.counted : streamCounted,
     resource: page.resource,
     retry: page.retry,
     retrying: page.retrying,

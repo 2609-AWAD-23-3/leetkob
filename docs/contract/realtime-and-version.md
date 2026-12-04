@@ -1,6 +1,6 @@
 # Real-time judge status and version endpoint — contract, version 1 (PA05-T01)
 
-Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)). Real-time is implemented in PA05-T04 ([Issue #68](https://github.com/2609-AWAD-23-3/leetkob/issues/68)), the version endpoint in PA05-T07 ([Issue #71](https://github.com/2609-AWAD-23-3/leetkob/issues/71)). Status: **agreed contract, not implemented yet**. The mechanism is explained in [ADR 0002](../architecture/decisions/0002-realtime-sse-listen-notify.md).
+Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)). The SSE stream is implemented in PA05-T04 ([Issue #68](https://github.com/2609-AWAD-23-3/leetkob/issues/68)). The version endpoint is tracked in PA05-T07 ([Issue #71](https://github.com/2609-AWAD-23-3/leetkob/issues/71)). The mechanism is explained in [ADR 0002](../architecture/decisions/0002-realtime-sse-listen-notify.md).
 
 ## 1. Real-time stream
 
@@ -21,14 +21,16 @@ Server-Sent Events of the caller's own submissions in one lab. PA05 criterion 2:
 
 | `event` | When | `data` |
 | --- | --- | --- |
-| `snapshot` | First event of every connection | `{ labId, submissions: SubmissionSummary[] }`: the first page of `GET /labs/{labId}/submissions/mine` ([submissions.md](submissions.md)) |
-| `submission` | A submission of the caller in this lab changes status (`queued` → `judging` → `judged` or `failed`) | One `SubmissionSummary`: `{ id, labId, studentId, submittedAt, status, verdict }` |
-| `published` | The lab is published | `{ labId, publishedAt }`; the client then calls `GET /labs/{labId}/marks/mine` |
+| `snapshot` | First event of every connection | `{ labId, submissions: SubmissionSummary[], counted }`: the rows and counted selection on the first page of `GET /labs/{labId}/submissions/mine` ([submissions.md](submissions.md)) |
+| `submission` | A submission of the caller in this lab is created or changes status (`queued` → `judging` → `judged` or `failed`) | The fields of one `SubmissionSummary` (`id`, `labId`, `studentId`, `submittedAt`, `status`, `verdict`) plus the current `counted` for the lab |
+| `published` | The lab is published | `{ labId, publishedAt, counted }`; `counted` is the recipient's final selection, and the client calls `GET /labs/{labId}/marks/mine` to refresh the mark |
 | `mark` | The caller's mark in this lab changes (appeal decided, mark adjusted) | `{ labId, submissionId }`; the client then refetches the mark |
 
 A comment line `: ping` is sent every 15 seconds. The server ends the stream when the session expires or is revoked; the next connection gets `401`.
 
-**Never in the stream** (FAQ-08, FAQ-01): constraint verdicts, `unsure`, sampling, model output, source code, test input/output, or anything about another student's submission. Submission and `mark` events go only to streams whose `(labId, studentId)` match the submission. The exception is `published`, a lab-wide event: it goes to every open stream of that lab and carries only `{ labId, publishedAt }`, never another student's data.
+`counted` has the same `{ submissionId, final } | null` shape as the HTTP list. It describes the recipient's selection for the whole lab, even on a `submission` event about a different attempt. This lets a client clear a previous label immediately when a new attempt replaces it, regardless of which pages are loaded.
+
+**Never in the stream** (FAQ-08, FAQ-01): constraint verdicts, `unsure`, sampling, model output, source code, test input/output, or anything about another student's submission. Submission and `mark` events go only to streams whose `(labId, studentId)` match the submission. The lab-wide `published` signal goes to every open stream of the lab. Its `counted` is resolved separately for each student, or is `null` for a student without a counted attempt.
 
 **Reconnect.** No `id` field and no replay by `Last-Event-ID`. A dropped connection is reopened by the client with backoff (1 s, 2 s, 5 s, then every 10 s); the new `snapshot` covers anything missed. If the server's own database listener reconnects, it sends a fresh `snapshot` on every open stream.
 

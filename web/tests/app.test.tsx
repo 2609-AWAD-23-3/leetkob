@@ -11,6 +11,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { readToken, saveToken } from '@/api';
 import type {
+  CountedSubmission,
   Lab,
   MyMark,
   Role,
@@ -49,7 +50,10 @@ const lab: Lab = {
   constraints: [{ id: 'C1', text: 'Không dùng std::map.', deduction: 3 }],
 };
 const notFound = () => new Response(null, { status: 404 });
-function eventFixture(submissions: SubmissionSummary[] = []) {
+function eventFixture(
+  submissions: SubmissionSummary[] = [],
+  counted: CountedSubmission | null = null,
+) {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const send = ({ type, data }: SubmissionEvent) => {
     controller.enqueue(
@@ -63,7 +67,7 @@ function eventFixture(submissions: SubmissionSummary[] = []) {
       controller = target;
     },
   });
-  send({ type: 'snapshot', data: { labId: lab.id, submissions } });
+  send({ type: 'snapshot', data: { labId: lab.id, submissions, counted } });
   return {
     response: new Response(stream, {
       headers: { 'content-type': 'text/event-stream; charset=utf-8' },
@@ -124,7 +128,11 @@ function signedIn({
         return version();
       default:
         if (path === '/labs/dem-tu/submissions/mine' && fallback === notFound)
-          return Response.json({ submissions: [], nextCursor: null });
+          return Response.json({
+            submissions: [],
+            nextCursor: null,
+            counted: null,
+          });
         if (path === '/labs/dem-tu/marks/mine' && fallback === notFound)
           return Response.json({ labId: 'dem-tu', published: false });
         if (
@@ -465,16 +473,24 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
     judgeResult: { verdict: 'AC', tests: [{ testId: 't1', verdict: 'AC' }] },
   };
   let submissions: SubmissionSummary[] = [];
+  const selected = { submissionId: row.id, final: false };
   const fetch = signedIn({
     fallback: (path) => {
       if (path.endsWith('/mine/events')) return stream.response;
       if (path.endsWith('/submissions/mine'))
-        return Response.json({ submissions, nextCursor: null });
+        return Response.json({
+          submissions,
+          nextCursor: null,
+          counted: submissions.length ? selected : null,
+        });
       if (path.endsWith('/marks/mine'))
         return Response.json({ labId: 'dem-tu', published: false });
       if (path.endsWith('/submissions')) {
         submissions = [row];
-        stream.send({ type: 'submission', data: row });
+        stream.send({
+          type: 'submission',
+          data: { ...row, counted: selected },
+        });
         return Response.json(
           { submission: { ...row, code, judgeResult: null }, notice: 'notice' },
           { status: 201 },
@@ -510,7 +526,7 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   });
   await user.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
   expect(await screen.findByText('queued')).toBeVisible();
-  expect(screen.getByText('Dự kiến được tính')).toBeVisible();
+  expect(screen.getByText('Tạm tính')).toBeVisible();
   const post = fetch.mock.calls.find(
     ([path]) => path === '/labs/dem-tu/submissions',
   );
@@ -521,7 +537,7 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   await act(() =>
     stream.send({
       type: 'submission',
-      data: { ...row, status: 'judged', verdict: 'AC' },
+      data: { ...row, status: 'judged', verdict: 'AC', counted: selected },
     }),
   );
   // Judged rows show one merged verdict badge instead of `judged` plus a verdict.
@@ -534,6 +550,70 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   expect(screen.getByRole('region', { name: 'Mã nguồn' })).toHaveTextContent(
     code,
   );
+});
+
+it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã tải', async () => {
+  const wa: SubmissionSummary = {
+    id: 'submission-wa',
+    labId: lab.id,
+    studentId: 'u1',
+    submittedAt: '2026-12-04T10:00:00.000Z',
+    status: 'judged',
+    verdict: 'WA',
+  };
+  const ac: SubmissionSummary = {
+    ...wa,
+    id: 'submission-ac',
+    submittedAt: '2026-12-04T09:30:00.000Z',
+    verdict: 'AC',
+  };
+  const pastDeadline = { ...ac, id: 'outside-window', submittedAt: deadline };
+  const submissions = [pastDeadline, wa, ac];
+  const stream = eventFixture(submissions);
+  const selected = { submissionId: wa.id, final: false };
+  const fetch = signedIn({
+    fallback: (path) => {
+      if (path.endsWith('/mine/events')) return stream.response;
+      if (path.endsWith('/submissions/mine'))
+        return Response.json({
+          submissions,
+          nextCursor: null,
+          counted: null,
+        });
+      return notFound();
+    },
+  });
+  at('/labs/dem-tu');
+  expect(await screen.findByText('WA')).toBeVisible();
+  expect(screen.queryByText('Tạm tính')).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(/sẽ được tính thay bài AC/),
+  ).not.toBeInTheDocument();
+  expect(fetch.mock.calls.some(([url]) => url.includes('cursor='))).toBe(false);
+
+  await act(() =>
+    stream.send({ type: 'submission', data: { ...wa, counted: selected } }),
+  );
+  const badge = await screen.findByText('Tạm tính');
+  const warning = await screen.findByText(
+    /Bài này sẽ được tính thay bài AC lúc/,
+  );
+  expect(badge.closest('li')).toContainElement(warning);
+  expect(warning).toHaveTextContent('16:30 GMT+7');
+
+  await act(() =>
+    stream.send({
+      type: 'published',
+      data: {
+        labId: lab.id,
+        publishedAt: deadline,
+        counted: { ...selected, final: true },
+      },
+    }),
+  );
+  expect(await screen.findByText('Được tính')).toBeVisible();
+  expect(screen.queryByText('Tạm tính')).not.toBeInTheDocument();
+  expect(warning).not.toBeInTheDocument();
 });
 
 it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết định khiếu nại', async () => {
@@ -556,7 +636,11 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
     fallback: (path) => {
       if (path.endsWith('/mine/events')) return stream.response;
       if (path.endsWith('/submissions/mine'))
-        return Response.json({ submissions: [], nextCursor: null });
+        return Response.json({
+          submissions: [],
+          nextCursor: null,
+          counted: null,
+        });
       if (path.endsWith('/marks/mine')) return Response.json(marks);
       if (path.endsWith('/appeals')) {
         const slugs = ['appeal-before-publish', 'submission-not-found'];
@@ -611,7 +695,7 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   await act(() =>
     stream.send({
       type: 'published',
-      data: { labId: 'dem-tu', publishedAt: deadline },
+      data: { labId: 'dem-tu', publishedAt: deadline, counted: null },
     }),
   );
   await user.click(await screen.findByRole('button', { name: 'Khiếu nại C1' }));

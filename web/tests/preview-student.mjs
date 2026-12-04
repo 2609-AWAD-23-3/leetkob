@@ -44,9 +44,22 @@ export function createStudentFixture({
       )
         pathEvent(stream.out, type, data);
   };
-  const updateSubmission = (submission) =>
-    send('submission', summary(submission), submission.studentId);
   const selected = (labId, studentId) => mine(labId, studentId)[0];
+  const counted = (labId, studentId) => {
+    const submission = selected(labId, studentId);
+    return submission
+      ? { submissionId: submission.id, final: publications.has(labId) }
+      : null;
+  };
+  const updateSubmission = (submission) =>
+    send(
+      'submission',
+      {
+        ...summary(submission),
+        counted: counted(submission.labId, submission.studentId),
+      },
+      submission.studentId,
+    );
 
   function openEvents(out, labId, studentId, token) {
     out.writeHead(200, {
@@ -59,6 +72,7 @@ export function createStudentFixture({
     pathEvent(out, 'snapshot', {
       labId,
       submissions: mine(labId, studentId).slice(0, 20).map(summary),
+      counted: counted(labId, studentId),
     });
     const ping = setInterval(() => {
       if (sessionActive(token)) out.write(': ping\n\n');
@@ -196,11 +210,12 @@ export function createStudentFixture({
       }, 1400).unref();
       setTimeout(() => {
         submission.status = 'judged';
+        const verdict = code.includes('// fixture-wa') ? 'WA' : 'AC';
         submission.judgeResult = {
-          verdict: 'AC',
+          verdict,
           tests: [
             { testId: 't1', verdict: 'AC' },
-            { testId: 't2', verdict: 'AC' },
+            { testId: 't2', verdict },
           ],
         };
         updateSubmission(submission);
@@ -287,6 +302,7 @@ export function createStudentFixture({
         return json(out, 200, {
           submissions: rows.slice(offset, offset + 20).map(summary),
           nextCursor: rows.length > offset + 20 ? String(offset + 20) : null,
+          counted: counted(id, user.id),
         });
       }
       if (operation === 'submissions' && req.method === 'POST')
@@ -320,7 +336,13 @@ export function createStudentFixture({
       const [, labId] = /^\/fixture\/labs\/([^/]+)\/publish$/.exec(path) ?? [];
       if (labId && req.method === 'POST') {
         publications.add(labId);
-        send('published', { labId, publishedAt });
+        for (const stream of streams)
+          if (stream.labId === labId)
+            pathEvent(stream.out, 'published', {
+              labId,
+              publishedAt,
+              counted: counted(labId, stream.studentId),
+            });
         return out.writeHead(204).end();
       }
       const [, id, decision] =

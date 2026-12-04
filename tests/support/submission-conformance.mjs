@@ -118,6 +118,25 @@ export function defineSubmissionConformance(label, makeFixture) {
       randomUUID(),
     );
     assert.equal(last.kind, 'created');
+    const scope = { labId: lab.id, studentId: input.studentId, limit: 1 };
+    const counted = { submissionId: last.submission.id, final: false };
+    const page = await f.store.listSubmissionSummaries(scope);
+    assert.deepEqual(page.counted, counted);
+    assert.ok(page.next);
+    const second = await f.store.listSubmissionSummaries({
+      ...scope,
+      after: page.next,
+    });
+    assert.deepEqual(
+      second.submissions.map(({ id }) => id),
+      [first.submission.id],
+    );
+    assert.deepEqual(second.counted, counted);
+    assert.deepEqual(
+      await f.store.getCountedSubmission(lab.id, input.studentId),
+      counted,
+    );
+    assert.equal(await f.store.getCountedSubmission(lab.id, 'student-2'), null);
     now += 60_000;
     assert.equal(
       (await f.store.submitIdempotently(input, LAB_KEY)).kind,

@@ -152,7 +152,7 @@ test('student sees judge transitions and mark/publication signals with allowlist
   assert.equal(a.headers.get('x-accel-buffering'), 'no');
   const mine = readFrames(a);
   const other = readFrames(b);
-  const empty = ['snapshot', { labId: lab.id, submissions: [] }];
+  const empty = ['snapshot', { labId: lab.id, submissions: [], counted: null }];
   assert.deepEqual(await mine.next(), empty);
   assert.deepEqual(await other.next(), empty);
   const submission = await store.submit({
@@ -168,7 +168,8 @@ test('student sees judge transitions and mark/publication signals with allowlist
     submittedAt: nowIso,
     verdict: null,
   };
-  assert.deepEqual(await mine.event(), ['submission', summary]);
+  const counted = { submissionId: submission.id, final: false };
+  assert.deepEqual(await mine.event(), ['submission', { ...summary, counted }]);
   const job = await store.claim({
     workerId: 'worker-test',
     leaseMs: 1000,
@@ -176,7 +177,7 @@ test('student sees judge transitions and mark/publication signals with allowlist
   });
   assert.deepEqual(await mine.event(), [
     'submission',
-    { ...summary, status: 'judging' },
+    { ...summary, status: 'judging', counted },
   ]);
   await store.complete({
     jobId: job.id,
@@ -195,11 +196,11 @@ test('student sees judge transitions and mark/publication signals with allowlist
     ],
   });
   const judged = { ...summary, status: 'judged', verdict: 'AC' };
-  assert.deepEqual(await mine.event(), ['submission', judged]);
+  assert.deepEqual(await mine.event(), ['submission', { ...judged, counted }]);
   signal({ type: 'snapshot' });
   assert.deepEqual(await mine.event(), [
     'snapshot',
-    { labId: lab.id, submissions: [judged] },
+    { labId: lab.id, submissions: [judged], counted },
   ]);
   // Reading through the next snapshot proves no A submission leaked to B.
   assert.deepEqual(await other.event(), empty);
@@ -210,9 +211,15 @@ test('student sees judge transitions and mark/publication signals with allowlist
     (await store.publishLab({ labId: lab.id, publishedBy: 'ta-1' })).kind,
     'published',
   );
-  const published = ['published', { labId: lab.id, publishedAt: endIso }];
-  assert.deepEqual(await mine.event(), published);
-  assert.deepEqual(await other.event(), published);
+  const published = { labId: lab.id, publishedAt: endIso };
+  assert.deepEqual(await mine.event(), [
+    'published',
+    { ...published, counted: { ...counted, final: true } },
+  ]);
+  assert.deepEqual(await other.event(), [
+    'published',
+    { ...published, counted: null },
+  ]);
   signal({
     type: 'mark',
     labId: lab.id,
@@ -223,6 +230,36 @@ test('student sees judge transitions and mark/publication signals with allowlist
     'mark',
     { labId: lab.id, submissionId: submission.id },
   ]);
+  signal({ type: 'snapshot' });
+  assert.deepEqual(await mine.event(), [
+    'snapshot',
+    {
+      labId: lab.id,
+      submissions: [judged],
+      counted: { ...counted, final: true },
+    },
+  ]);
+  assert.deepEqual(await other.event(), empty);
+  await Promise.all([mine.cancel(), other.cancel()]);
+});
+
+test('a newer submission changes counted on its own event without notifying another student', async (t) => {
+  const { open, store, lab, signal } = await fixture(t);
+  const mine = readFrames(await open('student-1'));
+  const other = readFrames(await open('student-2'));
+  await mine.event();
+  const empty = await other.event();
+  for (const code of ['first', 'second']) {
+    const { id } = await store.submit({
+      labId: lab.id,
+      studentId: 'student-1',
+      code,
+    });
+    const [kind, event] = await mine.event();
+    assert.equal(kind, 'submission');
+    assert.equal(event.id, id);
+    assert.deepEqual(event.counted, { submissionId: id, final: false });
+  }
   signal({ type: 'snapshot' });
   assert.deepEqual(await other.event(), empty);
   await Promise.all([mine.cancel(), other.cancel()]);

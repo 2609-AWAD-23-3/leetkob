@@ -19,6 +19,7 @@ import {
 export function countedSubmissions(
   state: State,
   labId: string,
+  studentId?: string,
 ): StoredSubmission[] {
   const lab = state.labs.get(labId);
   if (!lab) return [];
@@ -26,7 +27,11 @@ export function countedSubmissions(
   const deadline = Date.parse(lab.deadline);
   const latest = new Map<string, StoredSubmission>();
   for (const submission of state.submissions.values()) {
-    if (submission.labId !== labId) continue;
+    if (
+      submission.labId !== labId ||
+      (studentId !== undefined && submission.studentId !== studentId)
+    )
+      continue;
     const receivedAt = Date.parse(submission.submittedAt);
     // Only submissions received while the lab is open count (FAQ-02, FAQ-03).
     if (receivedAt < opensAt || receivedAt >= deadline) continue;
@@ -40,6 +45,13 @@ export function countedSubmissions(
       latest.set(submission.studentId, submission);
   }
   return [...latest.values()].sort((a, b) => a.seq - b.seq);
+}
+
+function getCountedSubmission(state: State, labId: string, studentId: string) {
+  const submission = countedSubmissions(state, labId, studentId)[0];
+  return submission
+    ? { submissionId: submission.id, final: state.publications.has(labId) }
+    : null;
 }
 
 export function enqueueJob(ctx: Context, submissionId: string): void {
@@ -157,11 +169,18 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       const last = page.at(-1);
       return {
         submissions: page.map(submissionSummary),
+        counted:
+          query.studentId === undefined
+            ? null
+            : getCountedSubmission(ctx.state, query.labId, query.studentId),
         next:
           rows.length > query.limit && last
             ? { submittedAt: last.submittedAt, seq: String(last.seq) }
             : null,
       };
+    },
+    async getCountedSubmission(labId, studentId) {
+      return getCountedSubmission(ctx.state, labId, studentId);
     },
     async submit({ labId, studentId, code }) {
       const submittedAt = ctx.now();

@@ -1,24 +1,23 @@
-import type { Lab, MyMark } from '@/api';
+import type { Lab } from '@/api';
 import { EmptyState, Panel } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
 import { LiveStatus, Loading } from '@/components/status';
 import { SubmissionRow } from '@/components/submission-row';
+import { formatClockTime } from '@/lib/format';
 import { Button } from '@/ui/button';
-import { countedSubmission } from './counted';
 import { SubmissionDetail } from './submission-detail';
 import type { useHistory } from './use-history';
+import { previousAccepted } from './previous-accepted';
 
 export function SubmissionHistory({
   lab,
-  marks,
   history,
 }: {
   lab: Lab;
-  marks: MyMark | undefined;
   history: ReturnType<typeof useHistory>;
 }) {
-  const { live, rows, resource } = history;
-  const counted = rows && countedSubmission(lab, rows, marks);
+  const { live, rows, resource, counted } = history;
+  const previous = previousAccepted(lab, rows, counted);
   const status =
     live === 'connected' ? (
       <LiveStatus state="connected" />
@@ -69,11 +68,18 @@ export function SubmissionHistory({
                 submittedAt={row.submittedAt}
                 status={row.status}
                 {...(row.verdict && { verdict: row.verdict })}
-                {...(row.id === counted?.id && {
-                  counted: counted.kind,
-                  ...(counted.kind === 'tentative' && {
-                    countedLabel: 'Dự kiến được tính',
-                  }),
+                {...(row.id === counted?.submissionId && {
+                  counted: counted.final ? 'final' : 'tentative',
+                  countedLabel: counted.final ? undefined : 'Tạm tính',
+                  note: previous && (
+                    <>
+                      Bài này sẽ được tính thay bài AC lúc{' '}
+                      <time dateTime={previous.submittedAt}>
+                        {formatClockTime(previous.submittedAt)}
+                      </time>{' '}
+                      GMT+7.
+                    </>
+                  ),
                 })}
                 action={<SubmissionDetail id={row.id} status={row.status} />}
               />
