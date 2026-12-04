@@ -55,15 +55,17 @@ export function ScoreReceipt({
                     {description}
                   </p>
                 </div>
-                <span
-                  className={
-                    removed
-                      ? 'text-muted-foreground line-through'
-                      : 'font-semibold text-deduction tabular-nums'
-                  }
-                >
-                  −{formatNumber(amount)}
-                </span>
+                {removed ? (
+                  // A struck minus reads as another glyph, so show the new value.
+                  <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-muted-foreground tabular-nums">
+                    <span className="font-semibold">0</span>
+                    <span className="text-xs">gỡ −{formatNumber(amount)}</span>
+                  </span>
+                ) : (
+                  <span className="font-semibold text-deduction tabular-nums">
+                    −{formatNumber(amount)}
+                  </span>
+                )}
               </div>
               {reason && (
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
