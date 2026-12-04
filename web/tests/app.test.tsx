@@ -10,7 +10,14 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { readToken, saveToken } from '@/api';
-import type { Lab, Role } from '@/api';
+import type {
+  Lab,
+  MyMark,
+  Role,
+  Submission,
+  SubmissionEvent,
+  SubmissionSummary,
+} from '@/api';
 import { App } from '@/app/app';
 import { CommandPalette, usePaletteItems } from '@/app/command-palette';
 
@@ -27,6 +34,28 @@ const lab: Lab = {
   constraints: [{ id: 'C1', text: 'Không dùng std::map.', deduction: 3 }],
 };
 const notFound = () => new Response(null, { status: 404 });
+function eventFixture(submissions: SubmissionSummary[] = []) {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const send = ({ type, data }: SubmissionEvent) => {
+    controller.enqueue(
+      new TextEncoder().encode(
+        `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`,
+      ),
+    );
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    start(target) {
+      controller = target;
+    },
+  });
+  send({ type: 'snapshot', data: { labId: lab.id, submissions } });
+  return {
+    response: new Response(stream, {
+      headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+    }),
+    send,
+  };
+}
 function signedIn({
   role = 'student',
   version = notFound,
@@ -34,6 +63,7 @@ function signedIn({
   classResponse = notFound,
   labsResponse = () => Response.json({ labs: [lab] }),
   memberships = ['lop-1'],
+  fallback = notFound,
 }: {
   role?: Role;
   version?: () => Response;
@@ -41,6 +71,7 @@ function signedIn({
   classResponse?: () => Response | Promise<Response>;
   labsResponse?: () => Response | Promise<Response>;
   memberships?: string[];
+  fallback?: (path: string, init?: RequestInit) => Response | Promise<Response>;
 } = {}) {
   const user = {
     id: 'u1',
@@ -48,7 +79,7 @@ function signedIn({
     displayName: 'Sinh viên A',
     role,
   };
-  const mock = vi.fn(async (path: string) => {
+  const mock = vi.fn(async (path: string, init?: RequestInit) => {
     switch (path) {
       case '/auth/me':
         return Response.json({
@@ -72,7 +103,16 @@ function signedIn({
       case '/version':
         return version();
       default:
-        return notFound();
+        if (path === '/labs/dem-tu/submissions/mine' && fallback === notFound)
+          return Response.json({ submissions: [], nextCursor: null });
+        if (path === '/labs/dem-tu/marks/mine' && fallback === notFound)
+          return Response.json({ labId: 'dem-tu', published: false });
+        if (
+          path === '/labs/dem-tu/submissions/mine/events' &&
+          fallback === notFound
+        )
+          return eventFixture().response;
+        return fallback(path, init);
     }
   });
   saveToken('fixture');
@@ -343,21 +383,255 @@ it('lab giữ khung, chỉ hiện panel khi DTO đã về', async () => {
   expect(screen.getByText('Đọc <đầu vào> và in từ.')).toBeVisible();
   expect(screen.getByText('15/12/2026 23:59:00')).toBeVisible();
   expect(screen.getByText('Chưa có ràng buộc')).toBeVisible();
-  expect(screen.getByText('Chưa có bài nộp')).toBeVisible();
+  expect(await screen.findByText('Chưa có bài nộp')).toBeVisible();
   expect(screen.queryByText('0 bài')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Nộp bài' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  expect(screen.getByRole('button', { name: 'Nộp bài' })).toBeEnabled();
   expect(screen.getByRole('navigation', { name: 'Điều hướng chính' })).toBe(
     appShell,
   );
   expect(screen.getByRole('main')).toBe(main);
 });
 
+it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict từng test', async () => {
+  const stream = eventFixture();
+  const row: SubmissionSummary = {
+    id: 'submission-1',
+    labId: 'dem-tu',
+    studentId: 'u1',
+    submittedAt: '2026-12-04T10:00:00.000Z',
+    status: 'queued',
+    verdict: null,
+  };
+  const code = 'int main() { return 0; }';
+  const judged: Submission = {
+    ...row,
+    code,
+    status: 'judged',
+    judgeResult: { verdict: 'AC', tests: [{ testId: 't1', verdict: 'AC' }] },
+  };
+  let submissions: SubmissionSummary[] = [];
+  const fetch = signedIn({
+    fallback: (path) => {
+      if (path.endsWith('/mine/events')) return stream.response;
+      if (path.endsWith('/submissions/mine'))
+        return Response.json({ submissions, nextCursor: null });
+      if (path.endsWith('/marks/mine'))
+        return Response.json({ labId: 'dem-tu', published: false });
+      if (path.endsWith('/submissions')) {
+        submissions = [row];
+        stream.send({ type: 'submission', data: row });
+        return Response.json(
+          { submission: { ...row, code, judgeResult: null }, notice: 'notice' },
+          { status: 201 },
+        );
+      }
+      if (path === '/submissions/submission-1')
+        return Response.json({ submission: judged });
+      return notFound();
+    },
+  });
+  const user = userEvent.setup();
+  at('/labs/dem-tu');
+  expect(await screen.findByText('Trực tiếp')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Nộp bài' }));
+  const dialog = screen.getByRole('dialog');
+  expect(
+    within(dialog).getByText(
+      /luật cứng và mô hình AI.*loại bỏ comment.*Mô hình không quyết điểm/,
+    ),
+  ).toBeVisible();
+  fireEvent.change(within(dialog).getByLabelText('Mã nguồn'), {
+    target: { value: 'ệ'.repeat(25000) },
+  });
+  await user.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
+  expect(within(dialog).getByRole('alert')).toHaveTextContent(
+    'payload-too-large',
+  );
+  expect(fetch.mock.calls.some(([path]) => path.endsWith('/submissions'))).toBe(
+    false,
+  );
+  fireEvent.change(within(dialog).getByLabelText('Mã nguồn'), {
+    target: { value: code },
+  });
+  await user.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
+  expect(await screen.findByText('queued')).toBeVisible();
+  expect(screen.getByText('Dự kiến được tính')).toBeVisible();
+  const post = fetch.mock.calls.find(
+    ([path]) => path === '/labs/dem-tu/submissions',
+  );
+  expect(post?.[1]?.body).toBe(JSON.stringify({ code }));
+  expect(new Headers(post?.[1]?.headers).get('Idempotency-Key')).toMatch(
+    /^[a-f\d-]{36}$/,
+  );
+  await act(() =>
+    stream.send({
+      type: 'submission',
+      data: { ...row, status: 'judged', verdict: 'AC' },
+    }),
+  );
+  expect(await screen.findByText('judged')).toBeVisible();
+  expect(screen.queryByText('queued')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Xem bài' }));
+  expect(
+    await screen.findByRole('group', { name: 'Kết quả từng test' }),
+  ).toHaveTextContent('t1 AC');
+  expect(screen.getByRole('region', { name: 'Mã nguồn' })).toHaveTextContent(
+    code,
+  );
+});
+
+it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết định khiếu nại', async () => {
+  const stream = eventFixture();
+  let marks: MyMark = { labId: 'dem-tu', published: false };
+  let refused = 0;
+  const appeal = {
+    id: 'appeal-1',
+    labId: 'dem-tu',
+    submissionId: 'submission-1',
+    constraintId: 'C1',
+    explanation: 'Em muốn kiểm tra lại dòng này.',
+    status: 'pending' as const,
+    createdAt: deadline,
+    decidedAt: null,
+    decidedBy: null,
+    decisionReason: null,
+  };
+  signedIn({
+    fallback: (path) => {
+      if (path.endsWith('/mine/events')) return stream.response;
+      if (path.endsWith('/submissions/mine'))
+        return Response.json({ submissions: [], nextCursor: null });
+      if (path.endsWith('/marks/mine')) return Response.json(marks);
+      if (path.endsWith('/appeals')) {
+        const slugs = ['appeal-before-publish', 'submission-not-found'];
+        const slug = slugs[refused++];
+        return slug
+          ? Response.json(
+              {
+                title: 'Fixture refused',
+                type: `https://leetkob.example/problems/${slug}`,
+              },
+              {
+                status: slug === 'appeal-before-publish' ? 409 : 404,
+                headers: { 'content-type': 'application/problem+json' },
+              },
+            )
+          : Response.json({ appeal }, { status: 201 });
+      }
+      return notFound();
+    },
+  });
+  const user = userEvent.setup();
+  at('/labs/dem-tu');
+  expect(await screen.findByText('Chưa công bố')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Khiếu nại C1' }),
+  ).not.toBeInTheDocument();
+  const deduction = {
+    constraintId: 'C1',
+    constraintText: 'Không dùng std::map.',
+    deduction: 3,
+    evidence: [{ line: 2, text: 'std::map a;' }],
+    reason: 'Vi phạm ở dòng 2',
+    status: 'active' as const,
+    appeal: null,
+  };
+  const published: Extract<MyMark, { published: true }> = {
+    labId: 'dem-tu',
+    published: true,
+    publishedAt: deadline,
+    appealDeadline: '2026-12-22T16:59:00.000Z',
+    mark: {
+      submissionId: 'submission-1',
+      judgeVerdict: 'AC',
+      score: 7,
+      computedScore: 7,
+      baseScore: 10,
+      deductions: [deduction],
+      history: [],
+    },
+  };
+  marks = published;
+  await act(() =>
+    stream.send({
+      type: 'published',
+      data: { labId: 'dem-tu', publishedAt: deadline },
+    }),
+  );
+  await user.click(await screen.findByRole('button', { name: 'Khiếu nại C1' }));
+  await user.type(screen.getByLabelText('Lý do'), appeal.explanation);
+  const action = within(screen.getByRole('dialog')).getByRole('button', {
+    name: 'Gửi khiếu nại',
+  });
+  await user.click(action);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'appeal-before-publish',
+  );
+  await user.click(action);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'submission-not-found',
+  );
+  await user.click(action);
+  expect(await screen.findByText('Chờ quyết định')).toBeVisible();
+  marks = {
+    ...published,
+    mark: {
+      ...published.mark,
+      deductions: [
+        {
+          ...deduction,
+          appeal: {
+            ...appeal,
+            status: 'rejected',
+            decidedAt: deadline,
+            decidedBy: { id: 'ta', displayName: 'TA A' },
+            decisionReason: 'Bằng chứng ở dòng 2 khớp.',
+          },
+        },
+      ],
+    },
+  };
+  await act(() =>
+    stream.send({
+      type: 'mark',
+      data: { labId: 'dem-tu', submissionId: appeal.submissionId },
+    }),
+  );
+  expect(await screen.findByText('Đã từ chối')).toBeVisible();
+  expect(screen.getByText('Bằng chứng ở dòng 2 khớp.')).toBeVisible();
+});
+
+it('sinh viên nhập mã mời và đi đến lớp được server trả về', async () => {
+  const memberships: string[] = [];
+  const mock = signedIn({
+    memberships,
+    classResponse: () =>
+      Response.json({ classes: [{ id: 'lop-1', name: 'Lớp 1' }] }),
+    fallback: (path) => {
+      if (path === '/classes/join') {
+        memberships.push('lop-1');
+        return Response.json(
+          { class: { id: 'lop-1', name: 'Lớp 1' } },
+          { status: 201 },
+        );
+      }
+      return notFound();
+    },
+  });
+  at('/join');
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Mã mời của lớp'), 'LOP1ABCD');
+  await user.click(screen.getByRole('button', { name: 'Vào lớp' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Lớp 1', level: 1 }),
+  ).toBeVisible();
+  expect(
+    mock.mock.calls.find(([path]) => path === '/classes/join')?.[1]?.body,
+  ).toBe('{"inviteCode":"LOP1ABCD"}');
+});
+
 it.each([
   { role: 'admin', path: '/ta-accounts', action: 'Tạo tài khoản TA' },
-  { role: 'student', path: '/join', action: 'Vào lớp' },
 ] as const)(
   'action $action đọc được lý do khi focus và không kích hoạt',
   async ({ role, path, action }) => {
@@ -438,7 +712,7 @@ it('trang chi tiết lớp của admin hiện lỗi tải danh sách lớp và c
   const pageTitle = await screen.findByRole('heading', { name: 'Lớp học' });
   const main = screen.getByRole('main');
   expect(main).toContainElement(pageTitle);
-  expect(within(main).getByRole('alert')).toHaveTextContent(
+  expect(await within(main).findByRole('alert')).toHaveTextContent(
     'Máy chủ đang gặp lỗi (internal)',
   );
   fireEvent.click(

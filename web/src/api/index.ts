@@ -45,10 +45,11 @@ type RequestOptions = RequestInit & { auth?: boolean; json?: unknown };
 
 const roots: ReadonlySet<string> = new Set(apiRoots);
 
-export async function request<T>(
+async function requestResponse(
   path: string,
   options: RequestOptions = {},
-): Promise<T> {
+  accept = 'application/json, application/problem+json',
+): Promise<Response> {
   const url = new URL(path, window.location.origin);
   if (
     url.origin !== window.location.origin ||
@@ -60,7 +61,7 @@ export async function request<T>(
   const { auth = true, json, ...init } = options;
   const token = auth ? readToken() : null;
   const headers = new Headers(init.headers);
-  headers.set('Accept', 'application/json, application/problem+json');
+  headers.set('Accept', accept);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   else headers.delete('Authorization');
   if (json !== undefined) {
@@ -83,12 +84,37 @@ export async function request<T>(
   if (response.status === 401 && token && token === readToken())
     saveToken(null, true);
   if (!response.ok) throw await responseProblem(response);
+  return response;
+}
+
+export async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const response = await requestResponse(path, options);
   if (response.status === 204) return undefined as T;
   try {
     return (await response.json()) as T;
   } catch {
     throw localProblem('internal', 'Phản hồi không hợp lệ', response.status);
   }
+}
+
+export async function openEventStream(path: string, signal: AbortSignal) {
+  const response = await requestResponse(path, { signal }, 'text/event-stream');
+  if (
+    response.headers.get('Content-Type')?.split(';')[0]?.trim() !==
+      'text/event-stream' ||
+    !response.body
+  ) {
+    await response.body?.cancel();
+    throw localProblem(
+      'internal',
+      'Phản hồi trực tiếp không hợp lệ',
+      response.status,
+    );
+  }
+  return response.body;
 }
 
 async function responseProblem(response: Response): Promise<Problem> {
@@ -103,6 +129,7 @@ async function responseProblem(response: Response): Promise<Problem> {
       errors?: FieldProblem[];
       pendingCount?: number;
       deadline?: string;
+      appealDeadline?: string;
     } | null = await response.json().catch(() => null);
     if (typeof body?.type === 'string' && typeof body.title === 'string') {
       const extensions: Problem['extensions'] = {};
@@ -110,6 +137,8 @@ async function responseProblem(response: Response): Promise<Problem> {
         extensions.pendingCount = body.pendingCount;
       if (typeof body.deadline === 'string')
         extensions.deadline = body.deadline;
+      if (typeof body.appealDeadline === 'string')
+        extensions.appealDeadline = body.appealDeadline;
       const retryAfter = response.headers.get('Retry-After');
       if (retryAfter) extensions.retryAfter = retryAfter;
 

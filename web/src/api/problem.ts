@@ -16,6 +16,7 @@ export class Problem extends Error {
     readonly extensions: {
       pendingCount?: number;
       deadline?: string;
+      appealDeadline?: string;
       retryAfter?: string;
     } = {},
   ) {

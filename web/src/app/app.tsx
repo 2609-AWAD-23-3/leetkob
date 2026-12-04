@@ -15,6 +15,11 @@ import { VersionLabel } from './version-label';
 const UI = import.meta.env.DEV
   ? lazy(() => import('@/features/ui-preview/ui-preview'))
   : undefined;
+const RegisterPage = lazy(() =>
+  import('@/features/auth/register').then(({ RegisterPage }) => ({
+    default: RegisterPage,
+  })),
+);
 
 class ErrorBoundary extends Component<
   { children: ReactNode },
@@ -85,6 +90,18 @@ function SessionRoutes() {
   const location = useLocation();
   if (location.pathname === '/login')
     return <LoginPage signedIn={token !== null} version={<VersionLabel />} />;
+  if (location.pathname === '/register')
+    return (
+      <Suspense
+        fallback={
+          <main className="page-shell">
+            <Loading label="Đang tải đăng ký" />
+          </main>
+        }
+      >
+        <RegisterPage signedIn={token !== null} version={<VersionLabel />} />
+      </Suspense>
+    );
   if (!token)
     return (
       <Navigate

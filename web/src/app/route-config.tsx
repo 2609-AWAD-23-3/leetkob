@@ -17,6 +17,11 @@ const PlaceholderPage = lazy(() =>
 const LabPage = lazy(() =>
   import('@/features/lab/lab').then(({ LabPage }) => ({ default: LabPage })),
 );
+const JoinPage = lazy(() =>
+  import('@/features/classes/join').then(({ JoinPage }) => ({
+    default: JoinPage,
+  })),
+);
 
 type AppRoute = {
   path: string;
@@ -41,13 +46,7 @@ export const appRoutes: readonly AppRoute[] = [
     path: '/join',
     roles: ['student'],
     menu: { label: 'Vào lớp', icon: KeyRound },
-    page: () => (
-      <PlaceholderPage
-        title="Vào lớp"
-        empty="Chưa mở chức năng vào lớp"
-        action="Vào lớp"
-      />
-    ),
+    page: () => <JoinPage />,
   },
   {
     path: '/ta-accounts',

@@ -11,6 +11,7 @@ export function SubmissionRow({
   verdict,
   tests,
   counted,
+  countedLabel,
   fresh,
   action,
 }: {
@@ -20,6 +21,7 @@ export function SubmissionRow({
   verdict?: Verdict;
   tests?: readonly TestVerdict[];
   counted?: 'tentative' | 'final';
+  countedLabel?: string;
   fresh?: boolean;
   action?: ReactNode;
 }) {
@@ -39,7 +41,13 @@ export function SubmissionRow({
         {verdict && (
           <VerdictBadge verdict={verdict} {...(tests && { tests })} />
         )}
-        {counted && <Badge kind="counted" value={counted} />}
+        {counted && (
+          <Badge
+            kind="counted"
+            value={counted}
+            {...(countedLabel && { label: countedLabel })}
+          />
+        )}
         {action}
       </div>
     </li>
