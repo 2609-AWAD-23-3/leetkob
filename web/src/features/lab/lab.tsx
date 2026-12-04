@@ -1,9 +1,9 @@
-import { ChevronLeft, Cpu, MemoryStick, Upload } from 'lucide-react';
+import { ChevronLeft, Cpu, MemoryStick } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import type { Lab, Role } from '@/api';
+import type { Lab, MyMark, Role } from '@/api';
 import { useCatalog } from '@/api/catalog';
 import { useResource } from '@/api/use-resource';
-import { Badge, DeductionBadge, PhaseBadge } from '@/components/badges';
+import { DeductionBadge, PhaseBadge } from '@/components/badges';
 import {
   EmptyState,
   Meta,
@@ -11,13 +11,16 @@ import {
   PageHeader,
   Panel,
   Reading,
-  UnavailableAction,
 } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
 import { Loading, Timestamp } from '@/components/status';
 import { formatNumber } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
+import { MarksPanel } from './marks-panel';
+import { SubmissionHistory } from './submission-history';
+import { SubmitDialog } from './submit-dialog';
+import { useHistory } from './use-history';
 
 function Constraints({ constraints }: { constraints: Lab['constraints'] }) {
   return (
@@ -50,36 +53,26 @@ function Constraints({ constraints }: { constraints: Lab['constraints'] }) {
   );
 }
 
-function StudentPanels() {
-  // TODO(T04): Load the student's submissions and marks before showing a count or grade.
-  return (
-    <>
-      <Panel
-        title="Bài nộp của tôi"
-        footer="Bài nộp cuối cùng trước hạn được tính."
-        flush
-      >
-        <EmptyState title="Chưa có bài nộp" compact />
-      </Panel>
-      <Panel
-        title="Điểm"
-        side={<Badge kind="neutral" value="Chưa công bố" />}
-        flush
-      >
-        <EmptyState title="Chưa có điểm" compact>
-          Điểm hiện ở đây sau khi TA công bố.
-        </EmptyState>
-      </Panel>
-    </>
-  );
-}
-
 export function LabPage({ role }: { role: Role }) {
   const { labId = '' } = useParams();
-  const { resource, retry, retrying } = useResource<{ lab: Lab }>(
-    `/labs/${encodeURIComponent(labId)}`,
-  );
+  return <LabPageView key={labId} labId={labId} role={role} />;
+}
+
+function LabPageView({ labId, role }: { labId: string; role: Role }) {
+  const labPath = `/labs/${encodeURIComponent(labId)}`;
+  const { resource, retry, retrying } = useResource<{ lab: Lab }>(labPath);
   const lab = resource.state === 'ready' ? resource.data.lab : undefined;
+  const student = lab !== undefined && role === 'student';
+  const marks = useResource<MyMark>(
+    `${labPath}/marks/mine`,
+    true,
+    student ? undefined : null,
+  );
+  const history = useHistory(labId, marks.retry, student);
+  const record =
+    marks.resource.state === 'ready' ? marks.resource.data : undefined;
+  const visibleLab =
+    lab && record?.published ? { ...lab, phase: 'closed' as const } : lab;
   const { classes } = useCatalog();
   const knownTitle = classes
     .flatMap(({ list }) => (list.state === 'ready' ? list.labs : []))
@@ -87,29 +80,18 @@ export function LabPage({ role }: { role: Role }) {
   const title = lab?.title ?? knownTitle ?? 'Lab';
   usePageTitle(title);
 
-  if (resource.state === 'loading')
-    return (
-      <>
-        <PageHeader title={title} reserveMeta />
-        <Loading key={labId} label="Đang tải lab" />
-      </>
-    );
+  let action;
+  let body;
+  if (resource.state === 'loading') body = <Loading label="Đang tải lab" />;
   if (resource.state === 'error') {
     const { problem } = resource;
-    return (
+    action = problem.status !== 403 && problem.status !== 404 && (
+      <Button onClick={retry} loading={retrying}>
+        {retrying ? 'Đang tải…' : 'Thử lại'}
+      </Button>
+    );
+    body = (
       <>
-        <PageHeader
-          title={title}
-          reserveMeta
-          action={
-            problem.status !== 403 &&
-            problem.status !== 404 && (
-              <Button onClick={retry} loading={retrying}>
-                {retrying ? 'Đang tải…' : 'Thử lại'}
-              </Button>
-            )
-          }
-        />
         <ProblemAlert problem={problem} />
         <div>
           <Button
@@ -124,56 +106,64 @@ export function LabPage({ role }: { role: Role }) {
       </>
     );
   }
-  if (!lab) return <EmptyState title="Chưa có lab" />;
-
+  if (resource.state === 'ready') {
+    if (!visibleLab) body = <EmptyState title="Chưa có lab" />;
+    else if (!student)
+      body = <EmptyState title="Chưa có nội dung quản lý lab" />;
+    else {
+      action = <SubmitDialog lab={visibleLab} submitted={history.retry} />;
+      body = (
+        <PageColumns
+          asideLabel="Bài nộp và điểm"
+          aside={
+            <>
+              <SubmissionHistory lab={visibleLab} history={history} />
+              <MarksPanel marks={marks} />
+            </>
+          }
+        >
+          <Panel title="Đề bài">
+            <Reading>{visibleLab.statement}</Reading>
+          </Panel>
+          <Constraints constraints={visibleLab.constraints} />
+        </PageColumns>
+      );
+    }
+  }
   return (
     <>
       <PageHeader
-        title={lab.title}
-        meta={
-          <>
-            <PhaseBadge phase={lab.phase} />
-            <Meta label="Hạn nộp">
-              <Timestamp iso={lab.deadline} />
-            </Meta>
-            <span
-              className="inline-flex items-center gap-1.5"
-              aria-label={`CPU ${formatNumber(lab.limits.cpuTimeMs / 1000)} s`}
-            >
-              <Cpu className="icon" aria-hidden />
-              {formatNumber(lab.limits.cpuTimeMs / 1000)} s
-            </span>
-            <span
-              className="inline-flex items-center gap-1.5"
-              aria-label={`Bộ nhớ ${lab.limits.memoryMb} MB`}
-            >
-              <MemoryStick className="icon" aria-hidden />
-              {lab.limits.memoryMb} MB
-            </span>
-          </>
-        }
-        action={
-          role === 'student' && (
-            <UnavailableAction
-              size="lg"
-              className="h-10 px-4"
-              icon={<Upload className="icon" aria-hidden />}
-            >
-              Nộp bài
-            </UnavailableAction>
-          )
-        }
+        title={title}
+        reserveMeta
+        meta={visibleLab && <LabMeta lab={visibleLab} />}
+        action={action}
       />
-      {role === 'student' ? (
-        <PageColumns asideLabel="Bài nộp và điểm" aside={<StudentPanels />}>
-          <Panel title="Đề bài">
-            <Reading>{lab.statement}</Reading>
-          </Panel>
-          <Constraints constraints={lab.constraints} />
-        </PageColumns>
-      ) : (
-        <EmptyState title="Chưa có nội dung quản lý lab" />
-      )}
+      {body}
+    </>
+  );
+}
+
+function LabMeta({ lab }: { lab: Lab }) {
+  return (
+    <>
+      <PhaseBadge phase={lab.phase} />
+      <Meta label="Hạn nộp">
+        <Timestamp iso={lab.deadline} />
+      </Meta>
+      <span
+        className="inline-flex items-center gap-1.5"
+        aria-label={`CPU ${formatNumber(lab.limits.cpuTimeMs / 1000)} s`}
+      >
+        <Cpu className="icon" aria-hidden />
+        {formatNumber(lab.limits.cpuTimeMs / 1000)} s
+      </span>
+      <span
+        className="inline-flex items-center gap-1.5"
+        aria-label={`Bộ nhớ ${lab.limits.memoryMb} MB`}
+      >
+        <MemoryStick className="icon" aria-hidden />
+        {lab.limits.memoryMb} MB
+      </span>
     </>
   );
 }

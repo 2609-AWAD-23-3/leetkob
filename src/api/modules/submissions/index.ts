@@ -3,6 +3,8 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { captureTraceparent } from '../../../observability/index.js';
 import type { AuthStore } from '../../../db/auth-store.js';
 import type { LabStore } from '../../../db/lab-store.js';
+import type { PublicationStore } from '../../../db/publication-store.js';
+import type { RealtimeStore } from '../../../db/realtime-store.js';
 import type { SubmissionStore } from '../../../db/submission-store.js';
 import { normalizeLabKey } from '../../../db/lab-creation.js';
 import { requireId } from '../../../db/validation.js';
@@ -27,11 +29,17 @@ import { registerUploadParsing } from '../../upload-parsing.js';
 import { readSubmissionCode } from './input.js';
 import { submissionQuery, encodeSubmissionCursor } from './pagination.js';
 import { SubmissionLimiter } from './limiter.js';
+import { createSubmissionEvents, submissionEventsPath } from './events.js';
 
 export interface SubmissionsOptions {
-  store: AuthStore & LabStore & SubmissionStore;
+  store: AuthStore &
+    LabStore &
+    SubmissionStore &
+    RealtimeStore &
+    Pick<PublicationStore, 'getPublication'>;
   clock?: () => Date;
   limiter?: SubmissionLimiter;
+  eventHeartbeatMs?: number;
 }
 function fail(
   status: ProblemDetails['status'],
@@ -95,6 +103,7 @@ export function createSubmissionsModule(
       options.limiter ?? new SubmissionLimiter(() => clock().getTime());
     const identity = createSessionIdentityResolver(options.store);
     const users = new WeakMap<FastifyRequest, User>();
+    const classIds = new WeakMap<FastifyRequest, string>();
     const keys = new WeakMap<FastifyRequest, string>();
     const details = new WeakMap<FastifyRequest, Submission>();
     scope.addHook('onRequest', async (request, reply) => {
@@ -115,7 +124,8 @@ export function createSubmissionsModule(
       } catch (error) {
         inputError(error);
       }
-      const mine = request.routeOptions.url?.endsWith('/mine');
+      const stream = request.routeOptions.url === submissionEventsPath;
+      const mine = stream || request.routeOptions.url?.endsWith('/mine');
       const allowed = params.submissionId
         ? ['TA', 'student']
         : request.method === 'POST' || mine
@@ -174,7 +184,28 @@ export function createSubmissionsModule(
           );
       }
       users.set(request, user);
+      if (stream) classIds.set(request, lab.classId);
     });
+    const events = createSubmissionEvents(
+      scope,
+      options.store,
+      options.eventHeartbeatMs,
+    );
+    scope.get<{ Params: { labId: string } }>(
+      submissionEventsPath,
+      (request, reply) => {
+        const studentId = users.get(request)!.id;
+        const classId = classIds.get(request)!;
+        const headers = request.headers;
+        return events.open(reply, request.params.labId, studentId, async () => {
+          const current = await identity.resolve(headers);
+          return (
+            current?.id === studentId &&
+            (await hasClassRole(options.store, current, classId, 'student'))
+          );
+        });
+      },
+    );
     scope.post<{ Params: { labId: string } }>(
       '/labs/:labId/submissions',
       { bodyLimit: SUBMISSION_BODY_BYTES },
@@ -254,6 +285,7 @@ export function createSubmissionsModule(
       return {
         submissions: page.submissions,
         nextCursor: encodeSubmissionCursor(query, page.next ?? undefined),
+        ...(mine && { counted: page.counted }),
       };
     };
     scope.get<{ Params: { labId: string } }>(

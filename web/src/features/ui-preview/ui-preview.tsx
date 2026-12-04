@@ -256,6 +256,8 @@ function OtherExamples() {
           </Stack>
           <Panel title="Điểm" flush>
             <ScoreReceipt
+              baseScore={10}
+              score={9}
               deductions={[
                 {
                   id: 'C2',
@@ -263,6 +265,7 @@ function OtherExamples() {
                   reason: 'Phần xử lý va chạm dùng thư viện.',
                   amount: 4,
                   lines: [25],
+                  removed: true,
                 },
               ]}
               appealDeadline={iso}

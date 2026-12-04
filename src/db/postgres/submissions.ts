@@ -1,5 +1,8 @@
 import type { Submission } from '../../shared/domain/index.js';
-import type { SubmissionStore } from '../submission-store.js';
+import type {
+  CountedSubmission,
+  SubmissionStore,
+} from '../submission-store.js';
 import { normalizeLabKey } from '../lab-creation.js';
 import {
   codeFingerprint,
@@ -8,6 +11,7 @@ import {
   SUBMISSION_TTL_MS,
 } from '../submission-intake.js';
 import { requireId } from '../validation.js';
+import { notifySubmissionChanged } from './realtime.js';
 import {
   isoRequired,
   transaction,
@@ -50,6 +54,17 @@ export const COUNTED_SUBMISSIONS_SQL = `
     ORDER BY s.student_id, s.submitted_at DESC, s.seq DESC
   ) counted
   ORDER BY counted.seq`;
+
+const countedForStudentSql = `
+  SELECT s.id AS "submissionId",
+         EXISTS (SELECT 1 FROM publications WHERE lab_id = $1) AS final
+  FROM (${COUNTED_SUBMISSIONS_SQL}) s
+  WHERE s.student_id = $2`;
+
+type SummaryRow = Pick<
+  SubmissionRow,
+  'id' | 'lab_id' | 'student_id' | 'submitted_at' | 'status' | 'seq'
+> & { verdict: NonNullable<Submission['judgeResult']>['verdict'] | null };
 
 export async function enqueueJob(
   db: Queryable,
@@ -169,6 +184,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
             new Date(keyCreatedAt + SUBMISSION_TTL_MS).toISOString(),
           ],
         );
+        await notifySubmissionChanged(client, row.id, ctx.realtimeChannel);
         return { kind: 'created', submission: toSubmission(row) };
       });
     },
@@ -192,22 +208,41 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
         );
       }
       args.push(query.limit + 1);
-      const rows = (
-        await pool.query<
-          Pick<
-            SubmissionRow,
-            'id' | 'lab_id' | 'student_id' | 'submitted_at' | 'status' | 'seq'
-          > & {
-            verdict: NonNullable<Submission['judgeResult']>['verdict'] | null;
+      const pageSql = `SELECT id,lab_id,student_id,submitted_at,status,seq,judge_result->>'verdict' AS verdict
+        FROM submissions WHERE ${where.join(' AND ')} ORDER BY submitted_at DESC,seq DESC LIMIT $${args.length}`;
+      let counted: CountedSubmission | null = null;
+      let rows: SummaryRow[];
+      if (query.studentId === undefined) {
+        rows = (await pool.query<SummaryRow>(pageSql, args)).rows;
+      } else {
+        // One statement reads the page and the lab-wide selection from the same
+        // database snapshot. The left joins retain metadata even for an empty page.
+        const result = await pool.query<
+          (SummaryRow | { id: null }) & {
+            counted_id: string | null;
+            counted_final: boolean | null;
           }
         >(
-          `SELECT id,lab_id,student_id,submitted_at,status,seq,judge_result->>'verdict' AS verdict FROM submissions WHERE ${where.join(' AND ')} ORDER BY submitted_at DESC,seq DESC LIMIT $${args.length}`,
+          `WITH page AS (${pageSql})
+           SELECT page.*, chosen."submissionId" AS counted_id, chosen.final AS counted_final
+           FROM (VALUES (1)) AS scope
+           LEFT JOIN (${countedForStudentSql}) chosen ON true
+           LEFT JOIN page ON true
+           ORDER BY page.submitted_at DESC, page.seq DESC`,
           args,
-        )
-      ).rows;
+        );
+        const first = result.rows[0];
+        if (first?.counted_id != null)
+          counted = {
+            submissionId: first.counted_id,
+            final: first.counted_final === true,
+          };
+        rows = result.rows.filter((row) => row.id !== null);
+      }
       const page = rows.slice(0, query.limit);
       const last = page.at(-1);
       return {
+        counted,
         submissions: page.map((row) => ({
           id: row.id,
           labId: row.lab_id,
@@ -221,6 +256,14 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
             ? { submittedAt: isoRequired(last.submitted_at), seq: last.seq }
             : null,
       };
+    },
+    async getCountedSubmission(labId, studentId) {
+      await ctx.ready;
+      const { rows } = await pool.query<CountedSubmission>(
+        countedForStudentSql,
+        [labId, studentId],
+      );
+      return rows[0] ?? null;
     },
     async submit({ labId, studentId, code, traceContext }) {
       // Preserve server receive time, even if readiness or database I/O
@@ -258,6 +301,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
         );
         const row = rows[0] as SubmissionRow;
         await enqueueJob(client, ctx, row.id, traceContext ?? null);
+        await notifySubmissionChanged(client, row.id, ctx.realtimeChannel);
         return toSubmission(row);
       });
     },
@@ -318,6 +362,11 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
         );
         if (!updated.rowCount) return false;
         await enqueueJob(client, ctx, submissionId, traceContext ?? null);
+        await notifySubmissionChanged(
+          client,
+          submissionId,
+          ctx.realtimeChannel,
+        );
         return true;
       });
     },

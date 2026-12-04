@@ -92,8 +92,13 @@ const labels: Readonly<
   final: 'Được tính',
 };
 
-export function Badge(props: BadgeProps & { className?: string | undefined }) {
-  const { kind, value, className } = props;
+export function Badge(
+  props: BadgeProps & {
+    className?: string | undefined;
+    label?: string | undefined;
+  },
+) {
+  const { kind, value, className, label } = props;
   if (kind === 'neutral' || kind === 'outline')
     return (
       <span className={cn(styles({ tone: 'neutral' }), className)}>
@@ -115,7 +120,7 @@ export function Badge(props: BadgeProps & { className?: string | undefined }) {
       )}
     >
       {marks[status]}
-      {labels[status] ?? status}
+      {label ?? labels[status] ?? status}
     </span>
   );
 }

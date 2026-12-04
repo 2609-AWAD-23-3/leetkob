@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useLocation, Navigate } from 'react-router-dom';
+import { Link, useLocation, Navigate } from 'react-router-dom';
 import {
   asProblem,
   localProblem,
@@ -237,6 +237,11 @@ export function LoginPage({
             </Suspense>
           )}
         </Form>
+        <div className="mt-3 text-center">
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/register">Đăng ký sinh viên</Link>
+          </Button>
+        </div>
         <footer className="mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-muted-foreground sm:relative sm:left-1/2 sm:w-max sm:-translate-x-1/2 sm:flex-nowrap sm:whitespace-nowrap">
           <span>Mỗi tài khoản một cửa sổ trình duyệt.</span>
           <span aria-hidden>·</span>

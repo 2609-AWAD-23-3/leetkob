@@ -1,11 +1,19 @@
 // Fixture HTTP cho kiểm tra thủ công. Chỉ nghe trên loopback.
+// Dán mã có comment // fixture-wa để mô phỏng một bài WA sau bài AC.
 import { createServer } from 'node:http';
+import { createStudentFixture } from './preview-student.mjs';
 
-const students = {
+const accounts = {
   'sinhvien.a': {
     id: 'student-a',
     username: 'sinhvien.a',
     displayName: 'Sinh viên A',
+    role: 'student',
+  },
+  'sinhvien.b': {
+    id: 'student-b',
+    username: 'sinhvien.b',
+    displayName: 'Sinh viên B',
     role: 'student',
   },
   'ta.lop1': {
@@ -75,6 +83,11 @@ const full = {
   ],
 };
 const sessions = new Map();
+const enrollments = new Map([
+  ['student-a', new Set(['lop-1', 'lop-2'])],
+  ['student-b', new Set(['lop-1'])],
+]);
+const passwords = new Map();
 let versionUnknown = false;
 
 function json(out, status, body) {
@@ -91,6 +104,7 @@ function problem(out, status, slug, title) {
     .writeHead(status, {
       'Content-Type': 'application/problem+json',
       'Cache-Control': 'no-store',
+      ...(status === 401 && { 'WWW-Authenticate': 'Bearer' }),
     })
     .end(
       JSON.stringify({
@@ -102,8 +116,36 @@ function problem(out, status, slug, title) {
     );
 }
 
+const student = createStudentFixture({
+  json,
+  problem,
+  constraints: full.constraints,
+  sessionActive: (token) => sessions.has(token),
+});
+
+async function readJson(req) {
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > 16_384) throw new Error('Fixture request too large');
+  }
+  return JSON.parse(raw);
+}
+
 async function handle(req, out) {
-  const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+  const { pathname: path, searchParams } = new URL(
+    req.url ?? '/',
+    'http://127.0.0.1',
+  );
+  if (
+    path.startsWith('/fixture/') &&
+    req.method === 'POST' &&
+    !path.startsWith('/fixture/version/')
+  ) {
+    student.control(req, out, path);
+    if (!out.headersSent) problem(out, 404, 'not-found', 'Not found');
+    return;
+  }
   if (
     path === '/fixture/version/unknown' ||
     path === '/fixture/version/known'
@@ -122,21 +164,18 @@ async function handle(req, out) {
         });
   }
   if (path === '/auth/login' && req.method === 'POST') {
-    let raw = '';
-    for await (const chunk of req) {
-      raw += chunk;
-      if (raw.length > 1024)
-        return problem(out, 413, 'payload-too-large', 'Payload too large');
-    }
-    const { username, password } = JSON.parse(raw);
-    if (!Object.hasOwn(students, username) || password !== 'fixture-password')
+    const { username, password } = await readJson(req);
+    if (
+      !Object.hasOwn(accounts, username) ||
+      password !== (passwords.get(username) ?? 'fixture-password')
+    )
       return problem(
         out,
         401,
         'unauthenticated',
         'Invalid username or password.',
       );
-    const user = students[username];
+    const user = accounts[username];
     const accessToken = crypto.randomUUID();
     sessions.set(accessToken, user);
     return json(out, 200, {
@@ -146,13 +185,44 @@ async function handle(req, out) {
       expiresAt: '2027-01-01T00:00:00.000Z',
     });
   }
+  if (path === '/auth/register' && req.method === 'POST') {
+    const { username, password, displayName, ...extra } = await readJson(req);
+    if (
+      typeof username !== 'string' ||
+      !/^[a-z0-9_.-]{3,32}$/.test(username) ||
+      typeof password !== 'string' ||
+      password.length < 15 ||
+      password.length > 128 ||
+      typeof displayName !== 'string' ||
+      !displayName.trim() ||
+      Object.keys(extra).length
+    )
+      return problem(out, 400, 'validation', 'Registration fields are invalid');
+    if (Object.hasOwn(accounts, username))
+      return problem(out, 409, 'conflict', 'Username already exists');
+    const user = {
+      id: crypto.randomUUID(),
+      username,
+      displayName: displayName.trim(),
+      role: 'student',
+    };
+    Object.defineProperty(accounts, username, { value: user });
+    passwords.set(username, password);
+    enrollments.set(user.id, new Set());
+    return json(out, 201, { user });
+  }
 
   const token = req.headers.authorization?.replace(/^Bearer /, '');
   const user = sessions.get(token);
   if (!user)
     return problem(out, 401, 'unauthenticated', 'Authentication required');
 
-  const visibleClasses = user.role === 'TA' ? classes.slice(0, 1) : classes;
+  const visibleClasses =
+    user.role === 'TA'
+      ? classes.slice(0, 1)
+      : user.role === 'student'
+        ? classes.filter(({ id }) => enrollments.get(user.id)?.has(id))
+        : classes;
   if (path === '/auth/me') {
     return json(out, 200, {
       user,
@@ -171,16 +241,31 @@ async function handle(req, out) {
     return out.writeHead(204).end();
   }
   if (path === '/classes') return json(out, 200, { classes: visibleClasses });
+  if (path === '/classes/join' && req.method === 'POST') {
+    if (user.role !== 'student')
+      return problem(out, 403, 'forbidden', 'Student role required');
+    const { inviteCode } = await readJson(req);
+    const match =
+      typeof inviteCode === 'string' &&
+      ['LOP1ABCD', 'LOP2ABCD'].indexOf(inviteCode.trim().toUpperCase());
+    const result = typeof match === 'number' ? classes[match] : undefined;
+    if (!result)
+      return problem(out, 404, 'invite-code-invalid', 'Unknown invite code');
+    const memberships = enrollments.get(user.id);
+    const existing = memberships.has(result.id);
+    memberships.add(result.id);
+    return json(out, existing ? 200 : 201, { class: result });
+  }
   const classId = /^\/classes\/([^/]+)\/labs$/.exec(path)?.[1];
   if (classId && visibleClasses.some(({ id }) => id === classId))
     return json(out, 200, {
       labs: labs.filter((lab) => lab.classId === classId),
     });
   if (path.startsWith('/labs/')) {
-    const id = path.split('/').at(-1);
+    const [, , id, ...parts] = path.split('/');
     if (user.role === 'admin')
       return problem(out, 403, 'forbidden', 'Forbidden');
-    if (id === 'loading')
+    if (id === 'loading' && parts.length === 0)
       await new Promise((resolve) => setTimeout(resolve, 4500));
     if (id === 'error')
       return problem(out, 503, 'internal', 'Service unavailable');
@@ -192,23 +277,46 @@ async function handle(req, out) {
       (lab) => lab.id === (['loading', 'empty'].includes(id) ? 'dem-tu' : id),
     );
     if (match && visibleClasses.some(({ id: cid }) => cid === match.classId)) {
+      if (parts.length)
+        return student.lab(
+          req,
+          out,
+          searchParams,
+          { ...match, id },
+          parts.join('/'),
+          user,
+          token,
+        );
       const { createdAt: _createdAt, ...lab } = match;
       return json(out, 200, {
         lab: {
           ...lab,
           ...full,
+          id,
+          phase: student.isPublished(id) ? 'closed' : lab.phase,
           constraints: id === 'empty' ? [] : full.constraints,
         },
       });
     }
   }
+  const [, submissionId, operation] =
+    /^\/submissions\/([^/]+)(?:\/([^/]+))?$/.exec(path) ?? [];
+  if (submissionId)
+    return student.submission(req, out, submissionId, operation, user);
+  const appealId = /^\/appeals\/([^/]+)$/.exec(path)?.[1];
+  if (appealId) return student.readAppeal(out, appealId, user);
   return problem(out, 404, 'not-found', 'Not found');
 }
 
 createServer((req, out) => {
-  void handle(req, out).catch(() =>
-    problem(out, 400, 'invalid-json', 'Invalid request'),
-  );
-}).listen(3000, '127.0.0.1', () =>
-  console.log('Fixture API: http://127.0.0.1:3000'),
+  void handle(req, out).catch(() => {
+    if (out.headersSent) out.destroy();
+    else problem(out, 400, 'invalid-json', 'Invalid request');
+  });
+}).listen(
+  Number(process.env.PREVIEW_FIXTURE_PORT ?? 3000),
+  '127.0.0.1',
+  function () {
+    console.log(`Fixture API: http://127.0.0.1:${this.address().port}`);
+  },
 );

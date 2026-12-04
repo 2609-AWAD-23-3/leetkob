@@ -109,6 +109,17 @@ export function ProblemAlert({
   }
   if (
     detail === undefined &&
+    slug === 'appeal-window-closed' &&
+    extensions?.appealDeadline
+  ) {
+    hint = (
+      <>
+        Hạn khiếu nại <Timestamp iso={extensions.appealDeadline} />.
+      </>
+    );
+  }
+  if (
+    detail === undefined &&
     slug === 'rate-limited' &&
     extensions?.retryAfter &&
     /^\d+$/.test(extensions.retryAfter)

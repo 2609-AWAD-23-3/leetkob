@@ -21,6 +21,11 @@ import { defineSubmissionConformance } from '../support/submission-conformance.m
 import { randomUUID } from 'node:crypto';
 import { defineLabConformance } from '../support/lab-conformance.mjs';
 import { newLab, LAB_KEY, LAB_NOW } from '../support/labs.mjs';
+import { EventEmitter, on } from 'node:events';
+import {
+  notifyMarkChanged,
+  realtimeChannel,
+} from '../../dist/db/postgres/realtime.js';
 
 // Runs only when TEST_DATABASE_URL points at a disposable Postgres, for
 // example the one from docker/compose.postgres.yml. `npm test` stays free of
@@ -67,6 +72,99 @@ if (!url) {
   defineSubmissionConformance('postgres submissions', (options) =>
     makeFixture(options),
   );
+
+  test('postgres realtime publishes committed worker and mark notifications across stores', async (t) => {
+    const schema = `${run}_realtime`;
+    const clock = () => new Date(LAB_NOW);
+    const api = makeFixture({ seed: createStoreSeed(), clock }, schema);
+    await api.ready;
+    const worker = makeFixture({ clock }, schema);
+    await worker.ready;
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    t.after(() => client.end());
+    const notices = new EventEmitter();
+    const iterable = on(notices, 'notice', {
+      signal: AbortSignal.timeout(10000),
+    });
+    const unsubscribe = api.store.subscribe((notice) =>
+      notices.emit('notice', notice),
+    );
+    t.after(async () => {
+      unsubscribe();
+      await iterable.return();
+    });
+    const next = async () => (await iterable.next()).value[0];
+    assert.deepEqual(await next(), { type: 'snapshot' });
+    const lab = await api.store.createLab(newLab());
+    const submission = await worker.store.submit({
+      labId: lab.id,
+      studentId: 'student-1',
+      code: 'private source',
+    });
+    const address = {
+      labId: lab.id,
+      studentId: 'student-1',
+      submissionId: submission.id,
+    };
+    assert.deepEqual(await next(), { type: 'submission', ...address });
+    const job = await worker.store.claim({
+      workerId: 'worker-test',
+      leaseMs: 1000,
+      maxAttempts: 1,
+    });
+    assert.equal(job.submissionId, submission.id);
+    assert.deepEqual(await next(), { type: 'submission', ...address });
+    await worker.store.complete({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      judgeResult: { verdict: 'AC', tests: [{ testId: 't1', verdict: 'AC' }] },
+      verdicts: [],
+    });
+    assert.deepEqual(await next(), { type: 'submission', ...address });
+    assert.deepEqual(await api.store.getSubmissionSummary(address), {
+      id: submission.id,
+      labId: lab.id,
+      studentId: 'student-1',
+      submittedAt: submission.submittedAt,
+      status: 'judged',
+      verdict: 'AC',
+    });
+    assert.equal(
+      await api.store.getSubmissionSummary({
+        ...address,
+        studentId: 'student-2',
+      }),
+      undefined,
+    );
+    const channel = realtimeChannel(schema);
+    await client.query('BEGIN');
+    await notifyMarkChanged(
+      client,
+      { ...address, submissionId: 'rolled-back' },
+      channel,
+    );
+    await client.query('ROLLBACK');
+    await client.query('BEGIN');
+    await notifyMarkChanged(
+      client,
+      { ...address, ignored: 'not a packet field' },
+      channel,
+    );
+    await client.query('COMMIT');
+    assert.deepEqual(await next(), { type: 'mark', ...address });
+    const listeners = await client.query(
+      'SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND query=$1',
+      [`LISTEN ${channel}`],
+    );
+    assert.equal(listeners.rows.length, 1);
+    await client.query('SELECT pg_terminate_backend($1)', [
+      listeners.rows[0].pid,
+    ]);
+    assert.deepEqual(await next(), { type: 'snapshot' });
+    await notifyMarkChanged(client, address, channel);
+    assert.deepEqual(await next(), { type: 'mark', ...address });
+  });
 
   test('postgres submissions: restart preserves replay and projection excludes source', async () => {
     const schema = `${run}_intake_reopen`;

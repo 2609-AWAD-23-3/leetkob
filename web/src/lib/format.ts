@@ -9,6 +9,15 @@ const clock = new Intl.DateTimeFormat('vi-VN', {
   hourCycle: 'h23',
 });
 
+export function formatClockTime(iso: string) {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.valueOf())) return null;
+  const parts = clock.formatToParts(date);
+  const hour = parts.find(({ type }) => type === 'hour')?.value;
+  const minute = parts.find(({ type }) => type === 'minute')?.value;
+  return `${hour}:${minute}`;
+}
+
 export function formatTimestamp(iso: string) {
   const date = new Date(iso);
   if (!Number.isFinite(date.valueOf())) return null;

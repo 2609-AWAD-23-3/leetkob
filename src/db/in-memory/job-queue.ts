@@ -1,5 +1,5 @@
 import type { JobQueue } from '../job-queue.js';
-import { countedSubmissions } from './submissions.js';
+import { countedSubmissions, notifySubmissionChanged } from './submissions.js';
 import {
   copyJudgeResult,
   copyNewVerdict,
@@ -43,7 +43,10 @@ function exhaust(ctx: Context, job: StoredJob, error: string): void {
   job.leaseExpiresAt = null;
   job.lastError = error;
   const submission = ctx.state.submissions.get(job.submissionId);
-  if (submission) submission.status = 'failed';
+  if (submission && submission.status !== 'failed') {
+    submission.status = 'failed';
+    notifySubmissionChanged(ctx, submission);
+  }
 }
 
 export function createJobQueue(ctx: Context): JobQueue {
@@ -68,7 +71,10 @@ export function createJobQueue(ctx: Context): JobQueue {
         job.leaseExpiresAt = new Date(now + leaseMs).toISOString();
         job.attempts += 1;
         const submission = ctx.state.submissions.get(job.submissionId);
-        if (submission) submission.status = 'judging';
+        if (submission && submission.status !== 'judging') {
+          submission.status = 'judging';
+          notifySubmissionChanged(ctx, submission);
+        }
         return toJob(job);
       }
       return undefined;
@@ -144,6 +150,7 @@ export function createJobQueue(ctx: Context): JobQueue {
       job.leaseOwner = null;
       job.leaseToken = null;
       job.leaseExpiresAt = null;
+      notifySubmissionChanged(ctx, submission);
       return true;
     },
 
@@ -160,7 +167,10 @@ export function createJobQueue(ctx: Context): JobQueue {
       job.leaseToken = null;
       job.leaseExpiresAt = null;
       const submission = ctx.state.submissions.get(job.submissionId);
-      if (submission) submission.status = 'queued';
+      if (submission && submission.status !== 'queued') {
+        submission.status = 'queued';
+        notifySubmissionChanged(ctx, submission);
+      }
       return true;
     },
 

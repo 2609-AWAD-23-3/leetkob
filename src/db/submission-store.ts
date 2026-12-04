@@ -8,6 +8,10 @@ export type SubmissionSummary = Pick<
   Submission,
   'id' | 'labId' | 'studentId' | 'submittedAt' | 'status'
 > & { verdict: JudgeVerdict | null };
+export interface CountedSubmission {
+  submissionId: string;
+  final: boolean;
+}
 export interface SubmissionPosition {
   submittedAt: string;
   seq: string;
@@ -22,6 +26,7 @@ export interface SubmissionListQuery {
 export interface SubmissionPage {
   submissions: SubmissionSummary[];
   next: SubmissionPosition | null;
+  counted: CountedSubmission | null;
 }
 export type SubmissionIntakeResult =
   | { kind: 'created' | 'replayed'; submission: Submission }
@@ -41,6 +46,10 @@ export interface SubmissionStore {
     key: string,
   ): Promise<SubmissionIntakeResult>;
   listSubmissionSummaries(query: SubmissionListQuery): Promise<SubmissionPage>;
+  getCountedSubmission(
+    labId: string,
+    studentId: string,
+  ): Promise<CountedSubmission | null>;
   // Stores a 'queued' submission and its judge job in one atomic step.
   // submittedAt captures the store clock on entry (server receive time,
   // FAQ-03), before awaiting readiness or database I/O. It is never supplied

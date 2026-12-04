@@ -9,28 +9,41 @@ export type Deduction = {
   reason?: string | undefined;
   lines?: readonly number[] | undefined;
   action?: ReactNode;
+  removed?: boolean | undefined;
 };
 
 export function ScoreReceipt({
   deductions,
   appealDeadline,
+  baseScore = 10,
+  score,
 }: {
   deductions: readonly Deduction[];
   appealDeadline?: string | undefined;
+  baseScore?: number | undefined;
+  score?: number | undefined;
 }) {
-  const total = Math.max(
-    0,
-    10 - deductions.reduce((sum, item) => sum + item.amount, 0),
-  );
+  const total =
+    score ??
+    Math.max(
+      0,
+      baseScore -
+        deductions.reduce(
+          (sum, item) => sum + (item.removed ? 0 : item.amount),
+          0,
+        ),
+    );
   return (
     <div>
       <div className="flex justify-between px-5 py-3 text-sm">
         <span>Điểm gốc · bài được tính</span>
-        <span className="font-semibold tabular-nums">10</span>
+        <span className="font-semibold tabular-nums">
+          {formatNumber(baseScore)}
+        </span>
       </div>
       <ul className="border-t border-dashed">
         {deductions.map(
-          ({ id, description, amount, reason, lines, action }) => (
+          ({ id, description, amount, reason, lines, action, removed }) => (
             <li
               key={id}
               className="flex flex-col gap-1.5 border-b border-dashed px-5 py-3"
@@ -42,9 +55,17 @@ export function ScoreReceipt({
                     {description}
                   </p>
                 </div>
-                <span className="font-semibold text-deduction tabular-nums">
-                  −{formatNumber(amount)}
-                </span>
+                {removed ? (
+                  // A struck minus reads as another glyph, so show the new value.
+                  <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-muted-foreground tabular-nums">
+                    <span className="font-semibold">0</span>
+                    <span className="text-xs">gỡ −{formatNumber(amount)}</span>
+                  </span>
+                ) : (
+                  <span className="font-semibold text-deduction tabular-nums">
+                    −{formatNumber(amount)}
+                  </span>
+                )}
               </div>
               {reason && (
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
@@ -52,10 +73,12 @@ export function ScoreReceipt({
                 </p>
               )}
               {((lines && lines.length > 0) || action) && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    {lines?.length ? `dòng ${lines.join(', ')}` : ''}
-                  </span>
+                <div className="flex flex-wrap items-start gap-2">
+                  {lines?.length ? (
+                    <span className="w-full text-xs text-muted-foreground wrap-anywhere">
+                      dòng {lines.join(', ')}
+                    </span>
+                  ) : null}
                   {action}
                 </div>
               )}

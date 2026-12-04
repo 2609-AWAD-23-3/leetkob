@@ -10,6 +10,7 @@ import {
   validateNewVerdict,
 } from '../validation.js';
 import { iso, transaction, type PostgresContext } from './client.js';
+import { notifySubmissionChanged } from './realtime.js';
 
 const EXHAUSTED_ERROR = 'max attempts reached without completion';
 
@@ -78,10 +79,16 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
                  lease_expires_at = NULL, last_error = $2 WHERE id = $1`,
               [job.id, job.last_error ?? EXHAUSTED_ERROR],
             );
-            await client.query(
-              `UPDATE submissions SET status = 'failed' WHERE id = $1`,
+            const update = await client.query(
+              `UPDATE submissions SET status = 'failed' WHERE id = $1 AND status <> 'failed'`,
               [job.submission_id],
             );
+            if (update.rowCount)
+              await notifySubmissionChanged(
+                client,
+                job.submission_id,
+                ctx.realtimeChannel,
+              );
             continue;
           }
           const claimed = await client.query<JobRow>(
@@ -94,10 +101,16 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
               ctx.newId(),
             ],
           );
-          await client.query(
-            `UPDATE submissions SET status = 'judging' WHERE id = $1`,
+          const update = await client.query(
+            `UPDATE submissions SET status = 'judging' WHERE id = $1 AND status <> 'judging'`,
             [job.submission_id],
           );
+          if (update.rowCount)
+            await notifySubmissionChanged(
+              client,
+              job.submission_id,
+              ctx.realtimeChannel,
+            );
           return toJob(claimed.rows[0] as JobRow);
         }
       });
@@ -225,6 +238,11 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
              lease_expires_at = NULL WHERE id = $1`,
           [job.id],
         );
+        await notifySubmissionChanged(
+          client,
+          submission.id,
+          ctx.realtimeChannel,
+        );
         return true;
       });
     },
@@ -249,6 +267,11 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
           job.submission_id,
           exhausted ? 'failed' : 'queued',
         ]);
+        await notifySubmissionChanged(
+          client,
+          job.submission_id,
+          ctx.realtimeChannel,
+        );
         return true;
       });
     },

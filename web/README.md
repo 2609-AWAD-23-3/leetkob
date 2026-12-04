@@ -1,6 +1,6 @@
 # LeeTKOB Web
 
-SPA React ở `/app/`. PA05-T13.2 cung cấp khung trang, phiên, bộ component và trang lab mẫu. T04 nối nộp bài, điểm, khiếu nại và stream. T05 ghép các luồng TA và admin. T02 cung cấp tên lớp qua `GET /classes`. T07 cung cấp `GET /version`.
+SPA React ở `/app/`. PA05-T13.2 cung cấp khung trang, phiên và bộ component. T04 nối luồng sinh viên từ đăng ký, vào lớp tới nộp bài, chấm trực tiếp, xem điểm và khiếu nại. T02 cung cấp API lớp và mã mời, T03 cung cấp API điểm và khiếu nại, T05 ghép các luồng TA và admin, T07 cung cấp `GET /version`.
 
 ## Chạy thử
 
@@ -17,6 +17,13 @@ Mở <http://127.0.0.1:4173/app/>. Dev dùng `npm run dev` và cổng 5173. Dev 
 - Lab mẫu ở `/app/labs/dem-tu`. Các ID `empty`, `loading`, `error`, `expired` dùng để xem rỗng, đang tải, lỗi và 401. Fixture có thể chuyển phiên bản bằng `/fixture/version/unknown` và `/fixture/version/known` trên cổng 3000.
 - Gallery ở `/app/_ui` trên dev, có ví dụ bảng, quyết định TA và lab có điểm. Bản kiểm `npm run preview:csp` mở app và gallery trên cổng 4174 với CSP `default-src 'self'`. Thử Ctrl K, đổi font/theme, hộp xác nhận và toast. Bản production chỉ đăng ký route người dùng.
 - Kiểm ở `web/` bằng `npm run lint`, `npm run typecheck`, `npm test` và `npm run build`. Chạy `npm run format-check` từ gốc repo.
+
+### Thử luồng sinh viên T04
+
+- Đăng ký tại `/app/register`, đăng nhập và mở “Vào lớp”. Fixture nhận `LOP1ABCD` hoặc `LOP2ABCD`. Chọn lớp rồi chọn lab.
+- Ở lab “Đếm từ”, nộp code qua ô dán hoặc tệp `.cpp` và giữ nguyên trang. Fixture tự chuyển `queued` → `judging` → `judged`. Mở “Xem bài” để xem verdict từng test.
+- Để hiện điểm, gửi `POST /fixture/labs/dem-tu/publish` tới fixture ở cổng 3000. Fixture trả khoản trừ C1 cho bài có `std::map` và C2 cho bài có `std::unordered_map`. Gửi khiếu nại từ khoản trừ, lấy ID từ phản hồi POST trong Network rồi gửi `POST /fixture/appeals/<id>/accepted` hoặc `…/rejected`. Trang tự tải lại điểm và trạng thái khiếu nại.
+- Các đường dẫn `/fixture/*` chỉ có ở fixture loopback. Kiểm T04 dùng giờ và kết quả chấm giả. Điểm, khiếu nại và tham gia lớp trên backend thật phụ thuộc T02/T03. [Ảnh walkthrough](../docs/evidence/PA05/T04/screens/README.md)
 
 Khi deploy, phục vụ file tĩnh tại `/app/`, fallback route SPA về `/app/index.html` và giữ đường dẫn API ở gốc.
 

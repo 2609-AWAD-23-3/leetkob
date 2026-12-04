@@ -14,6 +14,7 @@ import { createLabStore, insertLab } from './labs.js';
 import { backfillReviewFingerprints, createReviewStore } from './reviews.js';
 import { createSubmissionStore } from './submissions.js';
 import { createVerdictStore } from './verdicts.js';
+import { createPostgresRealtime, realtimeChannel } from './realtime.js';
 
 export { migrate } from './client.js';
 
@@ -110,15 +111,23 @@ export function createPostgresStore(
   ready.catch(() => {}); // surfaced by the first store call instead
 
   let closed = false;
+  const channel = realtimeChannel(options.schema);
   const ctx: PostgresContext = {
     random: options.random ?? Math.random,
     pool,
     ready,
+    realtimeChannel: channel,
     nowMs: readClock,
     now: () => new Date(readClock()).toISOString(),
     newId: options.idGenerator ?? (() => randomUUID()),
   };
+  const realtime = createPostgresRealtime(
+    options.connectionString,
+    pool,
+    channel,
+  );
   const store: Store = {
+    ...realtime,
     ...createAuthStore(ctx),
     ...createLabStore(ctx),
     ...createSubmissionStore(ctx),
@@ -129,6 +138,7 @@ export function createPostgresStore(
     async close() {
       if (closed) return;
       closed = true;
+      await realtime.close();
       await ready.catch(() => {});
       await pool.end();
     },

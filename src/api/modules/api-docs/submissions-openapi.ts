@@ -12,25 +12,34 @@ export function addSubmissionsOpenApi(document: Document): void {
     [400, 401, 403, 404, 409, 413, 415, 429, 500, 503].map((status) => [
       status,
       {
-        description: (
-          {
-            400: 'Invalid input or cursor',
-            401: 'Missing/invalid session',
-            403: 'Wrong role',
-            404: 'Lab/submission unavailable',
-            409: 'Different code for key or lab closed',
-            413: 'Code/body too large',
-            415: 'Unsupported media type',
-            429: 'Submission request limit',
-            500: 'Internal error',
-            503: 'Service unavailable',
-          } as Record<number, string>
-        )[status],
+        description:
+          (
+            {
+              400: 'Invalid input or cursor',
+              401: 'Missing/invalid session',
+              403: 'Wrong role',
+              404: 'Lab/submission unavailable',
+              409: 'Different code for key or lab closed',
+              413: 'Code/body too large',
+              415: 'Unsupported media type',
+              429: 'Submission request limit',
+              500: 'Internal error',
+              503: 'Service unavailable',
+            } as Record<number, string>
+          )[status] ?? 'Request error',
         content: { 'application/problem+json': { schema: ref('Problem') } },
         ...(status === 401
-          ? { headers: { 'WWW-Authenticate': { schema: { type: 'string' } } } }
+          ? {
+              headers: {
+                'WWW-Authenticate': { schema: { type: 'string' as const } },
+              },
+            }
           : status === 429
-            ? { headers: { 'Retry-After': { schema: { type: 'integer' } } } }
+            ? {
+                headers: {
+                  'Retry-After': { schema: { type: 'integer' as const } },
+                },
+              }
             : {}),
       },
     ]),
@@ -110,6 +119,27 @@ export function addSubmissionsOpenApi(document: Document): void {
       properties: {
         submissions: { type: 'array', items: ref('SubmissionSummary') },
         nextCursor: { type: 'string', nullable: true },
+      },
+    },
+    MySubmissionPage: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['submissions', 'nextCursor', 'counted'],
+      properties: {
+        submissions: { type: 'array', items: ref('SubmissionSummary') },
+        nextCursor: { type: 'string', nullable: true },
+        counted: {
+          type: 'object',
+          nullable: true,
+          additionalProperties: false,
+          description:
+            'The current student’s selected attempt for the whole lab, independent of pagination.',
+          required: ['submissionId', 'final'],
+          properties: {
+            submissionId: properties.id,
+            final: { type: 'boolean' },
+          },
+        },
       },
     },
   });
@@ -240,8 +270,33 @@ export function addSubmissionsOpenApi(document: Document): void {
         ...errors,
         200: response(
           'Own attempts only, including after deadline',
-          ref('SubmissionPage'),
+          ref('MySubmissionPage'),
         ),
+      },
+    },
+  };
+  document.paths['/labs/{labId}/submissions/mine/events'] = {
+    get: {
+      ...common,
+      operationId: 'streamMySubmissions',
+      summary: 'Theo dõi bài nộp của mình (student)',
+      description:
+        'Bearer via header. Starts with snapshot, then submission, published and mark events. Snapshot, submission and published carry only the current student’s counted selection. A new connection sends a fresh snapshot.',
+      parameters: [parameter('labId')],
+      responses: {
+        200: {
+          description: 'Server-sent events for the current student in this lab',
+          content: { 'text/event-stream': { schema: { type: 'string' } } },
+        },
+        400: errors[400]!,
+        401: errors[401]!,
+        403: errors[403]!,
+        404: errors[404]!,
+        429: {
+          description: 'Already has five open submission streams',
+          content: { 'application/problem+json': { schema: ref('Problem') } },
+        },
+        503: errors[503]!,
       },
     },
   };
