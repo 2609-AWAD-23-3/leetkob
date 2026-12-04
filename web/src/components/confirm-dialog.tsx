@@ -21,11 +21,11 @@ export function ConfirmDialog({
   title: string;
   children: ReactNode;
   confirmLabel: string;
-  loadingLabel?: string;
-  destructive?: boolean;
+  loadingLabel?: string | undefined;
+  destructive?: boolean | undefined;
   onConfirm: () => Promise<void>;
-  getProblem?: (error: unknown) => Problem;
-  success?: string;
+  getProblem?: ((error: unknown) => Problem) | undefined;
+  success?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);

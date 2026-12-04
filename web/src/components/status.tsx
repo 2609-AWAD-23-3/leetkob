@@ -102,7 +102,13 @@ export function Tooltip({
   );
 }
 
-export function IdChip({ id }: { id: string }) {
+export function IdChip({
+  id,
+  label = 'submission ID',
+}: {
+  id: string;
+  label?: string | undefined;
+}) {
   const [status, setStatus] = useState('');
   async function copy() {
     try {
@@ -123,7 +129,7 @@ export function IdChip({ id }: { id: string }) {
           variant="ghost"
           size="icon"
           className="size-8"
-          aria-label={`Sao chép submission ID ${id}`}
+          aria-label={`Sao chép ${label} ${id}`}
           onClick={() => void copy()}
         >
           {status === 'Đã sao chép' ? (

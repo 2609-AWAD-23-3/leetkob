@@ -6,6 +6,7 @@ import {
   Badge,
   badgeValues,
   DecisionBadge,
+  DeductionBadge,
   SubmissionResultBadge,
 } from '@/components/badges';
 import { Button } from '@/ui/button';
@@ -107,6 +108,12 @@ function BadgeExamples() {
             <DecisionBadge decision="violation" />
           </Cluster>
         </Panel>
+        <Panel title="Mức trừ điểm">
+          <Cluster>
+            <DeductionBadge amount={3} />
+            <DeductionBadge amount={1.5} />
+          </Cluster>
+        </Panel>
       </div>
       <Cluster>
         {[
@@ -169,7 +176,7 @@ function OtherExamples() {
           </Stack>
           <Panel title="Quyết định và điểm">
             <DecisionCard
-              {...(decision && { value: decision })}
+              value={decision}
               onChange={setDecision}
               deduction={4}
             />
@@ -222,8 +229,11 @@ function OtherExamples() {
                 'while (cin >> word) {\n    int h = hash(word);\n    ++count[h];\n    // xử lý va chạm\n    node[h] = new Node(word);\n}'
               }
               start={21}
-              evidence={[25]}
-              notes={{ 25: 'Dòng bằng chứng của pipeline.' }}
+              evidence={[24, 25]}
+              notes={{
+                24: 'Dòng bằng chứng của pipeline.',
+                25: 'Dòng bằng chứng của pipeline.',
+              }}
               skipBefore="dòng 1–20"
               selectable
               selected={selected}

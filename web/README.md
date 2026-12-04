@@ -61,7 +61,7 @@ Nút đang xử lý giữ màu biến thể và hiện spinner. Nút giữ chỗ
 
 1. Tạo `src/features/<ten>/`. Dùng [trang lab](src/features/lab/lab.tsx) làm mẫu cho container lấy dữ liệu, xử lý trạng thái và ghép nội dung.
 2. Khai báo DTO theo contract và dùng client [api](src/api/index.ts) với [useResource](src/api/use-resource.ts) để tải. Ghép từ [components](src/components/) và [ui](src/ui/). Đặt một hành động chính vào `PageHeader.action`.
-3. Thêm `path`, `page` và `roles` trong [route-config.tsx](src/app/route-config.tsx). Tải trang bằng `lazy` để shell chỉ tải feature khi cần. Thêm `menu` khi trang cần hiện ở sidebar.
+3. Thêm `path`, `page` và `roles` trong [route-config.tsx](src/app/route-config.tsx). Tải trang bằng `lazy` để shell chỉ tải feature khi cần. Thêm `menu` khi trang cần hiện ở sidebar và `breadcrumb` khi trang cần nhãn riêng trên thanh trên. Nếu thiếu `breadcrumb`, shell dùng nhãn `menu` khi có.
 4. Nếu trang có dữ liệu cần tìm nhanh, dùng [usePaletteItems](src/app/command-palette.tsx) để đăng ký mục đã tải, với ID ổn định và đường dẫn trong SPA.
 5. Viết test cho quyền route, tải/rỗng/lỗi và hành động chính. Kiểm đường đi bằng chuột và bàn phím ở 1366×768. [Test app](tests/app.test.tsx)
 

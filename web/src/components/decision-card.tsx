@@ -20,10 +20,10 @@ export function DecisionCard({
   deduction,
   disabled,
 }: {
-  value?: Decision;
+  value?: Decision | undefined;
   onChange: (value: Decision) => void;
   deduction: number;
-  disabled?: boolean;
+  disabled?: boolean | undefined;
 }) {
   const id = useId();
   return (

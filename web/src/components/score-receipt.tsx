@@ -6,8 +6,8 @@ export type Deduction = {
   id: string;
   description: string;
   amount: number;
-  reason?: string;
-  lines?: readonly number[];
+  reason?: string | undefined;
+  lines?: readonly number[] | undefined;
   action?: ReactNode;
 };
 
@@ -16,7 +16,7 @@ export function ScoreReceipt({
   appealDeadline,
 }: {
   deductions: readonly Deduction[];
-  appealDeadline?: string;
+  appealDeadline?: string | undefined;
 }) {
   const total = Math.max(
     0,

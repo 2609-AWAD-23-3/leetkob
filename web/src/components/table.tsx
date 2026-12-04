@@ -16,14 +16,14 @@ type TableProps<T> = {
   columns: readonly Column<T>[];
   rows: readonly T[];
   rowId: (row: T) => string;
-  rowState?: (row: T) => 'new' | 'current' | undefined;
+  rowState?: ((row: T) => 'new' | 'current' | undefined) | undefined;
   compact?: boolean;
   flush?: boolean;
   empty?: ReactNode;
-  loading?: boolean;
-  problem?: Problem;
-  caption?: string;
-  onLoadMore?: () => void;
+  loading?: boolean | undefined;
+  problem?: Problem | undefined;
+  caption?: string | undefined;
+  onLoadMore?: (() => void) | undefined;
 };
 
 const cellClass =

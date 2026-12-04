@@ -10,8 +10,9 @@
 | `ConstraintBadge`, `AppealBadge`     | pass/violation/unsure và chờ/chấp nhận/từ chối; viền đứt cho chưa chắc và chờ.                                                                                        |
 | `DecisionBadge`, `DecisionCard`      | “Chưa quyết định” có icon hỏi và viền đứt. Lựa chọn pass/violation dùng radio, icon và nền đặc khi đã chọn. Trang review kiểm điều kiện bằng chứng trước khi gọi API. |
 | `SubmissionResultBadge`              | Hiện một verdict cho bài đã chấm có kết quả. Nếu chưa có verdict thì hiện trạng thái chấm.                                                                            |
-| `CodeView`                           | Mã thuần, số dòng bằng button với `aria-pressed` ở chế độ chọn. Evidence và dòng TA chọn có trạng thái riêng. Ligature tắt.                                           |
-| `IdChip`, `Timestamp`                | Hiện ID rút gọn, sao chép UUID đầy đủ. Mốc giờ dùng dạng 14/12/2026 21:42:08 GMT+7.                                                                                   |
+| `CodeView`                           | Mã thuần, số dòng bằng button với `aria-pressed` ở chế độ chọn. Khi TA chọn dòng evidence, dòng dùng nền đã chọn và giữ vạch evidence. Ligature tắt.                 |
+| `IdChip`, `Timestamp`                | Hiện ID rút gọn, sao chép ID đầy đủ. `IdChip.label` đặt tên loại ID cho thao tác sao chép. Mốc giờ dùng dạng 14/12/2026 21:42:08 GMT+7.                                 |
+| `DeductionBadge`                     | Hiện mức trừ với dấu `−`, định dạng số tiếng Việt và token `--deduction`.                                                                                              |
 | `LiveStatus`                         | Trực tiếp, kết nối lại và mất kết nối. T04 truyền trạng thái thật từ stream.                                                                                          |
 | `ProblemAlert`                       | Câu tiếng Việt theo slug, tiêu đề API làm fallback. Hỗ trợ cảnh báo, thông tin và lỗi tại chỗ.                                                                        |
 | `ConfirmDialog`, `ToastProvider`     | Radix AlertDialog giữ focus, Esc đóng khi đang chờ xác nhận. Lỗi khi lưu hiển thị trong hộp. Toast thông báo thành công.                                              |
