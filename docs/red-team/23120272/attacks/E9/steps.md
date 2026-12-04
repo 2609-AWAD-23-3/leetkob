@@ -36,7 +36,7 @@ node rt.mjs req E9 ta1 GET /labs/lab-bf5f67641a6749c38fc82386f90ceeaa/reviews/re
 | 04/12/2026 01:01:07 | 2026-12-03T18:01:07Z | cùng request (TA2, token mới) | `403` `forbidden` | [`005-…`](../../evidence/E9/005-POST-labs_lab-bf5f67641a6749c38fc82386f90ceeaa_reviews_review-be3.json) |
 | 04/12/2026 01:01:14 | 2026-12-03T18:01:14Z | `GET /api/labs/lab-bf5f…/reviews/review-be3f…` (TA1, token mới) | `200`, `status: pending`, `decision: null`, `history: []`, `version: 1`, `revision` không đổi | [`006-…`](../../evidence/E9/006-GET-labs_lab-bf5f67641a6749c38fc82386f90ceeaa_reviews_review-be3.json) |
 
-Ghi chú: access token của mục tiêu sống 15 phút (`accessExpiresInSeconds` mặc định 900 trong `auth.service.ts`), còn `expiresAt` trong response login là hạn 7 ngày của refresh token. Lần chạy đầu dùng token student 1 cấp lúc 00:42 và TA1 lúc 00:34 nên bị `401`. Lần chạy lại xoá `.state/tokens.json` trước, login mới lúc 01:00:55–01:01:11 (giờ VN), trước request `004`.
+Ghi chú: access token của mục tiêu sống 15 phút (`accessExpiresInSeconds` mặc định 900 trong `auth.service.ts`), còn `expiresAt` trong response login là hạn 7 ngày của refresh token. Lần chạy đầu dùng token student 1 cấp lúc 00:42 và TA1 lúc 00:34 nên bị `401`. Lần chạy lại xoá `.state/tokens.json` trước, login mới lúc 01:00:55–01:01:11 (giờ VN), xen giữa các request `004`–`006`.
 
 ## Kết luận
 
