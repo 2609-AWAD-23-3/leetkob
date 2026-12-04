@@ -41,6 +41,10 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-leetkob}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-leetkob}
       TRUST_PROXY: ${TRUST_PROXY:-172.28.0.0/24}
+      OTEL_SERVICE_NAME: ${OTEL_API_SERVICE_NAME:-leetkob-api}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     networks:
       - leetkob_net
     healthcheck:
@@ -71,6 +75,10 @@ services:
       MODEL_TIMEOUT_MS: ${MODEL_TIMEOUT_MS:-30000}
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-leetkob-sandbox:pa03}
       WORKER_RETRY_BACKOFF_MS: ${WORKER_RETRY_BACKOFF_MS:-500}
+      OTEL_SERVICE_NAME: ${OTEL_WORKER_SERVICE_NAME:-leetkob-worker}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:

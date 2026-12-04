@@ -1,4 +1,5 @@
 import type { Store } from '../db/index.js';
+import type { Logger } from '../observability/index.js';
 import type { DecisionLogEntry } from '../pipeline/hard-rules/index.js';
 import type {
   Constraint,
@@ -76,6 +77,7 @@ export interface DefaultEvaluatorOptions {
   readonly labBudgetStore?: LabBudgetStore | undefined;
   readonly estimatedModelCallCostUsd?: number | undefined;
   readonly budgetLeaseMs?: number | undefined;
+  readonly logger?: Logger | undefined;
 }
 
 export interface QueueWorkerOptions {
@@ -99,6 +101,7 @@ export interface QueueWorkerOptions {
   readonly modelCallJournalPath?: string | undefined;
   readonly modelCallRetryAttempts?: number | undefined;
   readonly onError?: ((error: unknown) => void) | undefined;
+  readonly logger?: Logger | undefined;
 }
 
 export type WorkerStepResult =

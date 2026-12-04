@@ -55,11 +55,12 @@ export async function enqueueJob(
   db: Queryable,
   ctx: PostgresContext,
   submissionId: string,
+  traceContext: string | null = null,
 ): Promise<void> {
-  await db.query('INSERT INTO jobs (id, submission_id) VALUES ($1, $2)', [
-    ctx.newId(),
-    submissionId,
-  ]);
+  await db.query(
+    'INSERT INTO jobs (id, submission_id, trace_context) VALUES ($1, $2, $3)',
+    [ctx.newId(), submissionId, traceContext ?? null],
+  );
 }
 
 export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
@@ -155,7 +156,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
             ],
           )
         ).rows[0]!;
-        await enqueueJob(client, ctx, row.id);
+        await enqueueJob(client, ctx, row.id, value.traceContext ?? null);
         const keyCreatedAt = ctx.nowMs();
         await client.query(
           `INSERT INTO submission_intake_requests (student_id,lab_id,key,fingerprint,submission_id,created_at,expires_at)
@@ -221,7 +222,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
             : null,
       };
     },
-    async submit({ labId, studentId, code }) {
+    async submit({ labId, studentId, code, traceContext }) {
       // Preserve server receive time, even if readiness or database I/O
       // waits until after the deadline. Never take this value from input.
       const submittedAt = ctx.now();
@@ -256,7 +257,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
           [ctx.newId(), labId, studentId, code, submittedAt],
         );
         const row = rows[0] as SubmissionRow;
-        await enqueueJob(client, ctx, row.id);
+        await enqueueJob(client, ctx, row.id, traceContext ?? null);
         return toSubmission(row);
       });
     },
@@ -289,7 +290,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
       return rows.map(toSubmission);
     },
 
-    async requeue(submissionId) {
+    async requeue(submissionId, traceContext = null) {
       await ctx.ready;
       return transaction(pool, async (client) => {
         const row = (
@@ -316,7 +317,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
           [submissionId],
         );
         if (!updated.rowCount) return false;
-        await enqueueJob(client, ctx, submissionId);
+        await enqueueJob(client, ctx, submissionId, traceContext ?? null);
         return true;
       });
     },

@@ -34,4 +34,5 @@ export interface Job {
   leaseToken: string | null; // identifies one claim; required to finish it
   leaseExpiresAt: string | null;
   lastError: string | null;
+  traceContext?: string | null; // W3C traceparent captured when enqueued
 }

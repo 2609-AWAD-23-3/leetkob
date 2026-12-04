@@ -1,5 +1,11 @@
+import { trace } from '@opentelemetry/api';
 import Fastify from 'fastify';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyLoggerOptions, FastifyPluginAsync } from 'fastify';
+import {
+  createLoggerOptions,
+  createOtelLogStream,
+  recordHttpRequestDuration,
+} from '../observability/index.js';
 import {
   submissionsModule,
   createSubmissionsModule,
@@ -31,7 +37,7 @@ export interface AppOptions {
   auth?: AuthOptions;
   reviewQueue?: ReviewQueueOptions;
   publish?: PublishModuleOptions;
-  logger?: boolean;
+  logger?: boolean | FastifyLoggerOptions;
   trustProxy?: false | string | readonly string[] | undefined;
   modules?: Partial<AppModules>;
 }
@@ -45,17 +51,33 @@ export function createApp(options: AppOptions = {}) {
       : typeof options.trustProxy === 'string'
         ? options.trustProxy
         : [...options.trustProxy];
-  const app = Fastify({
-    logger: options.logger
+  const loggerConfig: boolean | FastifyLoggerOptions =
+    options.logger === true
       ? {
-          redact: [
-            'req.headers.authorization',
-            'req.body',
-            'res.headers["set-cookie"]',
-          ],
+          ...createLoggerOptions({ service: 'leetkob-api' }),
+          stream: createOtelLogStream('leetkob-api'),
         }
-      : false,
+      : options.logger || false;
+  const app = Fastify({
+    logger: loggerConfig,
     trustProxy,
+  });
+
+  app.addHook('onRequest', async (request) => {
+    const activeSpan = trace.getActiveSpan();
+    if (activeSpan) {
+      activeSpan.setAttribute('leetkob.request_id', request.id);
+    }
+  });
+
+  app.addHook('onResponse', async (request, reply) => {
+    const route = request.routeOptions.url ?? request.url.split('?')[0] ?? '/';
+    recordHttpRequestDuration({
+      method: request.method,
+      route,
+      statusCode: reply.statusCode,
+      durationSeconds: reply.elapsedTime / 1000,
+    });
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
