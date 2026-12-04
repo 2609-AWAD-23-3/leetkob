@@ -52,6 +52,11 @@ function ensureInstruments(): BoundInstruments {
     {
       description: 'Duration of HTTP requests handled by leetkob-api',
       unit: 's',
+      advice: {
+        explicitBucketBoundaries: [
+          0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
+        ],
+      },
     },
   );
   const queueDepth = meter.createObservableGauge('leetkob_queue_depth', {
@@ -69,6 +74,9 @@ function ensureInstruments(): BoundInstruments {
     {
       description: 'Duration of sandbox C++ judging in seconds',
       unit: 's',
+      advice: {
+        explicitBucketBoundaries: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60],
+      },
     },
   );
   const modelCallsTotal = meter.createCounter('leetkob_model_calls_total', {
@@ -79,6 +87,9 @@ function ensureInstruments(): BoundInstruments {
     {
       description: 'Duration of semantic model evaluation calls in seconds',
       unit: 's',
+      advice: {
+        explicitBucketBoundaries: [0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 30, 60],
+      },
     },
   );
   const verdictsTotal = meter.createCounter('leetkob_verdicts_total', {
@@ -101,6 +112,11 @@ function ensureInstruments(): BoundInstruments {
       description:
         'End-to-end latency in seconds from submission receipt to final judge result',
       unit: 's',
+      advice: {
+        explicitBucketBoundaries: [
+          0.5, 1, 2.5, 5, 10, 20, 30, 45, 60, 90, 120, 300, 600,
+        ],
+      },
     },
   );
 

@@ -4,8 +4,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { trace } from '@opentelemetry/api';
+import { FastifyInstrumentation } from '@opentelemetry/instrumentation-fastify';
+import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import {
   AggregationTemporality,
+  DataPointType,
   InMemoryMetricExporter,
   PeriodicExportingMetricReader,
 } from '@opentelemetry/sdk-metrics';
@@ -18,7 +21,6 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace';
-import { createApp } from '../src/api/app.js';
 import {
   generateSessionToken,
   hashSessionToken,
@@ -32,7 +34,6 @@ import {
   updateLabSpendMetricsSnapshot,
   updateQueueMetricsSnapshot,
 } from '../src/observability/index.js';
-import { createQueueWorker } from '../src/worker/index.js';
 
 const spanExporter = new InMemorySpanExporter();
 const spanProcessor = new SimpleSpanProcessor({ exporter: spanExporter });
@@ -46,14 +47,19 @@ const metricReader = new PeriodicExportingMetricReader({
 const logExporter = new InMemoryLogRecordExporter();
 const logProcessor = new SimpleLogRecordProcessor({ exporter: logExporter });
 
+// Start NodeSDK before importing Fastify/HTTP modules so instrumentations patch them.
 const sdk = new NodeSDK({
   serviceName: 'leetkob-test',
   spanProcessors: [spanProcessor],
   metricReaders: [metricReader],
   logRecordProcessors: [logProcessor],
+  instrumentations: [new HttpInstrumentation(), new FastifyInstrumentation()],
 });
 sdk.start();
 bindTelemetryMetrics();
+
+const { createApp } = await import('../src/api/app.js');
+const { createQueueWorker } = await import('../src/worker/index.js');
 
 test.after(async () => {
   await sdk.shutdown();
@@ -78,7 +84,7 @@ function createLineBuffer() {
   return { stream, lines, parseAll };
 }
 
-test('trace propagates from HTTP intake via jobs.trace_context to all worker spans and structured logs', async (t) => {
+test('real HTTP server creates span automatically and propagates trace via jobs.trace_context to worker', async (t) => {
   spanExporter.reset();
   logExporter.reset();
 
@@ -104,38 +110,23 @@ test('trace propagates from HTTP intake via jobs.trace_context to all worker spa
     },
   });
   t.after(() => app.close());
-  await app.ready();
 
-  let httpTraceId = '';
-  let submissionId = '';
-
-  const tracer = trace.getTracer('leetkob-http-test');
-  await tracer.startActiveSpan(
-    'POST /labs/:labId/submissions',
-    async (httpSpan) => {
-      try {
-        httpTraceId = httpSpan.spanContext().traceId;
-        const response = await app.inject({
-          method: 'POST',
-          url: '/labs/lab-sort/submissions',
-          headers: {
-            authorization: `Bearer ${token}`,
-            'idempotency-key': randomUUID(),
-          },
-          payload: {
-            code: '#include <iostream>\nint main() { return 0; }\n',
-          },
-        });
-        assert.equal(response.statusCode, 201);
-        const body = response.json<{ submission: { id: string } }>();
-        submissionId = body.submission.id;
-      } finally {
-        httpSpan.end();
-      }
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  // Perform real HTTP call without wrapping in any manual parent span.
+  const response = await fetch(`${address}/labs/lab-sort/submissions`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      'idempotency-key': randomUUID(),
     },
-  );
-
-  assert.ok(httpTraceId);
+    body: JSON.stringify({
+      code: '#include <iostream>\nint main() { return 0; }\n',
+    }),
+  });
+  assert.equal(response.status, 201);
+  const body = (await response.json()) as { submission: { id: string } };
+  const submissionId = body.submission.id;
   assert.ok(submissionId);
 
   const workerBuf = createLineBuffer();
@@ -146,7 +137,7 @@ test('trace propagates from HTTP intake via jobs.trace_context to all worker spa
 
   const worker = createQueueWorker({
     store,
-    workerId: 'worker-obs-1',
+    workerId: 'worker-real-http-1',
     logger: workerLogger,
     judgeSubmission: async ({ lab }) => ({
       verdict: 'AC',
@@ -168,7 +159,7 @@ test('trace propagates from HTTP intake via jobs.trace_context to all worker spa
           constraintIds: constraints.map((c) => c.id),
           provider: 'anthropic',
           model: 'claude-sonnet-test',
-          requestId: 'req-obs-1',
+          requestId: 'req-real-http-1',
           inputTokens: 120,
           outputTokens: 35,
           latencyMs: 42,
@@ -185,28 +176,40 @@ test('trace propagates from HTTP intake via jobs.trace_context to all worker spa
 
   await spanProcessor.forceFlush();
   const spans = spanExporter.getFinishedSpans();
-  const byName = (name: string) => spans.find((s) => s.name === name);
 
-  const expectedSpans = [
-    'POST /labs/:labId/submissions',
+  const jobProcessSpan = spans.find((s) => s.name === 'job.process');
+  assert.ok(jobProcessSpan, 'Expected job.process span');
+  const httpServerSpan = spans.find(
+    (s) =>
+      s.attributes['leetkob.submission_id'] === submissionId &&
+      s.name !== 'job.process',
+  );
+  assert.ok(
+    httpServerSpan,
+    'Expected automatic HTTP/Fastify span on real server to carry leetcob.submission_id',
+  );
+
+  const rootTraceId = httpServerSpan.spanContext().traceId;
+  assert.equal(jobProcessSpan.spanContext().traceId, rootTraceId);
+
+  for (const name of [
     'job.process',
     'queue.wait',
     'sandbox.judge',
     'hard_rules',
     'model.call',
     'verdict.persist',
-  ];
-  for (const name of expectedSpans) {
-    const span = byName(name);
+  ]) {
+    const span = spans.find((s) => s.name === name);
     assert.ok(span, `Expected span "${name}" to be recorded`);
     assert.equal(
       span.spanContext().traceId,
-      httpTraceId,
+      rootTraceId,
       `Expected span "${name}" to share HTTP traceId`,
     );
   }
 
-  const modelSpan = byName('model.call')!;
+  const modelSpan = spans.find((s) => s.name === 'model.call')!;
   assert.equal(
     modelSpan.attributes['gen_ai.request.model'],
     'claude-sonnet-test',
@@ -224,7 +227,7 @@ test('trace propagates from HTTP intake via jobs.trace_context to all worker spa
   );
   assert.ok(enqueuedLog, 'Expected API log for submission.enqueued');
   assert.equal(enqueuedLog.service, 'leetkob-api');
-  assert.equal(enqueuedLog.trace_id, httpTraceId);
+  assert.equal(enqueuedLog.trace_id, rootTraceId);
   assert.equal(enqueuedLog.submissionId, submissionId);
 
   const workerLogs = workerBuf.parseAll();
@@ -233,7 +236,7 @@ test('trace propagates from HTTP intake via jobs.trace_context to all worker spa
   );
   assert.ok(completedLog, 'Expected worker log for job.completed');
   assert.equal(completedLog.service, 'leetkob-worker');
-  assert.equal(completedLog.trace_id, httpTraceId);
+  assert.equal(completedLog.trace_id, rootTraceId);
   assert.equal(completedLog.submissionId, submissionId);
 
   const otelRecords = logExporter.getFinishedLogRecords();
@@ -241,10 +244,68 @@ test('trace propagates from HTTP intake via jobs.trace_context to all worker spa
     otelRecords.some(
       (record) =>
         record.attributes.submissionId === submissionId &&
-        record.attributes.trace_id === httpTraceId,
+        record.attributes.trace_id === rootTraceId,
     ),
     'Expected OTLP log records to carry submissionId and trace_id',
   );
+});
+
+test('trace propagates from active HTTP span via jobs.trace_context when using inject', async (t) => {
+  spanExporter.reset();
+  logExporter.reset();
+
+  const fixedClock = () => new Date('2026-11-05T12:00:00.000Z');
+  const { store } = createInMemoryStore({
+    seed: createStoreSeed(),
+    clock: fixedClock,
+  });
+
+  const token = generateSessionToken();
+  await store.createSession({
+    tokenHash: hashSessionToken(token),
+    userId: 'student-1',
+    expiresAt: '2099-01-01T00:00:00.000Z',
+  });
+
+  const app = createApp({
+    submissions: { store, clock: fixedClock },
+    logger: false,
+  });
+  t.after(() => app.close());
+  await app.ready();
+
+  let httpTraceId = '';
+  const tracer = trace.getTracer('leetkob-inject-test');
+  await tracer.startActiveSpan(
+    'POST /labs/:labId/submissions',
+    async (httpSpan) => {
+      try {
+        httpTraceId = httpSpan.spanContext().traceId;
+        const response = await app.inject({
+          method: 'POST',
+          url: '/labs/lab-sort/submissions',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'idempotency-key': randomUUID(),
+          },
+          payload: {
+            code: '#include <iostream>\nint main() { return 0; }\n',
+          },
+        });
+        assert.equal(response.statusCode, 201);
+      } finally {
+        httpSpan.end();
+      }
+    },
+  );
+
+  const job = await store.claim({
+    workerId: 'inspect-job',
+    leaseMs: 10_000,
+    maxAttempts: 3,
+  });
+  assert.ok(job?.traceContext);
+  assert.ok(job.traceContext.startsWith(`00-${httpTraceId}-`));
 });
 
 test('PA06 D1: hard-rule-only lab skips semantic model call and logs modelCallSkipped=true', async () => {
@@ -379,7 +440,7 @@ test('structured logger redacts secrets, code, prompts, and student PII', async 
   }
 });
 
-test('ADR 0004 metrics are exported including queue depth, oldest job age, and lab spend/cap', async () => {
+test('ADR 0004 metrics are exported with SLO bucket le=60 and sub-5s latency buckets', async () => {
   const { store } = createInMemoryStore({
     seed: createStoreSeed(),
     clock: () => new Date('2026-11-05T12:00:30.000Z'),
@@ -404,11 +465,17 @@ test('ADR 0004 metrics are exported including queue depth, oldest job age, and l
   updateLabSpendMetricsSnapshot(spendMetrics);
 
   await metricReader.forceFlush();
-  const metricNames = new Set<string>();
+  const collected = new Map<string, readonly number[] | null>();
   for (const resourceMetric of metricExporter.getMetrics()) {
     for (const scopeMetric of resourceMetric.scopeMetrics) {
       for (const metric of scopeMetric.metrics) {
-        metricNames.add(metric.descriptor.name);
+        if (metric.dataPointType === DataPointType.HISTOGRAM) {
+          const boundaries =
+            metric.dataPoints[0]?.value.buckets.boundaries ?? [];
+          collected.set(metric.descriptor.name, boundaries);
+        } else {
+          collected.set(metric.descriptor.name, null);
+        }
       }
     }
   }
@@ -427,8 +494,28 @@ test('ADR 0004 metrics are exported including queue depth, oldest job age, and l
   ];
   for (const name of expectedMetrics) {
     assert.ok(
-      metricNames.has(name),
+      collected.has(name),
       `Expected ADR 0004 metric "${name}" to be exported`,
+    );
+  }
+
+  const sloBoundaries = collected.get(
+    'leetkob_submission_result_latency_seconds',
+  );
+  assert.ok(
+    sloBoundaries?.includes(60),
+    `Expected SLO histogram boundaries to include 60, got ${JSON.stringify(sloBoundaries)}`,
+  );
+
+  for (const latencyMetric of [
+    'http_server_request_duration_seconds',
+    'leetkob_judge_duration_seconds',
+    'leetkob_model_call_duration_seconds',
+  ]) {
+    const boundaries = collected.get(latencyMetric);
+    assert.ok(
+      boundaries && boundaries.some((b) => b < 5),
+      `Expected ${latencyMetric} to have sub-5s bucket boundaries`,
     );
   }
 });

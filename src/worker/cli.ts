@@ -1,6 +1,6 @@
 import { writeSync } from 'node:fs';
 import type { Store } from '../db/index.js';
-import { createPostgresStore } from '../db/postgres/index.js';
+import type { PostgresStoreOptions } from '../db/postgres/index.js';
 import {
   createLogger,
   initTelemetry,
@@ -285,14 +285,18 @@ function buildProcessEvaluator(
 export async function runWorkerProcess(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<WorkerProcessRunResult> {
+  // Initialize OpenTelemetry before importing Postgres so pg instrumentation patches apply.
   const telemetry = initTelemetry({ serviceName: 'leetkob-worker', env });
   const telemetryConfig = loadTelemetryConfig('leetkob-worker', env);
   const logger = createLogger({
     service: 'leetkob-worker',
     level: telemetryConfig.logLevel,
+    // Write CLI logs to stderr so stdout remains clean for explicit process events.
+    destination: process.stderr,
   });
   const config = loadWorkerProcessConfig(env);
-  const storeOptions: Parameters<typeof createPostgresStore>[0] = {
+  const { createPostgresStore } = await import('../db/postgres/index.js');
+  const storeOptions: PostgresStoreOptions = {
     connectionString: config.connectionString,
   };
   if (config.schema !== undefined) {
