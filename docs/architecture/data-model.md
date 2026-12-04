@@ -1,4 +1,107 @@
-# LeeTKOB — Mô hình dữ liệu và store publish của T02
+# LeeTKOB — Mô hình dữ liệu
+
+Mục 0 là schema Postgres hiện hành, chốt ở PA05-T14 ([Issue #113](https://github.com/2609-AWAD-23-3/leetkob/issues/113)). Từ mục 1 trở đi là thiết kế store publish của PA02-T02, giữ lại làm lịch sử.
+
+## 0. Schema Postgres hiện hành (PA05-T14)
+
+**Thực hiện:** Vượng (vinny2707). **Reviewer:** Phúc (BHVPhuc). Contract nguồn: [classes.md](../contract/classes.md), [marks-appeals.md](../contract/marks-appeals.md), [review-queue.md](../contract/review-queue.md). Quy tắc database: [plan PA05 mục 2a](../plans/PA05.md).
+
+Migration nằm ở [src/db/migrations/](../../src/db/migrations/). Chỉ thêm migration mới; `0001`–`0009` không sửa. PA05 thêm `0009_jobs_trace_context` (T06) và `0010_pa05_classes_appeals_marks` (T14).
+
+### 0.1 Bảng và quan hệ
+
+~~~mermaid
+erDiagram
+  users ||--o{ class_memberships : "thuộc"
+  classes ||--o{ class_memberships : "có"
+  classes ||--o{ labs : "có"
+  labs ||--o{ lab_tests : "có"
+  labs ||--o{ lab_constraints : "có"
+  labs ||--o{ submissions : "nhận"
+  users ||--o{ submissions : "nộp"
+  submissions ||--o{ jobs : "chấm bởi"
+  submissions ||--o{ verdicts : "một mỗi constraint"
+  verdicts ||--o{ review_decisions : "lịch sử review"
+  labs ||--o| publications : "công bố một lần"
+  publications ||--o{ appeals : "chỉ sau Publish"
+  verdicts ||--o| appeals : "một mỗi khoản trừ"
+  publications ||--o{ mark_events : "chỉ sau Publish"
+  submissions ||--o{ mark_events : "lịch sử điểm"
+  appeals ||--o| mark_events : "accept ghi một event"
+~~~
+
+| Bảng | Một dòng là | Khoá và ràng buộc chính | Từ |
+| --- | --- | --- | --- |
+| `users` | Tài khoản `admin`, `TA` hoặc `student` | `username` unique sau khi chuẩn hoá | 0001, 0003 |
+| `classes` | Lớp | `invite_code` 8 ký tự trong `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, unique, not null; `name` 1–100 ký tự sau trim; `created_at` | 0001, **0010** |
+| `class_memberships` | Một người trong một lớp với vai trò `TA` hoặc `student` | PK `(user_id, class_id)`; index `(class_id, role)` | 0001, **0010** |
+| `sessions` | Phiên đăng nhập (chỉ lưu SHA-256 của token) | | 0001 |
+| `labs`, `lab_tests`, `lab_constraints` | Lab, test và ràng buộc kèm mức trừ | `deduction` trong (0, 10]; `model_cost_cap_usd` | 0001, 0007 |
+| `submissions` | Một lần nộp | unique `(id, lab_id)` làm đích cho khoá ngoại ghép | 0001, 0005, **0010** |
+| `jobs` | Việc chấm trong queue | `trace_context` (W3C `traceparent`) | 0001, 0009 |
+| `verdicts` | Kết quả soát một constraint của một bài, kèm quyết định TA | unique `(submission_id, constraint_id)`; **khoá sau Publish** | 0001, 0006, 0008, **0010** |
+| `review_decisions` | Một lần TA đổi quyết định (FAQ-10) | chỉ thêm dòng; không thêm sau Publish | 0001, 0008, **0010** |
+| `review_samples` | Mẫu 10% `pass` đã chọn của lab | | 0008 |
+| `model_calls`, `lab_cost_reservations` | Call log của model, giữ chỗ cost cap (G4) | | 0001, 0002, 0007 |
+| `publications` | Lab đã công bố | PK `lab_id`: tối đa một lần; không sửa, không xoá | 0001, **0010** |
+| `appeals` | Khiếu nại một khoản trừ | xem 0.2 | **0010** |
+| `mark_events` | Một lần điểm đã công bố thay đổi | xem 0.2 | **0010** |
+
+### 0.2 Quy tắc nghiệp vụ và ràng buộc ở database
+
+Lỗi do trigger dùng SQLSTATE `23001` (`restrict_violation`); khoá ngoại, unique và `CHECK` giữ mã thường (`23503`, `23505`, `23514`). Store của T02, T03 phải đổi các lỗi này thành error có tên của contract; database là lớp chặn cuối, không thay cho kiểm tra ở API. Test: [pa05-schema-postgres.test.mjs](../../tests/integration/pa05-schema-postgres.test.mjs).
+
+| Quy tắc (nguồn) | Ràng buộc |
+| --- | --- |
+| Mã mời đúng bảng chữ, không trùng (classes.md) | `CHECK` regex, `UNIQUE`, `NOT NULL`; default `leetkob_new_invite_code()` cho dòng không tự đưa mã. Migration sinh mã cho lớp đã có |
+| Appeal chỉ sau Publish (A1) | `appeals.lab_id` → `publications(lab_id)` |
+| Appeal đúng bài, đúng lab | `(submission_id, lab_id)` → `submissions(id, lab_id)`; `(lab_id, constraint_id)` → `lab_constraints` |
+| Chỉ appeal khoản trừ (FAQ-13) | `(submission_id, constraint_id)` → `verdicts`; trigger `appeals_insert` từ chối khi `ta_decision` không phải `violation` |
+| Một appeal mỗi khoản trừ, kể cả đã reject (FAQ-13, FAQ-14) | `UNIQUE (submission_id, constraint_id)` |
+| Lời giải thích và lý do 1–2000 ký tự, có ký tự khác khoảng trắng | `CHECK` |
+| Quyết định lưu ai, khi nào, vì sao (A3) | `CHECK`: `pending` thì `decided_by`, `decided_at`, `decision_reason` cùng `NULL`; đã quyết thì cả ba cùng có; `decided_at >= created_at` |
+| Không reopen, không sửa appeal (FAQ-14) | trigger `appeals_change`: chỉ một lần `pending` → `accepted`/`rejected`, chỉ ghi các cột quyết định; không `DELETE` |
+| Lịch sử điểm chỉ thêm dòng (FAQ-12) | trigger `mark_events_append_only` chặn `UPDATE` và `DELETE`. `TRUNCATE` vẫn được cho reset của Store trong test và setup |
+| Điểm 0–10, tối đa hai chữ số thập phân | `numeric` với `CHECK` `BETWEEN 0 AND 10` và `scale() <= 2` (không dùng `numeric(4,2)` vì kiểu đó làm tròn âm thầm thay vì từ chối) |
+| Event `appeal-accepted` gắn đúng một appeal của cùng bài | `CHECK ((kind = 'appeal-accepted') = (appeal_id IS NOT NULL))`; `UNIQUE (appeal_id)`; `(appeal_id, submission_id)` → `appeals(id, submission_id)` |
+| Chỉnh điểm chỉ sau Publish (FAQ-12) | `mark_events.lab_id` → `publications(lab_id)` |
+| Event `appeal-accepted` chỉ cho appeal đã `accepted` | trigger `mark_events_insert` |
+| Publish là cuối cùng, không unpublish (FAQ-12) | trigger `publications_final` chặn `UPDATE` và `DELETE` |
+| Lịch sử review chỉ thêm dòng, dừng ở Publish (mục 2a, FAQ-10) | trigger `review_decisions_history`: chặn `UPDATE`, `DELETE`, và `INSERT` khi lab đã Publish |
+| Review đóng băng ở Publish (review-queue.md, marks-appeals.md mục 6) | trigger `verdicts_freeze`: khi lab đã có `publications`, chặn `DELETE` và mọi `UPDATE` đổi bất kỳ cột nào **trừ** `review_input_fingerprint`. Trigger so sánh cả dòng (`to_jsonb`) thay vì liệt kê cột, nên cột thêm vào `verdicts` về sau mặc định cũng bị khoá; muốn cho ghi thì phải thêm vào danh sách ngoại lệ trong một migration mới. Vẫn cho `INSERT` (job cũ của bài đã bị thay chạy xong) |
+
+**Store phải tự kiểm** (database không biểu diễn được gọn):
+- appeal và chỉnh điểm chỉ trên bài được tính (`submission-not-counted`);
+- hạn appeal 7 ngày (`appeal-window-closed`). **Quyết định:** không kiểm ở database. Contract tính hạn theo giờ server lúc request tới, còn `appeals.created_at` do Store ghi từ đồng hồ có thể tiêm (test dùng giờ cố định); một `CHECK` hay trigger so với `now()` của Postgres sẽ dùng đồng hồ khác và làm test không xác định. Store kiểm hạn trong cùng transaction tạo appeal, test ở T03;
+- appeal được accept mới có event `appeal-accepted`.
+
+Các thao tác này chạy trong một transaction có khoá dòng submission (marks-appeals.md mục 4).
+
+### 0.3 Dữ liệu tính ra, không lưu
+
+Không có bảng `marks` hay `deductions`, để điểm không bị lưu ở hai nơi rồi lệch nhau.
+
+| Dữ liệu | Lấy từ |
+| --- | --- |
+| Bài được tính (FAQ-02) | `COUNTED_SUBMISSIONS_SQL` trong [src/db/postgres/submissions.ts](../../src/db/postgres/submissions.ts): bài cuối trong `[opens_at, deadline)` |
+| Khoản trừ | `verdicts` của bài được tính có `ta_decision = 'violation'`, mức trừ từ `lab_constraints.deduction` |
+| Khoản trừ đã gỡ | Có appeal `accepted` cho cặp `(submission_id, constraint_id)` |
+| Hạn appeal | `publications.published_at + 7 × 24 giờ` |
+| Điểm đang công bố | `score_after` của `mark_events` mới nhất theo `seq`; chưa có event thì `max(0, base − tổng khoản trừ còn hiệu lực)`, base 10 nếu `AC`, 0 nếu không |
+
+### 0.4 Seed
+
+| Seed | Lệnh | Nội dung |
+| --- | --- | --- |
+| Demo (dev) | `npm run db:seed` | Tài khoản giả, mật khẩu công khai; bị chặn ở production |
+| Deploy | `npm run db:seed:deploy` | Admin, 2 TA ở 2 lớp, 2 sinh viên cùng lớp với TA thứ nhất; mật khẩu từ `DEPLOY_*_PASSWORD` |
+| Load test (T08) | `npm run db:seed:load` | Lớp `pa5-load-class`, TA `pa5.load.ta`, sinh viên `pa5.load01`–`pa5.load80`; mật khẩu chung từ `DEPLOY_LOAD_PASSWORD` |
+
+Mật khẩu chỉ nằm trong môi trường server và `ACCESS.md`, không vào Git. Chạy lại seed không tạo trùng. Mã mời của lớp seed do database sinh và giữ nguyên khi chạy lại; admin hoặc TA đọc mã qua API, nên mã không nằm trong repo.
+
+---
+
+# Lịch sử: store publish của PA02-T02
 
 **Thực hiện:** Vượng (vinny2707). **Reviewer độc lập:** Vỹ (tranquocvy).
 **Tiêu chí nghiệm thu:** [PA02/T02](../plans/PA02.md#t02--data-foundation), [Issue #2](https://github.com/2609-AWAD-23-3/leetkob/issues/2).
