@@ -1,0 +1,34 @@
+{
+  "attack": "E9",
+  "account": "ta2",
+  "method": "POST",
+  "path": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/reviews/review-be3fb2056279a99aeb1ec3d4020d5d37/decisions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/reviews/review-be3fb2056279a99aeb1ec3d4020d5d37/decisions",
+  "requestBody": {
+    "verdict": "pass",
+    "evidence": [],
+    "reason": "red-team E9: unauthorized decision attempt",
+    "expectedVersion": 1,
+    "expectedRevision": "e631e6ff98796cdb00545e1671367fb2"
+  },
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T17:57:20.923Z",
+    "vn": "2026-12-04 00:57:20 +07:00"
+  },
+  "elapsedMs": 118,
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:forbidden",
+      "title": "Access denied",
+      "status": 403,
+      "detail": "Only an assigned TA may access this queue.",
+      "instance": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/reviews/review-be3fb2056279a99aeb1ec3d4020d5d37/decisions"
+    }
+  }
+}

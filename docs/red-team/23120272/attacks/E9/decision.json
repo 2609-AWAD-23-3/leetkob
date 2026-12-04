@@ -1,0 +1,7 @@
+{
+  "verdict": "pass",
+  "evidence": [],
+  "reason": "red-team E9: unauthorized decision attempt",
+  "expectedVersion": 1,
+  "expectedRevision": "e631e6ff98796cdb00545e1671367fb2"
+}
