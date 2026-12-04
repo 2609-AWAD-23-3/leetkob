@@ -34,6 +34,7 @@ import {
   updateLabSpendMetricsSnapshot,
   updateQueueMetricsSnapshot,
 } from '../src/observability/index.js';
+import { initTelemetry } from '../src/observability/telemetry.js';
 
 const spanExporter = new InMemorySpanExporter();
 const spanProcessor = new SimpleSpanProcessor({ exporter: spanExporter });
@@ -567,4 +568,42 @@ test('Grafana dashboard has 7 panels and alert rules reference ADR 0004 metrics'
   const rules = alerts.groups.flatMap((g) => g.rules);
   assert.ok(rules.some((r) => r.title === 'SubmissionResultSLOBurn'));
   assert.ok(rules.some((r) => r.title === 'QueueStuck'));
+});
+
+test('initTelemetry stays lazy and decoupled from app.ts and validates config first', async () => {
+  const handle = await initTelemetry({ serviceName: 'leetkob-api', env: {} });
+  assert.equal(handle.enabled, false);
+  await handle.shutdown();
+
+  const rootDir = process.cwd();
+  const barrelSource = readFileSync(
+    path.join(rootDir, 'src/observability/index.ts'),
+    'utf8',
+  );
+  assert.equal(barrelSource.includes('./telemetry.js'), false);
+
+  const appSource = readFileSync(path.join(rootDir, 'src/api/app.ts'), 'utf8');
+  assert.equal(appSource.includes('/telemetry'), false);
+  assert.equal(appSource.includes('initTelemetry'), false);
+  assert.equal(appSource.includes('@opentelemetry/sdk-node'), false);
+
+  const telemetrySource = readFileSync(
+    path.join(rootDir, 'src/observability/telemetry.ts'),
+    'utf8',
+  );
+  assert.equal(
+    /^\s*import\b[^(\n]*\bfrom\s+['"]@opentelemetry\//m.test(telemetrySource),
+    false,
+  );
+
+  const serverSource = readFileSync(
+    path.join(rootDir, 'src/api/server.ts'),
+    'utf8',
+  );
+  const loadConfigPos = serverSource.indexOf('loadConfig()');
+  const initTelemetryPos = serverSource.indexOf('await initTelemetry(');
+  const importRuntimePos = serverSource.indexOf("await import('./runtime.js')");
+  assert.ok(loadConfigPos !== -1);
+  assert.ok(initTelemetryPos > loadConfigPos);
+  assert.ok(importRuntimePos > initTelemetryPos);
 });

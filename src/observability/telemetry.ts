@@ -1,17 +1,3 @@
-import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
-import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { FastifyInstrumentation } from '@opentelemetry/instrumentation-fastify';
-import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
-import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
-import {
-  defaultResource,
-  resourceFromAttributes,
-} from '@opentelemetry/resources';
-import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
-import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
-import { NodeSDK } from '@opentelemetry/sdk-node';
-import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
 import { loadTelemetryConfig } from './config.js';
 import { bindTelemetryMetrics } from './metrics.js';
 
@@ -32,7 +18,9 @@ function buildSignalUrl(baseEndpoint: string, signalPath: string): string {
   return `${baseEndpoint}${signalPath}`;
 }
 
-export function initTelemetry(options: InitTelemetryOptions): TelemetryHandle {
+export async function initTelemetry(
+  options: InitTelemetryOptions,
+): Promise<TelemetryHandle> {
   const config = loadTelemetryConfig(options.serviceName, options.env);
   if (!config.enabled || !config.otlpEndpoint) {
     return {
@@ -40,6 +28,32 @@ export function initTelemetry(options: InitTelemetryOptions): TelemetryHandle {
       async shutdown() {},
     };
   }
+
+  const [
+    { OTLPLogExporter },
+    { OTLPMetricExporter },
+    { OTLPTraceExporter },
+    { FastifyInstrumentation },
+    { HttpInstrumentation },
+    { PgInstrumentation },
+    { defaultResource, resourceFromAttributes },
+    { BatchLogRecordProcessor },
+    { PeriodicExportingMetricReader },
+    { NodeSDK },
+    { ATTR_SERVICE_NAME },
+  ] = await Promise.all([
+    import('@opentelemetry/exporter-logs-otlp-http'),
+    import('@opentelemetry/exporter-metrics-otlp-http'),
+    import('@opentelemetry/exporter-trace-otlp-http'),
+    import('@opentelemetry/instrumentation-fastify'),
+    import('@opentelemetry/instrumentation-http'),
+    import('@opentelemetry/instrumentation-pg'),
+    import('@opentelemetry/resources'),
+    import('@opentelemetry/sdk-logs'),
+    import('@opentelemetry/sdk-metrics'),
+    import('@opentelemetry/sdk-node'),
+    import('@opentelemetry/semantic-conventions'),
+  ]);
 
   const headersOption = config.otlpHeaders
     ? { headers: config.otlpHeaders }

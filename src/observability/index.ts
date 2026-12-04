@@ -27,11 +27,6 @@ export {
   type QueueMetricsSnapshot,
 } from './metrics.js';
 export {
-  initTelemetry,
-  type InitTelemetryOptions,
-  type TelemetryHandle,
-} from './telemetry.js';
-export {
   captureTraceparent,
   extractTraceContext,
   getActiveTraceId,

@@ -1,12 +1,13 @@
-import { initTelemetry } from '../observability/index.js';
+import { initTelemetry } from '../observability/telemetry.js';
 import { loadConfig } from '../shared/config.js';
 
 // Deliberately separate executable entry point from the app factory used by tests.
 async function main(): Promise<void> {
-  // Initialize OpenTelemetry before importing Fastify/http/pg so ESM patches apply.
-  const telemetry = initTelemetry({ serviceName: 'leetkob-api' });
-  const { createRuntimeApp } = await import('./runtime.js');
+  // Validate server config before loading telemetry or runtime dependencies.
   const config = loadConfig();
+  // Initialize OpenTelemetry before importing Fastify/http/pg so ESM patches apply.
+  const telemetry = await initTelemetry({ serviceName: 'leetkob-api' });
+  const { createRuntimeApp } = await import('./runtime.js');
   const app = await createRuntimeApp();
   let closing = false;
   const shutdown = async (): Promise<void> => {
