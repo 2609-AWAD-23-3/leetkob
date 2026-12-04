@@ -173,5 +173,46 @@ export function createJobQueue(ctx: Context): JobQueue {
       }
       return true;
     },
+
+    async getQueueMetrics() {
+      const nowMs = ctx.nowMs();
+      let depth = 0;
+      let oldestSubmittedMs = Infinity;
+      for (const job of ctx.state.jobs.values()) {
+        if (job.done) continue;
+        depth += 1;
+        const submission = ctx.state.submissions.get(job.submissionId);
+        if (submission) {
+          const ms = Date.parse(submission.submittedAt);
+          if (Number.isFinite(ms) && ms < oldestSubmittedMs) {
+            oldestSubmittedMs = ms;
+          }
+        }
+      }
+      const oldestJobAgeSeconds =
+        depth > 0 && Number.isFinite(oldestSubmittedMs)
+          ? Math.max(0, (nowMs - oldestSubmittedMs) / 1000)
+          : 0;
+      return { depth, oldestJobAgeSeconds };
+    },
+
+    async listLabSpendMetrics() {
+      const spendByLab = new Map<string, number>();
+      for (const call of ctx.state.modelCalls) {
+        const sub = ctx.state.submissions.get(call.submissionId);
+        if (!sub) continue;
+        spendByLab.set(
+          sub.labId,
+          (spendByLab.get(sub.labId) ?? 0) + call.costUsd,
+        );
+      }
+      return [...ctx.state.labs.values()]
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .map((lab) => ({
+          labId: lab.id,
+          spendUsd: spendByLab.get(lab.id) ?? 0,
+          capUsd: lab.modelCostCapUsd ?? null,
+        }));
+    },
   };
 }

@@ -15,6 +15,7 @@ import { migration0005 } from './0005_submission_intake.js';
 import { migration0006 } from './0006_unsure_cause_model_off.js';
 import { migration0007 } from './0007_lab_model_cost_cap.js';
 import { migration0008 } from './0008_review_samples.js';
+import { migration0009 } from './0009_jobs_trace_context.js';
 
 export type { Migration } from './types.js';
 export const MIGRATIONS: readonly Migration[] = [
@@ -26,4 +27,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0006,
   migration0007,
   migration0008,
+  migration0009,
 ];

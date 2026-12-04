@@ -45,4 +45,11 @@ export interface JobQueue {
     error: string;
     maxAttempts: number;
   }): Promise<boolean>;
+  getQueueMetrics?(): Promise<{
+    depth: number;
+    oldestJobAgeSeconds: number;
+  }>;
+  listLabSpendMetrics?(): Promise<
+    Array<{ labId: string; spendUsd: number; capUsd: number | null }>
+  >;
 }

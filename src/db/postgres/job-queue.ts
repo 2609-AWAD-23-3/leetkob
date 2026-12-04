@@ -23,6 +23,7 @@ interface JobRow {
   lease_expires_at: Date | null;
   last_error: string | null;
   done: boolean;
+  trace_context: string | null;
 }
 
 function toJob(row: JobRow): Job {
@@ -34,6 +35,7 @@ function toJob(row: JobRow): Job {
     leaseToken: row.lease_token,
     leaseExpiresAt: iso(row.lease_expires_at),
     lastError: row.last_error,
+    traceContext: row.trace_context ?? null,
   };
 }
 
@@ -272,6 +274,49 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
         );
         return true;
       });
+    },
+
+    async getQueueMetrics() {
+      await ctx.ready;
+      const { rows } = await pool.query<{
+        depth: number;
+        oldest_age: number;
+      }>(
+        `SELECT COUNT(*)::int AS depth,
+           COALESCE(EXTRACT(EPOCH FROM ($1::timestamptz - MIN(s.submitted_at))), 0)::double precision AS oldest_age
+         FROM jobs j
+         JOIN submissions s ON s.id = j.submission_id
+         WHERE NOT j.done`,
+        [ctx.now()],
+      );
+      const row = rows[0];
+      return {
+        depth: row?.depth ?? 0,
+        oldestJobAgeSeconds: Math.max(0, row?.oldest_age ?? 0),
+      };
+    },
+
+    async listLabSpendMetrics() {
+      await ctx.ready;
+      const { rows } = await pool.query<{
+        lab_id: string;
+        spend_usd: number;
+        cap_usd: number | null;
+      }>(
+        `SELECT l.id AS lab_id,
+           COALESCE(SUM(m.cost_usd), 0)::double precision AS spend_usd,
+           l.model_cost_cap_usd::double precision AS cap_usd
+         FROM labs l
+         LEFT JOIN submissions s ON s.lab_id = l.id
+         LEFT JOIN model_calls m ON m.submission_id = s.id
+         GROUP BY l.id, l.model_cost_cap_usd
+         ORDER BY l.id`,
+      );
+      return rows.map((row) => ({
+        labId: row.lab_id,
+        spendUsd: row.spend_usd,
+        capUsd: row.cap_usd,
+      }));
     },
   };
 }
