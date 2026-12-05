@@ -29,6 +29,10 @@ services:
     build:
       context: ..
       dockerfile: docker/api.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
+        BUILD_TAG: ${BUILD_TAG:-}
+        BUILD_BUILT_AT: ${BUILD_BUILT_AT:-unknown}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -85,7 +89,9 @@ services:
       - leetkob_net
 
   caddy:
-    image: caddy:2.10-alpine
+    build:
+      context: ..
+      dockerfile: docker/caddy.Dockerfile
     restart: unless-stopped
     depends_on:
       api:

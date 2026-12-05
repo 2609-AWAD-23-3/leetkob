@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import {
+  loadBuildVersion,
   loadConfig,
   loadDatabaseUrl,
   loadTrustProxy,
@@ -20,6 +21,7 @@ export async function createRuntimeApp(
     const app = createApp({
       logger: true,
       trustProxy,
+      version: loadBuildVersion(env),
       auth: { store: fixture.store },
       labs: { store: fixture.store },
       classes: { store: fixture.store },
