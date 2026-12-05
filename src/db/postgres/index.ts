@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { buildState, type StoreSeed } from '../in-memory/state.js';
 import type { Store } from '../store.js';
 import { createAuthStore } from './auth.js';
+import { createClassStore } from './classes.js';
 import {
   createPool,
   migrate,
@@ -60,9 +61,13 @@ const TABLES = [
   'users',
 ];
 
-async function loadSeed(db: Queryable, seed: StoreSeed): Promise<void> {
+async function loadSeed(
+  db: Queryable,
+  seed: StoreSeed,
+  createdAt: string,
+): Promise<void> {
   // buildState applies the same seed validation as the in-memory store.
-  const state = buildState(seed);
+  const state = buildState(seed, createdAt);
   for (const user of state.users.values()) {
     await db.query(
       `INSERT INTO users (id, username, display_name, role, password_hash)
@@ -71,10 +76,10 @@ async function loadSeed(db: Queryable, seed: StoreSeed): Promise<void> {
     );
   }
   for (const classRoom of state.classes.values()) {
-    await db.query('INSERT INTO classes (id, name) VALUES ($1, $2)', [
-      classRoom.id,
-      classRoom.name,
-    ]);
+    await db.query(
+      'INSERT INTO classes (id, name, invite_code, created_at) VALUES ($1, $2, $3, $4)',
+      [classRoom.id, classRoom.name, classRoom.inviteCode, classRoom.createdAt],
+    );
   }
   for (const membership of state.memberships.values()) {
     await db.query(
@@ -106,7 +111,9 @@ export function createPostgresStore(
     await backfillReviewFingerprints(pool);
     if (options.seed) {
       const seed = options.seed;
-      await transaction(pool, (client) => loadSeed(client, seed));
+      await transaction(pool, (client) =>
+        loadSeed(client, seed, new Date(readClock()).toISOString()),
+      );
     }
   };
   const ready = setup();
@@ -131,6 +138,7 @@ export function createPostgresStore(
   const store: Store = {
     ...realtime,
     ...createAuthStore(ctx),
+    ...createClassStore(ctx),
     ...createLabStore(ctx),
     ...createSubmissionStore(ctx),
     ...createJobQueue(ctx),
@@ -153,7 +161,8 @@ export function createPostgresStore(
       if (nextSeed) buildState(nextSeed); // validate before deleting anything
       await transaction(pool, async (client) => {
         await client.query(`TRUNCATE ${TABLES.join(', ')} RESTART IDENTITY`);
-        if (nextSeed) await loadSeed(client, nextSeed);
+        if (nextSeed)
+          await loadSeed(client, nextSeed, new Date(readClock()).toISOString());
       });
     },
   };

@@ -24,6 +24,10 @@ import {
 import { createAuthModule, type AuthOptions } from './modules/auth/index.js';
 import { registerApiDocs } from './modules/api-docs/index.js';
 import { createLabsModule, type LabsOptions } from './modules/labs/index.js';
+import {
+  createClassesModule,
+  type ClassesOptions,
+} from './modules/classes/index.js';
 
 export interface AppModules {
   submissions: FastifyPluginAsync;
@@ -34,6 +38,7 @@ export interface AppModules {
 export interface AppOptions {
   submissions?: SubmissionsOptions;
   labs?: LabsOptions;
+  classes?: ClassesOptions;
   auth?: AuthOptions;
   reviewQueue?: ReviewQueueOptions;
   publish?: PublishModuleOptions;
@@ -92,6 +97,7 @@ export function createApp(options: AppOptions = {}) {
   if (
     options.auth ||
     options.labs ||
+    options.classes ||
     options.submissions ||
     options.reviewQueue ||
     options.publish
@@ -99,12 +105,14 @@ export function createApp(options: AppOptions = {}) {
     registerApiDocs(app, {
       auth: Boolean(options.auth),
       labs: Boolean(options.labs),
+      classes: Boolean(options.classes),
       submissions: Boolean(options.submissions),
       reviewQueue: Boolean(options.reviewQueue),
       publish: Boolean(options.publish),
     });
   if (options.auth) app.register(createAuthModule(options.auth));
   if (options.labs) app.register(createLabsModule(options.labs));
+  if (options.classes) app.register(createClassesModule(options.classes));
 
   app.register(
     options.modules?.submissions ??

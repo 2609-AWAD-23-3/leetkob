@@ -3,6 +3,7 @@ import type { Store } from '../store.js';
 import type { RealtimeListener } from '../realtime-store.js';
 import { submissionSummary } from '../submission-intake.js';
 import { createAuthStore } from './auth.js';
+import { createClassStore } from './classes.js';
 import { createJobQueue } from './job-queue.js';
 import { createLabStore } from './labs.js';
 import { createReviewStore } from './reviews.js';
@@ -46,7 +47,7 @@ export function createInMemoryStore(
   };
   const ctx: Context = {
     random: options.random ?? Math.random,
-    state: options.seed ? buildState(options.seed) : emptyState(),
+    state: emptyState(),
     nowMs: readClock,
     now: () => new Date(readClock()).toISOString(),
     newId,
@@ -54,8 +55,10 @@ export function createInMemoryStore(
       for (const listener of listeners) listener(notice);
     },
   };
+  if (options.seed) ctx.state = buildState(options.seed, ctx.now());
   const store: Store = {
     ...createAuthStore(ctx),
+    ...createClassStore(ctx),
     ...createLabStore(ctx),
     ...createSubmissionStore(ctx),
     ...createJobQueue(ctx),
@@ -78,7 +81,7 @@ export function createInMemoryStore(
     store,
     reset(nextSeed) {
       // buildState throws before anything is replaced, so a bad seed keeps the old state.
-      ctx.state = nextSeed ? buildState(nextSeed) : emptyState();
+      ctx.state = nextSeed ? buildState(nextSeed, ctx.now()) : emptyState();
       for (const listener of listeners) listener({ type: 'snapshot' });
     },
   };

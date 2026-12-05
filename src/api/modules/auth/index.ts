@@ -4,6 +4,9 @@ import type { AuthStore } from '../../../db/auth-store.js';
 import {
   normalizeUsername,
   isValidDisplayName,
+  isValidUsername,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
 } from '../../../shared/accounts.js';
 import { passwords, DUMMY_PASSWORD_HASH } from '../../../shared/passwords.js';
 import type { PasswordService } from '../../../shared/passwords.js';
@@ -58,12 +61,14 @@ export function validateAuthBody(
   const username = normalizeUsername(value.username as string);
   const password = value.password as string;
   const displayName = register ? (value.displayName as string).trim() : '';
-  if (!/^[a-z0-9._-]{3,32}$/.test(username))
-    fail(400, 'validation', 'Invalid username.');
+  if (!isValidUsername(username)) fail(400, 'validation', 'Invalid username.');
   const length = [...password].length;
   if (!password.isWellFormed())
     fail(400, 'validation', 'Password must contain valid Unicode.');
-  if (length < (register ? 15 : 1) || length > 128)
+  if (
+    length < (register ? PASSWORD_MIN_LENGTH : 1) ||
+    length > PASSWORD_MAX_LENGTH
+  )
     fail(400, 'validation', 'Invalid password length.');
   if (register && !isValidDisplayName(displayName))
     fail(400, 'validation', 'Invalid display name.');

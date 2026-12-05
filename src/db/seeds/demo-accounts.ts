@@ -1,5 +1,9 @@
 import type { Pool } from 'pg';
-import { validateAccount } from '../../shared/accounts.js';
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  validateAccount,
+} from '../../shared/accounts.js';
 import { passwords } from '../../shared/passwords.js';
 import type { Role, ClassMembership } from '../../shared/domain/index.js';
 import { transaction } from '../postgres/client.js';
@@ -111,8 +115,9 @@ export function validateDemoAccounts(value: unknown): DemoAccount[] {
       user.role !== reference.role ||
       user.displayName !== reference.displayName ||
       typeof user.password !== 'string' ||
-      (user.password !== DEMO_PASSWORD && [...user.password].length < 15) ||
-      [...user.password].length > 128
+      (user.password !== DEMO_PASSWORD &&
+        [...user.password].length < PASSWORD_MIN_LENGTH) ||
+      [...user.password].length > PASSWORD_MAX_LENGTH
     )
       throw new Error(
         'Seed metadata or password does not match the demo schema',
