@@ -72,7 +72,11 @@ export function deployMemberships(): ClassMembership[] {
   ];
 }
 
-function readDeployPassword(env: NodeJS.ProcessEnv, envKey: string): string {
+/** Reads one deployment password; shared with the PA05 load-test seed. */
+export function readDeployPassword(
+  env: NodeJS.ProcessEnv,
+  envKey: string,
+): string {
   const value = env[envKey];
   if (typeof value !== 'string' || !value.trim()) {
     throw new Error(`${envKey} is required for deployment seed`);
