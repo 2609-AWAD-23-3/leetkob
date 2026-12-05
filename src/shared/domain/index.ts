@@ -1,4 +1,11 @@
-export type { ClassMembership, ClassRoom, Role, User } from './users.js';
+export type {
+  ClassDetails,
+  ClassMembership,
+  ClassRoom,
+  Role,
+  User,
+} from './users.js';
+export { INVITE_CODE_ALPHABET, INVITE_CODE_PATTERN } from './users.js';
 export {
   DEFAULT_LAB_LIMITS,
   DEFAULT_LAB_MODEL_COST_CAP_USD,

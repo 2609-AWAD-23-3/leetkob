@@ -20,6 +20,7 @@ import { createApp } from '../../dist/api/app.js';
 import { defineSubmissionConformance } from '../support/submission-conformance.mjs';
 import { randomUUID } from 'node:crypto';
 import { defineLabConformance } from '../support/lab-conformance.mjs';
+import { defineClassConformance } from '../support/class-conformance.mjs';
 import { newLab, LAB_KEY, LAB_NOW } from '../support/labs.mjs';
 import { EventEmitter, on } from 'node:events';
 import {
@@ -69,6 +70,7 @@ if (!url) {
   defineStoreConformance('postgres store', (options) => makeFixture(options));
   defineHumanGate('postgres human gate', (options) => makeFixture(options));
   defineLabConformance('postgres labs', (options) => makeFixture(options));
+  defineClassConformance('postgres classes', (options) => makeFixture(options));
   defineSubmissionConformance('postgres submissions', (options) =>
     makeFixture(options),
   );

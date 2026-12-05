@@ -1,4 +1,5 @@
 import type { AuthStore } from './auth-store.js';
+import type { ClassStore } from './class-store.js';
 import type { JobQueue } from './job-queue.js';
 import type { LabStore } from './lab-store.js';
 import type { PublicationStore } from './publication-store.js';
@@ -12,6 +13,7 @@ import type { VerdictStore } from './verdict-store.js';
 export interface Store
   extends
     AuthStore,
+    ClassStore,
     LabStore,
     SubmissionStore,
     JobQueue,
