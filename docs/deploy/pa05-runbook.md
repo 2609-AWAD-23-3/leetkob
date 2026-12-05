@@ -50,16 +50,17 @@ docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
   psql -U leetkob -d postgres -c "DROP DATABASE IF EXISTS leetkob_verify;"
 ```
 
-### Bước 3 — Deploy một lệnh (tự backup, inject `BUILD_*`, build API + Caddy `/app/`, verify `/version`)
+### Bước 3 — Deploy một lệnh (zero-build-downtime, backup, inject `BUILD_*`, verify `/version`)
 ```bash
 chmod +x deploy/deploy.sh deploy/rollback.sh
 ./deploy/deploy.sh
 ```
 Script `./deploy/deploy.sh` sẽ:
 1. Đọc `BUILD_COMMIT` (`git rev-parse HEAD`), `BUILD_TAG` (`git describe --tags --exact-match || true`), `BUILD_BUILT_AT`.
-2. Backup nhanh Postgres vào `~/backups/` nếu DB đang chạy.
-3. Dừng đồng thời `api` và `worker`, build lại image `api` (kèm `APP_BUILD_*`) và `caddy` (multi-stage build `web/dist` vào `/srv/web`), khởi động toàn bộ stack.
-4. Kiểm tra `/health` và `/version` trả đúng `BUILD_COMMIT` (thất bại ngay nếu `commit: "unknown"`).
+2. Build trước toàn bộ image (`docker compose ... build`) trong khi stack cũ vẫn đang phục vụ bình thường.
+3. Backup nhanh Postgres vào `~/backups/` nếu DB đang chạy.
+4. Dừng đồng thời `api` và `worker`, sau đó chạy `up -d --no-build` với các image vừa build.
+5. Kiểm tra `/health` và `/version` trả đúng `BUILD_COMMIT` (thất bại ngay nếu `commit: "unknown"`).
 
 ### Bước 4 — Chạy seed tài khoản thật (nếu chưa có trên VPS)
 ```bash
@@ -113,16 +114,20 @@ docker compose --env-file deploy/.env -f deploy/compose.yml exec -T api node scr
 >   ```
 
 **Các bước diễn tập rollback & khôi phục bản hiện tại:**
-1. Ghi nhận phiên bản đang chạy (`curl -fsS https://app.flytest.io.vn/version`) và commit cần lùi về (`<previous-commit>`).
-2. Thực hiện rollback:
+- **Lưu ý tương thích ref đích:**
+  - `deploy/rollback.sh` tự sao chép `deploy/deploy.sh` ra file tạm trước khi `git checkout` và dùng `git fetch origin --tags` (lấy mới cả nhánh từ `origin/*` lẫn tags).
+  - Nếu lùi về ref cũ **trước T07** (ví dụ `pa4`, chưa có `deploy/deploy.sh` và `GET /version`), `rollback.sh` tự chạy ở chế độ `VERIFY_VERSION=0` (chỉ kiểm tra `/health`).
+  - Để diễn tập kiểm chứng trọn vẹn `GET /version` chuyển commit trên VPS: dùng 2 commit **sau khi PR T07 đã merge** (ví dụ `<commit-A>` là commit merge T07, `<commit-B>` là commit kế tiếp trên `develop`):
+1. Deploy `<commit-B>`, ghi nhận `curl -fsS https://app.flytest.io.vn/version` đang hiển thị `<commit-B>`.
+2. Thực hiện rollback về `<commit-A>`:
    ```bash
    cd ~/leetkob
-   ./deploy/rollback.sh <previous-commit>
+   ./deploy/rollback.sh <commit-A>
    ```
-3. Kiểm chứng `curl -fsS https://app.flytest.io.vn/version` trả đúng `<previous-commit>` (và `/health` trả `{"status":"ok"}`), chụp terminal/output làm bằng chứng.
-4. Đưa hệ thống trở lại bản `develop` hoặc tag `pa5`:
+3. Kiểm chứng `curl -fsS https://app.flytest.io.vn/version` trả đúng `<commit-A>` (và `/health` trả `{"status":"ok"}`), chụp terminal/output làm bằng chứng.
+4. Đưa hệ thống trở lại bản `develop` mới nhất (hoặc tag `pa5`):
    ```bash
-   ./deploy/rollback.sh develop   # hoặc pa5 sau khi tag
+   ./deploy/rollback.sh develop   # tự resolve sang origin/develop (hoặc truyền tag pa5)
    ```
 5. Kiểm tra lại `curl -fsS https://app.flytest.io.vn/version` và mở `/app/` kiểm tra footer hiển thị đúng `shortCommit` & `tag`.
 

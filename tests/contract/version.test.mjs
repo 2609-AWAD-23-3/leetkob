@@ -129,10 +129,43 @@ test('PA05 deployment files configure SSE without compression, SPA /app/, and bu
     'SSE handler must not apply compression',
   );
 
-  assert.match(caddyfile, /handle_path\s+\/app\/\*/);
-  assert.match(caddyfile, /try_files\s+\{path\}\s+\/index\.html/);
-  assert.match(caddyfile, /Content-Security-Policy\s+"default-src 'self'"/);
+  const assetsMatch = caddyfile.match(
+    /handle_path\s+\/app\/assets\/\*\s*\{([\s\S]*?)\n\t\}/,
+  );
+  assert.ok(
+    assetsMatch,
+    'Caddyfile must define an exclusive handle_path /app/assets/* block',
+  );
+  assert.doesNotMatch(
+    assetsMatch[1],
+    /\btry_files\b/,
+    'Stale hashed asset requests must return 404, never fallback to index.html',
+  );
+  assert.match(assetsMatch[1], /\bfile_server\b/);
+
+  const appMatch = caddyfile.match(
+    /handle_path\s+\/app\/\*\s*\{([\s\S]*?)\n\t\}/,
+  );
+  assert.ok(appMatch, 'Caddyfile must define handle_path /app/*');
+  assert.match(appMatch[1], /try_files\s+\{path\}\s+\/index\.html/);
+  assert.match(appMatch[1], /Content-Security-Policy\s+"default-src 'self'"/);
+  assert.match(appMatch[1], /Cache-Control\s+"no-cache"/);
   assert.match(caddyfile, /reverse_proxy\s+api:3000/);
+
+  const deployScript = readFileSync(join(ROOT, 'deploy/deploy.sh'), 'utf8');
+  const buildPos = deployScript.indexOf(
+    'docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" build',
+  );
+  const stopPos = deployScript.indexOf('stop api worker');
+  assert.ok(
+    buildPos !== -1 && stopPos !== -1 && buildPos < stopPos,
+    'deploy.sh must build images before stopping api/worker',
+  );
+  assert.match(deployScript, /up\s+-d\s+--no-build/);
+
+  const rollbackScript = readFileSync(join(ROOT, 'deploy/rollback.sh'), 'utf8');
+  assert.match(rollbackScript, /git fetch origin --tags/);
+  assert.match(rollbackScript, /cp deploy\/deploy\.sh/);
 
   const apiDockerfile = readFileSync(
     join(ROOT, 'docker/api.Dockerfile'),

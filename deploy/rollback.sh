@@ -15,10 +15,24 @@ if [[ -n "$(git status --porcelain)" ]]; then
   exit 1
 fi
 
-git fetch --tags origin
-git checkout --detach "$TARGET_REF"
+# Keep deploy logic in a temp script so rolling back to pre-T07 refs still works
+TMP_DEPLOY="$(mktemp)"
+trap 'rm -f "$TMP_DEPLOY"' EXIT
+cp deploy/deploy.sh "$TMP_DEPLOY"
 
-./deploy/deploy.sh
+git fetch origin --tags
+CHECKOUT_REF="$TARGET_REF"
+if git show-ref --verify --quiet "refs/remotes/origin/$TARGET_REF"; then
+  CHECKOUT_REF="origin/$TARGET_REF"
+fi
+git checkout --detach "$CHECKOUT_REF"
 
-echo "Rollback deploy complete at $(git rev-parse HEAD)."
-echo "Verify public /health, /version, /app/, and restore a backup from ~/backups/ only if schema compatibility requires it."
+VERIFY_VERSION=0
+if grep -q "'/version'" src/api/app.ts 2>/dev/null; then
+  VERIFY_VERSION=1
+fi
+
+ROOT_DIR="$ROOT_DIR" VERIFY_VERSION="$VERIFY_VERSION" bash "$TMP_DEPLOY"
+
+echo "Rollback deploy complete at $(git rev-parse HEAD) (verifyVersion=$VERIFY_VERSION)."
+echo "Verify public /health, /version (if supported), /app/, and restore a DB backup from ~/backups/ if schema compatibility requires it."
