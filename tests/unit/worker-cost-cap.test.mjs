@@ -511,3 +511,202 @@ test('G4 regression: failed recordModelCall retains reservation until flush succ
   );
   assert.equal(s3c2?.verdict, 'pass');
 });
+
+test('G4 regression: pending budget reservation is renewed across flush retries past leaseMs', async () => {
+  const { clock, advance } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0.00095);
+
+  const s1 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+  advance(1_000);
+  const s2 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-2',
+    code: 'int main() { return 1; }\n',
+  });
+
+  let failRecord = true;
+  const baseRecordModelCall = store.recordModelCall.bind(store);
+  store.recordModelCall = async (log) => {
+    if (failRecord) {
+      throw new Error('persistent model_calls write failure');
+    }
+    return baseRecordModelCall(log);
+  };
+
+  const model = createFakeModel(() =>
+    okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    }),
+  );
+  const evaluator = makeCostEvaluator(model, store);
+  const w1 = createQueueWorker({
+    store,
+    workerId: 'g4-flush-renew-1',
+    leaseMs: 30_000,
+    heartbeatIntervalMs: null,
+    modelCallRetryAttempts: 1,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+  const w2 = createQueueWorker({
+    store,
+    workerId: 'g4-flush-renew-2',
+    leaseMs: 30_000,
+    heartbeatIntervalMs: null,
+    modelCallRetryAttempts: 1,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const r1 = await w1.runOnce();
+  assert.equal(r1.outcome, 'completed');
+  assert.equal(r1.pendingModelCallCount, 1);
+  assert.equal(model.calls.length, 1);
+
+  // Advance 20s and attempt flush (still failing) -> reservation lease is renewed for +30s.
+  advance(20_000);
+  const retryFlush = await w1.flushPendingModelCalls();
+  assert.equal(retryFlush.flushed, 0);
+  assert.equal(retryFlush.remaining, 1);
+
+  // Advance another 20s (40s total > initial 30s leaseMs): reservation must still block s2.
+  advance(20_000);
+  const r2 = await w2.runOnce();
+  assert.equal(r2.outcome, 'completed');
+  assert.equal(
+    model.calls.length,
+    1,
+    'Worker 2 must not call model while Worker 1 model call cost is still pending past initial leaseMs',
+  );
+  const s2c2 = (await store.listVerdicts(s2.id)).find(
+    (v) => v.constraintId === 'c2',
+  );
+  assert.equal(s2c2?.verdict, 'unsure');
+  assert.equal(s2c2?.unsureCause, 'cost_cap');
+
+  failRecord = false;
+  const flushed = await w1.flushPendingModelCalls();
+  assert.equal(flushed.flushed, 1);
+  assert.equal(flushed.remaining, 0);
+  assert.equal((await store.listModelCalls(s1.id)).length, 1);
+
+  advance(1_000);
+  const s3 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 2; }\n',
+  });
+  const r3 = await w2.runOnce();
+  assert.equal(r3.outcome, 'completed');
+  assert.equal(model.calls.length, 2);
+  assert.equal(
+    (await store.listVerdicts(s3.id)).find((v) => v.constraintId === 'c2')
+      ?.verdict,
+    'pass',
+  );
+});
+
+test('G4 regression: failed recordModelCall on retryable provider error retains reservation until flush succeeds', async () => {
+  const { clock, advance } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lab = await createCappedLab(store, 0.0006);
+
+  const s1 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() { return 0; }\n',
+  });
+
+  let failRecord = true;
+  const baseRecordModelCall = store.recordModelCall.bind(store);
+  store.recordModelCall = async (log) => {
+    if (failRecord) {
+      throw new Error('transient model_calls failure on provider error');
+    }
+    return baseRecordModelCall(log);
+  };
+
+  let callCount = 0;
+  const model = createFakeModel(() => {
+    callCount += 1;
+    if (callCount === 1) {
+      throw new ModelProviderError('upstream 503', {
+        status: 503,
+        retryable: true,
+      });
+    }
+    return okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 500,
+    });
+  });
+  const evaluator = makeCostEvaluator(model, store);
+  const w1 = createQueueWorker({
+    store,
+    workerId: 'g4-err-pending-1',
+    modelCallRetryAttempts: 1,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+  const w2 = createQueueWorker({
+    store,
+    workerId: 'g4-err-pending-2',
+    modelCallRetryAttempts: 1,
+    judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    evaluateSemanticConstraints: evaluator,
+    estimatedModelCallCostUsd: 0.0005,
+  });
+
+  const r1 = await w1.runOnce();
+  assert.equal(r1.outcome, 'failed');
+  assert.equal(r1.willRetry, true);
+  assert.equal(r1.pendingModelCallCount, 1);
+  assert.equal(model.calls.length, 1);
+
+  // Worker 2 picks up the requeued job immediately while s1's provider-error log is still unrecorded:
+  // reservation must remain held so Worker 2 cannot invoke the model again.
+  const r2 = await w2.runOnce();
+  assert.equal(r2.outcome, 'completed');
+  assert.equal(r2.submissionId, s1.id);
+  assert.equal(
+    model.calls.length,
+    1,
+    'Worker 2 must not call model while Worker 1 provider-error model call is pending',
+  );
+  const s1c2 = (await store.listVerdicts(s1.id)).find(
+    (v) => v.constraintId === 'c2',
+  );
+  assert.equal(s1c2?.verdict, 'unsure');
+  assert.equal(s1c2?.unsureCause, 'cost_cap');
+
+  // Once flush records s1's failed call ($0), reservation is released so a new submission fits cap.
+  failRecord = false;
+  const flushed = await w1.flushPendingModelCalls();
+  assert.equal(flushed.flushed, 1);
+  assert.equal(flushed.remaining, 0);
+  assert.equal((await store.listModelCalls(s1.id)).length, 1);
+
+  advance(1_000);
+  const s2 = await store.submit({
+    labId: lab.id,
+    studentId: 'student-2',
+    code: 'int main() { return 1; }\n',
+  });
+  const r3 = await w1.runOnce();
+  assert.equal(r3.outcome, 'completed');
+  assert.equal(model.calls.length, 2);
+  assert.equal(
+    (await store.listVerdicts(s2.id)).find((v) => v.constraintId === 'c2')
+      ?.verdict,
+    'pass',
+  );
+});

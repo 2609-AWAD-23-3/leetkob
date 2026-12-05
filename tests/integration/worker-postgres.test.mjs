@@ -723,4 +723,163 @@ if (!url) {
       await db.end();
     }
   });
+
+  test('G4 postgres: pending budget reservation is renewed across flush retries past initial leaseMs', async () => {
+    let nowMs = Date.parse(OPEN);
+    const { schema, fixture } = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date(nowMs),
+    });
+    await fixture.ready;
+
+    const lab = await fixture.store.createLab({
+      classId: 'class-1',
+      title: 'G4 pg flush renew lab',
+      statement: 'Sort numbers.',
+      opensAt: STORE_FIXTURE_OPENS_AT,
+      deadline: '2027-01-01T00:00:00.000Z',
+      limits: { cpuTimeMs: 1000, memoryMb: 256 },
+      tests: [{ id: 't1', input: '1\n1\n', expectedOutput: '1\n' }],
+      constraints: [
+        { id: 'c1', text: 'Do not use `std::sort`.', deduction: 3 },
+        { id: 'c2', text: 'Implement merge sort yourself.', deduction: 4 },
+      ],
+      createdBy: 'ta-1',
+      modelCostCapUsd: 0.00095,
+    });
+
+    const s1 = await fixture.store.submit({
+      labId: lab.id,
+      studentId: 'student-1',
+      code: 'int main() { return 0; }\n',
+    });
+    nowMs += 1_000;
+    const s2 = await fixture.store.submit({
+      labId: lab.id,
+      studentId: 'student-2',
+      code: 'int main() { return 1; }\n',
+    });
+
+    let failRecord = true;
+    const baseRecordModelCall = fixture.store.recordModelCall.bind(
+      fixture.store,
+    );
+    fixture.store.recordModelCall = async (log) => {
+      if (failRecord) {
+        throw new Error('persistent pg model_calls write failure');
+      }
+      return baseRecordModelCall(log);
+    };
+
+    let semanticCalls = 0;
+    const evaluateSemanticConstraints = async (context, constraints) => {
+      semanticCalls += 1;
+      return {
+        verdicts: constraints.map((c) => ({
+          submissionId: context.submission.id,
+          constraintId: c.id,
+          verdict: 'pass',
+          evidence: [],
+          unsureCause: null,
+          reason: 'ok',
+          source: 'model',
+        })),
+        modelCalls: [
+          {
+            submissionId: context.submission.id,
+            constraintIds: constraints.map((c) => c.id),
+            provider: 'fake',
+            model: 'fake-model',
+            requestId: `pg-renew-req-${semanticCalls}`,
+            inputTokens: 2000,
+            outputTokens: 500,
+            latencyMs: 50,
+            costUsd: 0.00045,
+            outcome: 'ok',
+          },
+        ],
+      };
+    };
+
+    const w1 = createQueueWorker({
+      store: fixture.store,
+      workerId: 'pg-flush-renew-1',
+      leaseMs: 30_000,
+      heartbeatIntervalMs: null,
+      modelCallRetryAttempts: 1,
+      judgeSubmission: createSimulatedJudgeSubmission('AC'),
+      estimatedModelCallCostUsd: 0.0005,
+      evaluateSemanticConstraints,
+    });
+    const w2 = createQueueWorker({
+      store: fixture.store,
+      workerId: 'pg-flush-renew-2',
+      leaseMs: 30_000,
+      heartbeatIntervalMs: null,
+      modelCallRetryAttempts: 1,
+      judgeSubmission: createSimulatedJudgeSubmission('AC'),
+      estimatedModelCallCostUsd: 0.0005,
+      evaluateSemanticConstraints,
+    });
+
+    const r1 = await w1.runOnce();
+    assert.equal(r1.outcome, 'completed');
+    assert.equal(r1.pendingModelCallCount, 1);
+    assert.equal(semanticCalls, 1);
+
+    const db = new pg.Client({
+      connectionString: url,
+      options: `-c search_path=${schema}`,
+    });
+    await db.connect();
+    try {
+      const initialRow = await db.query(
+        'SELECT expires_at FROM lab_cost_reservations WHERE lab_id = $1',
+        [lab.id],
+      );
+      assert.equal(initialRow.rows.length, 1);
+      const initialExpiresMs = new Date(
+        initialRow.rows[0].expires_at,
+      ).getTime();
+
+      nowMs += 20_000;
+      const retryFlush = await w1.flushPendingModelCalls();
+      assert.equal(retryFlush.flushed, 0);
+      assert.equal(retryFlush.remaining, 1);
+
+      const renewedRow = await db.query(
+        'SELECT expires_at FROM lab_cost_reservations WHERE lab_id = $1',
+        [lab.id],
+      );
+      assert.equal(renewedRow.rows.length, 1);
+      assert.ok(
+        new Date(renewedRow.rows[0].expires_at).getTime() > initialExpiresMs,
+        'flushPendingModelCalls must extend lab_cost_reservations.expires_at while flush is pending',
+      );
+
+      nowMs += 20_000;
+      const r2 = await w2.runOnce();
+      assert.equal(r2.outcome, 'completed');
+      assert.equal(semanticCalls, 1);
+      const s2c2 = (await fixture.store.listVerdicts(s2.id)).find(
+        (v) => v.constraintId === 'c2',
+      );
+      assert.equal(s2c2?.verdict, 'unsure');
+      assert.equal(s2c2?.unsureCause, 'cost_cap');
+
+      failRecord = false;
+      const flushed = await w1.flushPendingModelCalls();
+      assert.equal(flushed.flushed, 1);
+      assert.equal(flushed.remaining, 0);
+
+      const afterFlush = await db.query(
+        'SELECT count(*)::int AS cnt FROM lab_cost_reservations WHERE lab_id = $1',
+        [lab.id],
+      );
+      assert.equal(afterFlush.rows[0]?.cnt, 0);
+      assert.equal((await fixture.store.listModelCalls(s1.id)).length, 1);
+    } finally {
+      await db.end();
+    }
+  });
 }

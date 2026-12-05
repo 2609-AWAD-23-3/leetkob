@@ -589,6 +589,10 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
     });
 
   const pendingModelCalls: NewModelCallLog[] = readPendingJournal(journalPath);
+  // In-memory mapping from reservationId <-> pending model call entries.
+  // Limitation: if the worker process restarts while entries remain in pendingJournal,
+  // this in-memory map is lost — the journal still flushes on restart, while any orphaned
+  // reservation expires naturally after leaseMs.
   const pendingBudgetReleases = new Map<string, Set<NewModelCallLog>>();
   const entryToReservation = new Map<NewModelCallLog, string>();
   const persistPendingModelCalls = (): void => {
@@ -653,6 +657,28 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       } else {
         options.onError?.(lastError);
         idx += 1;
+      }
+    }
+    if (
+      pendingBudgetReleases.size > 0 &&
+      labBudgetStore?.extendLabModelBudgetLease !== undefined
+    ) {
+      for (const reservationId of pendingBudgetReleases.keys()) {
+        try {
+          const extended = await labBudgetStore.extendLabModelBudgetLease(
+            reservationId,
+            leaseMs,
+          );
+          if (!extended) {
+            options.onError?.(
+              new Error(
+                `Pending budget reservation ${reservationId} expired before model call flush succeeded`,
+              ),
+            );
+          }
+        } catch (error) {
+          options.onError?.(error);
+        }
       }
     }
     return {
@@ -846,10 +872,18 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
                 budgetReservationId !== null &&
                 labBudgetStore?.extendLabModelBudgetLease !== undefined
               ) {
-                await labBudgetStore.extendLabModelBudgetLease(
-                  budgetReservationId,
-                  leaseMs,
-                );
+                const budgetExtended =
+                  await labBudgetStore.extendLabModelBudgetLease(
+                    budgetReservationId,
+                    leaseMs,
+                  );
+                if (!budgetExtended) {
+                  options.onError?.(
+                    new Error(
+                      `Budget reservation ${budgetReservationId} expired during lease renewal`,
+                    ),
+                  );
+                }
               }
               return extended;
             } catch (error) {
