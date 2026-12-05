@@ -1,0 +1,163 @@
+# TEST_DATABASE_URL=postgres://leetkob:<local>@127.0.0.1:5433/leetkob npm run test:db
+# exit=0, PostgreSQL 17 from docker/compose.postgres.yml
+ok 1 - classes: a new class gets a valid, unique invite code and created_at
+ok 2 - classes: a duplicate invite code is rejected
+ok 3 - classes: invite codes outside the alphabet are rejected
+ok 4 - classes: blank or over-long names are rejected
+ok 5 - appeals: refused before the lab is published (A1)
+ok 6 - appeals: one appeal per deduction, whatever its status
+ok 7 - appeals: only a TA-confirmed violation can be appealed
+ok 8 - appeals: lab must match the submission
+ok 9 - appeals: explanation needs 1-2000 characters with a non-space
+ok 10 - appeals: a decision stores who, when and why together (A3)
+ok 11 - appeals: a decided appeal cannot change or be reopened (FAQ-14)
+ok 12 - appeals: a pending appeal keeps its submission, constraint and text
+ok 13 - mark events: refused before the lab is published
+ok 14 - mark events: rows cannot be updated or deleted
+ok 15 - mark events: scores are 0-10 with at most two decimals
+ok 16 - mark events: kind matches the appeal link
+ok 17 - mark events: the appeal must belong to the same submission
+ok 18 - verdicts: TA decisions change freely before Publish
+ok 19 - verdicts: decisions and checker results are frozen after Publish
+ok 20 - verdicts: after Publish a late job may still add verdicts and fingerprints may change
+ok 21 - mark events: appeal-accepted needs an accepted appeal
+ok 22 - review decisions: history only grows
+ok 23 - review decisions: none added after Publish
+ok 24 - publications: Publish cannot be changed or undone
+ok 25 - reset: empties appeals and mark events
+ok 26 - load seed: creates 81 accounts once and keeps the class invite code
+ok 27 - load seed: a username taken by another account rolls everything back
+ok 28 - upgrade: existing classes get invite codes and keep their data
+ok 29 - postgres store: invalid display text is rejected before storing an account
+ok 30 - postgres store: registration normalizes usernames and atomically prevents duplicates
+ok 31 - postgres store: normalized lookup also covers legacy mixed-case and padded usernames
+ok 32 - postgres store: an unknown lab creator is rejected without replacing state
+ok 33 - postgres store: login lookup returns the hash apart from the public user
+ok 34 - postgres store: sessions expire by the store clock and can be deleted
+ok 35 - postgres store: memberships scope the labs a user sees
+ok 36 - postgres store: createLab stores a valid lab and rejects bad limits or deductions
+ok 37 - postgres store: opensAt defaults to createdAt and must be before the deadline
+ok 38 - postgres store: createLab rejects an unknown field on the lab
+ok 39 - postgres store: createLab rejects an unknown field as a client-chosen id
+ok 40 - postgres store: createLab rejects an unknown field on the limits
+ok 41 - postgres store: createLab rejects an unknown field on a test
+ok 42 - postgres store: createLab rejects an unknown field on a constraint
+ok 43 - postgres store: returned objects are copies
+ok 44 - postgres store: submit keeps its receive time when the clock crosses the deadline before it resolves
+ok 45 - postgres store: submit stores a queued submission and exactly one job
+ok 46 - postgres store: an expired lease is reclaimed and only the holder can complete
+ok 47 - postgres store: a stale claim cannot touch a newer lease, even from the same worker
+ok 48 - postgres store: complete stores an unsure verdict with cause model_unsure
+ok 49 - postgres store: complete stores an unsure verdict with cause schema_error
+ok 50 - postgres store: complete stores an unsure verdict with cause evidence_mismatch
+ok 51 - postgres store: complete stores an unsure verdict with cause timeout
+ok 52 - postgres store: complete stores an unsure verdict with cause cost_cap
+ok 53 - postgres store: complete stores an unsure verdict with cause model_off
+ok 54 - postgres store: complete rejects verdicts for a non-AC result and writes nothing
+ok 55 - postgres store: complete rejects an unknown judge verdict and writes nothing
+ok 56 - postgres store: complete rejects an AC batch missing a constraint and writes nothing
+ok 57 - postgres store: complete rejects a duplicate pair in one batch and writes nothing
+ok 58 - postgres store: complete rejects an unknown constraint and writes nothing
+ok 59 - postgres store: complete rejects an unknown verdict value and writes nothing
+ok 60 - postgres store: complete rejects evidence that is not an array and writes nothing
+ok 61 - postgres store: complete rejects evidence line 0 and writes nothing
+ok 62 - postgres store: complete rejects a violation without evidence and writes nothing
+ok 63 - postgres store: complete rejects an unknown source and writes nothing
+ok 64 - postgres store: complete rejects a numeric reason and writes nothing
+ok 65 - postgres store: complete rejects an unsure verdict without a cause and writes nothing
+ok 66 - postgres store: complete rejects an unknown unsure cause and writes nothing
+ok 67 - postgres store: complete rejects an unsureCause on a pass verdict and writes nothing
+ok 68 - postgres store: complete rejects an unknown field on a verdict and writes nothing
+ok 69 - postgres store: complete rejects an unknown field on evidence and writes nothing
+ok 70 - postgres store: complete rejects an unknown field on the judge result and writes nothing
+ok 71 - postgres store: complete rejects an unknown field on a test result and writes nothing
+ok 72 - postgres store: a worker that crashes on every attempt ends the submission as failed
+ok 73 - postgres store: claim and fail reject a missing or invalid maxAttempts
+ok 74 - postgres store: fail retries, then marks the submission failed until requeued
+ok 75 - postgres store: the counted submission is the last one received before the deadline
+ok 76 - postgres store: a submission received before opensAt is never counted
+ok 77 - postgres store: the all-items view holds every verdict of counted AC submissions only
+ok 78 - postgres store: an unreviewed pass blocks until confirmed in bulk
+ok 79 - postgres store: unfinished counted submissions count as pending
+ok 80 - postgres store: decide and confirmPasses reject an unknown reviewer or bad evidence
+ok 81 - postgres store: every decision change is logged
+ok 82 - postgres store: verdicts of a replaced submission leave the queue
+ok 83 - postgres store: model calls are logged per submission
+ok 84 - postgres store: invalid model call metrics write no log and zero metrics are valid
+ok 85 - postgres store: isTaAssignedToClass only accepts a TA of that class
+ok 86 - postgres store: publish follows the PA02 order of checks
+ok 87 - postgres store: a published lab no longer accepts review changes
+ok 88 - postgres store: a lab without submissions publishes an empty summary
+ok 89 - postgres store: reserveLabModelBudget enforces per-lab cost cap, concurrency and expiry
+ok 90 - postgres human gate: samples ceil(10%) of 0 passes, keeps all violation/unsure
+ok 91 - postgres human gate: samples ceil(10%) of 1 passes, keeps all violation/unsure
+ok 92 - postgres human gate: samples ceil(10%) of 10 passes, keeps all violation/unsure
+ok 93 - postgres human gate: samples ceil(10%) of 11 passes, keeps all violation/unsure
+ok 94 - postgres human gate: rounds the pass sample once across students, not once per student
+ok 95 - postgres human gate: a superseded job may finish after Publish without changing the counted result
+ok 96 - postgres human gate: no sample before deadline or while a counted job is unfinished
+ok 97 - postgres human gate: a replaced counted submission invalidates the sample without inheriting its review
+ok 98 - postgres human gate: concurrent reads keep one sample and injected seeds choose different non-prefix passes
+ok 99 - postgres human gate: outside-sample decisions are accessible and audited; unreviewed outside passes do not block
+ok 100 - postgres labs: idempotent lab creation is atomic, scoped and expires at 24 hours
+ok 101 - postgres labs: replay survives deadline while valid and reset clears keys
+ok 102 - postgres classes: seeded classes have invite codes, counts and created time
+ok 103 - postgres classes: admin creates accounts with a role but never an admin
+ok 104 - postgres classes: createClass trims the name, generates a code and starts empty
+ok 105 - postgres classes: assignTa is idempotent and only accepts TA accounts
+ok 106 - postgres classes: removeTa drops only the TA membership and is idempotent
+ok 107 - postgres classes: students join by invite code, case-insensitive, never twice
+ok 108 - postgres classes: rotating the invite code keeps members and kills the old code
+ok 109 - postgres classes: renameClass trims the name and keeps code and members
+ok 110 - postgres classes: listClassStudents returns only students, by username
+ok 111 - postgres classes: removeStudent removes a wrong join but never one who submitted
+ok 112 - postgres classes: resetPassword replaces the hash and ends only that user's sessions
+ok 113 - postgres submissions: atomic intake, scope, TTL, persistence-safe reset
+ok 114 - postgres submissions: receipt time boundaries, post-deadline replay and last attempt counted
+ok 115 - postgres realtime publishes committed worker and mark notifications across stores
+ok 116 - postgres submissions: restart preserves replay and projection excludes source
+ok 117 - postgres submissions: job/key write failures roll back every intake row
+ok 118 - postgres submissions: receipt time survives scope lock waiting past deadline
+ok 119 - postgres labs: idempotency survives reopening and summary never loads test tables
+ok 120 - postgres labs: failure persisting idempotency rolls back all lab data
+ok 121 - postgres auth: invalid text returns 400 and valid Unicode still logs in
+ok 122 - postgres pool: losing an idle connection keeps the process alive and reconnects
+ok 123 - postgres auth: real HTTP flow stores only token hash
+ok 124 - postgres auth: seed is repeatable, concurrent-safe and preserves credentials
+ok 125 - postgres auth: normalized migration refuses collisions without deleting users
+ok 126 - postgres store: data survives closing and reopening the store
+ok 127 - postgres store: concurrent first starts create schema and apply migrations once
+ok 128 - postgres store: upgrading an existing initial schema preserves its data
+ok 129 - postgres store: Publish sees one snapshot when a worker completes during its reads
+ok 130 - postgres store: submit keeps receive time across a connection wait at the deadline
+ok 131 - postgres store: extendLease rejects a lease expiring during a connection wait
+ok 132 - postgres store: extendLease rejects a lease expiring during a job lock wait
+ok 133 - postgres store: complete rejects a lease expiring during a connection wait
+ok 134 - postgres store: complete rejects a lease expiring during a job lock wait
+ok 135 - postgres store: complete rejects a lease expiring during a submission lock wait
+ok 136 - postgres store: fail rejects a lease expiring during a connection wait
+ok 137 - postgres store: fail rejects a lease expiring during a job lock wait
+ok 138 - postgres store: database constraints reject invalid model call metrics
+ok 139 - postgres store: a job held by a crashed process is recovered once
+ok 140 - postgres store: decide waits for a concurrent Publish
+ok 141 - postgres store: confirmPasses waits for a concurrent Publish
+ok 142 - postgres store: concurrent workers claim different jobs
+ok 143 - postgres store: a concurrent publish creates one publication
+ok 144 - postgres review queue: TA sees the queue; others are refused
+ok 145 - postgres review queue: evidence rule, pending pass blocks Publish, then publish once and lock
+ok 146 - postgres review queue: publication and decisions survive a restart
+ok 147 - postgres human gate: persisted sample survives a new RNG; changed criterion invalidates only affected reviews
+ok 148 - postgres review queue: confirm-passes waiting behind a Publish returns 409
+ok 149 - fail-closed: default runtime worker process refuses to run without judge adapter and leaves submission queued
+ok 150 - separate worker process: stop, submit, start and restart stores exactly one verdict set in Postgres
+ok 151 - separate worker process stays alive across empty-queue idle timeout and processes later submission
+ok 152 - separate worker process crash mid-job is recovered after lease expiry without duplicate verdicts
+ok 153 - separate worker process retries failed attempt and stores zero verdicts for non-AC (FAQ-04)
+# tests 153
+# suites 0
+# pass 153
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 126828.25

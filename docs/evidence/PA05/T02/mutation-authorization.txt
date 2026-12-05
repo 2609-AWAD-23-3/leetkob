@@ -1,0 +1,46 @@
+## Mutation 1: role check removed (every role allowed on every route)
+ℹ fail 1
+ℹ pass 6
+✖ classes: role is checked before lookup, so 403 never reveals a class
+✖ failing tests:
+## Mutation 2: class membership check removed (any signed-in user sees any class)
+ℹ fail 2
+ℹ pass 5
+✖ classes: TA and student of another class get the same 404 as a missing class
+✖ classes: a removed TA gets the same 404 as a TA of another class
+✖ failing tests:
+## Mutation 3: submission check removed from removeStudent (in-memory and Postgres)
+ℹ fail 3
+ℹ pass 19
+✖ classes: OpenAPI rename example runs and the 409 removal example matches
+✖ classes: a wrong join is removed; a student who submitted is kept
+✖ failing tests:
+✖ fake classes: removeStudent removes a wrong join but never one who submitted
+ℹ fail 1
+ℹ pass 0
+✖ failing tests:
+✖ postgres classes: removeStudent removes a wrong join but never one who submitted
+## Mutation 4: resetPassword keeps the user's sessions (in-memory and Postgres)
+ℹ fail 2
+ℹ pass 22
+✖ classes: admin resets a TA or student password and ends their sessions
+✖ failing tests:
+✖ fake classes: resetPassword replaces the hash and ends only that user's sessions
+ℹ fail 1
+ℹ pass 0
+✖ failing tests:
+✖ postgres classes: resetPassword replaces the hash and ends only that user's sessions
+## Mutation 5: POST /admin/users accepts usernames up to 40 characters (dist/api/modules/classes/index.js)
+## node --test --test-name-pattern="same username" tests/contract/classes.test.mjs
+✖ classes: admin-created accounts follow the same username and password rules as /auth/register
+    actual: 500,
+    expected: 400,
+ℹ pass 0
+ℹ fail 1
+## Mutation 6: POST /admin/users accepts 14-character passwords (dist/api/modules/classes/index.js)
+✖ classes: admin-created accounts follow the same username and password rules as /auth/register
+ℹ pass 0
+ℹ fail 1
+## dist restored from the backup copy
+ℹ pass 1
+ℹ fail 0

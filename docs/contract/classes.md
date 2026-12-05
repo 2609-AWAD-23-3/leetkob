@@ -1,6 +1,6 @@
 # Classes and membership — contract, version 1 (PA05-T01, implemented in PA05-T02)
 
-Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)) before the implementation in PA05-T02 ([Issue #66](https://github.com/2609-AWAD-23-3/leetkob/issues/66)). It extends the existing tables `users`, `classes` and `class_memberships` (migration `0001`). Status: **agreed contract, not implemented yet**.
+Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)) before the implementation in PA05-T02 ([Issue #66](https://github.com/2609-AWAD-23-3/leetkob/issues/66)). It extends the existing tables `users`, `classes` and `class_memberships` (migration `0001`). Status: **agreed contract, implemented in PA05-T02**.
 
 ## 1. Product rules (FAQ-01)
 
@@ -41,17 +41,24 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 | --- | --- | --- | --- |
 | `POST /admin/users` | admin | `{ username, password, displayName, role: "TA" \| "student" }` | `201 { user }` |
 | `GET /admin/users?role=TA` | admin | `role` optional, `TA` or `student` | `200 { users }`, ordered by username, no pagination |
+| `POST /admin/users/{userId}/password` | admin | `{ password }` | `204`; every session of that user ends. `403 forbidden` for an admin account |
 | `POST /admin/classes` | admin | `{ name }` | `201 { class }`, `Location: /classes/{id}`; invite code generated |
 | `GET /admin/classes` | admin | — | `200 { classes }` |
+| `PATCH /admin/classes/{classId}` | admin | `{ name }` | `200 { class }`; the invite code, members and labs do not change |
 | `POST /admin/classes/{classId}/tas` | admin | `{ userId }` | `201 { classId, userId, role: "TA" }`; repeat returns `200` with the same body |
+| `GET /admin/classes/{classId}/tas` | admin | — | `200 { users }`: TAs assigned to the class, ordered by username |
 | `DELETE /admin/classes/{classId}/tas/{userId}` | admin | — | `204`; removing a TA who is not assigned is also `204` |
 | `POST /admin/classes/{classId}/invite-code` | admin or TA of the class | — | `200 { class }` with a new code; the old code stops working |
 | `GET /classes` | any signed-in user | — | `200 { classes }`: admin all, TA and student only their memberships |
 | `GET /classes/{classId}` | admin, or a member | — | `200 { class }` |
+| `GET /classes/{classId}/students` | admin or TA of the class | — | `200 { users }`: students of the class, ordered by username |
+| `DELETE /classes/{classId}/students/{userId}` | admin or TA of the class | — | `204`; removing a student who is not a member is also `204`. `409 student-has-submissions` if the student has submitted to a lab of this class |
 | `POST /classes/join` | student | `{ inviteCode }` (case-insensitive, spaces trimmed) | `201 { class }`; joining a class already joined returns `200` with the same body |
 
 - `POST /admin/users` follows the username and password rules of `POST /auth/register`. Creating an `admin` through the API is not allowed (`400 validation`): admins come from the seed only.
-- `POST /classes/join` is limited to 10 attempts per student per minute, using the same fixed-window limiter as submissions; over the limit: `429 rate-limited` with `Retry-After`. This stops guessing invite codes.
+- `POST /classes/join` is limited to 10 attempts per student per minute, using the same fixed-window limiter as submissions; over the limit: `429 rate-limited` with `Retry-After`. This stops guessing invite codes. An attempt is counted after the body is validated and before the code is looked up: every well-formed attempt counts, whether the code exists or not, while a malformed body gets `400 validation` without being counted, since it cannot test a code.
+- `POST /admin/users/{userId}/password`, `GET /admin/classes/{classId}/tas`, `PATCH /admin/classes/{classId}`, `GET /classes/{classId}/students` and `DELETE /classes/{classId}/students/{userId}` were added in PA05-T02 (backward-compatible, version 1) so the screens of T05 can show and remove the TAs and students of a class, fix a mistyped class name without creating a second class, and let a TA or student who forgot their password sign in again without editing the database.
+- After a student is removed, their next request to that class or its labs gets the same answer as a student of another class. They can join again with the current invite code.
 - After a TA is removed from a class, their next request to that class's labs, queue or Publish gets the same answer as a TA of another class.
 
 ## 5. Errors
@@ -65,13 +72,17 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 | `invite-code-invalid` | 404 | No class has this invite code (or it was rotated) |
 | `not-a-ta` | 409 | `POST /admin/classes/{classId}/tas` with a user whose account role is not `TA` |
 | `conflict` | 409 | `POST /admin/users` with an existing username (same answer as `POST /auth/register`) |
+| `student-has-submissions` | 409 | `DELETE /classes/{classId}/students/{userId}` for a student who has a submission in a lab of the class |
 | `rate-limited` | 429 | Join limiter exceeded |
 
 ## 6. Decisions
 
 - **Invite code only, not TA-add.** FAQ-01 requires at least one way. An invite code needs no student lookup by username, so a TA never sees a list of all students, and the load test can enrol 80 seeded accounts with one code. Considered: TA adds by username (needs a user search API that exposes other students), both ways (more work, no rubric gain).
 - **Admin creates TA accounts through the API.** `ACCESS.md` needs a TA and a TA of another class without editing the database by hand (T02 review checklist). Self-registration stays student-only.
-- **Rotating the invite code does not remove members.** Removal of students is out of scope for PA05.
+- **Rotating the invite code does not remove members.**
+- **A student can be removed only before their first submission in the class.** Removal is for a wrong join. Once a student has submitted, the submission is part of the review queue, marks and appeals of a lab; removing the student would leave a graded submission from someone outside the class. Considered: removing anyway and keeping the submissions (marks and queue would disagree on who is in the class), deleting their submissions (destroys evidence and logs).
+- **Admin resets a password; it never reads one.** The new password follows the rules of `POST /auth/register` and is stored only as a hash. Every session of the user ends in the same transaction, so whoever held the old password is signed out. Admin passwords are not reset through the API: admins come from the seed, whose passwords come from the deployment environment. Considered: a self-service reset by email (the system stores no email addresses), account locking (needs a migration and a change to login and session checks; left for later).
+- **Renaming keeps everything else.** A class has no delete endpoint: a class with labs and submissions must not disappear, and a wrong name is fixed with `PATCH`.
 
 ## 7. Versions
 
