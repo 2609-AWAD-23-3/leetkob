@@ -1,6 +1,6 @@
 # Marks, mark adjustments and appeals — contract, version 1 (PA05-T01, implemented in PA05-T03)
 
-Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)) before the implementation in PA05-T03 ([Issue #67](https://github.com/2609-AWAD-23-3/leetkob/issues/67)). Status: **agreed contract, not implemented yet**. Publish itself is unchanged ([publish.md](publish.md)); this contract covers what happens after it.
+Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issues/65)) before the implementation in PA05-T03 ([Issue #67](https://github.com/2609-AWAD-23-3/leetkob/issues/67)). Status: **agreed contract, implemented in PA05-T03**. Publish itself is unchanged ([publish.md](publish.md)); this contract covers what happens after it.
 
 ## 1. Product rules
 
@@ -108,7 +108,7 @@ Steps 4–9 run in one transaction that locks the submission row, so two concurr
 
 1. Session, role `TA`, appeal of a class the TA belongs to → `401`, `403`, `404 not-found`.
 2. Body: `decision` and `reason` (1–2000 characters, at least one non-space) → else `400 validation`.
-3. Appeal still `pending` → else `409 appeal-already-decided`, with member `status`.
+3. Appeal still `pending` → else `409 appeal-already-decided`, with member `appealStatus`.
 4. `accepted`: the deduction becomes `removed`, `computedScore` is recalculated and an `appeal-accepted` event is written with `scoreAfter = computedScore`. `rejected`: only the appeal changes.
 5. The appeal update, the deduction status and the mark event commit in one transaction.
 
@@ -135,7 +135,7 @@ The published `score` is `scoreAfter` of the newest event. An accepted appeal af
 | `appeal-window-closed` | 409 | Appeal at or after `appealDeadline` | `appealDeadline` |
 | `deduction-not-found` | 404 | `constraintId` is not a deduction of this submission | — |
 | `submission-not-counted` | 409 | Appeal or adjustment on a submission that is not the counted one | — |
-| `appeal-already-decided` | 409 | Decision on an appeal that is not `pending` | `status` |
+| `appeal-already-decided` | 409 | Decision on an appeal that is not `pending` | `appealStatus` |
 | `lab-not-published` | 409 | Mark adjustment before Publish; owner student reading `GET /submissions/{id}/mark` before Publish | — |
 | `validation` | 400 | Bad body; member `errors` | `errors` |
 | `unauthenticated` / `forbidden` / `not-found` | 401 / 403 / 404 | As in section 2 | — |
@@ -152,3 +152,5 @@ The web client shows the problem `title` and `type` slug when a request is refus
 ## 7. Versions
 
 Version 1. Only backward-compatible additions. Renaming fields, changing statuses or slugs needs a new version with its rationale.
+
+- PA05-T03 renamed the extra member of `appeal-already-decided` from `status` to `appealStatus` before any client used it. In RFC 9457 `status` is the HTTP status code of the problem, so a member with that name would replace `409` with `"rejected"`.

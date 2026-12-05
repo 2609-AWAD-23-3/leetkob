@@ -18,6 +18,7 @@ import { normalizeUsername } from '../../shared/accounts.js';
 import type { Publication } from '../types.js';
 import type { ReviewSample } from '../review-sampling.js';
 import type { RealtimeNotice } from '../realtime-store.js';
+import type { Appeal, MarkEvent } from '../mark-store.js';
 import {
   copyNewLab,
   requireId,
@@ -62,6 +63,19 @@ export interface StoredVerdict extends ConstraintVerdict {
   reviewedAt: string | null;
 }
 
+// decidedBy is kept as a user ID; the display name is read when returned.
+export interface StoredAppeal extends Omit<Appeal, 'decidedBy'> {
+  decidedBy: string | null;
+  seq: number;
+}
+
+export interface StoredMarkEvent extends Omit<MarkEvent, 'by'> {
+  id: string;
+  submissionId: string;
+  labId: string;
+  by: string;
+}
+
 export interface LabCostReservation {
   id: string;
   labId: string;
@@ -94,6 +108,8 @@ export interface State {
   modelCalls: ModelCallLog[];
   labCostReservations: Map<string, LabCostReservation>;
   publications: Map<string, Publication>;
+  appeals: Map<string, StoredAppeal>;
+  markEvents: StoredMarkEvent[]; // append-only, oldest first
   nextSeq: number;
 }
 
@@ -160,6 +176,8 @@ export function emptyState(): State {
     modelCalls: [],
     labCostReservations: new Map(),
     publications: new Map(),
+    appeals: new Map(),
+    markEvents: [],
     nextSeq: 0,
   };
 }

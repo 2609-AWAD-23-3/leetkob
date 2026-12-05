@@ -12,6 +12,7 @@ import {
 } from './client.js';
 import { createJobQueue } from './job-queue.js';
 import { createLabStore, insertLab } from './labs.js';
+import { createMarkStore } from './marks.js';
 import { backfillReviewFingerprints, createReviewStore } from './reviews.js';
 import { createSubmissionStore } from './submissions.js';
 import { createVerdictStore } from './verdicts.js';
@@ -144,6 +145,7 @@ export function createPostgresStore(
     ...createJobQueue(ctx),
     ...createVerdictStore(ctx),
     ...createReviewStore(ctx),
+    ...createMarkStore(ctx),
     // Safe to call more than once.
     async close() {
       if (closed) return;

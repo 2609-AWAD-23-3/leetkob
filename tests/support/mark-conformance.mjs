@@ -1,0 +1,667 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createStoreSeed, FIXTURE_DEADLINE } from '../../dist/db/index.js';
+
+// Same mark and appeal rules for the in-memory Store and Postgres
+// (PA05-T03, docs/contract/marks-appeals.md).
+export const MARK_START = '2026-11-09T10:00:00.000Z'; // before FIXTURE_DEADLINE
+export const APPEAL_DEADLINE = '2026-11-16T15:00:00.000Z'; // deadline + 7 × 24 h
+const LAB = 'lab-sort';
+const AC = {
+  verdict: 'AC',
+  tests: [
+    { testId: 't1', verdict: 'AC' },
+    { testId: 't2', verdict: 'AC' },
+  ],
+};
+const WA = {
+  verdict: 'WA',
+  tests: [
+    { testId: 't1', verdict: 'WA' },
+    { testId: 't2', verdict: 'AC' },
+  ],
+};
+const CODE = 'int main() {}';
+const TA_LINE = [{ line: 1, text: CODE }];
+
+function verdict(submissionId, constraintId, value) {
+  return {
+    submissionId,
+    constraintId,
+    verdict: value,
+    evidence: value === 'violation' ? [{ line: 1, text: 'int main' }] : [],
+    unsureCause: null,
+    reason: value === 'violation' ? `model reason ${constraintId}` : null,
+    source: 'model',
+  };
+}
+
+export function defineMarkConformance(label, makeFixture) {
+  const setup = async () => {
+    let ms = Date.parse(MARK_START);
+    let next = 0;
+    const fixture = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date(ms),
+      idGenerator: () => `id-${++next}`,
+    });
+    await fixture.ready;
+    const { store } = fixture;
+    const time = {
+      set: (iso) => {
+        ms = Date.parse(iso);
+      },
+      advance: (delta) => {
+        ms += delta;
+      },
+    };
+    const judge = async (studentId, judgeResult, values = {}) => {
+      const submission = await store.submit({
+        labId: LAB,
+        studentId,
+        code: CODE,
+      });
+      const job = await store.claim({
+        workerId: 'worker-a',
+        leaseMs: 60_000,
+        maxAttempts: 3,
+      });
+      assert.equal(job.submissionId, submission.id);
+      assert.equal(
+        await store.complete({
+          jobId: job.id,
+          leaseToken: job.leaseToken,
+          judgeResult,
+          verdicts: Object.entries(values).map(([constraintId, value]) =>
+            verdict(submission.id, constraintId, value),
+          ),
+        }),
+        true,
+      );
+      return submission;
+    };
+    // The TA confirms every model answer (c1 with their own line), then publishes.
+    const publish = async () => {
+      time.set(FIXTURE_DEADLINE);
+      for (const item of await store.listReviewQueue(LAB))
+        if (item.verdict === 'violation')
+          await store.decide({
+            itemId: item.id,
+            decision: 'violation',
+            taId: 'ta-1',
+            ...(item.constraintId === 'c1' ? { evidence: TA_LINE } : {}),
+          });
+      await store.confirmPasses({ labId: LAB, taId: 'ta-1' });
+      const result = await store.publishLab({
+        labId: LAB,
+        publishedBy: 'ta-1',
+      });
+      assert.equal(result.kind, 'published', JSON.stringify(result));
+    };
+    // student-1 complies; student-2 violates both constraints (walkthrough step 2).
+    const standard = async () => {
+      const one = await judge('student-1', AC, { c1: 'pass', c2: 'pass' });
+      const two = await judge('student-2', AC, {
+        c1: 'violation',
+        c2: 'violation',
+      });
+      return { one, two };
+    };
+    return { store, time, judge, publish, standard };
+  };
+
+  test(`${label}: before Publish appeals and adjustments are refused`, async () => {
+    const { store, standard } = await setup();
+    const { two } = await standard();
+    const place = await store.getSubmissionPlace(two.id);
+    assert.deepEqual(place, {
+      submissionId: two.id,
+      labId: LAB,
+      classId: 'class-1',
+      studentId: 'student-2',
+      published: false,
+      counted: true,
+    });
+    assert.deepEqual(
+      await store.createAppeal({
+        submissionId: two.id,
+        constraintId: 'c1',
+        explanation: 'I wrote my own sort.',
+      }),
+      { kind: 'not-published' },
+    );
+    assert.deepEqual(
+      await store.adjustMark({
+        submissionId: two.id,
+        taId: 'ta-1',
+        score: 5,
+        reason: 'Fix',
+      }),
+      { kind: 'not-published' },
+    );
+    assert.equal((await store.listLabMarks(LAB))[1].score, null);
+    assert.equal(await store.getSubmissionPlace('missing'), undefined);
+  });
+
+  test(`${label}: published marks: base 10 for AC, TA-confirmed deductions, TA evidence first`, async () => {
+    const { store, standard, publish } = await setup();
+    const { one, two } = await standard();
+    await publish();
+    assert.deepEqual(await store.getStudentMark(LAB, 'student-1'), {
+      submissionId: one.id,
+      judgeVerdict: 'AC',
+      baseScore: 10,
+      computedScore: 10,
+      score: 10,
+      deductions: [],
+      history: [],
+    });
+    const mark = await store.getStudentMark(LAB, 'student-2');
+    assert.deepEqual(mark, {
+      submissionId: two.id,
+      judgeVerdict: 'AC',
+      baseScore: 10,
+      computedScore: 3,
+      score: 3,
+      deductions: [
+        {
+          constraintId: 'c1',
+          constraintText: 'Do not use `std::sort`.',
+          deduction: 3,
+          evidence: TA_LINE,
+          reason: 'model reason c1',
+          status: 'active',
+          appeal: null,
+        },
+        {
+          constraintId: 'c2',
+          constraintText: 'Implement merge sort yourself.',
+          deduction: 4,
+          evidence: [{ line: 1, text: 'int main' }],
+          reason: 'model reason c2',
+          status: 'active',
+          appeal: null,
+        },
+      ],
+      history: [],
+    });
+    assert.deepEqual(await store.getSubmissionMark(two.id), mark);
+    assert.equal(await store.getSubmissionMark('missing'), undefined);
+    assert.deepEqual(await store.listLabMarks(LAB), [
+      {
+        studentId: 'student-1',
+        displayName: 'Student One',
+        submissionId: one.id,
+        score: 10,
+        deductionCount: 0,
+        pendingAppealCount: 0,
+      },
+      {
+        studentId: 'student-2',
+        displayName: 'Student Two',
+        submissionId: two.id,
+        score: 3,
+        deductionCount: 2,
+        pendingAppealCount: 0,
+      },
+    ]);
+    assert.equal(await store.listLabMarks('missing'), undefined);
+    assert.equal(await store.getStudentMark('missing', 'student-1'), undefined);
+  });
+
+  test(`${label}: a non-AC counted submission scores 0 with no deductions; no submission scores 0`, async () => {
+    const { store, judge, publish } = await setup();
+    const wrong = await judge('student-1', WA);
+    await publish();
+    assert.deepEqual(await store.getStudentMark(LAB, 'student-1'), {
+      submissionId: wrong.id,
+      judgeVerdict: 'WA',
+      baseScore: 0,
+      computedScore: 0,
+      score: 0,
+      deductions: [],
+      history: [],
+    });
+    assert.deepEqual(await store.getStudentMark(LAB, 'student-2'), {
+      submissionId: null,
+      judgeVerdict: null,
+      baseScore: 0,
+      computedScore: 0,
+      score: 0,
+      deductions: [],
+      history: [],
+    });
+    assert.deepEqual(
+      (await store.listLabMarks(LAB)).map((row) => [
+        row.submissionId,
+        row.score,
+      ]),
+      [
+        [wrong.id, 0],
+        [null, 0],
+      ],
+    );
+  });
+
+  test(`${label}: appeal checks: not counted, unknown deduction, second appeal, window closes at exactly 7 × 24 h`, async () => {
+    const { store, time, judge, standard, publish } = await setup();
+    const { one, two } = await standard();
+    time.advance(1000);
+    const latest = await judge('student-2', AC, {
+      c1: 'violation',
+      c2: 'violation',
+    });
+    await publish();
+    const appeal = (constraintId, submissionId = latest.id) =>
+      store.createAppeal({
+        submissionId,
+        constraintId,
+        explanation: 'I wrote my own sort.',
+      });
+    assert.deepEqual(await appeal('c1', two.id), { kind: 'not-counted' });
+    assert.deepEqual(await appeal('c1', 'missing'), { kind: 'not-found' });
+    assert.deepEqual(await appeal('c9'), { kind: 'deduction-not-found' });
+    assert.deepEqual(await appeal('c1', one.id), {
+      kind: 'deduction-not-found',
+    });
+    time.set('2026-11-16T14:59:59.999Z');
+    const created = await appeal('c1');
+    assert.equal(created.kind, 'created');
+    assert.deepEqual(created.appeal, {
+      id: created.appeal.id,
+      submissionId: latest.id,
+      labId: LAB,
+      constraintId: 'c1',
+      explanation: 'I wrote my own sort.',
+      status: 'pending',
+      createdAt: '2026-11-16T14:59:59.999Z',
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+    });
+    assert.deepEqual(await appeal('c1'), {
+      kind: 'already-exists',
+      appealId: created.appeal.id,
+    });
+    time.set(APPEAL_DEADLINE);
+    assert.deepEqual(await appeal('c2'), {
+      kind: 'window-closed',
+      appealDeadline: APPEAL_DEADLINE,
+    });
+    const mark = await store.getStudentMark(LAB, 'student-2');
+    assert.deepEqual(mark.deductions[0].appeal, created.appeal);
+    assert.equal(mark.score, 3);
+    assert.equal((await store.listLabMarks(LAB))[1].pendingAppealCount, 1);
+    await assert.rejects(
+      store.createAppeal({
+        submissionId: latest.id,
+        constraintId: 'c2',
+        explanation: '   ',
+      }),
+      TypeError,
+    );
+  });
+
+  test(`${label}: an appeal is timed when it arrives, not when it gets the lock`, async () => {
+    const { store, time, standard, publish } = await setup();
+    const { two } = await standard();
+    await publish();
+    time.set('2026-11-16T14:59:59.999Z');
+    const pending = store.createAppeal({
+      submissionId: two.id,
+      constraintId: 'c1',
+      explanation: 'Sent just before the deadline.',
+    });
+    // The clock passes the deadline while the call waits (readiness, lock).
+    time.set(APPEAL_DEADLINE);
+    const result = await pending;
+    assert.equal(result.kind, 'created', JSON.stringify(result));
+    assert.equal(result.appeal.createdAt, '2026-11-16T14:59:59.999Z');
+  });
+
+  test(`${label}: concurrent appeals on one deduction create exactly one`, async () => {
+    const { store, standard, publish } = await setup();
+    const { two } = await standard();
+    await publish();
+    const input = {
+      submissionId: two.id,
+      constraintId: 'c2',
+      explanation: 'I implemented merge sort.',
+    };
+    // Open the pool's connections first, then send eight at once, so the
+    // attempts really overlap on Postgres instead of waiting to connect.
+    await Promise.all(
+      Array.from({ length: 4 }, () => store.listLabAppeals(LAB)),
+    );
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => store.createAppeal(input)),
+    );
+    const created = results.filter(({ kind }) => kind === 'created');
+    assert.equal(created.length, 1);
+    for (const result of results.filter(({ kind }) => kind !== 'created'))
+      assert.deepEqual(result, {
+        kind: 'already-exists',
+        appealId: created[0].appeal.id,
+      });
+    assert.equal((await store.listLabAppeals(LAB)).length, 1);
+  });
+
+  test(`${label}: concurrent decisions on one appeal: exactly one wins, the rest are already-decided`, async () => {
+    const { store, standard, publish } = await setup();
+    const { two } = await standard();
+    await publish();
+    const { appeal } = await store.createAppeal({
+      submissionId: two.id,
+      constraintId: 'c2',
+      explanation: 'I implemented merge sort.',
+    });
+    // Open the pool's connections first so the decisions really overlap.
+    await Promise.all(
+      Array.from({ length: 4 }, () => store.listLabAppeals(LAB)),
+    );
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        store.decideAppeal({
+          appealId: appeal.id,
+          taId: 'ta-1',
+          decision: i % 2 === 0 ? 'accepted' : 'rejected',
+          reason: `Decision ${i}.`,
+        }),
+      ),
+    );
+    const decided = results.filter(({ kind }) => kind === 'decided');
+    assert.equal(decided.length, 1, JSON.stringify(results));
+    const winner = decided[0].appeal;
+    for (const result of results.filter(({ kind }) => kind !== 'decided'))
+      assert.deepEqual(result, {
+        kind: 'already-decided',
+        status: winner.status,
+      });
+    // The stored appeal, the mark and its history all follow the winner.
+    assert.deepEqual((await store.getAppeal(appeal.id)).appeal, winner);
+    const mark = await store.getStudentMark(LAB, 'student-2');
+    const accepted = winner.status === 'accepted';
+    assert.equal(mark.score, accepted ? 7 : 3);
+    assert.equal(mark.history.length, accepted ? 1 : 0);
+    assert.deepEqual(mark, decided[0].mark);
+  });
+
+  test(`${label}: reject keeps the mark, stores who, when and why, and cannot be reopened`, async () => {
+    const { store, time, standard, publish } = await setup();
+    const { two } = await standard();
+    await publish();
+    const { appeal } = await store.createAppeal({
+      submissionId: two.id,
+      constraintId: 'c1',
+      explanation: 'I wrote my own sort.',
+    });
+    time.advance(60_000);
+    const decided = await store.decideAppeal({
+      appealId: appeal.id,
+      taId: 'ta-1',
+      decision: 'rejected',
+      reason: 'Line 1 calls std::sort.',
+    });
+    assert.equal(decided.kind, 'decided');
+    assert.deepEqual(decided.appeal, {
+      ...appeal,
+      status: 'rejected',
+      decidedBy: { id: 'ta-1', displayName: 'TA One' },
+      decidedAt: '2026-11-09T15:01:00.000Z',
+      decisionReason: 'Line 1 calls std::sort.',
+    });
+    assert.equal(decided.mark.score, 3);
+    assert.deepEqual(decided.mark.history, []);
+    assert.equal(decided.mark.deductions[0].status, 'active');
+    assert.deepEqual(decided.mark.deductions[0].appeal, decided.appeal);
+    assert.deepEqual(
+      await store.decideAppeal({
+        appealId: appeal.id,
+        taId: 'ta-1',
+        decision: 'accepted',
+        reason: 'Changed my mind.',
+      }),
+      { kind: 'already-decided', status: 'rejected' },
+    );
+    assert.deepEqual(
+      await store.createAppeal({
+        submissionId: two.id,
+        constraintId: 'c1',
+        explanation: 'Please look again.',
+      }),
+      { kind: 'already-exists', appealId: appeal.id },
+    );
+    assert.deepEqual(await store.getAppeal(appeal.id), {
+      appeal: decided.appeal,
+      classId: 'class-1',
+      studentId: 'student-2',
+    });
+    assert.equal(await store.getAppeal('missing'), undefined);
+    assert.deepEqual(
+      await store.decideAppeal({
+        appealId: 'missing',
+        taId: 'ta-1',
+        decision: 'rejected',
+        reason: 'x',
+      }),
+      { kind: 'not-found' },
+    );
+    await assert.rejects(
+      store.decideAppeal({
+        appealId: appeal.id,
+        taId: 'ta-1',
+        decision: 'rejected',
+        reason: '',
+      }),
+      TypeError,
+    );
+  });
+
+  test(`${label}: accept removes the deduction and changes the published mark at once`, async () => {
+    const { store, time, standard, publish } = await setup();
+    const { two } = await standard();
+    await publish();
+    const { appeal } = await store.createAppeal({
+      submissionId: two.id,
+      constraintId: 'c2',
+      explanation: 'I implemented merge sort.',
+    });
+    time.advance(60_000);
+    const decided = await store.decideAppeal({
+      appealId: appeal.id,
+      taId: 'ta-1',
+      decision: 'accepted',
+      reason: 'Merge sort is implemented by hand.',
+    });
+    assert.equal(decided.appeal.status, 'accepted');
+    assert.equal(decided.mark.computedScore, 7);
+    assert.equal(decided.mark.score, 7);
+    assert.equal(decided.mark.deductions[1].status, 'removed');
+    assert.deepEqual(decided.mark.history, [
+      {
+        kind: 'appeal-accepted',
+        scoreBefore: 3,
+        scoreAfter: 7,
+        reason: 'Merge sort is implemented by hand.',
+        by: { id: 'ta-1', displayName: 'TA One' },
+        at: '2026-11-09T15:01:00.000Z',
+        appealId: appeal.id,
+      },
+    ]);
+    assert.deepEqual(
+      await store.getStudentMark(LAB, 'student-2'),
+      decided.mark,
+    );
+    assert.equal((await store.listLabMarks(LAB))[1].score, 7);
+    assert.equal((await store.listLabMarks(LAB))[1].deductionCount, 1);
+  });
+
+  test(`${label}: an adjustment needs Publish and the counted submission, keeps the old mark, and a later accept wins`, async () => {
+    const { store, time, judge, standard, publish } = await setup();
+    const { two } = await standard();
+    time.advance(1000);
+    const latest = await judge('student-2', AC, {
+      c1: 'violation',
+      c2: 'violation',
+    });
+    await publish();
+    assert.deepEqual(
+      await store.adjustMark({
+        submissionId: two.id,
+        taId: 'ta-1',
+        score: 5,
+        reason: 'Old attempt',
+      }),
+      { kind: 'not-counted' },
+    );
+    assert.deepEqual(
+      await store.adjustMark({
+        submissionId: 'missing',
+        taId: 'ta-1',
+        score: 5,
+        reason: 'x',
+      }),
+      { kind: 'not-found' },
+    );
+    for (const score of [-0.01, 10.01, 5.001, Number.NaN])
+      await assert.rejects(
+        store.adjustMark({
+          submissionId: latest.id,
+          taId: 'ta-1',
+          score,
+          reason: 'x',
+        }),
+        TypeError,
+      );
+    const { appeal } = await store.createAppeal({
+      submissionId: latest.id,
+      constraintId: 'c2',
+      explanation: 'I implemented merge sort.',
+    });
+    time.advance(60_000);
+    const adjusted = await store.adjustMark({
+      submissionId: latest.id,
+      taId: 'ta-1',
+      score: 5.25,
+      reason: 'Partial credit for c1.',
+    });
+    assert.equal(adjusted.kind, 'adjusted');
+    assert.equal(adjusted.mark.score, 5.25);
+    assert.equal(adjusted.mark.computedScore, 3);
+    assert.deepEqual(adjusted.mark.history, [
+      {
+        kind: 'adjustment',
+        scoreBefore: 3,
+        scoreAfter: 5.25,
+        reason: 'Partial credit for c1.',
+        by: { id: 'ta-1', displayName: 'TA One' },
+        at: '2026-11-09T15:01:00.000Z',
+        appealId: null,
+      },
+    ]);
+    assert.equal(
+      (await store.getAppeal(appeal.id)).appeal.status,
+      'pending',
+      'pending appeals stay pending',
+    );
+    time.advance(60_000);
+    const decided = await store.decideAppeal({
+      appealId: appeal.id,
+      taId: 'ta-1',
+      decision: 'accepted',
+      reason: 'Merge sort is implemented by hand.',
+    });
+    assert.equal(decided.mark.score, 7);
+    assert.deepEqual(
+      decided.mark.history.map((e) => [e.kind, e.scoreBefore, e.scoreAfter]),
+      [
+        ['adjustment', 3, 5.25],
+        ['appeal-accepted', 5.25, 7],
+      ],
+    );
+  });
+
+  test(`${label}: lab appeals are listed oldest first and filtered by status`, async () => {
+    const { store, time, standard, publish } = await setup();
+    const { two } = await standard();
+    await publish();
+    const first = await store.createAppeal({
+      submissionId: two.id,
+      constraintId: 'c2',
+      explanation: 'Second constraint first.',
+    });
+    time.advance(1000);
+    const second = await store.createAppeal({
+      submissionId: two.id,
+      constraintId: 'c1',
+      explanation: 'Then the first.',
+    });
+    await store.decideAppeal({
+      appealId: first.appeal.id,
+      taId: 'ta-1',
+      decision: 'rejected',
+      reason: 'No.',
+    });
+    assert.deepEqual(
+      (await store.listLabAppeals(LAB)).map(({ id }) => id),
+      [first.appeal.id, second.appeal.id],
+    );
+    assert.deepEqual(
+      (await store.listLabAppeals(LAB, 'pending')).map(({ id }) => id),
+      [second.appeal.id],
+    );
+    assert.deepEqual(
+      (await store.listLabAppeals(LAB, 'rejected')).map(({ id }) => id),
+      [first.appeal.id],
+    );
+    assert.deepEqual(await store.listLabAppeals('missing'), []);
+  });
+
+  test(`${label}: deciding an appeal and adjusting a mark emit a mark event for that student`, async () => {
+    const { store, time, standard, publish } = await setup();
+    const { two } = await standard();
+    await publish();
+    const notices = [];
+    let listening;
+    const ready = new Promise((resolve) => {
+      listening = resolve;
+    });
+    const stop = store.subscribe((signal) => {
+      if (signal.type === 'snapshot') listening();
+      if (signal.type === 'mark') notices.push(signal);
+    });
+    try {
+      // Postgres reports snapshot once LISTEN runs; the in-memory Store never does.
+      await Promise.race([ready, new Promise((r) => setTimeout(r, 1000))]);
+      const { appeal } = await store.createAppeal({
+        submissionId: two.id,
+        constraintId: 'c1',
+        explanation: 'I wrote my own sort.',
+      });
+      time.advance(1000);
+      await store.decideAppeal({
+        appealId: appeal.id,
+        taId: 'ta-1',
+        decision: 'rejected',
+        reason: 'No.',
+      });
+      await store.adjustMark({
+        submissionId: two.id,
+        taId: 'ta-1',
+        score: 4,
+        reason: 'Partial credit.',
+      });
+      const expected = {
+        type: 'mark',
+        labId: LAB,
+        studentId: 'student-2',
+        submissionId: two.id,
+      };
+      for (let i = 0; i < 100 && notices.length < 2; i++)
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.deepEqual(notices, [expected, expected]);
+    } finally {
+      stop();
+    }
+  });
+}
