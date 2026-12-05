@@ -95,6 +95,9 @@ export type ProblemSlug =
   | 'unsupported-media-type'
   | 'unprocessable-content'
   | 'rate-limited'
+  | 'not-a-ta'
+  | 'invite-code-invalid'
+  | 'student-has-submissions'
   | 'client-error'
   | 'internal';
 

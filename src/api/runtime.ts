@@ -22,6 +22,7 @@ export async function createRuntimeApp(
       trustProxy,
       auth: { store: fixture.store },
       labs: { store: fixture.store },
+      classes: { store: fixture.store },
       submissions: { store: fixture.store },
       reviewQueue: { store: fixture.store },
       publish: {
