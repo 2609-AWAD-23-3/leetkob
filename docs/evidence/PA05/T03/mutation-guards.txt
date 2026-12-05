@@ -1,0 +1,79 @@
+# Guard removal (PA05-T03). Each mutation edits the built dist/ file, runs the tests, then restores the file.
+# Base: develop 3cebe0a + T03 changes, before commit.
+## Mutation 1: role check removed from the marks module
+## file: dist/api/modules/marks/index.js
+ℹ fail 1
+ℹ pass 10
+✖ failing tests:
+✖ marks: role is checked before any lookup
+## Mutation 2: ownership check removed (A2)
+## file: dist/api/modules/marks/index.js
+ℹ fail 2
+ℹ pass 9
+✖ failing tests:
+✖ marks: A2 — appealing another student's submission answers submission-not-found, before and after Publish
+✖ marks: after Publish each student reads their mark and deductions, never verdict internals
+## Mutation 3: Publish check removed before body validation (A1)
+## file: dist/api/modules/marks/index.js
+ℹ fail 1
+ℹ pass 10
+✖ failing tests:
+✖ marks: A1 — an appeal before Publish is refused with appeal-before-publish, even with a made-up body
+## Mutation 4: student sees the mark before Publish (FAQ-08)
+## file: dist/api/modules/marks/index.js
+ℹ fail 1
+ℹ pass 10
+✖ failing tests:
+✖ marks: before Publish a student sees only that the lab is not published
+## Mutation 5: 7-day window check removed (in-memory)
+## file: dist/db/in-memory/marks.js
+ℹ fail 2
+ℹ pass 19
+✖ failing tests:
+✖ fake marks: appeal checks: not counted, unknown deduction, second appeal, window closes at exactly 7 × 24 h
+✖ marks: appeal check order after Publish: body, window, deduction, second appeal
+## Mutation 6: one appeal per deduction removed (in-memory)
+## file: dist/db/in-memory/marks.js
+ℹ fail 6
+ℹ pass 15
+✖ failing tests:
+✖ fake marks: appeal checks: not counted, unknown deduction, second appeal, window closes at exactly 7 × 24 h
+✖ fake marks: concurrent appeals on one deduction create exactly one
+✖ fake marks: reject keeps the mark, stores who, when and why, and cannot be reopened
+✖ marks: appeal check order after Publish: body, window, deduction, second appeal
+✖ marks: reject with a reason is shown to the student; accept changes the published mark and records who, when, why
+✖ marks: two concurrent appeals on one deduction give one 201 and one appeal-already-exists
+## Mutation 7: accept does not write the mark event (in-memory)
+## file: dist/db/in-memory/marks.js
+ℹ fail 3
+ℹ pass 18
+✖ failing tests:
+✖ fake marks: accept removes the deduction and changes the published mark at once
+✖ fake marks: an adjustment needs Publish and the counted submission, keeps the old mark, and a later accept wins
+✖ marks: reject with a reason is shown to the student; accept changes the published mark and records who, when, why
+## Mutation 8: Postgres appeal without the submission row lock
+## file: dist/db/postgres/marks.js
+ℹ fail 1
+ℹ pass 9
+✖ failing tests:
+✖ postgres marks: concurrent appeals on one deduction create exactly one
+## Mutation 9: 7-day window check removed (Postgres)
+## file: dist/db/postgres/marks.js
+ℹ fail 1
+ℹ pass 9
+✖ failing tests:
+✖ postgres marks: appeal checks: not counted, unknown deduction, second appeal, window closes at exactly 7 × 24 h
+## Mutation 10: accept does not write the mark event (Postgres)
+## file: dist/db/postgres/marks.js
+ℹ fail 2
+ℹ pass 8
+✖ failing tests:
+✖ postgres marks: accept removes the deduction and changes the published mark at once
+✖ postgres marks: an adjustment needs Publish and the counted submission, keeps the old mark, and a later accept wins
+## Mutation 11: Postgres decideAppeal without the submission row lock (review follow-up)
+## file: dist/db/postgres/marks.js
+    code: '23001',
+ℹ fail 1
+ℹ pass 11
+✖ failing tests:
+✖ postgres marks: concurrent decisions on one appeal: exactly one wins, the rest are already-decided

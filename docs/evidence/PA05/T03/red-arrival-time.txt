@@ -1,0 +1,12 @@
+# Review follow-up, before the fix: appeal time read inside the transaction (Postgres).
+# node --test --test-name-pattern='timed when it arrives' tests/unit/mark-store.test.mjs; TEST_DATABASE_URL=... same pattern on tests/integration/postgres-store.test.mjs
+ℹ fail 0
+ℹ pass 1
+✔ fake marks: an appeal is timed when it arrives, not when it gets the lock
+    actual: 'window-closed',
+  + 'window-closed'
+  AssertionError [ERR_ASSERTION]: {"kind":"window-closed","appealDeadline":"2026-11-16T15:00:00.000Z"}
+ℹ fail 1
+ℹ pass 0
+✖ failing tests:
+✖ postgres marks: an appeal is timed when it arrives, not when it gets the lock
