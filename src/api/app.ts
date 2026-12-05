@@ -28,6 +28,7 @@ import {
   createClassesModule,
   type ClassesOptions,
 } from './modules/classes/index.js';
+import { createMarksModule, type MarksOptions } from './modules/marks/index.js';
 
 export interface AppModules {
   submissions: FastifyPluginAsync;
@@ -39,6 +40,7 @@ export interface AppOptions {
   submissions?: SubmissionsOptions;
   labs?: LabsOptions;
   classes?: ClassesOptions;
+  marks?: MarksOptions;
   auth?: AuthOptions;
   reviewQueue?: ReviewQueueOptions;
   publish?: PublishModuleOptions;
@@ -98,6 +100,7 @@ export function createApp(options: AppOptions = {}) {
     options.auth ||
     options.labs ||
     options.classes ||
+    options.marks ||
     options.submissions ||
     options.reviewQueue ||
     options.publish
@@ -106,6 +109,7 @@ export function createApp(options: AppOptions = {}) {
       auth: Boolean(options.auth),
       labs: Boolean(options.labs),
       classes: Boolean(options.classes),
+      marks: Boolean(options.marks),
       submissions: Boolean(options.submissions),
       reviewQueue: Boolean(options.reviewQueue),
       publish: Boolean(options.publish),
@@ -113,6 +117,7 @@ export function createApp(options: AppOptions = {}) {
   if (options.auth) app.register(createAuthModule(options.auth));
   if (options.labs) app.register(createLabsModule(options.labs));
   if (options.classes) app.register(createClassesModule(options.classes));
+  if (options.marks) app.register(createMarksModule(options.marks));
 
   app.register(
     options.modules?.submissions ??

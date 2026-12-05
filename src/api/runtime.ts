@@ -23,6 +23,7 @@ export async function createRuntimeApp(
       auth: { store: fixture.store },
       labs: { store: fixture.store },
       classes: { store: fixture.store },
+      marks: { store: fixture.store },
       submissions: { store: fixture.store },
       reviewQueue: { store: fixture.store },
       publish: {
