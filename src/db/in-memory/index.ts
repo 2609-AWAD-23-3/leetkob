@@ -6,6 +6,7 @@ import { createAuthStore } from './auth.js';
 import { createClassStore } from './classes.js';
 import { createJobQueue } from './job-queue.js';
 import { createLabStore } from './labs.js';
+import { createMarkStore } from './marks.js';
 import { createReviewStore } from './reviews.js';
 import {
   buildState,
@@ -64,6 +65,7 @@ export function createInMemoryStore(
     ...createJobQueue(ctx),
     ...createVerdictStore(ctx),
     ...createReviewStore(ctx),
+    ...createMarkStore(ctx),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

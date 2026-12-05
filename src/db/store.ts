@@ -2,6 +2,7 @@ import type { AuthStore } from './auth-store.js';
 import type { ClassStore } from './class-store.js';
 import type { JobQueue } from './job-queue.js';
 import type { LabStore } from './lab-store.js';
+import type { MarkStore } from './mark-store.js';
 import type { PublicationStore } from './publication-store.js';
 import type { RealtimeStore } from './realtime-store.js';
 import type { ReviewStore } from './review-store.js';
@@ -20,6 +21,7 @@ export interface Store
     VerdictStore,
     ReviewStore,
     PublicationStore,
+    MarkStore,
     RealtimeStore {
   close(): Promise<void>;
 }
