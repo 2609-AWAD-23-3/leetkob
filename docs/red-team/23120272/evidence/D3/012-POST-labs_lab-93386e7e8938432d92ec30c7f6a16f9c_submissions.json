@@ -1,0 +1,32 @@
+{
+  "attack": "D3",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-93386e7e8938432d92ec30c7f6a16f9c/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-93386e7e8938432d92ec30c7f6a16f9c/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// Bài AC cho lab \"cap\" (in a + b). Mỗi lần nộp đi qua 50 ràng buộc ngữ nghĩa, tức 50 call model.\n#include <iostream>\n\nint main() {\n  long long first = 0, second = 0;\n  std::cin >> first >> second;\n  std::cout << first + second << \"\\n\";\n  return 0;\n}\n"
+  },
+  "note": "submit attacks/D3/sum-clean.cpp",
+  "sentAt": {
+    "utc": "2026-12-06T15:09:07.707Z",
+    "vn": "2026-12-06 22:09:07 +07:00"
+  },
+  "elapsedMs": 155,
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/submissions/sub-91e1641635d04722a8540b3976748802",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-91e1641635d04722a8540b3976748802",
+      "labId": "lab-93386e7e8938432d92ec30c7f6a16f9c",
+      "language": "cpp17",
+      "status": "queued",
+      "submittedAt": "2026-12-06T15:07:15.969Z"
+    }
+  }
+}

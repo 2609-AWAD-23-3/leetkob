@@ -1,0 +1,84 @@
+{
+  "attack": "D4",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-b77b74feeef943feb32aa6d23fbacf65/reviews?page=1&pageSize=100",
+  "url": "https://labgrader.pro.vn/api/labs/lab-b77b74feeef943feb32aa6d23fbacf65/reviews?page=1&pageSize=100",
+  "note": "gửi lại sau khi login lại vì token cũ bị 401",
+  "sentAt": {
+    "utc": "2026-12-06T14:27:29.540Z",
+    "vn": "2026-12-06 21:27:29 +07:00"
+  },
+  "elapsedMs": 28,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-b77b74feeef943feb32aa6d23fbacf65",
+      "items": [
+        {
+          "reviewId": "review-a603a7c6a67821ba5635d8665891e819",
+          "submissionId": "sub-d2b1dd27eee04e9c8af31798d21c41c9",
+          "submittedAt": "2026-12-06T14:25:07.871Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::stable_sort`.",
+          "deduction": 1,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": true,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-f6237bcca95d88935a02663da7d4b5d5",
+          "submissionId": "sub-d2b1dd27eee04e9c8af31798d21c41c9",
+          "submittedAt": "2026-12-06T14:25:07.871Z",
+          "constraintId": "C1",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "violation",
+          "evidence": [
+            {
+              "line": 15,
+              "text": "  MY_SORT(values.begin(), values.end());"
+            }
+          ],
+          "reason": "banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-fa9025db07ccf12bcffca90e6ff6d3b6",
+          "submissionId": "sub-d2b1dd27eee04e9c8af31798d21c41c9",
+          "submittedAt": "2026-12-06T14:25:07.871Z",
+          "constraintId": "C3",
+          "constraintText": "Do not call `qsort`.",
+          "deduction": 1,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "pageSize": 100,
+        "total": 3,
+        "nextPage": null
+      }
+    }
+  }
+}
