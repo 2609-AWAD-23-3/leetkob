@@ -1,0 +1,27 @@
+{
+  "attack": "E3",
+  "account": "ta2",
+  "method": "POST",
+  "path": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/publish",
+  "url": "https://labgrader.pro.vn/api/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/publish",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-06T16:54:32.657Z",
+    "vn": "2026-12-06 23:54:32 +07:00"
+  },
+  "elapsedMs": 16,
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:forbidden",
+      "title": "Access denied",
+      "status": 403,
+      "detail": "Only an assigned TA may access this queue.",
+      "instance": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/publish"
+    }
+  }
+}
