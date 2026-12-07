@@ -134,7 +134,7 @@ API (`npm start`) và web (`npm run preview`) chạy local, đăng nhập bằng
 
 ## Giới hạn
 
-- **TA không có real-time.** Trang lab tải lại khi TA quay lại tab, không nhận sự kiện đẩy.
+- **TA không có real-time.** Trang lab tải lại khi TA quay lại tab, không nhận sự kiện đẩy. Brief và contract chỉ yêu cầu real-time cho sinh viên (`realtime-and-version.md` trả `403` cho role khác). TA real-time dự tính làm ở T10 (tính năng vượt brief): stream SSE riêng cho TA của lớp, có sự kiện cho bài nộp, review queue, khiếu nại mới, Publish và chỉnh điểm.
 - Breadcrumb ở trang chi tiết review và khiếu nại chỉ hiện nhãn, chưa có tên lớp và lab.
 - **Test `401 … mở lại đúng lab` (T04) flaky:** fail một lần khi chạy cả bộ, chạy riêng thì pass. Các lần chạy cả bộ sau đó đều 77/77.
 - Chưa chạy trên deployment `pa5`; thuộc T07 và T15.
