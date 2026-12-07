@@ -1,0 +1,123 @@
+import { ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { Appeal, TaLab } from '@/api';
+import { useResource } from '@/api/use-resource';
+import { AppealBadge } from '@/components/badges';
+import { Cluster, EmptyState, Panel } from '@/components/layout';
+import { Timestamp } from '@/components/status';
+import { Table } from '@/components/table';
+import type { Column } from '@/components/table';
+import { Button } from '@/ui/button';
+import { labPath, useLabMarks } from '../data';
+
+type Filter = 'pending' | 'all';
+
+export function AppealsTab({
+  lab,
+  marks,
+  published,
+}: {
+  lab: TaLab;
+  marks: ReturnType<typeof useLabMarks>;
+  published: boolean;
+}) {
+  const [filter, setFilter] = useState<Filter>('pending');
+  const { resource } = useResource<{ appeals: Appeal[] }>(
+    `${labPath(lab.id)}/appeals${filter === 'pending' ? '?status=pending' : ''}`,
+  );
+  const constraint = (id: string) =>
+    lab.constraints.find((item) => item.id === id)?.text ?? '';
+  const student = (appeal: Appeal) => {
+    const row = marks.bySubmission.get(appeal.submissionId);
+    return row?.displayName ?? appeal.submissionId.slice(0, 8);
+  };
+  const columns: readonly Column<Appeal>[] = [
+    {
+      id: 'student',
+      label: 'Sinh viên',
+      cell: (appeal) => <span className="font-medium">{student(appeal)}</span>,
+    },
+    {
+      id: 'constraint',
+      label: 'Khoản trừ',
+      cell: ({ constraintId }) => (
+        <span className="flex gap-2">
+          <code className="text-xs text-muted-foreground">{constraintId}</code>
+          <span className="line-clamp-2 wrap-anywhere">
+            {constraint(constraintId)}
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'createdAt',
+      label: 'Gửi lúc',
+      cell: ({ createdAt }) => <Timestamp iso={createdAt} />,
+    },
+    {
+      id: 'status',
+      label: 'Trạng thái',
+      cell: ({ status }) => <AppealBadge state={status} />,
+    },
+    {
+      id: 'open',
+      label: 'Mở khiếu nại',
+      action: true,
+      cell: (appeal) => (
+        <Button
+          asChild
+          variant="ghost"
+          size="icon"
+          aria-label={`Mở khiếu nại ${appeal.constraintId} của ${student(appeal)}`}
+        >
+          <Link to={`/appeals/${encodeURIComponent(appeal.id)}`}>
+            <ChevronRight className="icon" aria-hidden />
+          </Link>
+        </Button>
+      ),
+    },
+  ];
+  return (
+    <Panel title="Khiếu nại" flush>
+      <Cluster
+        className="border-b px-5 py-3"
+        role="group"
+        aria-label="Lọc khiếu nại"
+      >
+        {(
+          [
+            ['pending', 'Chờ quyết định'],
+            ['all', 'Tất cả'],
+          ] as const
+        ).map(([id, label]) => (
+          <Button
+            key={id}
+            variant={filter === id ? 'outline' : 'ghost'}
+            size="sm"
+            aria-pressed={filter === id}
+            onClick={() => setFilter(id)}
+          >
+            {label}
+          </Button>
+        ))}
+      </Cluster>
+      <Table
+        flush
+        columns={columns}
+        rows={resource.state === 'ready' ? resource.data.appeals : []}
+        rowId={({ id }) => id}
+        caption="Khiếu nại của lab"
+        loading={resource.state === 'loading'}
+        problem={resource.state === 'error' ? resource.problem : undefined}
+        empty={
+          <EmptyState title="Chưa có khiếu nại">
+            {published
+              ? undefined
+              : 'Sinh viên khiếu nại được sau khi Publish.'}
+          </EmptyState>
+        }
+      />
+    </Panel>
+  );
+}

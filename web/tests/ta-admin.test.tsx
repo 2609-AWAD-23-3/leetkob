@@ -1,0 +1,751 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { expect, it, vi } from 'vitest';
+import { saveToken } from '@/api';
+import type {
+  Appeal,
+  ClassInfo,
+  LabMarks,
+  Mark,
+  ReviewItem,
+  ReviewQueue,
+  Role,
+  TaLab,
+} from '@/api';
+import { App } from '@/app/app';
+
+// PA05-T05: TA and admin screens against a fake API. Each test checks the
+// request the screen sends and how it shows the server's answer.
+
+type Handler = (init: RequestInit | undefined) => Response | Promise<Response>;
+const problem = (status: number, slug: string, title: string, extra = {}) =>
+  Response.json(
+    {
+      type: `https://leetkob.example/problems/${slug}`,
+      title,
+      status,
+      ...extra,
+    },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+
+const classInfo: ClassInfo = {
+  id: 'lop-1',
+  name: 'Lớp 1',
+  inviteCode: 'LOP1ABCD',
+  taCount: 1,
+  studentCount: 1,
+  createdAt: '2026-12-01T01:00:00.000Z',
+};
+const lab: TaLab = {
+  id: 'lab-1',
+  classId: 'lop-1',
+  title: 'Đếm từ',
+  statement: 'Đếm số từ.',
+  opensAt: '2026-11-20T01:00:00.000Z',
+  deadline: '2026-12-01T16:59:00.000Z',
+  phase: 'closed',
+  limits: { cpuTimeMs: 1000, memoryMb: 256 },
+  constraints: [{ id: 'C1', text: 'Không dùng std::map.', deduction: 3 }],
+  tests: [{ id: 't1', input: 'a b\n', expectedOutput: '2\n' }],
+  modelCostCapUsd: 1,
+  createdAt: '2026-11-19T01:00:00.000Z',
+};
+const item = (patch: Partial<ReviewItem>): ReviewItem => ({
+  id: 'item-1',
+  labId: 'lab-1',
+  submissionId: 'sub-1',
+  studentId: 's1',
+  constraintId: 'C1',
+  constraintText: 'Không dùng std::map.',
+  deduction: 3,
+  verdict: 'violation',
+  source: 'hard_rule',
+  evidence: [{ line: 1, text: '#include <map>' }],
+  unsureCause: null,
+  reason: 'Dùng <map> ở dòng 1.',
+  createdAt: '2026-12-01T17:00:00.000Z',
+  taDecision: null,
+  taEvidence: [],
+  reviewedBy: null,
+  reviewedAt: null,
+  ...patch,
+});
+const queue = (published = false): ReviewQueue => ({
+  labId: 'lab-1',
+  classId: 'lop-1',
+  published,
+  publishedAt: published ? '2026-12-02T01:00:00.000Z' : null,
+  state: {
+    queueItemCount: 2,
+    passDecisionCount: 0,
+    violationDecisionCount: 0,
+    pendingCount: 2,
+    samplingReady: true,
+  },
+  items: [
+    item({}),
+    item({
+      id: 'item-2',
+      studentId: 's2',
+      submissionId: 'sub-2',
+      verdict: 'unsure',
+      source: 'model',
+      unsureCause: 'cost_cap',
+      evidence: [],
+    }),
+  ],
+});
+const sheet = (published = false): LabMarks => ({
+  labId: 'lab-1',
+  published,
+  publishedAt: published ? '2026-12-02T01:00:00.000Z' : null,
+  appealDeadline: published ? '2026-12-09T01:00:00.000Z' : null,
+  marks: [
+    {
+      studentId: 's1',
+      displayName: 'Sinh viên A',
+      submissionId: 'sub-1',
+      score: published ? 7 : null,
+      deductionCount: 1,
+      pendingAppealCount: published ? 1 : 0,
+    },
+    {
+      studentId: 's2',
+      displayName: 'Sinh viên B',
+      submissionId: 'sub-2',
+      score: published ? 10 : null,
+      deductionCount: 0,
+      pendingAppealCount: 0,
+    },
+  ],
+});
+const appeal: Appeal = {
+  id: 'appeal-1',
+  submissionId: 'sub-1',
+  labId: 'lab-1',
+  constraintId: 'C1',
+  explanation: 'Em dùng <map> chỉ để in.',
+  status: 'pending',
+  createdAt: '2026-12-02T02:00:00.000Z',
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+};
+const mark: Mark = {
+  submissionId: 'sub-1',
+  judgeVerdict: 'AC',
+  baseScore: 10,
+  computedScore: 7,
+  score: 7,
+  deductions: [
+    {
+      constraintId: 'C1',
+      constraintText: 'Không dùng std::map.',
+      deduction: 3,
+      evidence: [{ line: 1, text: '#include <map>' }],
+      reason: 'Dùng <map> ở dòng 1.',
+      status: 'active',
+      appeal,
+    },
+  ],
+  history: [],
+};
+const code = '#include <map>\nint main() {}\n';
+
+function signedIn(role: Role, routes: Record<string, Handler> = {}) {
+  const user = { id: 'u1', username: 'user', displayName: 'Người dùng', role };
+  const base: Record<string, Handler> = {
+    'GET /auth/me': () =>
+      Response.json({
+        user,
+        memberships:
+          role === 'admin' ? [] : [{ userId: 'u1', classId: 'lop-1', role }],
+      }),
+    'GET /classes': () =>
+      Response.json({ classes: [{ id: 'lop-1', name: 'Lớp 1' }] }),
+    'GET /classes/lop-1/labs': () => Response.json({ labs: [lab] }),
+    'GET /classes/lop-1': () => Response.json({ class: classInfo }),
+    'GET /classes/lop-1/students': () =>
+      Response.json({
+        users: [
+          {
+            id: 's1',
+            username: 'sv.a',
+            displayName: 'Sinh viên A',
+            role: 'student',
+          },
+        ],
+      }),
+    'GET /labs/lab-1': () => Response.json({ lab }),
+    'GET /labs/lab-1/review-queue': () => Response.json(queue()),
+    'GET /labs/lab-1/marks': () => Response.json(sheet()),
+    'GET /labs/lab-1/appeals?status=pending': () =>
+      Response.json({ appeals: [] }),
+    ...routes,
+  };
+  const mock = vi.fn(async (path: string, init?: RequestInit) => {
+    const handler = base[`${init?.method ?? 'GET'} ${path}`];
+    return handler ? handler(init) : new Response(null, { status: 404 });
+  });
+  saveToken('fixture');
+  vi.stubGlobal('fetch', mock);
+  return {
+    mock,
+    sent: (method: string, path: string) =>
+      mock.mock.calls.filter(
+        ([url, init]) => url === path && (init?.method ?? 'GET') === method,
+      ),
+  };
+}
+
+function at(path: string) {
+  return render(
+    <MemoryRouter basename="/app/" initialEntries={[`/app${path}`]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+const body = (init: RequestInit | undefined) =>
+  JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+it.each([
+  { role: 'admin', path: '/labs/lab-1/marks' },
+  { role: 'admin', path: '/review-items/item-1' },
+  { role: 'admin', path: '/appeals/appeal-1' },
+  { role: 'admin', path: '/classes/lop-1/labs/new' },
+  { role: 'student', path: '/ta-accounts' },
+  { role: 'student', path: '/labs/lab-1/appeals' },
+  { role: 'TA', path: '/ta-accounts' },
+] as const)(
+  '$role mở $path: trang 403, không gọi API của màn đó',
+  async ({ role, path }) => {
+    const { mock } = signedIn(role);
+    at(path);
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Không có quyền xem trang này',
+      }),
+    ).toBeVisible();
+    const called = mock.mock.calls.map(([url]) => url);
+    expect(
+      called.filter((url) =>
+        /^\/(labs|review-items|appeals|admin)\//.test(url),
+      ),
+    ).toEqual([]);
+  },
+);
+
+it('admin tạo tài khoản TA: kiểm mật khẩu trước, gửi role TA, hiện lỗi conflict', async () => {
+  let users: unknown[] = [];
+  const { sent } = signedIn('admin', {
+    'GET /admin/users?role=TA': () => Response.json({ users }),
+    'POST /admin/users': (init) => {
+      if (body(init).username === 'ta.trung')
+        return problem(409, 'conflict', 'Username already exists');
+      users = [
+        { id: 'ta-2', username: 'ta.moi', displayName: 'TA Mới', role: 'TA' },
+      ];
+      return Response.json({ user: users[0] }, { status: 201 });
+    },
+  });
+  at('/ta-accounts');
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: 'Tạo tài khoản TA' }),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.type(within(dialog).getByLabelText('Tên đăng nhập'), 'ta.trung');
+  await user.type(within(dialog).getByLabelText('Tên hiển thị'), 'TA Trùng');
+  await user.type(within(dialog).getByLabelText('Mật khẩu'), 'ngan');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Tạo tài khoản TA' }),
+  );
+  expect(within(dialog).getByRole('alert')).toHaveTextContent(
+    'Mật khẩu 15–128 ký tự.',
+  );
+  expect(sent('POST', '/admin/users')).toHaveLength(0);
+
+  await user.clear(within(dialog).getByLabelText('Mật khẩu'));
+  await user.type(
+    within(dialog).getByLabelText('Mật khẩu'),
+    'mat-khau-du-dai-15',
+  );
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Tạo tài khoản TA' }),
+  );
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    '(conflict)',
+  );
+
+  await user.clear(within(dialog).getByLabelText('Tên đăng nhập'));
+  await user.type(within(dialog).getByLabelText('Tên đăng nhập'), 'ta.moi');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Tạo tài khoản TA' }),
+  );
+  expect(await screen.findByText('ta.moi')).toBeVisible();
+  const request = sent('POST', '/admin/users').at(-1)?.[1];
+  expect(body(request)).toEqual({
+    username: 'ta.moi',
+    displayName: 'TA Trùng',
+    password: 'mat-khau-du-dai-15',
+    role: 'TA',
+  });
+});
+
+it('admin gán TA, gỡ TA và đổi mã mời đều qua hộp xác nhận hoặc form', async () => {
+  const { sent } = signedIn('admin', {
+    'GET /admin/classes/lop-1/tas': () =>
+      Response.json({
+        users: [
+          {
+            id: 'ta-1',
+            username: 'ta.lop1',
+            displayName: 'TA Lớp 1',
+            role: 'TA',
+          },
+        ],
+      }),
+    'GET /admin/users?role=TA': () =>
+      Response.json({
+        users: [
+          {
+            id: 'ta-1',
+            username: 'ta.lop1',
+            displayName: 'TA Lớp 1',
+            role: 'TA',
+          },
+          {
+            id: 'ta-2',
+            username: 'ta.lop2',
+            displayName: 'TA Lớp 2',
+            role: 'TA',
+          },
+        ],
+      }),
+    'POST /admin/classes/lop-1/tas': () =>
+      Response.json(
+        { classId: 'lop-1', userId: 'ta-2', role: 'TA' },
+        { status: 201 },
+      ),
+    'DELETE /admin/classes/lop-1/tas/ta-1': () =>
+      new Response(null, { status: 204 }),
+    'POST /admin/classes/lop-1/invite-code': () =>
+      Response.json({ class: { ...classInfo, inviteCode: 'MOIMOI23' } }),
+  });
+  at('/classes/lop-1');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Gán TA' }));
+  let dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Gán TA' }));
+  expect(within(dialog).getByRole('alert')).toHaveTextContent(
+    'Chọn một tài khoản TA.',
+  );
+  await user.selectOptions(
+    within(dialog).getByLabelText('Tài khoản TA'),
+    'ta-2',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Gán TA' }));
+  await waitFor(() =>
+    expect(sent('POST', '/admin/classes/lop-1/tas')).toHaveLength(1),
+  );
+  expect(body(sent('POST', '/admin/classes/lop-1/tas')[0]?.[1])).toEqual({
+    userId: 'ta-2',
+  });
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Gỡ TA Lớp 1 khỏi lớp' }),
+  );
+  dialog = await screen.findByRole('alertdialog');
+  expect(dialog).toHaveTextContent('Gỡ TA Lớp 1 khỏi Lớp 1?');
+  await user.click(within(dialog).getByRole('button', { name: 'Gỡ khỏi lớp' }));
+  await waitFor(() =>
+    expect(sent('DELETE', '/admin/classes/lop-1/tas/ta-1')).toHaveLength(1),
+  );
+
+  await user.click(screen.getByRole('button', { name: 'Đổi mã mời' }));
+  dialog = await screen.findByRole('alertdialog');
+  expect(dialog).toHaveTextContent('Mã LOP1ABCD hết hiệu lực ngay.');
+  await user.click(within(dialog).getByRole('button', { name: 'Đổi mã' }));
+  await waitFor(() =>
+    expect(sent('POST', '/admin/classes/lop-1/invite-code')).toHaveLength(1),
+  );
+});
+
+it('TA thấy mã mời, lab, nút Tạo lab; gỡ sinh viên đã nộp hiện tên lỗi', async () => {
+  signedIn('TA', {
+    'DELETE /classes/lop-1/students/s1': () =>
+      problem(409, 'student-has-submissions', 'Student has submissions'),
+  });
+  at('/classes/lop-1');
+  expect(
+    await screen.findByRole('heading', { name: 'Lớp 1', level: 1 }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Sao chép mã mời LOP1ABCD' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Gán TA' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Tạo lab' })).toHaveAttribute(
+    'href',
+    '/app/classes/lop-1/labs/new',
+  );
+  const labs = await screen.findByRole('table', { name: 'Lab của lớp' });
+  expect(within(labs).getByRole('link', { name: 'Đếm từ' })).toHaveAttribute(
+    'href',
+    '/app/labs/lab-1',
+  );
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: 'Gỡ Sinh viên A khỏi lớp' }),
+  );
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Gỡ khỏi lớp' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Sinh viên đã nộp bài, không gỡ khỏi lớp được (student-has-submissions)',
+  );
+});
+
+it('TA tạo lab: đổi giờ Việt Nam sang UTC, gửi Idempotency-Key, giữ key khi thử lại', async () => {
+  let attempts = 0;
+  const { sent } = signedIn('TA', {
+    'POST /classes/lop-1/labs': () => {
+      attempts += 1;
+      if (attempts === 1)
+        return problem(503, 'internal', 'Database unavailable');
+      return Response.json({ lab: { ...lab, id: 'lab-new' } }, { status: 201 });
+    },
+    'GET /labs/lab-new': () =>
+      Response.json({ lab: { ...lab, id: 'lab-new' } }),
+  });
+  at('/classes/lop-1/labs/new');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Tạo lab' }));
+  expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
+    'Kiểm tra lại các ô bị đánh dấu.',
+  );
+  expect(sent('POST', '/classes/lop-1/labs')).toHaveLength(0);
+
+  await user.type(screen.getByLabelText('Tên lab'), 'Lab mới');
+  await user.type(screen.getByLabelText('Đề bài'), 'Đề bài.');
+  fireEvent.change(screen.getByLabelText('Mở nhận bài (không bắt buộc)'), {
+    target: { value: '2030-01-01T07:00' },
+  });
+  fireEvent.change(screen.getByLabelText('Hạn nộp'), {
+    target: { value: '2030-01-31T23:59' },
+  });
+  await user.clear(screen.getByLabelText('Cost cap mô hình (USD)'));
+  await user.type(screen.getByLabelText('Cost cap mô hình (USD)'), '0.5');
+  await user.type(screen.getByLabelText('Input'), '2 3');
+  await user.type(screen.getByLabelText('Output mong đợi'), '5');
+  await user.click(screen.getByRole('button', { name: 'Thêm ràng buộc' }));
+  await user.type(
+    screen.getByLabelText('Nội dung'),
+    'Không dùng biến toàn cục.',
+  );
+  await user.type(screen.getByLabelText('Mức trừ'), '2');
+  await user.click(screen.getByRole('button', { name: 'Tạo lab' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('(internal)');
+  await user.click(screen.getByRole('button', { name: 'Tạo lab' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Đếm từ', level: 1 }),
+  ).toBeVisible();
+
+  const [first, second] = sent('POST', '/classes/lop-1/labs').map(
+    ([, init]) => init,
+  );
+  const key = new Headers(first?.headers).get('Idempotency-Key');
+  expect(key).toMatch(/^[0-9a-f-]{36}$/);
+  expect(new Headers(second?.headers).get('Idempotency-Key')).toBe(key);
+  expect(body(second)).toEqual({
+    title: 'Lab mới',
+    statement: 'Đề bài.',
+    opensAt: '2030-01-01T00:00:00.000Z',
+    deadline: '2030-01-31T16:59:00.000Z',
+    limits: { cpuTimeMs: 1000, memoryMb: 256 },
+    modelCostCapUsd: 0.5,
+    tests: [{ id: 't1', input: '2 3', expectedOutput: '5' }],
+    constraints: [
+      { id: 'C1', text: 'Không dùng biến toàn cục.', deduction: 2 },
+    ],
+  });
+});
+
+it('TA tạo lab bằng tệp tests: gửi multipart với phần lab và testsFile', async () => {
+  const { sent } = signedIn('TA', {
+    'POST /classes/lop-1/labs': () =>
+      Response.json({ lab: { ...lab, id: 'lab-new' } }, { status: 201 }),
+    'GET /labs/lab-new': () =>
+      Response.json({ lab: { ...lab, id: 'lab-new' } }),
+  });
+  at('/classes/lop-1/labs/new');
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Tên lab'), 'Lab tệp');
+  await user.type(screen.getByLabelText('Đề bài'), 'Đề.');
+  fireEvent.change(screen.getByLabelText('Hạn nộp'), {
+    target: { value: '2030-01-31T23:59' },
+  });
+  const sources = screen.getAllByRole('radio', { name: 'Tải tệp JSON' });
+  await user.click(sources[0]!);
+  const file = new File(
+    ['{"tests":[{"id":"t1","input":"","expectedOutput":""}]}'],
+    'tests.json',
+    {
+      type: 'application/json',
+    },
+  );
+  await user.upload(screen.getByLabelText('Tệp tests JSON'), file);
+  await user.click(screen.getByRole('button', { name: 'Tạo lab' }));
+  await screen.findByRole('heading', { name: 'Đếm từ', level: 1 });
+  const form = sent('POST', '/classes/lop-1/labs')[0]?.[1]?.body;
+  expect(form).toBeInstanceOf(FormData);
+  const parts = form as FormData;
+  expect(parts.get('testsFile')).toBeInstanceOf(File);
+  const labPart = JSON.parse(String(parts.get('lab'))) as Record<
+    string,
+    unknown
+  >;
+  expect(labPart.tests).toBeUndefined();
+  expect(labPart.constraints).toEqual([]);
+});
+
+it('review queue: tên sinh viên, lọc, Publish bị từ chối hiện số mục còn chờ', async () => {
+  const { sent } = signedIn('TA', {
+    'POST /labs/lab-1/publish': () =>
+      problem(409, 'pending-reviews', 'Pending reviews', { pendingCount: 2 }),
+    'POST /labs/lab-1/review-queue/confirm-passes': () =>
+      Response.json({ confirmedCount: 0, state: queue().state }),
+  });
+  at('/labs/lab-1');
+  const table = await screen.findByRole('table', { name: 'Review queue' });
+  expect(await within(table).findByText('Sinh viên A')).toBeVisible();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: /^unsure/ }));
+  expect(within(table).queryByText('Sinh viên A')).not.toBeInTheDocument();
+  expect(within(table).getByText('Sinh viên B')).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Publish' }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog).toHaveTextContent('Publish điểm lab Đếm từ?');
+  expect(dialog).toHaveTextContent('2 sinh viên của lớp sẽ thấy điểm');
+  await user.click(within(dialog).getByRole('button', { name: 'Publish' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Còn 2 mục chưa chấm hoặc chưa review, chưa thể Publish (pending-reviews)',
+  );
+  expect(sent('POST', '/labs/lab-1/publish')).toHaveLength(1);
+});
+
+it('review queue rỗng khi bài còn đang chấm: badge không đếm bài chưa chấm', async () => {
+  signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () =>
+      Response.json({
+        ...queue(),
+        state: {
+          queueItemCount: 0,
+          passDecisionCount: 0,
+          violationDecisionCount: 0,
+          pendingCount: 1,
+          samplingReady: false,
+        },
+        items: [],
+      }),
+  });
+  at('/labs/lab-1');
+  const tab = await screen.findByRole('link', { name: /^Review queue/ });
+  await waitFor(() => expect(tab).toHaveTextContent(/^Review queue 0$/));
+  const header = screen.getByRole('button', { name: 'Publish' }).parentElement;
+  expect(header).toHaveTextContent('chưa chấm 1');
+  expect(header).toHaveTextContent('chưa review 0');
+  expect(await screen.findByText(/^1 bài chưa chấm xong./)).toBeVisible();
+});
+
+it('mục review: violation không có dòng thì không gửi; chọn dòng rồi lưu', async () => {
+  const { sent } = signedIn('TA', {
+    'GET /review-items/item-1': () => Response.json({ item: item({}), code }),
+    'POST /review-items/item-1/decision': () =>
+      Response.json({ item: item({ taDecision: 'violation' }) }),
+  });
+  at('/review-items/item-1');
+  expect(
+    await screen.findByRole('heading', { name: 'Sinh viên A · C1' }),
+  ).toBeVisible();
+  expect(screen.getByText('Mục 1 / 2')).toBeVisible();
+  expect(screen.getByText('Dùng <map> ở dòng 1.')).toBeVisible();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('radio', { name: 'violation' }));
+  await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Chọn ít nhất một dòng làm bằng chứng.',
+  );
+  expect(sent('POST', '/review-items/item-1/decision')).toHaveLength(0);
+
+  await user.click(
+    screen.getByRole('button', { name: 'Chọn dòng 2 làm bằng chứng' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+  await waitFor(() =>
+    expect(sent('POST', '/review-items/item-1/decision')).toHaveLength(1),
+  );
+  expect(body(sent('POST', '/review-items/item-1/decision')[0]?.[1])).toEqual({
+    decision: 'violation',
+    evidenceLines: [2],
+  });
+});
+
+it('mục review sau Publish: nút lưu bị khoá, server trả conflict vẫn hiện tên lỗi', async () => {
+  signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () => Response.json(queue(true)),
+    'GET /review-items/item-1': () => Response.json({ item: item({}), code }),
+  });
+  at('/review-items/item-1');
+  expect(
+    await screen.findByText('Lab đã công bố, quyết định review đã khoá'),
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Lưu quyết định' })).toBeDisabled();
+});
+
+it('khiếu nại: thiếu lý do thì không mở hộp; từ chối có lý do qua hộp xác nhận', async () => {
+  let decided = false;
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
+    'GET /appeals/appeal-1': () =>
+      Response.json({
+        appeal: decided
+          ? {
+              ...appeal,
+              status: 'rejected',
+              decisionReason: 'Vẫn dùng map.',
+              decidedBy: { id: 'u1', displayName: 'Người dùng' },
+              decidedAt: '2026-12-03T01:00:00.000Z',
+            }
+          : appeal,
+      }),
+    'GET /submissions/sub-1': () =>
+      Response.json({
+        submission: {
+          id: 'sub-1',
+          labId: 'lab-1',
+          studentId: 's1',
+          code,
+          submittedAt: '2026-12-01T10:00:00.000Z',
+          status: 'judged',
+          judgeResult: null,
+        },
+      }),
+    'GET /submissions/sub-1/mark': () => Response.json({ mark }),
+    'POST /appeals/appeal-1/decision': () => {
+      decided = true;
+      return Response.json({ appeal, mark });
+    },
+  });
+  at('/appeals/appeal-1');
+  expect(
+    await screen.findByRole('heading', { name: 'Sinh viên A · C1' }),
+  ).toBeVisible();
+  expect(screen.getByText('Em dùng <map> chỉ để in.')).toBeVisible();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(screen.getByText('Nhập lý do từ 1–2000 ký tự.')).toBeVisible();
+
+  await user.click(screen.getByRole('radio', { name: /Từ chối/ }));
+  await user.type(screen.getByLabelText('Lý do'), 'Vẫn dùng map.');
+  await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+  const dialog = await screen.findByRole('alertdialog');
+  expect(dialog).toHaveTextContent('Từ chối khiếu nại C1 của Sinh viên A?');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Từ chối khiếu nại' }),
+  );
+  await waitFor(() =>
+    expect(sent('POST', '/appeals/appeal-1/decision')).toHaveLength(1),
+  );
+  expect(body(sent('POST', '/appeals/appeal-1/decision')[0]?.[1])).toEqual({
+    decision: 'rejected',
+    reason: 'Vẫn dùng map.',
+  });
+  expect(
+    await screen.findByText('Vẫn dùng map.', { selector: 'p' }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Lưu quyết định' }),
+  ).not.toBeInTheDocument();
+});
+
+it('khiếu nại đã có TA khác quyết định: hộp xác nhận hiện appeal-already-decided', async () => {
+  signedIn('TA', {
+    'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
+    'GET /appeals/appeal-1': () => Response.json({ appeal }),
+    'GET /submissions/sub-1/mark': () => Response.json({ mark }),
+    'POST /appeals/appeal-1/decision': () =>
+      problem(409, 'appeal-already-decided', 'Already decided', {
+        appealStatus: 'accepted',
+      }),
+  });
+  at('/appeals/appeal-1');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('radio', { name: /Chấp nhận/ }));
+  await user.type(screen.getByLabelText('Lý do'), 'Đúng.');
+  await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Chấp nhận khiếu nại' }),
+  );
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Khiếu nại này đã được quyết định trước đó (appeal-already-decided)',
+  );
+});
+
+it('chỉnh điểm: xác nhận ghi điểm cũ → mới, gửi score và reason', async () => {
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
+    'GET /submissions/sub-1/mark': () => Response.json({ mark }),
+    'POST /submissions/sub-1/mark-adjustments': () =>
+      Response.json({ mark }, { status: 201 }),
+  });
+  at('/labs/lab-1/marks/sub-1');
+  expect(
+    await screen.findByRole('heading', { name: 'Sinh viên A' }),
+  ).toBeVisible();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Điểm mới'), '7.5');
+  await user.click(screen.getByRole('button', { name: 'Chỉnh điểm' }));
+  expect(screen.getByText('Nhập lý do từ 1–2000 ký tự.')).toBeVisible();
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText('Lý do'), 'Chấm lại test 2.');
+  await user.click(screen.getByRole('button', { name: 'Chỉnh điểm' }));
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Lưu điểm 7 → 7,5' }),
+  );
+  await waitFor(() =>
+    expect(sent('POST', '/submissions/sub-1/mark-adjustments')).toHaveLength(1),
+  );
+  expect(
+    body(sent('POST', '/submissions/sub-1/mark-adjustments')[0]?.[1]),
+  ).toEqual({
+    score: 7.5,
+    reason: 'Chấm lại test 2.',
+  });
+});
+
+it('chỉnh điểm trước Publish: không có nút, báo chỉnh được sau Publish', async () => {
+  signedIn('TA', {
+    'GET /submissions/sub-1/mark': () => Response.json({ mark }),
+  });
+  at('/labs/lab-1/marks/sub-1');
+  expect(
+    await screen.findByText('Chỉnh điểm được sau khi Publish'),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Chỉnh điểm' }),
+  ).not.toBeInTheDocument();
+});

@@ -17,6 +17,8 @@ export class Problem extends Error {
       pendingCount?: number;
       deadline?: string;
       appealDeadline?: string;
+      appealId?: string;
+      appealStatus?: string;
       retryAfter?: string;
     } = {},
   ) {

@@ -154,6 +154,8 @@ async function responseProblem(response: Response): Promise<Problem> {
       pendingCount?: number;
       deadline?: string;
       appealDeadline?: string;
+      appealId?: string;
+      appealStatus?: string;
     } | null = await response.json().catch(() => null);
     if (typeof body?.type === 'string' && typeof body.title === 'string') {
       const extensions: Problem['extensions'] = {};
@@ -163,6 +165,10 @@ async function responseProblem(response: Response): Promise<Problem> {
         extensions.deadline = body.deadline;
       if (typeof body.appealDeadline === 'string')
         extensions.appealDeadline = body.appealDeadline;
+      if (typeof body.appealId === 'string')
+        extensions.appealId = body.appealId;
+      if (typeof body.appealStatus === 'string')
+        extensions.appealStatus = body.appealStatus;
       const retryAfter = response.headers.get('Retry-After');
       if (retryAfter) extensions.retryAfter = retryAfter;
 

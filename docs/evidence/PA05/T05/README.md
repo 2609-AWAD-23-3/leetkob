@@ -1,0 +1,140 @@
+# Evidence — PA05-T05: Màn hình TA và admin
+
+Issue [#69](https://github.com/2609-AWAD-23-3/leetkob/issues/69). Thực hiện: Vượng. Reviewer: Vỹ; Phúc review UX. Contract: [classes.md](../../../contract/classes.md), [labs.md](../../../contract/labs.md), [review-queue.md](../../../contract/review-queue.md), [publish.md](../../../contract/publish.md), [marks-appeals.md](../../../contract/marks-appeals.md), [submissions.md](../../../contract/submissions.md).
+
+## Phạm vi
+
+Chỉ sửa `web/`, backend giữ nguyên. Mọi màn dùng layout và component của T13.
+
+- **Admin** ([`features/staff/`](../../../../web/src/features/staff/)):
+  - Trang đầu là danh sách lớp, có nút tạo lớp.
+  - Trang lớp: đổi tên lớp, gán TA (chọn trong danh sách TA, không gõ ID), gỡ TA, xem mã mời, đổi mã mời, gỡ sinh viên.
+  - Trang tài khoản TA: tạo tài khoản, đặt lại mật khẩu.
+- **TA** ([`features/staff/class-page.tsx`](../../../../web/src/features/staff/class-page.tsx), [`features/ta-lab/`](../../../../web/src/features/ta-lab/)):
+  - Trang lớp: mã mời (đổi được), danh sách lab, nút "Tạo lab", danh sách sinh viên.
+  - Tạo lab:
+    - statement;
+    - tests nhập trực tiếp hoặc upload tệp;
+    - constraints và mức trừ, nhập trực tiếp hoặc upload tệp;
+    - mở nhận bài, hạn nộp (giờ Việt Nam, gửi UTC);
+    - CPU, bộ nhớ, cost cap.
+    Request gửi `Idempotency-Key` và dùng lại key khi thử lại với cùng nội dung.
+  - Trang lab có 6 tab:
+    - review queue, có lọc theo quyết định, tiến độ và nút xác nhận các pass;
+    - mọi verdict (FAQ-10);
+    - mọi bài nộp;
+    - bảng điểm;
+    - khiếu nại;
+    - đề bài.
+    Nút chính là Publish kèm số mục còn chờ. Sau Publish, nút chính là "Mở khiếu nại cũ nhất".
+  - Chi tiết mục review:
+    - verdict, nguồn (`hard_rule`/`model`), evidence, mức trừ, nguyên nhân và lý do `unsure`;
+    - code có số dòng, bấm để chọn dòng; chọn `violation` mà chưa chọn dòng thì không gửi (FAQ-09);
+    - chuyển sang mục trước hoặc sau;
+    - sau Publish thì khoá.
+  - Khiếu nại: chấp nhận hoặc từ chối kèm lý do, qua hộp xác nhận.
+  - Điểm một bài: phiếu điểm, chỉnh điểm có lý do qua hộp xác nhận (chỉ sau Publish), lịch sử điểm.
+- **Dùng chung:**
+  - [`FormDialog`](../../../../web/src/components/form-dialog.tsx): component mới, cần Vỹ review.
+  - `useRefreshOnFocus`: tải lại khi quay lại tab.
+  - `vnLocalToIso` và `isoToVnLocal`.
+  - Thêm câu báo cho `pending-reviews` và `student-has-submissions`.
+  - Breadcrumb cho `/labs/:labId/*`.
+  - `Table`: bảng nằm trong Panel (`flush`) có lề 20px ở ô đầu và ô cuối, thẳng hàng với tiêu đề Panel. Cần Vỹ review.
+- **Route** ([route-config.tsx](../../../../web/src/app/route-config.tsx)):
+  - Trang TA chỉ mở cho role `TA`; trang `/ta-accounts` chỉ mở cho `admin`.
+  - `/classes/:classId` mở trang sinh viên hoặc trang staff tuỳ role.
+  - Bỏ `PlaceholderPage` của T13.
+
+## Kiểm tra
+
+Chạy trên `develop` `7366649` + thay đổi T05 chưa commit. Node v24.22.3, npm 11.19.1, Windows 11.
+
+| Lệnh | Exit | Kết quả |
+| --- | ---: | --- |
+| `web`: `npm run lint` | 0 | |
+| `web`: `npm run typecheck` | 0 | |
+| `web`: `npm test` | 0 | 6 file, 78/78 pass (20 test mới ở `tests/ta-admin.test.tsx`) |
+| `web`: `npm run build` | 0 | |
+| `npm run build` | 0 | |
+| `npm run lint` | 0 | |
+| `npm run type-check` | 0 | |
+| `npm run format-check` | 0 | |
+| `npm test` (không đặt `TEST_DATABASE_URL`) | 0 | 729 test: 725 pass, 0 fail, 4 skip (các suite Postgres) |
+| `git diff --check` | 0 | |
+
+**Test viết sau code.** Test T05 viết sau khi đã có màn hình, nên không có lần chạy đỏ trước. Bù lại, mục dưới gỡ từng kiểm tra để xem test có bắt được không.
+
+**Test bắt được khi gỡ từng kiểm tra.** Sửa một kiểm tra trong `web/src`, chạy test tương ứng, rồi trả file về bản gốc ([mutation-guards.txt](mutation-guards.txt)). Cả 9 lần đều có test fail:
+
+| # | Gỡ | Test fail |
+| --- | --- | --- |
+| M1 | Review: gửi `violation` không có dòng | "mục review: violation không có dòng thì không gửi…" |
+| M2 | Khiếu nại: thiếu lý do vẫn mở hộp xác nhận | "khiếu nại: thiếu lý do thì không mở hộp…" |
+| M3 | Chỉnh điểm: thiếu lý do vẫn mở hộp xác nhận | "chỉnh điểm: xác nhận ghi điểm cũ → mới…" |
+| M4 | Tạo lab: không gửi `Idempotency-Key` | "TA tạo lab: … gửi Idempotency-Key…" |
+| M5 | Tạo lab: tạo key mới mỗi lần thử lại | "TA tạo lab: … giữ key khi thử lại" |
+| M6 | Route: tab TA mở cho mọi role | 2 test chặn role ở trang lab |
+| M7 | Route: trang tài khoản TA mở cho mọi role | 2 test chặn role ở `/ta-accounts` |
+| M8 | Admin: không kiểm độ dài mật khẩu TA ở client | "admin tạo tài khoản TA: kiểm mật khẩu trước…" |
+| M9 | Badge của Review queue đếm `pendingCount` (gồm bài chưa chấm) | "review queue rỗng khi bài còn đang chấm…" |
+
+**Sửa test của T13.** `tests/app.test.tsx` có 3 test viết cho màn placeholder của T13. T05 thay các placeholder này bằng màn thật, nên phải đổi theo:
+
+- Bỏ test "nút Tài khoản TA bị `aria-disabled`": nút giờ mở trang thật.
+- "admin chờ danh sách lớp…": giờ đọc `GET /admin/classes` thay vì `GET /classes`.
+- Test lỗi và thử lại ở trang lớp của admin: giờ dùng `GET /classes/lop-1` và nút "Thử lại" của trang lớp staff.
+
+Kỳ vọng đổi vì yêu cầu đổi (placeholder → màn T05), không phải để test xanh.
+
+## Nút ẩn theo role: server cũng từ chối
+
+Đã gửi request trực tiếp tới API local (PostgreSQL 17, seed demo) bằng token của từng role ([direct-requests.txt](direct-requests.txt)):
+
+- Admin nhận `403 forbidden` ở review queue, bảng điểm, Publish, tạo lab, chỉnh điểm. Admin không có quyền của TA.
+- Sinh viên nhận `403` ở mọi endpoint của TA và admin.
+- `ta01` nhận `403` ở các endpoint chỉ admin dùng (`/admin/classes`, gán TA, danh sách TA).
+- `ta06` (TA lớp khác) nhận `404` ở review queue, bảng điểm, danh sách sinh viên, mã mời. Riêng Publish trả `403` theo `publish.md`.
+- `ta01` Publish trước hạn nhận `409 before-deadline`.
+- **Sau Publish:**
+  - Quyết định review nhận `409`.
+  - Chỉnh điểm thiếu lý do nhận `400 validation`.
+  - Quyết định lại khiếu nại nhận `409 appeal-already-decided`.
+  - Publish lần hai trả `200` với bản đã lưu (`publish.md` bước 7).
+
+Test phía web: 7 tổ hợp role và đường dẫn đều hiện trang `403`, không gọi API của TA.
+
+## Walkthrough trên máy local
+
+API (`npm start`) và web (`npm run preview`) chạy local, đăng nhập bằng tài khoản demo của seed. Bước 1, 3, 5 làm hoàn toàn bằng click; bước của sinh viên (nộp bài, khiếu nại) gửi qua API.
+
+| Bước | Ai | Làm gì | Ảnh |
+| --- | --- | --- | --- |
+| — | admin | Danh sách lớp, trang lớp (gán TA, mã mời), tài khoản TA | [01](screens/01-admin-lop-hoc.jpg), [02](screens/02-admin-lop.jpg), [03](screens/03-admin-tai-khoan-ta.jpg) |
+| 1 | ta01 | Mở lớp, tạo lab "Đếm từ" (constraint C1 cấm `std::map`, trừ 3), vào lab vừa tạo | [04](screens/04-ta-lop.jpg), [05](screens/05-ta-tao-lab.jpg), [06](screens/06-ta-lab-vua-tao.jpg) |
+| 2 | student001, student002 | Nộp bài qua API; worker chấm xong cả hai AC | — |
+| 3 | ta01 | Publish trước hạn: hiện `before-deadline`. Chọn `violation` mà không chọn dòng: bị chặn; chọn dòng 5 rồi lưu | [07](screens/07-ta-publish-truoc-han.jpg), [08](screens/08-ta-review-thieu-dong.jpg), [09](screens/09-ta-review-da-luu.jpg) |
+| 3 | ta01 | Sau hạn: xác nhận mẫu pass, Publish qua hộp xác nhận | [11](screens/11-ta-publish-confirm.jpg), [12](screens/12-ta-da-publish.jpg) |
+| 4 | student001 | Khiếu nại khoản trừ C1 qua API | — |
+| 5 | ta01 | "Mở khiếu nại cũ nhất"; lưu khi chưa chọn: báo thiếu; từ chối có lý do qua hộp xác nhận | [13](screens/13-ta-khieu-nai-thieu-input.jpg), [14](screens/14-ta-khieu-nai-xac-nhan.jpg), [15](screens/15-ta-khieu-nai-da-quyet.jpg) |
+| — | ta01 | Bảng điểm → bài của Student 1 → chỉnh 7 → 8 có lý do; lịch sử ghi điểm cũ | [16](screens/16-ta-chinh-diem-xac-nhan.jpg), [17](screens/17-ta-chinh-diem-lich-su.jpg) |
+
+[10](screens/10-ta-trang-dau.jpg) là trang đầu của TA.
+
+**Ghi chú khi chạy:**
+
+- **Worker gọi model thật.** Lab dùng constraint nên worker soát bằng model. `MODEL_OFF=1` chỉ có tác dụng với checker; worker đọc `MODEL_API_KEY` từ `.env` local, nên lần chạy này gọi model thật 2 lần (mỗi bài 1 verdict). Evidence này không dùng lần chạy đó làm bằng chứng model thật, và không ghi request id. Không in key ra log hay evidence.
+- **Lời giải thích khiếu nại bị lỗi dấu** (ảnh 13–15). Nguyên nhân: request gửi bằng `curl` trong Git Bash trên Windows, chữ tiếng Việt đi theo codepage của console. Đây là lỗi của cách gửi thử, không phải của API hay web; lý do do TA nhập trên màn hình vẫn đúng dấu.
+- **Lỗi 500 toàn trang:** gặp một lần khi build lại web lúc preview đang chạy (tên chunk đổi). Tải lại trang thì hết.
+
+## Lệch với Issue và contract
+
+- Danh sách bài nộp và verdict lấy tên sinh viên từ `GET /labs/{labId}/marks`, vì review queue chỉ có `studentId` (T13, khoảng trống thiết kế 3).
+- Đổi mã mời luôn gọi `POST /admin/classes/{classId}/invite-code`, kể cả với TA; contract cho TA của lớp dùng endpoint này.
+
+## Giới hạn
+
+- **TA không có real-time.** Trang lab tải lại khi TA quay lại tab, không nhận sự kiện đẩy.
+- Breadcrumb ở trang chi tiết review và khiếu nại chỉ hiện nhãn, chưa có tên lớp và lab.
+- **Test `401 … mở lại đúng lab` (T04) flaky:** fail một lần khi chạy cả bộ, chạy riêng thì pass. Các lần chạy cả bộ sau đó đều 77/77.
+- Chưa chạy trên deployment `pa5`; thuộc T07 và T15.

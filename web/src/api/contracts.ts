@@ -135,3 +135,89 @@ export type MyMark =
       appealDeadline: string;
       mark: Mark;
     };
+
+// PA05-T05: classes (docs/contract/classes.md), TA views of labs, the review
+// queue (review-queue.md), Publish (publish.md) and marks (marks-appeals.md).
+export type ClassInfo = {
+  id: string;
+  name: string;
+  inviteCode?: string;
+  taCount?: number;
+  studentCount?: number;
+  createdAt: string;
+};
+export type TaLab = Lab & {
+  tests: { id: string; input: string; expectedOutput: string }[];
+  modelCostCapUsd: number;
+  createdAt: string;
+};
+export type NewLab = {
+  title: string;
+  statement: string;
+  opensAt?: string;
+  deadline: string;
+  limits: { cpuTimeMs: number; memoryMb: number };
+  modelCostCapUsd: number;
+  tests?: TaLab['tests'];
+  constraints?: Lab['constraints'];
+};
+
+export type ReviewVerdict = 'pass' | 'violation' | 'unsure';
+export type ReviewItem = {
+  id: string;
+  labId: string;
+  submissionId: string;
+  studentId: string;
+  constraintId: string;
+  constraintText: string;
+  deduction: number;
+  verdict: ReviewVerdict;
+  source: 'hard_rule' | 'model';
+  evidence: { line: number; text: string }[];
+  unsureCause: string | null;
+  reason: string | null;
+  createdAt: string;
+  taDecision: 'pass' | 'violation' | null;
+  taEvidence: { line: number; text: string }[];
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+};
+export type ReviewState = {
+  queueItemCount: number;
+  passDecisionCount: number;
+  violationDecisionCount: number;
+  pendingCount: number;
+  samplingReady: boolean;
+};
+export type ReviewQueue = {
+  labId: string;
+  classId: string;
+  published: boolean;
+  publishedAt: string | null;
+  state: ReviewState;
+  items: ReviewItem[];
+};
+export type LabPublication = {
+  labId: string;
+  classId: string;
+  status: 'published';
+  publishedAt: string;
+  publishedBy: string;
+  summary: Omit<ReviewState, 'pendingCount' | 'samplingReady'>;
+};
+
+export type LabMarkRow = {
+  studentId: string;
+  displayName: string;
+  submissionId: string | null;
+  score: number | null;
+  deductionCount: number;
+  pendingAppealCount: number;
+};
+export type LabMarks = {
+  labId: string;
+  published: boolean;
+  publishedAt: string | null;
+  appealDeadline: string | null;
+  marks: LabMarkRow[];
+};

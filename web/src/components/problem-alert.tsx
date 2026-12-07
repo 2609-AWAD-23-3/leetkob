@@ -26,10 +26,13 @@ const copy: Readonly<Partial<Record<string, string>>> = {
   'appeal-already-decided': 'Khiếu nại này đã được quyết định trước đó',
   'lab-not-published': 'Lab chưa công bố, chưa thể chỉnh điểm',
   'before-deadline': 'Chưa tới hạn nộp, chưa thể Publish',
+  'pending-reviews': 'Còn mục chưa chấm hoặc chưa review, chưa thể Publish',
+  'student-has-submissions': 'Sinh viên đã nộp bài, không gỡ khỏi lớp được',
   network: 'Không kết nối được máy chủ',
 };
 const conflict = {
   submission: 'Lab đã đóng nhận bài',
+  lab: 'Yêu cầu tạo lab trùng với lần gửi trước nhưng khác nội dung',
   username: 'Tên đăng nhập đã có người dùng',
   review: 'Lab đã công bố, quyết định review đã khoá',
 };
@@ -94,7 +97,7 @@ export function ProblemAlert({
   if (slug === 'pending-reviews' && extensions?.pendingCount !== undefined) {
     message =
       title ??
-      `Còn ${extensions.pendingCount} mục chưa review, chưa thể Publish`;
+      `Còn ${extensions.pendingCount} mục chưa chấm hoặc chưa review, chưa thể Publish`;
   }
   if (
     detail === undefined &&

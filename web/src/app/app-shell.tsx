@@ -24,8 +24,8 @@ const wide = '(min-width: 768px)';
 function Breadcrumbs() {
   const { classes } = useCatalog();
   const { pathname } = useLocation();
-  const labId = useMatch('/labs/:labId')?.params.labId;
-  const classId = useMatch('/classes/:classId')?.params.classId;
+  const labId = useMatch('/labs/:labId/*')?.params.labId;
+  const classId = useMatch('/classes/:classId/*')?.params.classId;
   const entry = classes.find(
     ({ id, list }) =>
       id === classId ||
