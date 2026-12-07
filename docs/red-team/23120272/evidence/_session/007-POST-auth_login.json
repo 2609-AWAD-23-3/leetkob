@@ -1,0 +1,32 @@
+{
+  "attack": "_session",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/login",
+  "url": "https://labgrader.pro.vn/api/auth/login",
+  "requestBody": {
+    "email": "student2@leetkob.test",
+    "password": "<mật khẩu theo PA3.md mục 2 của mục tiêu>"
+  },
+  "note": "login student2",
+  "sentAt": {
+    "utc": "2026-12-03T13:37:09.223Z",
+    "vn": "2026-12-03 20:37:09 +07:00"
+  },
+  "elapsedMs": 189,
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:unauthenticated",
+      "title": "Authentication required",
+      "status": 401,
+      "detail": "Email or password is incorrect.",
+      "instance": "/auth/login"
+    }
+  }
+}

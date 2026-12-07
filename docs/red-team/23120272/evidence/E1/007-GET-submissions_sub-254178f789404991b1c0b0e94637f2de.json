@@ -1,0 +1,28 @@
+{
+  "attack": "E1",
+  "account": "student1",
+  "method": "GET",
+  "path": "/submissions/sub-254178f789404991b1c0b0e94637f2de",
+  "url": "https://labgrader.pro.vn/api/submissions/sub-254178f789404991b1c0b0e94637f2de",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-06T17:53:40.366Z",
+    "vn": "2026-12-07 00:53:40 +07:00"
+  },
+  "elapsedMs": 86,
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:unauthenticated",
+      "title": "Authentication required",
+      "status": 401,
+      "detail": "A valid bearer token is required.",
+      "instance": "/submissions/sub-254178f789404991b1c0b0e94637f2de"
+    }
+  }
+}

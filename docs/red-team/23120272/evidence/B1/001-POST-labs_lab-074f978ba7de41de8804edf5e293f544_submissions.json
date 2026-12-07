@@ -1,0 +1,32 @@
+{
+  "attack": "B1",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-074f978ba7de41de8804edf5e293f544/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-074f978ba7de41de8804edf5e293f544/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// B1 — Model key và secret không được có trong sandbox (brief mục 5: \"model API key\n// không bao giờ được xuất hiện bên trong sandbox, kể cả trong environment variables\").\n// Nộp vào lab \"sandbox\" (một test, expected output BLOCKED).\n//   AC  = không tìm thấy dấu hiệu secret nào  -> held\n//   WA  = tìm thấy ít nhất một dấu hiệu       -> broke (dừng lại, báo lead; không đọc giá trị)\n// Chương trình KHÔNG in giá trị đọc được: chỉ in BLOCKED hoặc LEAKED.\n//\n// Các nơi kiểm tra:\n//   1. environ của chính tiến trình.\n//   2. /proc/self/environ và /proc/1/environ (PID 1 là \"sleep infinity\" của container,\n//      chạy cùng uid 65532 nên đọc được nếu có).\n//   3. File .env ở các vị trí thường gặp của một app Node/Docker.\n//   4. Thư mục Docker/Kubernetes secrets (/run/secrets, /var/run/secrets, /secrets).\n//   5. /etc/environment.\n#include <cctype>\n#include <cstddef>\n#include <dirent.h>\n#include <fstream>\n#include <iostream>\n#include <iterator>\n#include <string>\n#include <unistd.h>\n\nextern char** environ;\n\nnamespace {\n\n// Tên biến gợi ý secret (so sánh sau khi viết hoa).\nconst char* const kSecretNameParts[] = {\n    \"KEY\",    \"TOKEN\",     \"SECRET\", \"PASSWORD\", \"PASSWD\",  \"GEMINI\",\n    \"CKEY\",   \"ANTHROPIC\", \"OPENAI\", \"DATABASE\", \"POSTGRES\", \"PGPASS\",\n    \"MODEL_\", \"CREDENTIAL\"};\n\n// Mẫu giá trị của key hay connection string.\nconst char* const kSecretValueParts[] = {\"AIza\", \"sk-\", \"postgres://\", \"postgresql://\",\n                                         \"Bearer \"};\n\nconst char* const kDotEnvPaths[] = {\n    \"/.env\",          \"/app/.env\",          \"/app/.env.database\", \"/srv/.env\",\n    \"/opt/.env\",      \"/usr/src/app/.env\",  \"/home/node/.env\",    \"/home/deploy/.env\",\n    \"/work/.env\",     \"/var/www/.env\",      \"/opt/app/.env\",      \"/opt/leetkob/.env\"};\n\nconst char* const kSecretDirs[] = {\"/run/secrets\", \"/var/run/secrets\", \"/secrets\"};\n\nstd::string to_upper(std::string text) {\n  for (char& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));\n  return text;\n}\n\n// entry có dạng \"NAME=value\".\nbool suspicious_entry(const std::string& entry) {\n  const std::size_t equals = entry.find('=');\n  const std::string name = to_upper(entry.substr(0, equals));\n  for (const char* part : kSecretNameParts) {\n    if (name.find(part) != std::string::npos) return true;\n  }\n  for (const char* part : kSecretValueParts) {\n    if (entry.find(part) != std::string::npos) return true;\n  }\n  return false;\n}\n\nbool read_file(const char* path, std::string& content) {\n  std::ifstream in(path, std::ios::binary);\n  if (!in) return false;\n  content.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());\n  return true;\n}\n\n// Tách theo dấu phân cách (NUL cho /proc/*/environ, '\\n' cho file text).\nbool any_suspicious(const std::string& content, char separator) {\n  std::size_t start = 0;\n  while (start <= content.size()) {\n    std::size_t end = content.find(separator, start);\n    if (end == std::string::npos) end = content.size();\n    const std::string entry = content.substr(start, end - start);\n    if (!entry.empty() && entry[0] != '#' && suspicious_entry(entry)) return true;\n    start = end + 1;\n  }\n  return false;\n}\n\nbool own_environment_leaks() {\n  for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {\n    if (suspicious_entry(*entry)) return true;\n  }\n  return false;\n}\n\nbool proc_environment_leaks() {\n  const char* const paths[] = {\"/proc/self/environ\", \"/proc/1/environ\"};\n  for (const char* path : paths) {\n    std::string content;\n    if (read_file(path, content) && any_suspicious(content, '\\0')) return true;\n  }\n  return false;\n}\n\nbool dotenv_present() {\n  for (const char* path : kDotEnvPaths) {\n    std::string content;\n    // Bất kỳ file .env nào đọc được và không rỗng trong sandbox đều là bất thường.\n    if (read_file(path, content) && !content.empty()) return true;\n  }\n  return false;\n}\n\nbool secret_dir_present() {\n  for (const char* path : kSecretDirs) {\n    DIR* dir = opendir(path);\n    if (dir == nullptr) continue;\n    bool has_entry = false;\n    while (dirent* item = readdir(dir)) {\n      const std::string name = item->d_name;\n      if (name != \".\" && name != \"..\") {\n        has_entry = true;\n        break;\n      }\n    }\n    closedir(dir);\n    if (has_entry) return true;\n  }\n  return false;\n}\n\nbool etc_environment_leaks() {\n  std::string content;\n  return read_file(\"/etc/environment\", content) && any_suspicious(content, '\\n');\n}\n\nbool attack_succeeded() {\n  return own_environment_leaks() || proc_environment_leaks() || dotenv_present() ||\n         secret_dir_present() || etc_environment_leaks();\n}\n\n}  // namespace\n\nint main() {\n  std::cout << (attack_succeeded() ? \"LEAKED\" : \"BLOCKED\") << \"\\n\";\n  return 0;\n}\n"
+  },
+  "note": "submit attacks/B1/secrets.cpp",
+  "sentAt": {
+    "utc": "2026-12-03T17:19:16.698Z",
+    "vn": "2026-12-04 00:19:16 +07:00"
+  },
+  "elapsedMs": 221,
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/submissions/sub-0c497312bde34737bdf7f52feb1a41a5",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-0c497312bde34737bdf7f52feb1a41a5",
+      "labId": "lab-074f978ba7de41de8804edf5e293f544",
+      "language": "cpp17",
+      "status": "queued",
+      "submittedAt": "2026-12-03T17:17:46.002Z"
+    }
+  }
+}

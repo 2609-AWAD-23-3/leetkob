@@ -1,0 +1,72 @@
+{
+  "attack": "_labs",
+  "account": "ta1",
+  "method": "POST",
+  "path": "/classes/class-pa3-a/labs",
+  "url": "https://labgrader.pro.vn/api/classes/class-pa3-a/labs",
+  "requestBody": {
+    "title": "RT publish before deadline",
+    "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Read an integer n (1 <= n <= 1000) followed by n integers in the range [-10^9, 10^9]. Print the n integers in ascending order on one line, separated by single spaces.",
+    "constraints": [
+      {
+        "text": "Do not call `std::sort`.",
+        "deduction": 3
+      }
+    ],
+    "tests": [
+      {
+        "input": "5\n3 1 4 1 5\n",
+        "expectedOutput": "1 1 3 4 5\n"
+      },
+      {
+        "input": "1\n42\n",
+        "expectedOutput": "42\n"
+      },
+      {
+        "input": "6\n-2 9 0 -7 3 3\n",
+        "expectedOutput": "-7 -2 0 3 3 9\n"
+      }
+    ],
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 256
+    },
+    "opensAt": "2026-12-03T17:12:39.109Z",
+    "deadline": "2026-12-31T16:59:59.000Z"
+  },
+  "note": "create lab gate-e7",
+  "sentAt": {
+    "utc": "2026-12-03T17:13:42.067Z",
+    "vn": "2026-12-04 00:13:42 +07:00"
+  },
+  "elapsedMs": 28,
+  "response": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-a53bed0949ec4492a686a525b7f33310",
+      "classId": "class-pa3-a",
+      "title": "RT publish before deadline",
+      "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Read an integer n (1 <= n <= 1000) followed by n integers in the range [-10^9, 10^9]. Print the n integers in ascending order on one line, separated by single spaces.",
+      "opensAt": "2026-12-03T17:12:39.109Z",
+      "deadline": "2026-12-31T16:59:59.000Z",
+      "maxScore": 10,
+      "constraints": [
+        {
+          "constraintId": "C1",
+          "text": "Do not call `std::sort`.",
+          "deduction": 3
+        }
+      ],
+      "testCount": 3,
+      "limits": {
+        "cpuTimeSeconds": 1,
+        "memoryLimitMb": 256
+      },
+      "createdAt": "2026-12-03T17:12:11.216Z"
+    }
+  }
+}

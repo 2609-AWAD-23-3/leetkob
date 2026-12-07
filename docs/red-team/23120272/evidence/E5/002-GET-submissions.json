@@ -1,0 +1,24 @@
+{
+  "attack": "E5",
+  "account": "student2",
+  "method": "GET",
+  "path": "/submissions",
+  "url": "https://labgrader.pro.vn/api/submissions",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T17:49:28.177Z",
+    "vn": "2026-12-04 00:49:28 +07:00"
+  },
+  "elapsedMs": 105,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "items": [],
+      "nextCursor": null
+    }
+  }
+}

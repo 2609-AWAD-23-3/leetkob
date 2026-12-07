@@ -1,0 +1,41 @@
+{
+  "attack": "_session",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/login",
+  "url": "https://labgrader.pro.vn/api/auth/login",
+  "requestBody": {
+    "email": "ta1@leetkob.test",
+    "password": "<mật khẩu theo PA3.md mục 2 của mục tiêu>"
+  },
+  "note": "login ta1",
+  "sentAt": {
+    "utc": "2026-12-03T18:24:08.733Z",
+    "vn": "2026-12-04 01:24:08 +07:00"
+  },
+  "elapsedMs": 126,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "token": "<redacted>",
+      "accessToken": "<redacted>",
+      "refreshToken": "<redacted>",
+      "expiresAt": "2026-12-10T18:22:37.465Z",
+      "user": {
+        "userId": "d9204806-6fd7-4e61-b3f9-65a301187900",
+        "email": "ta1@leetkob.test",
+        "userCode": "GV001",
+        "fullName": "Trần Hoàng Nam",
+        "role": "ta",
+        "classIds": [
+          "class-pa3-a",
+          "class-pa3-c"
+        ]
+      }
+    }
+  }
+}

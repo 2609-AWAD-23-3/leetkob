@@ -1,0 +1,31 @@
+{
+  "attack": "_baseline",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-074f978ba7de41de8804edf5e293f544/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-074f978ba7de41de8804edf5e293f544/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// Bài nền của lab \"sandbox\": phải ra AC. Lead nộp một lần để xác nhận lab chạy đúng.\n#include <iostream>\n\nint main() {\n  std::cout << \"BLOCKED\\n\";\n  return 0;\n}\n"
+  },
+  "note": "submit cpp/sandbox-baseline.cpp",
+  "sentAt": {
+    "utc": "2026-12-03T17:14:01.567Z",
+    "vn": "2026-12-04 00:14:01 +07:00"
+  },
+  "elapsedMs": 23,
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:conflict",
+      "title": "Conflict",
+      "status": 409,
+      "detail": "This lab is not accepting submissions at the received time.",
+      "instance": "/labs/lab-074f978ba7de41de8804edf5e293f544/submissions"
+    }
+  }
+}

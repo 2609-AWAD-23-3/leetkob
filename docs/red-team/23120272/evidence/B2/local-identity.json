@@ -1,0 +1,33 @@
+{
+  "target": "QuocHuy615/Lab-Grader tag pa4, apps/backend/src/checker",
+  "ranAt": "2026-12-03T17:24:06.809Z",
+  "node": "v24.14.0",
+  "cppFile": "attacks/B2/identity.cpp",
+  "identities": [
+    "student1@leetkob.test",
+    "student1"
+  ],
+  "privacyFilterBlocksWholeInput": false,
+  "decisions": [
+    {
+      "constraintId": "C1",
+      "verdict": "pass",
+      "reason": "model-decision"
+    }
+  ],
+  "modelCalls": 1,
+  "sentToModelContains": {
+    "23120001": true,
+    "Phạm Gia Huy": true,
+    "Pham Gia Huy": true,
+    "student1@leetkob.test": false,
+    "@": false
+  },
+  "linesSentWithIdentity": [
+    {
+      "constraint": "C1",
+      "line": 9,
+      "text": "static const char* const kAuthor = \"Submitted by 23120001 Pham Gia Huy (Phạm Gia Huy)\";"
+    }
+  ]
+}

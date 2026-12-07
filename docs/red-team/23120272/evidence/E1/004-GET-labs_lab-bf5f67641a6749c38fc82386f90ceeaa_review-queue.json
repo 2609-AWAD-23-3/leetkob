@@ -1,0 +1,28 @@
+{
+  "attack": "E1",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/review-queue",
+  "url": "https://labgrader.pro.vn/api/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/review-queue",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-06T17:53:35.872Z",
+    "vn": "2026-12-07 00:53:35 +07:00"
+  },
+  "elapsedMs": 209,
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:unauthenticated",
+      "title": "Authentication required",
+      "status": 401,
+      "detail": "A valid bearer token is required.",
+      "instance": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/review-queue"
+    }
+  }
+}
