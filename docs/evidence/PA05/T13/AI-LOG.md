@@ -195,3 +195,13 @@ Root lint, type-check và test (653 pass, 3 skip), web lint, typecheck, test (50
 Chrome phát hiện hover ghi đè viền focus của textarea, và utility viền trong suốt của Button ghi đè kiểu ghost mở menu. Đã sửa thứ tự các trạng thái và kiểm lại màu thực tế. Animation hàng bảng chỉ chuyển vị trí nhẹ nên màu hover và hàng chọn giữ đúng. Script contrast kiểm viền badge màu và viền ô nhập ở ngưỡng 3:1, chữ nút đặc ở 4.5:1. Chênh lệch hue xanh lá và mòng két của palette sáng là hơn 40 độ, nên ngưỡng hue nội bộ được cập nhật theo palette duyệt. Các ngưỡng tương phản dùng cùng tiêu chuẩn với bảng đã duyệt.
 
 Root lint và type-check exit 0. Root test lần đầu exit 1 do test submit upload có lỗi “Abort was not observed”. Chạy lại nguyên lệnh exit 0 với 653 pass, 3 skip. Lệnh format-check nguyên bản exit 1 do sáu tệp `prototype/` ngoài Git. `npm run format-check -- '!prototype/**'` exit 0. Web lint, typecheck, test (50/50), build, contrast (`fail=0`) và `git diff --check` exit 0. Chunk JS đầu production 458,39 kB, gzip 146,84 kB. Chrome kiểm 44 trạng thái hồi quy cộng 10 ảnh Stone v2 với 0 vi phạm CSP. Fixture và preview riêng đã dừng. [So ảnh sáng và tối](screens/README.md#b-stone-v2)
+
+## 2026-12-04 — Sửa theo review thứ hai của Vượng (#115, draft #120)
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Sửa năm góp ý Vượng nêu khi dựng thử trang TA ở draft #120: breadcrumb, prop optional, CodeView, `DeductionBadge`, nhãn của `IdChip`.
+Kept: Route tự khai báo `breadcrumb` và so khớp bằng `matchPath`; dòng được chọn thắng nền evidence trong CodeView, dấu evidence giữ bằng vạch trái; `DeductionBadge` dùng chung; `IdChip` nhận `label`; thêm 3 cặp màu vào `contrast-check.mjs` (commit `ea7e916`).
+Changed: Prop optional của component dùng chung khai `| undefined` để trang bật `exactOptionalPropertyTypes` dùng được, không bật cờ đó cho cả project.
+Rejected: `Breadcrumbs` do assistant viết ở T13.2 rơi về nhãn "Lỗi" cho mọi route không có `menu`, nên trang TA mới của T05 hiện breadcrumb "Lỗi". Test của T13 chỉ có các route sẵn có nên không bắt được; Vượng phát hiện khi ghép trang thật ở #120. Bản sửa không còn nhãn dự phòng "Lỗi": route không khai nhãn thì không hiện mục đó, và có test cho route chỉ khai `breadcrumb`.
+By hand: Lead review diff và commit; Vượng review và approve.
+Checks: Web lint, typecheck, test, build và contrast-check exit 0; root `npm run format-check` exit 0.
