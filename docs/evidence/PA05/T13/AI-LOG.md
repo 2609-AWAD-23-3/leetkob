@@ -198,6 +198,8 @@ Root lint và type-check exit 0. Root test lần đầu exit 1 do test submit up
 
 ## 2026-12-04 — Sửa theo review thứ hai của Vượng (#115, draft #120)
 
+Ghi bổ sung ngày 08/12 từ commit `ea7e916`, review và log Orca; entry này bị thiếu khi merge.
+
 Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
 Asked for: Sửa năm góp ý Vượng nêu khi dựng thử trang TA ở draft #120: breadcrumb, prop optional, CodeView, `DeductionBadge`, nhãn của `IdChip`.
 Kept: Route tự khai báo `breadcrumb` và so khớp bằng `matchPath`; dòng được chọn thắng nền evidence trong CodeView, dấu evidence giữ bằng vạch trái; `DeductionBadge` dùng chung; `IdChip` nhận `label`; thêm 3 cặp màu vào `contrast-check.mjs` (commit `ea7e916`).

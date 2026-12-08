@@ -2,6 +2,8 @@
 
 ## 2026-12-03 — Plan PA05, contract và ADR
 
+Ghi bổ sung ngày 08/12 từ commit, review của Vượng trên PR #111 và lịch sử phiên lead; file này bị thiếu khi merge.
+
 Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), phiên lead PA05 do Vỹ điều khiển.
 Asked for: Lập plan PA05 theo Issue [#65](https://github.com/2609-AWAD-23-3/leetkob/issues/65): đọc rubric PA05, PA06, brief và FAQ; chốt contract lớp và thành viên, điểm và khiếu nại, real-time và `/version`; viết ADR 0002–0004; ánh xạ từng yêu cầu tới một task; ghi người chốt nền móng và quy tắc chung.
 Kept:

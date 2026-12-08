@@ -28,10 +28,12 @@ Fixture, preview và PostgreSQL do lượt kiểm mở đã dừng. [Ảnh kiể
 
 ## 2026-12-04 — Trường `counted` do server trả và sửa theo review
 
+Ghi bổ sung ngày 08/12 từ commit, review PR #117 và log Orca; entry này bị thiếu khi merge.
+
 Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
 Asked for: Thay phần client tự suy bài được tính (`web/src/features/lab/counted.ts` ở entry trên) bằng trường `counted: { submissionId, final } | null` do server trả trong `GET /labs/{labId}/submissions/mine` và các sự kiện `snapshot`, `submission`, `published`; cảnh báo khi bài mới nhất không phải AC trong khi đã có bài AC.
 Kept: Hàm dùng chung `getCountedSubmission` cho cả in-memory và Postgres; `published` tính `counted` riêng cho từng sinh viên; ghi "Hướng mở rộng (chưa làm)" ở `marks-appeals.md` cho trường hợp giảng viên chọn bài được tính (commit `8b3dfe5`).
-Changed: Bản đầu của Codex tải lần lượt các trang phân trang để tìm bài AC trước đó. Lead đổi thành hàm thuần `previous-accepted.ts` chỉ xét các dòng đã tải, và sửa tên test thành "cảnh báo khi bài WA thay bài AC đã tải".
+Changed: Bản đầu của Codex tải lần lượt các trang phân trang để tìm bài AC trước đó. Lead đổi thành hàm thuần `previous-accepted.ts` chỉ xét các dòng đã tải, và sửa tên test thành "cảnh báo khi bài WA thay bài AC đã tải". Lead sửa trực tiếp `score-receipt.tsx` (`18446d6`): khoản trừ đã gỡ hiện 0 thay vì gạch ngang số trừ, vì dấu trừ bị gạch đọc nhầm thành ký hiệu khác.
 Rejected: Codex tạo file contract chưa track trên nhánh T04 thay vì lấy từ nhánh T01. Lead merge nhánh T01 vào T04 (`b7f8d4b`), rồi khôi phục phần sửa của worker từ stash. `npm run format-check` báo `submission-row.tsx` sai định dạng; đã format lại.
 By hand: Vỹ chốt đặt cờ ở cấp lab, không trên từng bài. Lead review diff, gộp xung đột với T13 (`dadde4a`) và develop (`f190b83`).
 Checks: CI 4/4 trên `f190b83`; `postgres-store` 114 pass, gồm `counted` và LISTEN reconnect.
