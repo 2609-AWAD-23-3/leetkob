@@ -195,3 +195,13 @@ Root lint, type-check và test (653 pass, 3 skip), web lint, typecheck, test (50
 Chrome phát hiện hover ghi đè viền focus của textarea, và utility viền trong suốt của Button ghi đè kiểu ghost mở menu. Đã sửa thứ tự các trạng thái và kiểm lại màu thực tế. Animation hàng bảng chỉ chuyển vị trí nhẹ nên màu hover và hàng chọn giữ đúng. Script contrast kiểm viền badge màu và viền ô nhập ở ngưỡng 3:1, chữ nút đặc ở 4.5:1. Chênh lệch hue xanh lá và mòng két của palette sáng là hơn 40 độ, nên ngưỡng hue nội bộ được cập nhật theo palette duyệt. Các ngưỡng tương phản dùng cùng tiêu chuẩn với bảng đã duyệt.
 
 Root lint và type-check exit 0. Root test lần đầu exit 1 do test submit upload có lỗi “Abort was not observed”. Chạy lại nguyên lệnh exit 0 với 653 pass, 3 skip. Lệnh format-check nguyên bản exit 1 do sáu tệp `prototype/` ngoài Git. `npm run format-check -- '!prototype/**'` exit 0. Web lint, typecheck, test (50/50), build, contrast (`fail=0`) và `git diff --check` exit 0. Chunk JS đầu production 458,39 kB, gzip 146,84 kB. Chrome kiểm 44 trạng thái hồi quy cộng 10 ảnh Stone v2 với 0 vi phạm CSP. Fixture và preview riêng đã dừng. [So ảnh sáng và tối](screens/README.md#b-stone-v2)
+
+## 2026-12-09 — Logo `<✓>`, favicon và ảnh cho GitHub
+
+Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), phiên lead.
+Asked for: Vỹ thấy logo ba vạch cũ giống icon "căn lề trái" chung chung, muốn logo riêng cho web, tab trình duyệt và GitHub.
+Kept: Hình tròn gradient của `.brand-mark`; phương án B `<✓>` (ngoặc nhọn của code và dấu tick của bài chấm đạt), Vỹ chọn trên canvas so sánh có cỡ 128, 32 và 16 px.
+Changed: `BrandMark` vẽ `<✓>` bằng SVG nội tuyến (màu nét qua class `stroke-(--brand-ink)`, không dùng thuộc tính `var()`); thêm `favicon.svg` nét dày 2,2 thay vì 1,5, `favicon-32.png`, `apple-touch-icon.png` và khai trong `web/index.html`; thêm `docs/brand/` (SVG biểu tượng, logo sáng và tối, PNG 512, ảnh xem trước 1280×640) và logo đầu README.
+Rejected: Phương án A (chữ K từ `|` và `<`) Vỹ thấy chưa sáng tạo; B2 (ngoặc và tick liền một nét) Vỹ thấy xấu. Assistant ghi B gốc "mất tick ở 16 px" chỉ dựa vào ước lượng kích thước; ảnh chụp thật của Vỹ cho thấy vẫn đọc được, nên sửa nhận xét và giữ B gốc. Ảnh xem trước bản đầu xuống dòng để lại một chữ "điểm." ở dòng cuối; nới bề rộng chữ rồi xuất lại.
+By hand: Vỹ chọn hướng và phương án cuối. Assistant vẽ SVG, xuất PNG bằng Chrome headless với font Plus Jakarta Sans của web, chụp trang đăng nhập local để kiểm.
+Checks: Web lint, typecheck, test 59/59, build exit 0; bản build trỏ favicon tới `/app/favicon.svg` đúng base của Vite; contrast-check exit 0; Prettier đạt trên các file đổi.

@@ -1,5 +1,10 @@
 # LeeTKOB
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/leetkob-logo-dark.svg">
+  <img alt="LeeTKOB" src="docs/brand/leetkob-logo.svg" width="280">
+</picture>
+
 Backend chấm bài C++ có kiểm tra constraint bằng LLM. Từ PA03 toàn bộ pipeline chạy trên deployment public `https://app.flytest.io.vn`: TA tạo lab có constraints, student nộp bài, bài vào queue Postgres, worker riêng compile và chạy trong sandbox Docker, bài Accepted qua hard rules rồi model, verdict kèm evidence chỉ vào review queue của TA; Publish bị chặn khi còn verdict chưa review. Từ PA04 có eval gate bắt buộc trong CI, năm guardrails, cost cap theo lab và mẫu 10% `pass` trước Publish. Hồ sơ nộp PA04: [PA4.md](PA4.md) (PA03: [PA3.md](PA3.md)). Xem [cấu trúc project](docs/architecture/project-structure.md) cho entry point (API, worker, checker) và ranh giới module.
 
 ## Cài đặt và checks
