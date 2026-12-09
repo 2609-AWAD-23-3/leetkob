@@ -15,7 +15,7 @@
     "start": "node --env-file-if-exists=.env dist/api/server.js",
     "worker": "node dist/worker/index.js",
     "checker": "node dist/cli/checker.js",
-    "lint": "oxlint --deny-warnings src tests scripts",
+    "lint": "oxlint --deny-warnings src tests scripts load",
     "format-check": "prettier --check .",
     "type-check": "tsc -p tsconfig.check.json",
     "test": "npm run build && node scripts/test.mjs",
