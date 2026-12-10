@@ -217,3 +217,13 @@ Changed: `BrandMark` vẽ `<✓>` bằng SVG nội tuyến (màu nét qua class 
 Rejected: Phương án A (chữ K từ `|` và `<`) Vỹ thấy chưa sáng tạo; B2 (ngoặc và tick liền một nét) Vỹ thấy xấu. Assistant ghi B gốc "mất tick ở 16 px" chỉ dựa vào ước lượng kích thước; ảnh chụp thật của Vỹ cho thấy vẫn đọc được, nên sửa nhận xét và giữ B gốc. Ảnh xem trước bản đầu xuống dòng để lại một chữ "điểm." ở dòng cuối; nới bề rộng chữ rồi xuất lại.
 By hand: Vỹ chọn hướng và phương án cuối. Assistant vẽ SVG, xuất PNG bằng Chrome headless với font Plus Jakarta Sans của web, chụp trang đăng nhập local để kiểm.
 Checks: Web lint, typecheck, test 59/59, build exit 0; bản build trỏ favicon tới `/app/favicon.svg` đúng base của Vite; contrast-check exit 0; Prettier đạt trên các file đổi.
+
+## 2026-12-11 — Làm mới README với logo và stack
+
+Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), phiên lead.
+Asked for: Vỹ muốn README mới dùng logo `<✓>`, có hàng badge stack dưới logo theo kiểu README của các repo lớn, và link tới `/app`.
+Kept: Logo sáng và tối bằng `<picture>`; badge CI của `develop`; 14 badge stack lấy theo `package.json`, `web/package.json`, `deploy/compose.yml` và ADR 0004; bảng tính năng, sơ đồ mermaid, bắt đầu nhanh, bảng tài liệu và nhóm.
+Changed: Ba phần dài của README cũ (checker và held-out, thử API local, model và chi phí) chuyển nguyên văn sang `docs/guides/`, sửa lại đường dẫn tương đối. README cũ vẫn xem được trong lịch sử Git và các tag `pa2`–`pa4`.
+Rejected: Ghi "Grafana" chung chung; ADR 0004 và `ops/grafana/README.md` cho thấy nhóm dùng Grafana Cloud qua OTLP, không tự host, nên badge và sơ đồ ghi Grafana Cloud.
+By hand: Vỹ đưa yêu cầu và chọn giữ link `/app` dù deployment chưa chạy bản PA05.
+Checks: Script kiểm mọi đường dẫn tương đối trong README và `docs/guides/` đều tồn tại; tải cả 14 badge shields.io và kiểm mỗi badge có logo; `npm run format-check` và `git diff --check` exit 0.
