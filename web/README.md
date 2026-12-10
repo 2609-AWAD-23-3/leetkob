@@ -20,10 +20,10 @@ Mở <http://127.0.0.1:4173/app/>. Dev dùng `npm run dev` và cổng 5173. Dev 
 
 ### Thử luồng sinh viên T04
 
-- Đăng ký tại `/app/register`, đăng nhập và mở “Vào lớp”. Fixture nhận `LOP1ABCD` hoặc `LOP2ABCD`. Chọn lớp rồi chọn lab.
+- Đăng ký tại `/app/register`, đăng nhập và mở “Vào lớp”. Fixture nhận `ABCD2345` hoặc `EFGH6789`. Chọn lớp rồi chọn lab.
 - Ở lab “Đếm từ”, nộp code qua ô dán hoặc tệp `.cpp` và giữ nguyên trang. Fixture tự chuyển `queued` → `judging` → `judged`. Mở “Xem bài” để xem verdict từng test.
 - Để hiện điểm, gửi `POST /fixture/labs/dem-tu/publish` tới fixture ở cổng 3000. Fixture trả khoản trừ C1 cho bài có `std::map` và C2 cho bài có `std::unordered_map`. Gửi khiếu nại từ khoản trừ, lấy ID từ phản hồi POST trong Network rồi gửi `POST /fixture/appeals/<id>/accepted` hoặc `…/rejected`. Trang tự tải lại điểm và trạng thái khiếu nại.
-- Các đường dẫn `/fixture/*` chỉ có ở fixture loopback. Kiểm T04 dùng giờ và kết quả chấm giả. Điểm, khiếu nại và tham gia lớp trên backend thật phụ thuộc T02/T03. [Ảnh walkthrough](../docs/evidence/PA05/T04/screens/README.md)
+- Để thử hết hạn, gọi `POST /fixture/labs/dem-tu/expire-appeals` sau Publish rồi gửi khiếu nại cho một khoản trừ chưa khiếu nại. Các đường dẫn `/fixture/*` chỉ có ở fixture loopback. Backend thật phục vụ vào lớp qua T02 và điểm, khiếu nại qua T03. [Ảnh walkthrough](../docs/evidence/PA05/T04/screens/README.md)
 
 Khi deploy, phục vụ file tĩnh tại `/app/`, fallback route SPA về `/app/index.html` và giữ đường dẫn API ở gốc.
 

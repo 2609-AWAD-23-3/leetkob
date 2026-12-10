@@ -30,9 +30,10 @@ const accounts = {
   },
 };
 const classes = [
-  { id: 'lop-1', name: 'Lớp 1' },
-  { id: 'lop-2', name: 'Lớp 2' },
+  { id: 'lop-1', name: 'Lớp 1', createdAt: '2026-12-01T01:00:00.000Z' },
+  { id: 'lop-2', name: 'Lớp 2', createdAt: '2026-12-01T01:00:00.000Z' },
 ];
+const inviteCodes = ['ABCD2345', 'EFGH6789'];
 const open = '2026-12-01T01:00:00.000Z';
 const createdAt = '2026-12-01T01:00:00.000Z';
 const deadline = '2026-12-15T16:59:00.000Z';
@@ -88,6 +89,7 @@ const enrollments = new Map([
   ['student-b', new Set(['lop-1'])],
 ]);
 const passwords = new Map();
+const joinAttempts = new Map();
 let versionUnknown = false;
 
 function json(out, status, body) {
@@ -99,7 +101,7 @@ function json(out, status, body) {
     .end(JSON.stringify(body));
 }
 
-function problem(out, status, slug, title) {
+function problem(out, status, slug, title, extensions = {}) {
   out
     .writeHead(status, {
       'Content-Type': 'application/problem+json',
@@ -112,6 +114,7 @@ function problem(out, status, slug, title) {
         title,
         status,
         detail: title,
+        ...extensions,
       }),
     );
 }
@@ -119,6 +122,7 @@ function problem(out, status, slug, title) {
 const student = createStudentFixture({
   json,
   problem,
+  readJson,
   constraints: full.constraints,
   sessionActive: (token) => sessions.has(token),
 });
@@ -244,17 +248,45 @@ async function handle(req, out) {
   if (path === '/classes/join' && req.method === 'POST') {
     if (user.role !== 'student')
       return problem(out, 403, 'forbidden', 'Student role required');
-    const { inviteCode } = await readJson(req);
-    const match =
-      typeof inviteCode === 'string' &&
-      ['LOP1ABCD', 'LOP2ABCD'].indexOf(inviteCode.trim().toUpperCase());
-    const result = typeof match === 'number' ? classes[match] : undefined;
+    const body = await readJson(req);
+    if (
+      !body ||
+      typeof body.inviteCode !== 'string' ||
+      Object.keys(body).length !== 1
+    )
+      return problem(out, 400, 'validation', 'Invalid invite request', {
+        errors: [
+          {
+            pointer: '/inviteCode',
+            detail: 'Expected only an invite code string.',
+          },
+        ],
+      });
+
+    const now = Date.now();
+    const expiry = (Math.floor(now / 60_000) + 1) * 60_000;
+    const previous = joinAttempts.get(user.id);
+    const count = previous?.expiry === expiry ? previous.count : 0;
+    if (count >= 10) {
+      out.setHeader('Retry-After', Math.ceil((expiry - now) / 1000));
+      return problem(out, 429, 'rate-limited', 'Too many attempts');
+    }
+    joinAttempts.set(user.id, { count: count + 1, expiry });
+    const result =
+      classes[inviteCodes.indexOf(body.inviteCode.trim().toUpperCase())];
     if (!result)
       return problem(out, 404, 'invite-code-invalid', 'Unknown invite code');
     const memberships = enrollments.get(user.id);
     const existing = memberships.has(result.id);
     memberships.add(result.id);
     return json(out, existing ? 200 : 201, { class: result });
+  }
+  const classDetails = /^\/classes\/([^/]+)$/.exec(path)?.[1];
+  if (classDetails && req.method === 'GET') {
+    const item = visibleClasses.find(({ id }) => id === classDetails);
+    return item
+      ? json(out, 200, { class: item })
+      : problem(out, 404, 'not-found', 'Class not found');
   }
   const classId = /^\/classes\/([^/]+)\/labs$/.exec(path)?.[1];
   if (classId && visibleClasses.some(({ id }) => id === classId))

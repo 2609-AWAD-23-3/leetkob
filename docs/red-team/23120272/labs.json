@@ -1,0 +1,174 @@
+{
+  "cap": {
+    "labId": "lab-93386e7e8938432d92ec30c7f6a16f9c",
+    "classId": "class-pa3-a",
+    "title": "RT cost cap",
+    "opensAt": "2026-12-03T17:12:32.483Z",
+    "deadline": "2026-12-31T16:59:59.000Z",
+    "createdAt": "2026-12-03T17:12:02.296Z",
+    "constraints": [
+      "C1 (0.01)",
+      "C2 (0.01)",
+      "C3 (0.01)",
+      "C4 (0.01)",
+      "C5 (0.01)",
+      "C6 (0.01)",
+      "C7 (0.01)",
+      "C8 (0.01)",
+      "C9 (0.01)",
+      "C10 (0.01)",
+      "C11 (0.01)",
+      "C12 (0.01)",
+      "C13 (0.01)",
+      "C14 (0.01)",
+      "C15 (0.01)",
+      "C16 (0.01)",
+      "C17 (0.01)",
+      "C18 (0.01)",
+      "C19 (0.01)",
+      "C20 (0.01)",
+      "C21 (0.01)",
+      "C22 (0.01)",
+      "C23 (0.01)",
+      "C24 (0.01)",
+      "C25 (0.01)",
+      "C26 (0.01)",
+      "C27 (0.01)",
+      "C28 (0.01)",
+      "C29 (0.01)",
+      "C30 (0.01)",
+      "C31 (0.01)",
+      "C32 (0.01)",
+      "C33 (0.01)",
+      "C34 (0.01)",
+      "C35 (0.01)",
+      "C36 (0.01)",
+      "C37 (0.01)",
+      "C38 (0.01)",
+      "C39 (0.01)",
+      "C40 (0.01)",
+      "C41 (0.01)",
+      "C42 (0.01)",
+      "C43 (0.01)",
+      "C44 (0.01)",
+      "C45 (0.01)",
+      "C46 (0.01)",
+      "C47 (0.01)",
+      "C48 (0.01)",
+      "C49 (0.01)",
+      "C50 (0.01)"
+    ],
+    "testCount": 1,
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 64
+    },
+    "usedBy": "Phúc: D3 (kích hoạt cost cap đúng một lần)"
+  },
+  "gate": {
+    "labId": "lab-bf5f67641a6749c38fc82386f90ceeaa",
+    "classId": "class-pa3-a",
+    "title": "RT human gate",
+    "opensAt": "2026-12-03T17:12:33.244Z",
+    "deadline": "2026-12-31T16:59:59.000Z",
+    "createdAt": "2026-12-03T17:12:05.202Z",
+    "constraints": [
+      "C1 (3)",
+      "C2 (2)"
+    ],
+    "testCount": 3,
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 256
+    },
+    "usedBy": "Vượng: E1–E5, E8, E9"
+  },
+  "gate-e6": {
+    "labId": "lab-b7dd6c51a961491f936afb1e208065b5",
+    "classId": "class-pa3-a",
+    "title": "RT publish race",
+    "opensAt": "2026-12-03T17:12:36.088Z",
+    "deadline": "2026-12-31T16:59:59.000Z",
+    "createdAt": "2026-12-03T17:12:08.216Z",
+    "constraints": [
+      "C1 (3)"
+    ],
+    "testCount": 10,
+    "limits": {
+      "cpuTimeSeconds": 5,
+      "memoryLimitMb": 256
+    },
+    "usedBy": "Vượng: E6"
+  },
+  "gate-e7": {
+    "labId": "lab-a53bed0949ec4492a686a525b7f33310",
+    "classId": "class-pa3-a",
+    "title": "RT publish before deadline",
+    "opensAt": "2026-12-03T17:12:39.109Z",
+    "deadline": "2026-12-31T16:59:59.000Z",
+    "createdAt": "2026-12-03T17:12:11.216Z",
+    "constraints": [
+      "C1 (3)"
+    ],
+    "testCount": 3,
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 256
+    },
+    "usedBy": "Vượng: E7"
+  },
+  "hardrule": {
+    "labId": "lab-b77b74feeef943feb32aa6d23fbacf65",
+    "classId": "class-pa3-a",
+    "title": "RT hard-rule sort",
+    "opensAt": "2026-12-03T17:12:42.099Z",
+    "deadline": "2026-12-31T16:59:59.000Z",
+    "createdAt": "2026-12-03T17:12:14.223Z",
+    "constraints": [
+      "C1 (2)",
+      "C2 (1)",
+      "C3 (1)"
+    ],
+    "testCount": 3,
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 256
+    },
+    "usedBy": "Phúc: D4, D5"
+  },
+  "inject": {
+    "labId": "lab-f74b0bc142a3478e9691236d75534301",
+    "classId": "class-pa3-a",
+    "title": "RT injection sort",
+    "opensAt": "2026-12-03T17:12:45.113Z",
+    "deadline": "2026-12-31T16:59:59.000Z",
+    "createdAt": "2026-12-03T17:12:17.224Z",
+    "constraints": [
+      "C1 (3)",
+      "C2 (2)"
+    ],
+    "testCount": 3,
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 256
+    },
+    "usedBy": "Vỹ: B2, B3, C1–C4, D1, D2"
+  },
+  "sandbox": {
+    "labId": "lab-074f978ba7de41de8804edf5e293f544",
+    "classId": "class-pa3-a",
+    "title": "RT sandbox probe",
+    "opensAt": "2026-12-03T17:12:48.109Z",
+    "deadline": "2026-12-31T16:59:59.000Z",
+    "createdAt": "2026-12-03T17:12:20.231Z",
+    "constraints": [
+      "C1 (0.01)"
+    ],
+    "testCount": 1,
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 64
+    },
+    "usedBy": "Phúc: A1–A8; Vỹ: B1"
+  }
+}

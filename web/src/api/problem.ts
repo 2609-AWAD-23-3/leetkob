@@ -1,3 +1,5 @@
+import type { AppealStatus } from './contracts';
+
 export type FieldProblem = {
   detail: string;
   pointer?: string;
@@ -18,7 +20,7 @@ export class Problem extends Error {
       deadline?: string;
       appealDeadline?: string;
       appealId?: string;
-      appealStatus?: string;
+      appealStatus?: AppealStatus;
       retryAfter?: string;
     } = {},
   ) {

@@ -25,3 +25,25 @@
 | `git diff --check` | Exit 0 |
 
 Fixture, preview và PostgreSQL do lượt kiểm mở đã dừng. [Ảnh kiểm thử](screens/README.md) · [Cách chạy fixture](../../../../web/README.md#thử-luồng-sinh-viên-t04)
+
+## 2026-12-04 — Trường `counted` do server trả và sửa theo review
+
+Ghi bổ sung ngày 08/12 từ commit, review PR #117 và log Orca; entry này bị thiếu khi merge.
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Thay phần client tự suy bài được tính (`web/src/features/lab/counted.ts` ở entry trên) bằng trường `counted: { submissionId, final } | null` do server trả trong `GET /labs/{labId}/submissions/mine` và các sự kiện `snapshot`, `submission`, `published`; cảnh báo khi bài mới nhất không phải AC trong khi đã có bài AC.
+Kept: Hàm dùng chung `getCountedSubmission` cho cả in-memory và Postgres; `published` tính `counted` riêng cho từng sinh viên; ghi "Hướng mở rộng (chưa làm)" ở `marks-appeals.md` cho trường hợp giảng viên chọn bài được tính (commit `8b3dfe5`).
+Changed: Bản đầu của Codex tải lần lượt các trang phân trang để tìm bài AC trước đó. Lead đổi thành hàm thuần `previous-accepted.ts` chỉ xét các dòng đã tải, và sửa tên test thành "cảnh báo khi bài WA thay bài AC đã tải". Lead sửa trực tiếp `score-receipt.tsx` (`18446d6`): khoản trừ đã gỡ hiện 0 thay vì gạch ngang số trừ, vì dấu trừ bị gạch đọc nhầm thành ký hiệu khác.
+Rejected: Codex tạo file contract chưa track trên nhánh T04 thay vì lấy từ nhánh T01. Lead merge nhánh T01 vào T04 (`b7f8d4b`), rồi khôi phục phần sửa của worker từ stash. `npm run format-check` báo `submission-row.tsx` sai định dạng; đã format lại.
+By hand: Vỹ chốt đặt cờ ở cấp lab, không trên từng bài. Lead review diff, gộp xung đột với T13 (`dadde4a`) và develop (`f190b83`).
+Checks: CI 4/4 trên `f190b83`; `postgres-store` 114 pass, gồm `counted` và LISTEN reconnect.
+
+## 2026-12-08 — Chạy màn vào lớp, điểm và khiếu nại trên API thật (PR #130)
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`).
+Asked for: Issue #68 mở lại vì ba màn này mới chạy với fixture. Đối chiếu web với server thật của T02 (#126) và T03 (#127), sửa phía web, làm fixture khớp server, đi walkthrough sinh viên trên API thật.
+Kept: Đọc thêm `appealId`, `appealStatus` từ problem; kiểu `StudentClass`; test `tests/integration/student-web-api.test.mjs` gọi client web tới Fastify thật; evidence [real-api.md](real-api.md).
+Changed: Lead chuyển import của `problem.ts` lên đầu file.
+Rejected: Hộp thoại khiếu nại do assistant viết ở entry đầu trim lời giải thích trước khi gửi, trái contract (gửi nguyên văn, kiểm ít nhất một ký tự khác khoảng trắng). Fixture cũng trim nên test web không bắt được; đối chiếu với server thật mới lộ ra. Lead cũng báo nhầm với Vỹ rằng Codex đã dừng vì dispatch tới handle terminal cũ; Vỹ nhắc kiểm lại, `orca terminal list` cho thấy Codex vẫn chạy ở handle mới.
+By hand: Vỹ quyết định mở lại #68 và làm trước T08. Lead xác nhận lỗi `marks/mine` của lab nháp ở server và báo Vượng trên #67, không sửa thay.
+Checks: Root `npm test` 730 test, 726 pass, 4 skip; web test 59/59; lint, type-check, build, contrast-check exit 0 (lead chạy lại sau khi nhận kết quả worker).

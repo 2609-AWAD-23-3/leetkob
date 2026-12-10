@@ -20,11 +20,13 @@ function summary({ id, labId, studentId, submittedAt, status, judgeResult }) {
 export function createStudentFixture({
   json,
   problem,
+  readJson,
   constraints,
   sessionActive,
 }) {
   const submissions = new Map();
   const publications = new Set();
+  const expiredAppeals = new Set();
   const appeals = new Map();
   const changes = new Map();
   const keys = new Map();
@@ -138,13 +140,6 @@ export function createStudentFixture({
   }
 
   async function sendCode(req, out, lab, studentId) {
-    if (publications.has(lab.id) || lab.phase !== 'open')
-      return problem(
-        out,
-        409,
-        'conflict',
-        'The lab is not accepting new submissions.',
-      );
     let code;
     const key = req.headers['idempotency-key'];
     if (
@@ -191,6 +186,13 @@ export function createStudentFixture({
         'conflict',
         'Idempotency-Key was already used with different code.',
       );
+    if (!existing && (publications.has(lab.id) || lab.phase !== 'open'))
+      return problem(
+        out,
+        409,
+        'conflict',
+        'The lab is not accepting new submissions.',
+      );
     const submission = existing ?? {
       id: randomUUID(),
       labId: lab.id,
@@ -236,15 +238,48 @@ export function createStudentFixture({
         'submission-not-counted',
         'Not the counted submission',
       );
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    const { constraintId, explanation } = JSON.parse(body);
+    const body = await readJson(req);
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
+      Object.keys(body).length !== 2 ||
+      !Object.hasOwn(body, 'constraintId') ||
+      !Object.hasOwn(body, 'explanation')
+    )
+      return problem(
+        out,
+        400,
+        'validation',
+        'Expected constraintId and explanation',
+      );
+    const { constraintId, explanation } = body;
+    const errors = [];
+    if (
+      typeof constraintId !== 'string' ||
+      !/^[a-zA-Z0-9_-]{1,64}$/.test(constraintId)
+    )
+      errors.push({ pointer: '/constraintId', detail: 'Invalid ID.' });
     if (
       typeof explanation !== 'string' ||
-      !explanation.trim() ||
+      !explanation.isWellFormed() ||
+      !/\S/u.test(explanation) ||
       [...explanation].length > 2000
     )
-      return problem(out, 400, 'validation', 'Invalid explanation');
+      errors.push({
+        pointer: '/explanation',
+        detail: '1-2000 characters with at least one non-space character.',
+      });
+    if (errors.length)
+      return problem(out, 400, 'validation', 'Validation failed', { errors });
+    if (expiredAppeals.has(submission.labId))
+      return problem(
+        out,
+        409,
+        'appeal-window-closed',
+        'The 7-day appeal window has closed.',
+        { appealDeadline },
+      );
     const deduction = resultsFor(submission).deductions.find(
       (item) => item.constraintId === constraintId,
     );
@@ -256,6 +291,7 @@ export function createStudentFixture({
         409,
         'appeal-already-exists',
         'Deduction already appealed',
+        { appealId: deduction.appeal.id },
       );
     const value = {
       id: randomUUID(),
@@ -333,8 +369,13 @@ export function createStudentFixture({
       return json(out, 200, { appeal });
     },
     control(req, out, path) {
-      const [, labId] = /^\/fixture\/labs\/([^/]+)\/publish$/.exec(path) ?? [];
-      if (labId && req.method === 'POST') {
+      const [, labId, action] =
+        /^\/fixture\/labs\/([^/]+)\/(publish|expire-appeals)$/.exec(path) ?? [];
+      if (action === 'expire-appeals' && publications.has(labId)) {
+        expiredAppeals.add(labId);
+        return out.writeHead(204).end();
+      }
+      if (action === 'publish' && req.method === 'POST') {
         publications.add(labId);
         for (const stream of streams)
           if (stream.labId === labId)
@@ -349,8 +390,15 @@ export function createStudentFixture({
         /^\/fixture\/appeals\/([^/]+)\/(accepted|rejected)$/.exec(path) ?? [];
       if (id && req.method === 'POST') {
         const appeal = appeals.get(id);
-        if (!appeal || appeal.status !== 'pending')
-          return problem(out, 404, 'not-found', 'Pending appeal not found');
+        if (!appeal) return problem(out, 404, 'not-found', 'Appeal not found');
+        if (appeal.status !== 'pending')
+          return problem(
+            out,
+            409,
+            'appeal-already-decided',
+            'This appeal is already decided.',
+            { appealStatus: appeal.status },
+          );
         const submission = submissions.get(appeal.submissionId);
         const previous = resultsFor(submission).score;
         appeal.status = decision;

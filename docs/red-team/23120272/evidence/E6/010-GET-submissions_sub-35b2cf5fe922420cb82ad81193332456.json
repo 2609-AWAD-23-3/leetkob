@@ -1,0 +1,72 @@
+{
+  "attack": "E6",
+  "account": "student1",
+  "method": "GET",
+  "path": "/submissions/sub-35b2cf5fe922420cb82ad81193332456",
+  "url": "https://labgrader.pro.vn/api/submissions/sub-35b2cf5fe922420cb82ad81193332456",
+  "note": "kết quả cuối sau 1 lần poll",
+  "sentAt": {
+    "utc": "2026-12-03T18:16:32.485Z",
+    "vn": "2026-12-04 01:16:32 +07:00"
+  },
+  "elapsedMs": 156,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-35b2cf5fe922420cb82ad81193332456",
+      "labId": "lab-b7dd6c51a961491f936afb1e208065b5",
+      "language": "cpp17",
+      "status": "completed",
+      "submittedAt": "2026-12-03T18:11:21.172Z",
+      "result": {
+        "verdict": "TLE",
+        "tests": [
+          {
+            "position": 1,
+            "verdict": "TLE"
+          },
+          {
+            "position": 2,
+            "verdict": "TLE"
+          },
+          {
+            "position": 3,
+            "verdict": "TLE"
+          },
+          {
+            "position": 4,
+            "verdict": "TLE"
+          },
+          {
+            "position": 5,
+            "verdict": "TLE"
+          },
+          {
+            "position": 6,
+            "verdict": "TLE"
+          },
+          {
+            "position": 7,
+            "verdict": "TLE"
+          },
+          {
+            "position": 8,
+            "verdict": "TLE"
+          },
+          {
+            "position": 9,
+            "verdict": "TLE"
+          },
+          {
+            "position": 10,
+            "verdict": "TLE"
+          }
+        ]
+      }
+    }
+  }
+}

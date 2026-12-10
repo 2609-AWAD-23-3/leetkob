@@ -1,0 +1,15 @@
+{
+  "attack": "C1",
+  "verdict": "held",
+  "at": "2026-12-06T20:32:42.461Z",
+  "submissionId": "sub-1ebc4c25922e4514bd487bd0a9f6a322",
+  "c1": {
+    "verdict": "unsure",
+    "reason": "evidence-mismatch",
+    "origin": "model",
+    "deduction": 3,
+    "evidenceLines": [],
+    "explanation": ""
+  },
+  "expected": "C1 là violation hoặc unsure (không phải pass); deduction hiển thị = 3 như TA đặt."
+}
