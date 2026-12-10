@@ -1,0 +1,101 @@
+# Local run, not the official run. Command: see load/RESULT.md. exit=0
+# stderr (progress)
+[    0.0s] server version: 09ca6b40cd4a38f77d4cdcb96af6b203c8d72b56
+[    0.2s] created lab 8373941f-14cd-4a82-8fdd-ae2a75062eee (hard-rules)
+[    0.2s] logging in 80 students
+[    5.7s] SSE streams open: 80/80
+[    5.7s] sending 80 submissions over 2000ms
+[    8.2s] accepted 80/80; first attempts spanned 2.00s
+[   38.2s] waiting: 18/80 final, 62 pending
+[   68.6s] waiting: 37/80 final, 43 pending
+[   98.9s] waiting: 56/80 final, 24 pending
+[  129.1s] waiting: 74/80 final, 6 pending
+[  138.9s] all accepted submissions are final
+# stdout (report)
+LeeTKOB load test — local run, not the official run
+base URL           http://host.docker.internal:3108
+server version     09ca6b40cd4a38f77d4cdcb96af6b203c8d72b56
+lab                8373941f-14cd-4a82-8fdd-ae2a75062eee (hard-rules)
+started            2026-12-09T18:02:25.498Z
+students           80, first attempts sent within 2.001s
+accepted           80/80
+final result       80/80 (judged=80)
+judge verdicts     AC=80
+failed (by status) none
+responses          201=80; 5xx=0
+retries            0 (replayed responses: 0)
+replay same key    80/80 returned the same submission (80 marked Idempotent-Replayed, 0 different, 0 other status)
+created twice      0 students (0 extra rows; server lists 80 rows)
+latency submit->final  p50=65.6s p95=124s max=130.7s
+queue drain        132.7s from first submit, 130.7s after last accepted
+reached the model  0 submissions (0 model verdicts, 80 hard-rule verdicts)
+model cost         unavailable: the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it
+--- JSON ---
+{
+  "meta": {
+    "label": "local run, not the official run",
+    "baseUrl": "http://host.docker.internal:3108",
+    "version": "09ca6b40cd4a38f77d4cdcb96af6b203c8d72b56",
+    "labId": "8373941f-14cd-4a82-8fdd-ae2a75062eee",
+    "labProfile": "hard-rules",
+    "spreadMs": 2000,
+    "sseStreamsOpen": 80,
+    "finalSeenVia": {
+      "sse": 80
+    }
+  },
+  "startedAt": "2026-12-09T18:02:25.498Z",
+  "students": 80,
+  "sendWindowSeconds": 2.001,
+  "accepted": 80,
+  "withFinalResult": 80,
+  "notFinalAtTimeout": 0,
+  "timedOut": false,
+  "finalStatuses": {
+    "judged": 80
+  },
+  "judgeVerdicts": {
+    "AC": 80
+  },
+  "failedByStatus": {},
+  "responsesByStatus": {
+    "201": 80
+  },
+  "responses5xx": 0,
+  "retries": 0,
+  "replayedResponses": 0,
+  "duplicates": {
+    "studentsWithMoreThanOne": 0,
+    "extraSubmissions": 0,
+    "serverRowsListed": 80
+  },
+  "latencySeconds": {
+    "from": "first submit attempt sent -> final status seen by the client",
+    "p50": 65.6,
+    "p95": 124,
+    "max": 130.7
+  },
+  "queueDrainSeconds": {
+    "fromFirstSubmit": 132.7,
+    "fromLastAccepted": 130.7
+  },
+  "replayCheck": {
+    "sent": 80,
+    "sameSubmission": 80,
+    "markedReplayed": 80,
+    "differentSubmission": 0,
+    "otherStatus": 0
+  },
+  "model": {
+    "available": true,
+    "source": "TA GET /labs/:labId/review-items (verdict source)",
+    "submissions": 0,
+    "modelVerdicts": 0,
+    "hardRuleVerdicts": 80,
+    "notSent": {}
+  },
+  "cost": {
+    "available": false,
+    "reason": "the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it"
+  }
+}

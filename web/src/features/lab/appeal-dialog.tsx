@@ -26,8 +26,12 @@ export function AppealDialog({
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const explanation = text.trim();
-    if (!explanation || [...explanation].length > 2000) {
+    const explanation = text;
+    if (
+      !/\S/u.test(explanation) ||
+      !explanation.isWellFormed() ||
+      [...explanation].length > 2000
+    ) {
       setProblem(
         localProblem('validation', 'Nhập lời giải thích từ 1–2000 ký tự.', 400),
       );
