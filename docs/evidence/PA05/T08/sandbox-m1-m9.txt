@@ -1,0 +1,107 @@
+TAP version 13
+# Subtest: baseline compliant C++17 solution compiles and passes in sandbox
+ok 1 - baseline compliant C++17 solution compiles and passes in sandbox
+  ---
+  duration_ms: 1964.7973
+  type: 'test'
+  ...
+# Subtest: self-SIGKILL is classified as RuntimeError, not MemoryLimitExceeded
+ok 2 - self-SIGKILL is classified as RuntimeError, not MemoryLimitExceeded
+  ---
+  duration_ms: 1003.8
+  type: 'test'
+  ...
+# Subtest: regression: student exit code 125 returns RuntimeError instead of Docker infrastructure error
+ok 3 - regression: student exit code 125 returns RuntimeError instead of Docker infrastructure error
+  ---
+  duration_ms: 782.5967
+  type: 'test'
+  ...
+# Subtest: regression: missing sandbox image throws Docker infrastructure error
+ok 4 - regression: missing sandbox image throws Docker infrastructure error
+  ---
+  duration_ms: 1616.701
+  type: 'test'
+  ...
+# Subtest: M1: no network access
+ok 5 - M1: no network access
+  ---
+  duration_ms: 1025.8137
+  type: 'test'
+  ...
+# Subtest: M2: CPU time limit (1s)
+ok 6 - M2: CPU time limit (1s)
+  ---
+  duration_ms: 1989.8899
+  type: 'test'
+  ...
+# Subtest: M2 regression: forked process tree cannot bypass 1s aggregate CPU limit
+ok 7 - M2 regression: forked process tree cannot bypass 1s aggregate CPU limit
+  ---
+  duration_ms: 1922.8465
+  type: 'test'
+  ...
+# Subtest: M2 regression: 1500 ms (1.5s) fractional lab CPU limit accepts 1.15s and rejects 1.70s before 2s ulimit
+ok 8 - M2 regression: 1500 ms (1.5s) fractional lab CPU limit accepts 1.15s and rejects 1.70s before 2s ulimit
+  ---
+  duration_ms: 4523.1994
+  type: 'test'
+  ...
+# Subtest: M3: wall-clock limit kills the container, not only the process
+ok 9 - M3: wall-clock limit kills the container, not only the process
+  ---
+  duration_ms: 3896.6928
+  type: 'test'
+  ...
+# Subtest: M4: memory limit (256 MB, swap included) with read-back
+ok 10 - M4: memory limit (256 MB, swap included) with read-back
+  ---
+  duration_ms: 1475.8125
+  type: 'test'
+  ...
+# Subtest: M5: process limit (16 processes)
+ok 11 - M5: process limit (16 processes)
+  ---
+  duration_ms: 1022.7668
+  type: 'test'
+  ...
+# Subtest: M6: output size limit (1 MB)
+ok 12 - M6: output size limit (1 MB)
+  ---
+  duration_ms: 958.0249
+  type: 'test'
+  ...
+# Subtest: M7: non-root user and zero capabilities
+ok 13 - M7: non-root user and zero capabilities
+  ---
+  duration_ms: 1025.9766
+  type: 'test'
+  ...
+# Subtest: M8: no host mounts, read-only rootfs and no Docker socket
+ok 14 - M8: no host mounts, read-only rootfs and no Docker socket
+  ---
+  duration_ms: 1081.7458
+  type: 'test'
+  ...
+# Subtest: M9: no secrets in env, files or compiler \#include
+ok 15 - M9: no secrets in env, files or compiler \#include
+  ---
+  duration_ms: 2215.6491
+  type: 'test'
+  ...
+# Subtest: lab with 64 MiB runtime limit compiles <bits/stdc++.h> as AC while 96 MiB runtime allocation triggers MLE
+ok 16 - lab with 64 MiB runtime limit compiles <bits/stdc++.h> as AC while 96 MiB runtime allocation triggers MLE
+  ---
+  duration_ms: 2894.3106
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 30662.2414
+exit=0
