@@ -25,6 +25,7 @@ export type Version = {
   builtAt: string;
 };
 export type ClassName = { id: string; name: string };
+export type StudentClass = ClassName & { createdAt: string };
 export type Phase = 'draft' | 'open' | 'closed';
 export type LabSummary = {
   id: string;
@@ -88,13 +89,14 @@ export type SubmissionEvent =
   | { type: 'mark'; data: { labId: string; submissionId: string } };
 
 type MarkActor = { id: string; displayName: string };
+export type AppealStatus = 'pending' | 'accepted' | 'rejected';
 export type Appeal = {
   id: string;
   submissionId: string;
   labId: string;
   constraintId: string;
   explanation: string;
-  status: 'pending' | 'accepted' | 'rejected';
+  status: AppealStatus;
   createdAt: string;
   decidedBy: MarkActor | null;
   decidedAt: string | null;

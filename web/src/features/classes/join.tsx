@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { asProblem, request } from '@/api';
-import type { ClassName, Problem } from '@/api';
+import type { Problem, StudentClass } from '@/api';
 import { useCatalog } from '@/api/catalog';
 import { useSession } from '@/app/session';
 import { PageHeader, Panel } from '@/components/layout';
@@ -16,7 +16,7 @@ import { Stack } from '@/ui/layout';
 export function JoinPage() {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem>();
-  const [joined, setJoined] = useState<ClassName>();
+  const [joined, setJoined] = useState<StudentClass>();
   const session = useSession();
   const { retryNames } = useCatalog();
   const toast = useToast();
@@ -30,7 +30,7 @@ export function JoinPage() {
     setPending(true);
     setProblem(undefined);
     try {
-      const result = await request<{ class: ClassName }>('/classes/join', {
+      const result = await request<{ class: StudentClass }>('/classes/join', {
         method: 'POST',
         json: { inviteCode },
       });
