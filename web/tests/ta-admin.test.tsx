@@ -302,42 +302,34 @@ it('admin tạo tài khoản TA: kiểm mật khẩu trước, gửi role TA, hi
 });
 
 it('admin gán TA, gỡ TA và đổi mã mời đều qua hộp xác nhận hoặc form', async () => {
+  const existingTa = {
+    id: 'ta-1',
+    username: 'ta.lop1',
+    displayName: 'TA Lớp 1',
+    role: 'TA',
+  };
+  const newTa = {
+    id: 'ta-2',
+    username: 'ta.lop2',
+    displayName: 'TA Lớp 2',
+    role: 'TA',
+  };
+  let assignedTas = [existingTa];
   const { sent } = signedIn('admin', {
-    'GET /admin/classes/lop-1/tas': () =>
-      Response.json({
-        users: [
-          {
-            id: 'ta-1',
-            username: 'ta.lop1',
-            displayName: 'TA Lớp 1',
-            role: 'TA',
-          },
-        ],
-      }),
+    'GET /admin/classes/lop-1/tas': () => Response.json({ users: assignedTas }),
     'GET /admin/users?role=TA': () =>
-      Response.json({
-        users: [
-          {
-            id: 'ta-1',
-            username: 'ta.lop1',
-            displayName: 'TA Lớp 1',
-            role: 'TA',
-          },
-          {
-            id: 'ta-2',
-            username: 'ta.lop2',
-            displayName: 'TA Lớp 2',
-            role: 'TA',
-          },
-        ],
-      }),
-    'POST /admin/classes/lop-1/tas': () =>
-      Response.json(
+      Response.json({ users: [existingTa, newTa] }),
+    'POST /admin/classes/lop-1/tas': () => {
+      assignedTas = [existingTa, newTa];
+      return Response.json(
         { classId: 'lop-1', userId: 'ta-2', role: 'TA' },
         { status: 201 },
-      ),
-    'DELETE /admin/classes/lop-1/tas/ta-1': () =>
-      new Response(null, { status: 204 }),
+      );
+    },
+    'DELETE /admin/classes/lop-1/tas/ta-1': () => {
+      assignedTas = [newTa];
+      return new Response(null, { status: 204 });
+    },
     'POST /admin/classes/lop-1/invite-code': () =>
       Response.json({ class: { ...classInfo, inviteCode: 'MOIMOI23' } }),
   });
@@ -360,6 +352,8 @@ it('admin gán TA, gỡ TA và đổi mã mời đều qua hộp xác nhận ho�
   expect(body(sent('POST', '/admin/classes/lop-1/tas')[0]?.[1])).toEqual({
     userId: 'ta-2',
   });
+  const taTable = await screen.findByRole('table', { name: 'TA của lớp' });
+  expect(await within(taTable).findByText('TA Lớp 2')).toBeVisible();
 
   await user.click(
     await screen.findByRole('button', { name: 'Gỡ TA Lớp 1 khỏi lớp' }),
@@ -369,6 +363,9 @@ it('admin gán TA, gỡ TA và đổi mã mời đều qua hộp xác nhận ho�
   await user.click(within(dialog).getByRole('button', { name: 'Gỡ khỏi lớp' }));
   await waitFor(() =>
     expect(sent('DELETE', '/admin/classes/lop-1/tas/ta-1')).toHaveLength(1),
+  );
+  await waitFor(() =>
+    expect(within(taTable).queryByText('TA Lớp 1')).not.toBeInTheDocument(),
   );
 
   await user.click(screen.getByRole('button', { name: 'Đổi mã mời' }));
@@ -544,6 +541,143 @@ it('review queue: tên sinh viên, lọc, Publish bị từ chối hiện số m
   expect(sent('POST', '/labs/lab-1/publish')).toHaveLength(1);
 });
 
+it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () => {
+  const base = queue();
+  const extraPass = item({
+    id: 'item-3',
+    constraintId: 'C2',
+    verdict: 'pass',
+    evidence: [],
+  });
+  const sampledPass = { ...extraPass, id: 'item-4', constraintId: 'C3' };
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () =>
+      Response.json({
+        ...base,
+        state: { ...base.state, queueItemCount: 3, pendingCount: 3 },
+        items: [...base.items, sampledPass],
+      }),
+    'GET /labs/lab-1/review-items': () =>
+      Response.json({ items: [...base.items, extraPass, sampledPass] }),
+    'GET /review-items/item-1': () => Response.json({ item: item({}), code }),
+    'POST /review-items/item-3/decision': () =>
+      Response.json({ item: { ...extraPass, taDecision: 'pass' } }),
+  });
+  at('/labs/lab-1');
+  const reviewTable = await screen.findByRole('table', {
+    name: 'Review queue',
+  });
+  const studentRow = await within(reviewTable).findByRole('row', {
+    name: /Sinh viên A/,
+  });
+  expect(within(reviewTable).getAllByRole('row')).toHaveLength(3);
+  const user = userEvent.setup();
+  expect(within(studentRow).getAllByRole('link')).toHaveLength(1);
+  await user.click(
+    within(studentRow).getByRole('link', { name: 'Mở bài của Sinh viên A' }),
+  );
+  const queueChecks = await screen.findByRole('group', {
+    name: 'Chọn kiểm tra',
+  });
+  await within(queueChecks).findByRole('button', { name: /^C3 / });
+  expect(within(queueChecks).getAllByRole('button')).toHaveLength(2);
+  expect(
+    within(queueChecks).queryByRole('button', { name: /^C2 / }),
+  ).toBeNull();
+  await user.click(screen.getByRole('link', { name: 'Quay lại' }));
+  await screen.findByRole('table', { name: 'Review queue' });
+
+  await user.click(screen.getByRole('link', { name: 'Mọi verdict' }));
+  const allTable = await screen.findByRole('table', { name: 'Mọi verdict' });
+  const allStudentChecks = within(allTable).getByRole('row', {
+    name: /Sinh viên A/,
+  });
+  expect(within(allTable).getAllByRole('row')).toHaveLength(3);
+  expect(within(allStudentChecks).getAllByRole('link')).toHaveLength(1);
+  expect(within(allStudentChecks).getByRole('progressbar')).toHaveAttribute(
+    'max',
+    '2',
+  );
+  await user.click(
+    within(allStudentChecks).getByRole('link', {
+      name: 'Mở bài của Sinh viên A',
+    }),
+  );
+  const allChecks = await screen.findByRole('group', { name: 'Chọn kiểm tra' });
+  const extraCheck = await within(allChecks).findByRole('button', {
+    name: /^C2 /,
+  });
+  expect(within(allChecks).getAllByRole('button')).toHaveLength(3);
+  expect(screen.getAllByRole('region', { name: 'Mã nguồn' })).toHaveLength(1);
+  await user.click(extraCheck);
+  expect(extraCheck).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    screen.getByRole('heading', { name: 'Quyết định · C2' }),
+  ).toBeVisible();
+  expect(sent('GET', '/review-items/item-3')).toHaveLength(0);
+  await user.click(screen.getByRole('radio', { name: 'pass' }));
+  await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+  await waitFor(() =>
+    expect(sent('POST', '/review-items/item-3/decision')).toHaveLength(1),
+  );
+  expect(sent('POST', '/review-items/item-1/decision')).toHaveLength(0);
+  await user.click(screen.getByRole('link', { name: 'Quay lại' }));
+  expect(
+    await screen.findByRole('table', { name: 'Mọi verdict' }),
+  ).toBeVisible();
+});
+
+it('kết quả TA cập nhật tiến độ riêng và giữ verdict gốc khi lọc', async () => {
+  const base = queue();
+  const sampled = item({ id: 'item-3', constraintId: 'C2', verdict: 'pass' });
+  let confirmed = false;
+  const state = () => ({
+    ...base.state,
+    queueItemCount: 3,
+    pendingCount: confirmed ? 1 : 2,
+    passDecisionCount: confirmed ? 2 : 1,
+  });
+  signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () =>
+      Response.json({
+        ...base,
+        state: state(),
+        items: [
+          { ...base.items[0], taDecision: 'pass' },
+          base.items[1],
+          { ...sampled, taDecision: confirmed ? 'pass' : null },
+        ],
+      }),
+    'POST /labs/lab-1/review-queue/confirm-passes': () => {
+      confirmed = true;
+      return Response.json({ confirmedCount: 1, state: state() });
+    },
+  });
+  at('/labs/lab-1');
+  const progress = await screen.findByRole('progressbar', {
+    name: 'Tiến độ review của Sinh viên A',
+  });
+  expect(progress).toHaveAttribute('value', '1');
+  expect(progress).toHaveAttribute('max', '2');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Xác nhận các pass' }));
+  const dialog = await screen.findByRole('alertdialog');
+  await user.click(
+    within(dialog).getByRole('button', { name: 'Xác nhận các pass' }),
+  );
+  await waitFor(() => expect(progress).toHaveAttribute('value', '2'));
+
+  await user.click(screen.getByRole('button', { name: /^violation/ }));
+  const studentRow = screen.getByRole('row', { name: /Sinh viên A/ });
+  const status = within(studentRow).getByRole('cell', {
+    name: /2\/2 đã quyết định/,
+  });
+  expect(within(status).queryByText('pass', { exact: true })).toBeNull();
+  expect(
+    within(studentRow).getByText('violation', { exact: true }),
+  ).toBeVisible();
+});
+
 it('review queue rỗng khi bài còn đang chấm: badge không đếm bài chưa chấm', async () => {
   signedIn('TA', {
     'GET /labs/lab-1/review-queue': () =>
@@ -566,6 +700,9 @@ it('review queue rỗng khi bài còn đang chấm: badge không đếm bài ch�
   expect(header).toHaveTextContent('chưa chấm 1');
   expect(header).toHaveTextContent('chưa review 0');
   expect(await screen.findByText(/^1 bài chưa chấm xong./)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Xác nhận các pass' }),
+  ).toBeDisabled();
 });
 
 it('mục review: violation không có dòng thì không gửi; chọn dòng rồi lưu', async () => {
@@ -576,9 +713,11 @@ it('mục review: violation không có dòng thì không gửi; chọn dòng r�
   });
   at('/review-items/item-1');
   expect(
-    await screen.findByRole('heading', { name: 'Sinh viên A · C1' }),
+    await screen.findByRole('heading', { name: 'Sinh viên A', level: 1 }),
   ).toBeVisible();
-  expect(screen.getByText('Mục 1 / 2')).toBeVisible();
+  expect(
+    screen.getByRole('heading', { name: 'Quyết định · C1' }),
+  ).toBeVisible();
   expect(screen.getByText('Dùng <map> ở dòng 1.')).toBeVisible();
   const user = userEvent.setup();
   await user.click(screen.getByRole('radio', { name: 'violation' }));
@@ -704,38 +843,46 @@ it('khiếu nại đã có TA khác quyết định: hộp xác nhận hiện ap
   );
 });
 
-it('chỉnh điểm: xác nhận ghi điểm cũ → mới, gửi score và reason', async () => {
-  const { sent } = signedIn('TA', {
-    'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
-    'GET /submissions/sub-1/mark': () => Response.json({ mark }),
-    'POST /submissions/sub-1/mark-adjustments': () =>
-      Response.json({ mark }, { status: 201 }),
-  });
-  at('/labs/lab-1/marks/sub-1');
-  expect(
-    await screen.findByRole('heading', { name: 'Sinh viên A' }),
-  ).toBeVisible();
-  const user = userEvent.setup();
-  await user.type(screen.getByLabelText('Điểm mới'), '7.5');
-  await user.click(screen.getByRole('button', { name: 'Chỉnh điểm' }));
-  expect(screen.getByText('Nhập lý do từ 1–2000 ký tự.')).toBeVisible();
-  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  await user.type(screen.getByLabelText('Lý do'), 'Chấm lại test 2.');
-  await user.click(screen.getByRole('button', { name: 'Chỉnh điểm' }));
-  const dialog = await screen.findByRole('alertdialog');
-  await user.click(
-    within(dialog).getByRole('button', { name: 'Lưu điểm 7 → 7,5' }),
-  );
-  await waitFor(() =>
-    expect(sent('POST', '/submissions/sub-1/mark-adjustments')).toHaveLength(1),
-  );
-  expect(
-    body(sent('POST', '/submissions/sub-1/mark-adjustments')[0]?.[1]),
-  ).toEqual({
-    score: 7.5,
-    reason: 'Chấm lại test 2.',
-  });
-});
+it.each([
+  ['8.2', '8,2', 8.2],
+  ['1.15', '1,15', 1.15],
+])(
+  'chỉnh điểm %s: xác nhận ghi điểm cũ → mới, gửi score và reason',
+  async (input, formatted, score) => {
+    const { sent } = signedIn('TA', {
+      'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
+      'GET /submissions/sub-1/mark': () => Response.json({ mark }),
+      'POST /submissions/sub-1/mark-adjustments': () =>
+        Response.json({ mark }, { status: 201 }),
+    });
+    at('/labs/lab-1/marks/sub-1');
+    expect(
+      await screen.findByRole('heading', { name: 'Sinh viên A' }),
+    ).toBeVisible();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Điểm mới'), input);
+    await user.click(screen.getByRole('button', { name: 'Chỉnh điểm' }));
+    expect(screen.getByText('Nhập lý do từ 1–2000 ký tự.')).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Lý do'), 'Chấm lại test 2.');
+    await user.click(screen.getByRole('button', { name: 'Chỉnh điểm' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: `Lưu điểm 7 → ${formatted}` }),
+    );
+    await waitFor(() =>
+      expect(sent('POST', '/submissions/sub-1/mark-adjustments')).toHaveLength(
+        1,
+      ),
+    );
+    expect(
+      body(sent('POST', '/submissions/sub-1/mark-adjustments')[0]?.[1]),
+    ).toEqual({
+      score,
+      reason: 'Chấm lại test 2.',
+    });
+  },
+);
 
 it('chỉnh điểm trước Publish: không có nút, báo chỉnh được sau Publish', async () => {
   signedIn('TA', {

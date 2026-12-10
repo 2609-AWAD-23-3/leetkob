@@ -5,17 +5,21 @@ import { asProblem, request } from '@/api';
 import type { ReviewItem, ReviewQueue } from '@/api';
 import type { useResource } from '@/api/use-resource';
 import { useResource as useApi } from '@/api/use-resource';
-import { Badge, DecisionBadge } from '@/components/badges';
+import { Badge } from '@/components/badges';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Cluster, EmptyState, Panel } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
-import { formatNumber } from '@/lib/format';
 import { Button } from '@/ui/button';
 import { labPath, reviewCounts, useLabMarks } from '../data';
 
 type Filter = 'all' | 'undecided' | 'violation' | 'unsure' | 'pass';
+type StudentRow = {
+  studentId: string;
+  checks: ReviewItem[];
+  firstVisible: ReviewItem;
+};
 const filters: readonly { id: Filter; label: string }[] = [
   { id: 'all', label: 'Tất cả' },
   { id: 'undecided', label: 'Chưa quyết định' },
@@ -27,7 +31,7 @@ const matches = (filter: Filter, item: ReviewItem) =>
   filter === 'all' ||
   (filter === 'undecided' ? item.taDecision === null : item.verdict === filter);
 
-export function itemLink(item: ReviewItem, all: boolean) {
+function itemLink(item: ReviewItem, all: boolean) {
   return `/review-items/${encodeURIComponent(item.id)}${all ? '?from=all' : ''}`;
 }
 
@@ -57,62 +61,104 @@ export function QueueTab({
     queue.resource.state === 'ready' ? queue.resource.data : undefined;
   const decided = items.filter((item) => item.taDecision !== null).length;
 
-  const columns: readonly Column<ReviewItem>[] = [
+  const progressByStudent = new Map<
+    string,
+    { decided: number; total: number }
+  >();
+  for (const { studentId, taDecision } of review?.items ?? []) {
+    const progress = progressByStudent.get(studentId) ?? {
+      decided: 0,
+      total: 0,
+    };
+    progress.total += 1;
+    if (taDecision !== null) progress.decided += 1;
+    progressByStudent.set(studentId, progress);
+  }
+
+  const byStudent = new Map<string, ReviewItem[]>();
+  for (const item of items) {
+    const checks = byStudent.get(item.studentId);
+    if (checks) checks.push(item);
+    else byStudent.set(item.studentId, [item]);
+  }
+  const rows: StudentRow[] = [...byStudent].flatMap(([studentId, checks]) => {
+    const firstVisible = checks.find((item) => matches(filter, item));
+    return firstVisible ? [{ studentId, checks, firstVisible }] : [];
+  });
+
+  const columns: readonly Column<StudentRow>[] = [
     {
       id: 'student',
       label: 'Sinh viên',
-      cell: (item) => (
-        <span className="font-medium">{marks.name(item.studentId)}</span>
-      ),
-    },
-    {
-      id: 'constraint',
-      label: 'Ràng buộc',
-      cell: (item) => (
-        <span className="flex gap-2">
-          <code className="text-xs text-muted-foreground">
-            {item.constraintId}
-          </code>
-          <span className="line-clamp-2 wrap-anywhere">
-            {item.constraintText}
-          </span>
+      cell: ({ studentId }) => (
+        <span className="block min-w-28 max-w-48 py-3 font-medium wrap-anywhere">
+          {marks.name(studentId)}
         </span>
       ),
     },
     {
-      id: 'verdict',
-      label: 'Pipeline',
-      cell: (item) => <Badge kind="review" value={item.verdict} />,
+      id: 'checks',
+      label: 'Verdict hệ thống',
+      cell: ({ checks }) => (
+        <Cluster className="py-2">
+          {(['violation', 'unsure', 'pass'] as const).map((verdict) => {
+            const count = checks.filter(
+              (item) => item.verdict === verdict,
+            ).length;
+            return (
+              count > 0 && (
+                <span
+                  key={verdict}
+                  className="inline-flex items-center gap-1.5 tabular-nums"
+                >
+                  <Badge kind="review" value={verdict} />
+                  {count}
+                </span>
+              )
+            );
+          })}
+        </Cluster>
+      ),
     },
     {
-      id: 'source',
-      label: 'Nguồn',
-      cell: (item) => <code className="text-xs">{item.source}</code>,
-    },
-    {
-      id: 'deduction',
-      label: 'Mức trừ',
-      numeric: true,
-      cell: (item) => `−${formatNumber(item.deduction)}`,
-    },
-    {
-      id: 'decision',
-      label: 'TA quyết định',
-      cell: (item) => <DecisionBadge decision={item.taDecision} />,
+      id: 'ta',
+      label: 'Tiến độ TA',
+      cell: ({ studentId }) => {
+        const progress = progressByStudent.get(studentId);
+        if (!progress)
+          return (
+            <span className="text-xs text-muted-foreground">
+              {review ? 'Không có mục cần review' : '—'}
+            </span>
+          );
+        return (
+          <div className="min-w-32 space-y-1.5 py-2">
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {progress.decided}/{progress.total} đã quyết định
+            </p>
+            <progress
+              className="block h-1.5 w-full max-w-40 accent-primary"
+              max={progress.total}
+              value={progress.decided}
+              aria-label={`Tiến độ review của ${marks.name(studentId)}`}
+            />
+          </div>
+        );
+      },
     },
     {
       id: 'open',
-      label: 'Mở mục review',
+      label: 'Mở bài',
       action: true,
-      cell: (item) => (
+      cell: ({ studentId, firstVisible }) => (
         <Button
           asChild
-          variant="ghost"
-          size="icon"
-          aria-label={`Mở ${marks.name(item.studentId)} · ${item.constraintId}`}
+          size="sm"
+          variant="outline"
+          aria-label={`Mở bài của ${marks.name(studentId)}`}
         >
-          <Link to={itemLink(item, all)}>
-            <ChevronRight className="icon" aria-hidden />
+          <Link to={itemLink(firstVisible, all)}>
+            Mở bài <ChevronRight className="icon" aria-hidden />
           </Link>
         </Button>
       ),
@@ -162,6 +208,7 @@ export function QueueTab({
               <Button
                 variant="outline"
                 size="sm"
+                disabled={unconfirmedPasses === 0}
                 icon={<CheckCheck className="icon" aria-hidden />}
               >
                 Xác nhận các pass
@@ -213,19 +260,13 @@ export function QueueTab({
       <Table
         flush
         columns={columns}
-        rows={items.filter((item) => matches(filter, item))}
-        rowId={({ id }) => id}
+        rows={rows}
+        rowId={({ studentId }) => studentId}
         caption={all ? 'Mọi verdict' : 'Review queue'}
         loading={source.state === 'loading'}
         problem={source.state === 'error' ? source.problem : undefined}
         empty={<EmptyState title="Chưa có mục cần review" />}
       />
     </Panel>
-  );
-}
-
-export function useQueueItems(labId: string, all: boolean) {
-  return useApi<{ items: ReviewItem[] }>(
-    all ? `${labPath(labId)}/review-items` : `${labPath(labId)}/review-queue`,
   );
 }

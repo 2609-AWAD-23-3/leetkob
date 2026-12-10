@@ -36,6 +36,15 @@ export function StaffClassPage({ role }: { role: Role }) {
 function ClassView({ classId, role }: { classId: string; role: Role }) {
   const path = `/classes/${enc(classId)}`;
   const { resource, retry, retrying } = useResource<{ class: ClassInfo }>(path);
+  const tas = useResource<{ users: User[] }>(
+    `/admin/classes/${enc(classId)}/tas`,
+    true,
+    role === 'admin' && resource.state === 'ready' ? undefined : null,
+  );
+  function refreshAssignments() {
+    retry();
+    tas.retry();
+  }
   useRefreshOnFocus(retry);
   const info = resource.state === 'ready' ? resource.data.class : undefined;
   usePageTitle(info?.name ?? 'Lớp học');
@@ -84,7 +93,7 @@ function ClassView({ classId, role }: { classId: string; role: Role }) {
               <Link to={`/classes/${enc(classId)}/labs/new`}>Tạo lab</Link>
             </Button>
           ) : (
-            <AssignTa info={info} changed={retry} />
+            <AssignTa info={info} changed={refreshAssignments} />
           )
         }
       />
@@ -100,7 +109,11 @@ function ClassView({ classId, role }: { classId: string; role: Role }) {
           asideLabel="Sinh viên của lớp"
           aside={<Students classId={classId} changed={retry} />}
         >
-          <Tas info={info} changed={retry} />
+          <Tas
+            info={info}
+            resource={tas.resource}
+            changed={refreshAssignments}
+          />
           <Rename info={info} changed={retry} />
         </PageColumns>
       )}
@@ -299,10 +312,15 @@ function Students({
   );
 }
 
-function Tas({ info, changed }: { info: ClassInfo; changed: () => void }) {
-  const { resource, retry } = useResource<{ users: User[] }>(
-    `/admin/classes/${enc(info.id)}/tas`,
-  );
+function Tas({
+  info,
+  resource,
+  changed,
+}: {
+  info: ClassInfo;
+  resource: ReturnType<typeof useResource<{ users: User[] }>>['resource'];
+  changed: () => void;
+}) {
   const columns: readonly Column<User>[] = [
     { id: 'name', label: 'TA', cell: (user) => <UserCell user={user} /> },
     {
@@ -322,7 +340,6 @@ function Tas({ info, changed }: { info: ClassInfo; changed: () => void }) {
               `/admin/classes/${enc(info.id)}/tas/${enc(user.id)}`,
               { method: 'DELETE' },
             );
-            retry();
             changed();
           }}
           trigger={

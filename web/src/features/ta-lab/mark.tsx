@@ -70,6 +70,7 @@ function MarkView({
     );
 
   const next = Number(score);
+  const cents = next * 100;
   function check() {
     const found: typeof errors = {};
     if (
@@ -77,7 +78,7 @@ function MarkView({
       !Number.isFinite(next) ||
       next < 0 ||
       next > 10 ||
-      Math.round(next * 100) !== next * 100
+      Math.abs(cents - Math.round(cents)) >= 1e-9
     )
       found.score = 'Điểm từ 0 đến 10, tối đa hai chữ số thập phân.';
     if (!reasonValid(reason)) found.reason = 'Nhập lý do từ 1–2000 ký tự.';

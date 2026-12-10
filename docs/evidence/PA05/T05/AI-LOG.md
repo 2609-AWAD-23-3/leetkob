@@ -48,3 +48,34 @@ Checks: xem [README.md](README.md).
 - `web`: 78/78 test; lint, typecheck, build đều đạt.
 - Root: `npm test` 725 pass, 4 skip; build, lint, type-check, format-check đều đạt.
 - Gỡ từng kiểm tra trong 9 lần thử thì lần nào cũng có test fail.
+
+## 2026-12-11 — Sửa theo review PR #129
+
+- **Tool:** OpenAI Codex, sửa và kiểm tra local theo yêu cầu của Vượng.
+- **Changed:** So phần thập phân của điểm với cùng dung sai như API. Admin tải lại bảng TA và số lượng TA sau khi gán hoặc gỡ. Vô hiệu hóa nút xác nhận khi không còn mục pass chưa quyết định. Khi tích hợp `develop`, giữ kiểu `AppealStatus` và kiểm tra ba giá trị hợp lệ của T04.
+- **Rejected:** Chỉ tải lại phần thông tin lớp sau khi gán TA. Cách này đổi số đếm ở đầu trang nhưng bảng vẫn giữ dữ liệu cũ.
+- **Lỗi được phát hiện:** Kiểm tra số nguyên chính xác sau khi nhân 100 từ chối điểm hợp lệ `8.2`, `1.15`. Vỹ và Phúc tìm ra khi review. Test web kiểm tra gửi được cả hai điểm và bảng TA cập nhật sau khi gán, gỡ.
+- **Checks:** HEAD `5395f99`, merge local với `develop` tại `8316914`. Root `npm run lint`, `npm run format-check`, `npm run type-check`, `npm test` (736 pass, 4 skip), `git diff origin/develop --check` đều exit 0. Web lint, build và test (79/79) sau khi tích hợp đều exit 0. Lần chạy web trước khi tích hợp bị timeout ở test 401 mở lại đúng lab (exit 1). Chưa chạy lại walkthrough trên deployment.
+
+## 2026-12-11 — Hiển thị các kiểm tra theo sinh viên
+
+- **Tool:** OpenAI Codex, sửa và kiểm tra local theo phản hồi của Vượng khi xem lab demo.
+- **Changed:** Hai tab Review queue và Mọi verdict hiển thị một dòng cho mỗi sinh viên. Từng kiểm tra hiện trong cùng dòng và có link tới chi tiết để TA xử lý bằng chứng và quyết định riêng.
+- **Rejected:** Một dòng cho mỗi verdict khiến tên sinh viên lặp lại và làm Vượng tưởng mỗi dòng là một bài nộp khác. Bộ lọc và số đếm tiếp tục tính theo mục verdict để khớp với tiến độ review của T05.
+- **Checks:** HEAD `e116cda` với thay đổi local. Root `npm run format-check` và `git diff --check`, web lint, build (gồm typecheck) và test (80/80) đều exit 0. Trình duyệt local hiển thị hai dòng sinh viên với ba link kiểm tra riêng mỗi dòng ở tab Mọi verdict.
+
+## 2026-12-11 — Mở một trang chi tiết review cho mỗi bài
+
+- **Tool:** OpenAI Codex, sửa và kiểm tra local theo thiết kế Vượng duyệt.
+- **Changed:** Mỗi dòng sinh viên có tóm tắt verdict và một nút Mở bài. Trang chi tiết lấy mã nguồn một lần khi mở bài, cho chọn từng ràng buộc trên cùng trang, và có nút Quay lại về đúng tab ban đầu. Từng quyết định vẫn gửi theo ID của mục review đang chọn.
+- **Rejected:** Hiện từng ràng buộc ngay trong dòng bảng. Vượng chọn để phần đó trong chi tiết nhằm dành chỗ xem mã nguồn và bằng chứng.
+- **Lỗi được phát hiện:** Bản đầu dùng biến thể nút `secondary` mà bộ Button của T13 không hỗ trợ. TypeScript bắt được và đã đổi sang biến thể hiện có. Test UI cũng bắt tên nút bị nối sát khi thiếu nhãn truy cập, đã thêm nhãn theo mã ràng buộc và trạng thái.
+- **Checks:** HEAD `e116cda` với thay đổi local. Root `npm run format-check` và `git diff --check`, web lint, build (gồm typecheck) và test (80/80) đều exit 0 sau khi sửa. Trình duyệt local mở Student One, chuyển sang C2 trên cùng trang và xác nhận đích Quay lại từ cả hai tab. Chưa kiểm trên deployment.
+
+## 2026-12-11 — Làm rõ kết quả review trên danh sách
+
+- **Tool:** OpenAI Codex, sửa và kiểm tra local theo phản hồi của Vượng.
+- **Changed:** Tách cột Verdict hệ thống và Kết quả TA. Review queue có thanh tiến độ (đã quyết định trên tổng số mục của sinh viên) cùng số quyết định theo loại. Bộ lọc chọn dòng nào xuất hiện, còn thanh tiến độ dùng cả hàng chờ của sinh viên.
+- **Rejected:** Dùng chung cột Kết quả kiểm tra để thể hiện tiến độ. Khi đã lưu quyết định, chữ `violation` của pipeline vẫn còn đúng nhưng dễ bị hiểu là TA chưa xử lý.
+- **Checks:** HEAD `e116cda` với thay đổi local. `npm run format-check`, `git diff --check`, web lint, build (gồm typecheck) và test (81/81) đều exit 0. Test kiểm tra tiến độ tăng sau xác nhận pass và giữ đúng khi lọc. Trình duyệt demo hiển thị Student One 1/3 và Student Two 0/2.
+- **Tinh chỉnh theo phản hồi của Vượng:** Cột Tiến độ TA chỉ hiện thanh và số mục đã quyết định. Cả hai tab tính tiến độ theo các mục bắt buộc trong Review queue. Web lint, build và test (81/81) đều exit 0, và đã kiểm tra lại cột trên lab demo.
