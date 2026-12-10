@@ -12,7 +12,7 @@ import {
 } from '../../../db/mark-store.js';
 import type { PublicationStore } from '../../../db/publication-store.js';
 import { isValidId } from '../../../db/validation.js';
-import type { Lab, User } from '../../../shared/domain/index.js';
+import { labPhase, type Lab, type User } from '../../../shared/domain/index.js';
 import { registerApiErrorHandling } from '../../auth/http-errors.js';
 import {
   createValidationProblem,
@@ -29,6 +29,7 @@ import type {
 // (docs/contract/marks-appeals.md). FAQ-08, FAQ-11 to FAQ-14.
 export interface MarksOptions {
   store: AuthStore & LabStore & PublicationStore & MarkStore;
+  clock?: () => Date;
 }
 
 type Extra = Pick<
@@ -103,6 +104,7 @@ const ROLES: Readonly<Record<string, readonly User['role'][]>> = {
 export function createMarksModule(options: MarksOptions): FastifyPluginAsync {
   return async (scope) => {
     const { store } = options;
+    const clock = options.clock ?? (() => new Date());
     const identity = createSessionIdentityResolver(store);
     const principals = new WeakMap<FastifyRequest, User>();
     registerApiErrorHandling(scope);
@@ -133,10 +135,15 @@ export function createMarksModule(options: MarksOptions): FastifyPluginAsync {
     const isMember = async (user: User, classId: string) =>
       (await store.getMembership(user.id, classId))?.role === user.role;
 
-    // A lab of the caller's class, in the caller's role; otherwise 404.
+    // Students can only see a lab in their class from its opening time.
     const visibleLab = async (user: User, labId: string): Promise<Lab> => {
       const lab = await store.getLab(labId);
-      if (!lab || !(await isMember(user, lab.classId))) labNotFound();
+      if (
+        !lab ||
+        !(await isMember(user, lab.classId)) ||
+        (user.role === 'student' && labPhase(lab, clock()) === 'draft')
+      )
+        labNotFound();
       return lab!;
     };
 
