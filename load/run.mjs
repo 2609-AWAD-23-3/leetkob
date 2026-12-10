@@ -448,6 +448,8 @@ async function main() {
       );
       log(`waiting: ${finished}/${accepted} final, ${pending.length} pending`);
       for (const r of pending) {
+        // Stop once every result is in: do not wait on the remaining reads.
+        if (!polling) break;
         const res = await request(
           'GET',
           `/submissions/${encodeURIComponent(r.submissionIds[0])}`,
