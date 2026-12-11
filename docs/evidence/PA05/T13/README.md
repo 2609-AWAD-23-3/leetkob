@@ -14,3 +14,15 @@
 | Toast thành công sau khi đăng xuất và về đăng nhập | [Ảnh sáng](screens/web-sang-dang-xuat-thong-bao.png) | [Ảnh tối](screens/web-toi-dang-xuat-thong-bao.png) |
 
 Toast dùng cặp token chữ và nền `success` hoặc `danger` như badge. Tỷ lệ tương phản của chữ lần lượt là 5,08:1 và 4,87:1 trong theme sáng, 5,09:1 và 4,86:1 trong theme tối.
+
+## 11/12/2026 — Batch 1, màu nền và phân tầng
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-1-tokens`, base `19dd534`. Cả hai lượt chụp dùng cùng fixture audit và cùng font Mono, ở đầu trang. Trình chụp ẩn thanh cuộn để PNG giữ đúng bề rộng 1366 px. [Báo cáo audit và ảnh mô phỏng](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Màn                      | Trước sáng                                            | Sau sáng                                            | Trước tối                                            | Sau tối                                            |
+| ------------------------ | ----------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| Lớp học                  | [Ảnh](screens/ui-1-truoc-sang-lop-hoc.png)            | [Ảnh](screens/ui-1-sau-sang-lop-hoc.png)            | [Ảnh](screens/ui-1-truoc-toi-lop-hoc.png)            | [Ảnh](screens/ui-1-sau-toi-lop-hoc.png)            |
+| Lab đang mở              | [Ảnh](screens/ui-1-truoc-sang-lab-dang-mo.png)        | [Ảnh](screens/ui-1-sau-sang-lab-dang-mo.png)        | [Ảnh](screens/ui-1-truoc-toi-lab-dang-mo.png)        | [Ảnh](screens/ui-1-sau-toi-lab-dang-mo.png)        |
+| Lab có điểm và khiếu nại | [Ảnh](screens/ui-1-truoc-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-1-sau-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-1-truoc-toi-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-1-sau-toi-lab-diem-khieu-nai.png) |
+
+Theme tối có ΔL OKLCH 0,0355 từ nền đến sidebar, 0,0334 từ sidebar đến card và 0,0404 từ card đến header bảng. Theme sáng dùng sidebar `#e5ddd7` và header `#f3eeea` để giữ ΔL tối thiểu 0,03 cho các cặp kiểm. Viền chân sidebar sáng đạt 1,61:1, vòng focus trên sidebar đạt 3,04:1 và chữ điểm trừ trên chip tối đạt 4,55:1.
