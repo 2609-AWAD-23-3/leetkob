@@ -4,38 +4,8 @@ import type { Problem } from '@/api';
 import { Button } from '@/ui/button';
 import { Timestamp } from './status';
 import { cn } from '@/lib/utils';
-
-const copy: Readonly<Partial<Record<string, string>>> = {
-  unauthenticated: 'Phiên đăng nhập đã hết',
-  forbidden: 'Không có quyền xem trang này',
-  'not-found': 'Không tìm thấy',
-  validation: 'Dữ liệu chưa hợp lệ',
-  'invalid-json': 'Yêu cầu bị lỗi định dạng',
-  'rate-limited': 'Thử quá nhiều lần, đợi một lát',
-  'payload-too-large': 'Tệp quá lớn, tối đa 64 KB',
-  'unsupported-media-type': 'Định dạng yêu cầu không được hỗ trợ',
-  internal: 'Máy chủ đang gặp lỗi',
-  'invite-code-invalid': 'Mã mời không đúng hoặc đã được đổi',
-  'not-a-ta': 'Tài khoản này không phải TA',
-  'appeal-before-publish': 'Chưa công bố điểm, chưa thể khiếu nại',
-  'submission-not-found': 'Không tìm thấy bài nộp này',
-  'appeal-already-exists': 'Khoản trừ này đã được khiếu nại',
-  'appeal-window-closed': 'Đã hết hạn khiếu nại',
-  'deduction-not-found': 'Bài này không có khoản trừ đó',
-  'submission-not-counted': 'Bài này không phải bài được tính',
-  'appeal-already-decided': 'Khiếu nại này đã được quyết định trước đó',
-  'lab-not-published': 'Lab chưa công bố, chưa thể chỉnh điểm',
-  'before-deadline': 'Chưa tới hạn nộp, chưa thể Publish',
-  'pending-reviews': 'Còn mục chưa chấm hoặc chưa review, chưa thể Publish',
-  'student-has-submissions': 'Sinh viên đã nộp bài, không gỡ khỏi lớp được',
-  network: 'Không kết nối được máy chủ',
-};
-const conflict = {
-  submission: 'Lab đã đóng nhận bài',
-  lab: 'Yêu cầu tạo lab trùng với lần gửi trước nhưng khác nội dung',
-  username: 'Tên đăng nhập đã có người dùng',
-  review: 'Lab đã công bố, quyết định review đã khoá',
-};
+import { problemMessage } from '@/lib/problem-copy';
+import type { ProblemContext } from '@/lib/problem-copy';
 const hints: Readonly<Partial<Record<string, string>>> = {
   unauthenticated: 'Đăng nhập lại để tiếp tục.',
   forbidden: 'Trang này dành cho vai trò khác.',
@@ -79,21 +49,17 @@ export function ProblemAlert({
   slug?: string | undefined;
   detail?: ReactNode;
   variant?: keyof typeof tone | undefined;
-  context?: 'login' | keyof typeof conflict | undefined;
+  context?: ProblemContext | undefined;
   onClose?: (() => void) | undefined;
 }) {
   const { icon: Icon, classes } = tone[variant];
   const extensions = problem?.extensions;
-  let message =
-    title ?? (slug && Object.hasOwn(copy, slug) ? copy[slug] : undefined);
+  let message = title ?? problemMessage(slug, context);
   let hint: ReactNode =
     detail ?? (slug && Object.hasOwn(hints, slug) ? hints[slug] : undefined);
   if (slug === 'unauthenticated' && context === 'login') {
-    message = title ?? 'Sai tên đăng nhập hoặc mật khẩu';
     hint = detail;
   }
-  if (slug === 'conflict' && context && context !== 'login')
-    message = title ?? conflict[context];
   if (slug === 'pending-reviews' && extensions?.pendingCount !== undefined) {
     message =
       title ??

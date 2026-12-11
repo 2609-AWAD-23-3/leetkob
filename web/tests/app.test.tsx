@@ -1,11 +1,4 @@
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -760,14 +753,45 @@ it('sinh viên nhập mã mời và đi đến lớp được server trả về'
   });
   at('/join');
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText('Mã mời của lớp'), 'LOP1ABCD');
-  await user.click(screen.getByRole('button', { name: 'Vào lớp' }));
+  await user.type(
+    await screen.findByLabelText('Mã mời của lớp'),
+    'LOP1ABCD{Enter}',
+  );
   expect(
     await screen.findByRole('heading', { name: 'Lớp 1', level: 1 }),
   ).toBeVisible();
   expect(
     mock.mock.calls.find(([path]) => path === '/classes/join')?.[1]?.body,
   ).toBe('{"inviteCode":"LOP1ABCD"}');
+});
+
+it('Vào lớp kiểm ô trống tại chỗ, Enter gửi và giữ mã khi server từ chối', async () => {
+  const mock = signedIn({
+    fallback: (path) =>
+      path === '/classes/join'
+        ? authProblem('invite-code-invalid', 404)
+        : notFound(),
+  });
+  at('/join');
+  const user = userEvent.setup();
+  const form = await screen.findByRole('form', { name: 'Vào lớp' });
+  const code = within(form).getByLabelText('Mã mời của lớp');
+  await user.click(within(form).getByRole('button', { name: 'Vào lớp' }));
+  expect(code).toHaveAccessibleDescription(/Nhập mã mời của lớp\./);
+  expect(code).toHaveFocus();
+  expect(mock.mock.calls.some(([path]) => path === '/classes/join')).toBe(
+    false,
+  );
+
+  await user.type(code, '00000000{Enter}');
+  expect(
+    await within(notices()).findByText('(invite-code-invalid)'),
+  ).toBeVisible();
+  expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+  expect(code).toHaveValue('00000000');
+  expect(
+    mock.mock.calls.filter(([path]) => path === '/classes/join'),
+  ).toHaveLength(1);
 });
 
 it('danh sách lớp chuyển từ tải đến lab rỗng mà không dựng bảng hay card', async () => {
@@ -887,7 +911,9 @@ it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', 
   expect(
     await screen.findByRole('heading', { name: 'Đăng nhập' }),
   ).toBeVisible();
-  expect(screen.getByRole('alert')).toHaveTextContent('Phiên đăng nhập đã hết');
+  expect(
+    await within(notices()).findByText(/Phiên đăng nhập đã hết/),
+  ).toBeVisible();
   expect(screen.getByTestId('route')).toHaveAttribute('data-from', from);
   expect(readToken()).toBeNull();
   fireEvent.change(screen.getByLabelText('Tên đăng nhập'), {
@@ -960,6 +986,9 @@ it.each([
     );
     expect(screen.getByTestId('route')).toHaveTextContent('/labs/dem-tu');
     expect(readToken()).toBe('fixture');
+    expect(
+      within(notices()).queryByText('Đã đăng xuất'),
+    ).not.toBeInTheDocument();
     const requests = () =>
       fetch.mock.calls.filter(([url]) => url === '/auth/logout');
     expect(requests()).toHaveLength(1);
@@ -981,6 +1010,7 @@ it.each([
     ).toBeVisible();
     expect(screen.getByTestId('route')).not.toHaveAttribute('data-from');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await within(notices()).findByText('Đã đăng xuất')).toBeVisible();
     loginAs('admin');
     expect(
       await screen.findByRole('link', { name: 'Tài khoản TA' }),
@@ -1003,6 +1033,20 @@ function loginAs(username: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 }
 
+function notices() {
+  return screen.getByRole('region', { name: 'Thông báo' });
+}
+
+function authProblem(slug: string, status: number) {
+  return Response.json(
+    {
+      type: `https://leetkob.example/problems/${slug}`,
+      title: 'Request refused',
+    },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
 it('đăng nhập sai giữ dữ liệu và hiện lỗi; đăng xuất yêu cầu API xoá phiên', async () => {
   const user = userEvent.setup();
   const fetch = signedIn();
@@ -1018,7 +1062,7 @@ it('đăng nhập sai giữ dữ liệu và hiện lỗi; đăng xuất yêu c�
   expect(fetch.mock.calls.map(([url]) => url)).toContain('/auth/logout');
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
+    vi.fn().mockResolvedValue(authProblem('unauthenticated', 401)),
   );
   fireEvent.change(screen.getByLabelText('Tên đăng nhập'), {
     target: { value: 'sinhvien.a' },
@@ -1027,10 +1071,101 @@ it('đăng nhập sai giữ dữ liệu và hiện lỗi; đăng xuất yêu c�
     target: { value: 'fixture-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-  await waitFor(() =>
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Sai tên đăng nhập hoặc mật khẩu',
+  expect(
+    await within(notices()).findByText(/Sai tên đăng nhập hoặc mật khẩu/),
+  ).toHaveTextContent('(unauthenticated)');
+  expect(
+    within(screen.getByRole('form', { name: 'Đăng nhập' })).queryByRole(
+      'alert',
+    ),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Tên đăng nhập')).toHaveValue('sinhvien.a');
+});
+
+it('Đăng nhập để lỗi ô trống inline và đọc slug giới hạn từ server', async () => {
+  const fetch = vi.fn(async (route: string) =>
+    route === '/auth/login' ? authProblem('rate-limited', 429) : notFound(),
+  );
+  vi.stubGlobal('fetch', fetch);
+  at('/login');
+  const user = userEvent.setup();
+  const username = screen.getByLabelText('Tên đăng nhập');
+  const password = screen.getByLabelText('Mật khẩu');
+  const submit = screen.getByRole('button', { name: 'Đăng nhập' });
+  await user.click(submit);
+  expect(username).toHaveAccessibleDescription('Nhập tên đăng nhập.');
+  expect(password).toHaveAccessibleDescription('Nhập mật khẩu.');
+  expect(username).toHaveFocus();
+  expect(fetch.mock.calls.some(([route]) => route === '/auth/login')).toBe(
+    false,
+  );
+  await user.type(username, 'sinhvien.a');
+  expect(username).toHaveValue('sinhvien.a');
+  await user.type(password, 'fixture-password{Enter}');
+  expect(await within(notices()).findByText('(rate-limited)')).toBeVisible();
+  expect(
+    within(screen.getByRole('form', { name: 'Đăng nhập' })).queryByRole(
+      'alert',
+    ),
+  ).not.toBeInTheDocument();
+});
+
+it('Đăng ký chặn mật khẩu nhập lại khác, hiện lỗi server và giữ luồng thành công', async () => {
+  const register = vi
+    .fn()
+    .mockImplementationOnce(() => authProblem('conflict', 409))
+    .mockImplementationOnce(() =>
+      Response.json(
+        { user: { id: 'student', role: 'student' } },
+        { status: 201 },
+      ),
+    );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (route: string, init?: RequestInit) =>
+      route === '/auth/register' ? register(init?.body) : notFound(),
     ),
   );
-  expect(screen.getByLabelText('Tên đăng nhập')).toHaveValue('sinhvien.a');
+  at('/register');
+  const user = userEvent.setup();
+  const form = await screen.findByRole('form', { name: 'Đăng ký' });
+  const submit = within(form).getByRole('button', { name: 'Đăng ký' });
+  fireEvent.change(within(form).getByLabelText('Tên hiển thị'), {
+    target: { value: 'Sinh viên mới' },
+  });
+  fireEvent.change(within(form).getByLabelText('Tên đăng nhập'), {
+    target: { value: 'sinhvien.moi' },
+  });
+  fireEvent.change(within(form).getByLabelText('Mật khẩu', { exact: true }), {
+    target: { value: 'fixture-password-dai' },
+  });
+  const confirmation = within(form).getByLabelText('Nhập lại mật khẩu');
+  fireEvent.change(confirmation, { target: { value: 'mot-mat-khau-khac' } });
+  await user.click(submit);
+  expect(confirmation).toHaveAccessibleDescription(
+    'Mật khẩu nhập lại không khớp.',
+  );
+  expect(confirmation).toHaveFocus();
+  expect(register).not.toHaveBeenCalled();
+
+  fireEvent.change(confirmation, { target: { value: 'fixture-password-dai' } });
+  await user.click(submit);
+  expect(
+    await within(notices()).findByText(/Tên đăng nhập đã có người dùng/),
+  ).toHaveTextContent('(conflict)');
+  expect(within(form).queryByRole('alert')).not.toBeInTheDocument();
+  expect(register).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify({
+      displayName: 'Sinh viên mới',
+      username: 'sinhvien.moi',
+      password: 'fixture-password-dai',
+    }),
+  );
+  await user.click(submit);
+  expect(
+    await screen.findByRole('heading', { name: 'Đăng nhập' }),
+  ).toBeVisible();
+  expect(
+    within(notices()).getByText('Đã tạo tài khoản sinh viên'),
+  ).toBeVisible();
 });

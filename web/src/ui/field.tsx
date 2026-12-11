@@ -1,6 +1,6 @@
 import { ChevronDown, CircleAlert, FileText, Upload } from 'lucide-react';
 import { Label as RadixLabel, RadioGroup as RadixRadio } from 'radix-ui';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from './button';
 import { RadioGroupRoot } from './radio-group-root';
@@ -68,22 +68,67 @@ export function Field({
   );
 }
 
-export function Form(props: ComponentProps<'form'>) {
-  return <form {...props} />;
+export function Form({
+  width,
+  className,
+  ...props
+}: ComponentProps<'form'> & { width?: 'compact' }) {
+  return (
+    <form
+      {...props}
+      className={cn(width === 'compact' && 'max-w-sm', className)}
+    />
+  );
 }
 
 export function focusFirstInvalid(form: HTMLFormElement) {
   form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 }
 
+export function useFieldErrors<Name extends string>() {
+  const form = useRef<HTMLFormElement>(null);
+  const focusInvalid = useRef(false);
+  const [errors, setFieldErrors] = useState<Partial<Record<Name, string>>>({});
+  useLayoutEffect(() => {
+    if (!focusInvalid.current) return;
+    focusInvalid.current = false;
+    if (form.current) focusFirstInvalid(form.current);
+  }, [errors]);
+
+  function setErrors(next: Partial<Record<Name, string>>) {
+    focusInvalid.current = true;
+    setFieldErrors(next);
+  }
+
+  function clearError(name: Name) {
+    if (!errors[name]) return;
+    setFieldErrors((previous) => {
+      const next = { ...previous };
+      delete next[name];
+      return next;
+    });
+  }
+
+  return { form, errors, setErrors, clearError };
+}
+
 const inputClasses =
   'input-surface w-full rounded-md px-3 text-sm text-foreground aria-invalid:border-2 aria-invalid:border-destructive disabled:bg-muted disabled:text-muted-foreground';
 
-export function Input({ className, ...props }: ComponentProps<'input'>) {
+export function Input({
+  className,
+  monospace,
+  ...props
+}: ComponentProps<'input'> & { monospace?: boolean }) {
   return (
     <input
       {...props}
-      className={cn(inputClasses, 'h-(--control-height-md)', className)}
+      className={cn(
+        inputClasses,
+        'h-(--control-height-md)',
+        monospace && 'font-mono',
+        className,
+      )}
     />
   );
 }

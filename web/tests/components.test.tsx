@@ -394,6 +394,37 @@ it('Toast thành công có vùng thông báo và đóng được', async () => {
   expect(within(region).queryByText('Đã nộp bài')).not.toBeInTheDocument();
 });
 
+it('Toast lỗi ở góc trên phải, có slug và tự đóng sau bốn giây', async () => {
+  function Trigger() {
+    const toast = useToast();
+    return (
+      <Button
+        onClick={() => toast(localProblem('network', 'Network error', 0))}
+      >
+        Hiện lỗi
+      </Button>
+    );
+  }
+  vi.useFakeTimers();
+  try {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện lỗi' }));
+    const region = screen.getByRole('region', { name: 'Thông báo' });
+    expect(region.querySelector('ol')).toHaveClass('top-6', 'right-6');
+    expect(within(region).getByText('(network)')).toBeVisible();
+    await act(async () => vi.advanceTimersByTimeAsync(3999));
+    expect(within(region).getByText('(network)')).toBeVisible();
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(within(region).queryByText('(network)')).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('Loading có aria-busy; EmptyState, Timestamp, Steps, LiveStatus và IdChip có tên truy cập', async () => {
   const retry = vi.fn();
   const id = '3f9c2a17-6b1e-4f0a-9d42-0c5e8b7a1d63';
