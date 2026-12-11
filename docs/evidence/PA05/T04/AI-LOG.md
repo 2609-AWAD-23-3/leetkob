@@ -47,3 +47,12 @@ Changed: Lead chuyển import của `problem.ts` lên đầu file.
 Rejected: Hộp thoại khiếu nại do assistant viết ở entry đầu trim lời giải thích trước khi gửi, trái contract (gửi nguyên văn, kiểm ít nhất một ký tự khác khoảng trắng). Fixture cũng trim nên test web không bắt được; đối chiếu với server thật mới lộ ra. Lead cũng báo nhầm với Vỹ rằng Codex đã dừng vì dispatch tới handle terminal cũ; Vỹ nhắc kiểm lại, `orca terminal list` cho thấy Codex vẫn chạy ở handle mới.
 By hand: Vỹ quyết định mở lại #68 và làm trước T08. Lead xác nhận lỗi `marks/mine` của lab nháp ở server và báo Vượng trên #67, không sửa thay.
 Checks: Root `npm test` 730 test, 726 pass, 4 skip; web test 59/59; lint, type-check, build, contrast-check exit 0 (lead chạy lại sau khi nhận kết quả worker).
+## 2026-12-11 — Kiểm luồng sinh viên trên deployment
+
+Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), thao tác Chrome qua Claude in Chrome và SSH vào VPS.
+Asked for: Hai mục còn lại của #68: vào lớp, xem điểm, gửi khiếu nại bằng click trên deployment, có request tới API thật, reload giữ dữ liệu và lỗi hiện tên của server.
+Kept: Evidence [deployment.md](deployment.md) và 9 ảnh `screens/deploy-*`. Hai lab test, một bài nộp mỗi lab và một khiếu nại test trên deployment.
+Changed: Lead gọi nhầm tài khoản `pa3.ta1` là "giáo viên". Vỹ nhắc hệ thống chỉ có `admin`, `TA`, `student`; lead đối chiếu `src/api/auth/types.ts` và sửa lại.
+Rejected: Lab test đầu không có ràng buộc nên không có khoản trừ để khiếu nại. Lead chỉ phát hiện khi đã Publish và không thấy nút khiếu nại, đọc `appeal-dialog.tsx` thấy khiếu nại gắn với từng khoản trừ, nên tạo lab thứ hai. Lần sửa hạn đầu của lab 2 đặt hạn trước giờ nộp bài; review queue trống và đọc DB thấy `submitted_at` muộn hơn `deadline`, lead đặt lại hạn sau giờ nộp. Ràng buộc C1 nhập thiếu backticks nên đi qua model thay vì hard rule; phát hiện khi màn review ghi "nguồn model".
+By hand: Vỹ tự đăng nhập mọi tài khoản và quyết định sửa hạn qua SSH. Lead từ chối tự gõ mật khẩu trên site production.
+Checks: Mỗi `UPDATE` trả `UPDATE 1` với `RETURNING`. Network ghi `POST /classes/join` 404 rồi 201, `POST /labs/{id}/submissions` 201, hai `POST /labs/{id}/publish` 200, `POST /submissions/{id}/appeals` 201.
