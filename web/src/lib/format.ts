@@ -1,5 +1,6 @@
+const timeZone = 'Asia/Ho_Chi_Minh';
 const clock = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh',
+  timeZone,
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
@@ -7,6 +8,10 @@ const clock = new Intl.DateTimeFormat('vi-VN', {
   minute: '2-digit',
   second: '2-digit',
   hourCycle: 'h23',
+});
+const calendarDay = new Intl.DateTimeFormat('vi-VN', {
+  timeZone,
+  dateStyle: 'short',
 });
 
 export function formatClockTime(iso: string) {
@@ -21,13 +26,21 @@ export function formatClockTime(iso: string) {
 export function formatTimestamp(
   iso: string,
   precision: 'minute' | 'second' = 'second',
+  recentFrom?: number,
 ) {
   const date = new Date(iso);
   if (!Number.isFinite(date.valueOf())) return null;
   const parts = Object.fromEntries(
     clock.formatToParts(date).map(({ type, value }) => [type, value]),
   );
-  const value = `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+  let day = `${parts.day}/${parts.month}/${parts.year}`;
+  if (recentFrom !== undefined) {
+    const localDay = calendarDay.format(date);
+    if (localDay === calendarDay.format(recentFrom)) day = 'hôm nay';
+    else if (localDay === calendarDay.format(recentFrom - dayMs))
+      day = 'hôm qua';
+  }
+  const value = `${day} ${parts.hour}:${parts.minute}`;
   return precision === 'second' ? `${value}:${parts.second}` : value;
 }
 

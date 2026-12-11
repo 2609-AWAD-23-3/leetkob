@@ -94,3 +94,18 @@ Kiểm ở mức cỡ chữ và khoảng cách chữ lớn nhất với Sans, Se
 Cột Lab, Trạng thái và Hạn nộp lần lượt rộng 581, 176 và 256 px ở cả hai bảng sau sửa. Trước sửa, hai bảng lần lượt đo 505/181/327 và 463/196/354 px.
 
 Với cỡ chữ và khoảng cách chữ lớn nhất, hai bảng vẫn thẳng cột và trang vừa ngang 1366 px ở cả Sans, Serif và Mono.
+
+## 11/12/2026 — Batch 7, trang lab sinh viên
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-7-lab`, base `4fd2ca3`. Cả hai lượt dùng Chrome headless, cùng fixture audit trên loopback và font Sans mặc định. Hai ảnh khiếu nại cuộn tới kết quả để thấy nội dung phản hồi. [Audit F02, F11, F12, F15, F18 và F20](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Trạng thái | Trước sáng | Sau sáng | Trước tối | Sau tối |
+| --- | --- | --- | --- | --- |
+| Lab đang mở | [Ảnh](screens/ui-7-truoc-sang-lab-dang-mo.png) | [Ảnh](screens/ui-7-sau-sang-lab-dang-mo.png) | [Ảnh](screens/ui-7-truoc-toi-lab-dang-mo.png) | [Ảnh](screens/ui-7-sau-toi-lab-dang-mo.png) |
+| Lab đã đóng, chờ công bố | [Ảnh](screens/ui-7-truoc-sang-lab-da-dong.png) | [Ảnh](screens/ui-7-sau-sang-lab-da-dong.png) | [Ảnh](screens/ui-7-truoc-toi-lab-da-dong.png) | [Ảnh](screens/ui-7-sau-toi-lab-da-dong.png) |
+| Lab đã công bố | [Ảnh](screens/ui-7-truoc-sang-lab-da-cong-bo.png) | [Ảnh](screens/ui-7-sau-sang-lab-da-cong-bo.png) | [Ảnh](screens/ui-7-truoc-toi-lab-da-cong-bo.png) | [Ảnh](screens/ui-7-sau-toi-lab-da-cong-bo.png) |
+| Khiếu nại đã chấp nhận | [Ảnh](screens/ui-7-truoc-sang-khieu-nai-da-chap-nhan.png) | [Ảnh](screens/ui-7-sau-sang-khieu-nai-da-chap-nhan.png) | [Ảnh](screens/ui-7-truoc-toi-khieu-nai-da-chap-nhan.png) | [Ảnh](screens/ui-7-sau-toi-khieu-nai-da-chap-nhan.png) |
+| Khiếu nại đã từ chối | [Ảnh](screens/ui-7-truoc-sang-khieu-nai-tu-choi.png) | [Ảnh](screens/ui-7-sau-sang-khieu-nai-tu-choi.png) | [Ảnh](screens/ui-7-truoc-toi-khieu-nai-tu-choi.png) | [Ảnh](screens/ui-7-sau-toi-khieu-nai-tu-choi.png) |
+| Đã công bố, sinh viên không nộp | [Ảnh](screens/ui-7-truoc-sang-lab-khong-nop.png) | [Ảnh](screens/ui-7-sau-sang-lab-khong-nop.png) | [Ảnh](screens/ui-7-truoc-toi-lab-khong-nop.png) | [Ảnh](screens/ui-7-sau-toi-lab-khong-nop.png) |
+
+Ở lab Ngăn xếp, đầu dòng điểm chuyển từ y≈1286 xuống y≈291, hiện trong màn đầu. Khi đã công bố, điểm và khoản trừ đứng trước bài nộp, còn ràng buộc có thể mở lại ở cột trái. Lab đã đóng vẫn nhận sự kiện công bố dù không hiện nhãn “Trực tiếp”. Ca không nộp bài giải thích điểm 0, và thẻ khoản trừ hiện đoạn mã bằng chứng cùng kết quả khiếu nại.

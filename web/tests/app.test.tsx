@@ -714,6 +714,13 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   let submissions: SubmissionSummary[] = [];
   const selected = { submissionId: row.id, final: false };
   const fetch = signedIn({
+    labResponse: () =>
+      Response.json({
+        lab: {
+          ...lab,
+          deadline: new Date(Date.now() + 86_400_000).toISOString(),
+        },
+      }),
     fallback: (path) => {
       if (path.endsWith('/mine/events')) return stream.response;
       if (path.endsWith('/submissions/mine'))
@@ -949,6 +956,23 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   const appealButton = await screen.findByRole('button', {
     name: 'Khiếu nại C1',
   });
+  const aside = within(screen.getByLabelText('Bài nộp và điểm'));
+  expect(
+    aside.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+  ).toEqual(['Điểm', 'Bài nộp của tôi']);
+  expect(aside.queryByText('Trực tiếp')).not.toBeInTheDocument();
+  expect(aside.getByText('std::map a;').tagName).toBe('CODE');
+  expect(
+    aside.getByText('7').closest('[data-slot="score-summary"]'),
+  ).toContainElement(aside.getByText('23/12/2026 00:01'));
+  const showConstraints = screen.getByRole('button', {
+    name: 'Hiện ràng buộc',
+  });
+  expect(showConstraints).toHaveAttribute('aria-expanded', 'false');
+  await user.click(showConstraints);
+  expect(
+    screen.getByRole('button', { name: 'Thu gọn ràng buộc' }),
+  ).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByText('16/12/2026 00:01')).toBeVisible();
   expect(screen.getByText('23/12/2026 00:01')).toBeVisible();
   await user.click(appealButton);
@@ -992,6 +1016,60 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   );
   expect(await screen.findByText('Đã từ chối')).toBeVisible();
   expect(screen.getByText('Bằng chứng ở dòng 2 khớp.')).toBeVisible();
+});
+
+it('lab đã đóng vẫn nhận Publish và giải thích điểm 0 khi không có bài nộp', async () => {
+  const stream = eventFixture();
+  let marks: MyMark = { labId: lab.id, published: false };
+  const fetch = signedIn({
+    labResponse: () => Response.json({ lab: { ...lab, phase: 'closed' } }),
+    fallback: (path) => {
+      if (path.endsWith('/mine/events')) return stream.response;
+      if (path.endsWith('/marks/mine')) return Response.json(marks);
+      if (path.endsWith('/submissions/mine'))
+        return Response.json({
+          submissions: [],
+          nextCursor: null,
+          counted: null,
+        });
+      return notFound();
+    },
+  });
+  at('/labs/dem-tu');
+  await screen.findByText('Chưa có điểm');
+  expect(fetch.mock.calls.some(([path]) => path.endsWith('/mine/events'))).toBe(
+    true,
+  );
+  expect(screen.queryByText('Trực tiếp')).not.toBeInTheDocument();
+  const publishedAt = '2026-12-15T17:01:08.000Z';
+  marks = {
+    labId: lab.id,
+    published: true,
+    publishedAt,
+    appealDeadline: '2026-12-22T17:01:08.000Z',
+    mark: {
+      submissionId: null,
+      judgeVerdict: null,
+      score: 0,
+      computedScore: 0,
+      baseScore: 0,
+      deductions: [],
+      history: [],
+    },
+  };
+  await act(() =>
+    stream.send({
+      type: 'published',
+      data: { labId: lab.id, publishedAt, counted: null },
+    }),
+  );
+  const aside = within(screen.getByLabelText('Bài nộp và điểm'));
+  expect(await aside.findByText('Bạn không nộp bài cho lab này')).toBeVisible();
+  expect(aside.getByText('0 / 10')).toBeVisible();
+  expect(aside.queryByText('Điểm gốc · bài được tính')).not.toBeInTheDocument();
+  expect(
+    aside.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+  ).toEqual(['Điểm', 'Bài nộp của tôi']);
 });
 
 it('sinh viên nhập mã mời và đi đến lớp được server trả về', async () => {

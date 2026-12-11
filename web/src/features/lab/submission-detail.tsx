@@ -25,7 +25,7 @@ export function SubmissionDetail({
     <Modal
       title="Chi tiết bài nộp"
       trigger={
-        <Button variant="outline" size="sm">
+        <Button variant="ghost" size="sm">
           {label}
         </Button>
       }

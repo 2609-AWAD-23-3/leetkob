@@ -4,6 +4,8 @@ import { ProblemAlert } from '@/components/problem-alert';
 import { LiveStatus, Loading } from '@/components/status';
 import { SubmissionRow } from '@/components/submission-row';
 import { formatClockTime } from '@/lib/format';
+import { labDisplayPhase } from '@/lib/lab-phase';
+import { useMinuteClock } from '@/lib/minute-clock';
 import { Button } from '@/ui/button';
 import { SubmissionDetail } from './submission-detail';
 import type { useHistory } from './use-history';
@@ -17,10 +19,13 @@ export function SubmissionHistory({
   history: ReturnType<typeof useHistory>;
 }) {
   const { live, rows, resource, counted } = history;
+  const phase = labDisplayPhase(lab.phase, lab.deadline, useMinuteClock());
   const previous = previousAccepted(lab, rows, counted);
   const status =
     live === 'connected' ? (
-      <LiveStatus state="connected" />
+      (phase === 'open' || phase === 'closing') && (
+        <LiveStatus state="connected" />
+      )
     ) : live === 'offline' ? (
       <LiveStatus state="offline" onRetry={history.restart} />
     ) : typeof live === 'object' ? (

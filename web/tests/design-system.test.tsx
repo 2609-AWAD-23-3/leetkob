@@ -101,7 +101,7 @@ it('SubmissionRow gộp judged vào verdict và giữ các nhãn trung tính', (
       <ul>
         <SubmissionRow
           id={id}
-          submittedAt="2026-12-14T14:42:08.000Z"
+          submittedAt="2025-12-14T14:42:08.000Z"
           status="judged"
           verdict="AC"
           counted="final"
@@ -115,12 +115,32 @@ it('SubmissionRow gộp judged vào verdict và giữ các nhãn trung tính', (
   expect(
     within(row).getByRole('button', { name: `Sao chép submission ID ${id}` }),
   ).toBeVisible();
-  expect(row).toHaveTextContent('14/12/2026 21:42:08 GMT+7');
+  expect(row).toHaveTextContent('14/12/2025 21:42:08 GMT+7');
   expect(row).not.toHaveTextContent('judged');
   expect(row).toHaveTextContent('AC');
   expect(within(row).getByText('Được tính')).toHaveClass(
     'border-border-strong',
   );
+});
+
+it('hàng bài nộp rút gọn theo ngày Việt Nam và giữ mốc đầy đủ tới giây', () => {
+  const now = vi
+    .spyOn(Date, 'now')
+    .mockReturnValue(Date.parse('2026-12-14T18:00:00.000Z'));
+  try {
+    const submittedAt = '2026-12-14T14:42:08.000Z';
+    render(
+      <ul>
+        <SubmissionRow id="row" submittedAt={submittedAt} status="queued" />
+      </ul>,
+    );
+    const time = screen.getByText('GMT+7').closest('time');
+    expect(time).toHaveTextContent('hôm qua 21:42:08 GMT+7');
+    expect(time).toHaveAttribute('datetime', submittedAt);
+    expect(time).toHaveAttribute('title', '14/12/2026 21:42:08 GMT+7');
+  } finally {
+    now.mockRestore();
+  }
 });
 
 it('pha mở đổi từ mòng két sang hổ phách ở 24 giờ và xám khi tới hạn', () => {

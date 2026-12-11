@@ -59,54 +59,64 @@ export function MarksPanel({
         <p className="px-5 py-2 text-xs text-muted-foreground">
           Công bố <Timestamp iso={publishedAt} precision="minute" />
         </p>
-        <ScoreReceipt
-          baseScore={mark.baseScore}
-          score={mark.score}
-          {...(submissionId && { appealDeadline })}
-          deductions={mark.deductions.map((deduction) => {
-            const lines = deduction.evidence.map(({ line }) => line);
-            const appeal = deduction.appeal ?? sent.get(deduction.constraintId);
-            return {
-              id: deduction.constraintId,
-              description: deduction.constraintText,
-              amount: deduction.deduction,
-              removed: deduction.status === 'removed',
-              ...(deduction.reason !== null && { reason: deduction.reason }),
-              ...(lines.length > 0 && { lines }),
-              action: (
-                <Stack gap={2} className="items-start">
-                  {submissionId && lines.length > 0 && (
-                    <SubmissionDetail
-                      id={submissionId}
-                      lines={lines}
-                      label="Xem bằng chứng"
-                    />
-                  )}
-                  {deduction.status === 'removed' && (
-                    <Badge kind="neutral" value="Đã gỡ khoản trừ" />
-                  )}
-                  {appeal ? (
-                    <AppealResult appeal={appeal} />
-                  ) : (
-                    submissionId &&
-                    deduction.status === 'active' && (
-                      <AppealDialog
-                        submissionId={submissionId}
-                        deduction={deduction}
-                        submitted={(value) => {
-                          setSent((previous) =>
-                            new Map(previous).set(value.constraintId, value),
-                          );
-                          retry();
-                        }}
+        {submissionId === null ? (
+          <EmptyState title="Bạn không nộp bài cho lab này" compact>
+            <span className="text-score font-semibold text-foreground tabular-nums">
+              {formatNumber(mark.score)} / 10
+            </span>
+          </EmptyState>
+        ) : (
+          <ScoreReceipt
+            summaryFirst
+            baseScore={mark.baseScore}
+            score={mark.score}
+            appealDeadline={appealDeadline}
+            deductions={mark.deductions.map((deduction) => {
+              const lines = deduction.evidence.map(({ line }) => line);
+              const appeal =
+                deduction.appeal ?? sent.get(deduction.constraintId);
+              const removed = deduction.status === 'removed';
+              return {
+                id: deduction.constraintId,
+                description: deduction.constraintText,
+                amount: deduction.deduction,
+                removed,
+                ...(deduction.reason !== null && { reason: deduction.reason }),
+                evidence: deduction.evidence,
+                action: (
+                  <Stack gap={1} className="items-start">
+                    {lines.length > 0 && (
+                      <SubmissionDetail
+                        id={submissionId}
+                        lines={lines}
+                        label="Xem bằng chứng"
                       />
-                    )
-                  )}
-                </Stack>
-              ),
-            };
-          })}
-        />
+                    )}
+                    {removed && !appeal && (
+                      <Badge kind="neutral" value="Đã gỡ khoản trừ" />
+                    )}
+                    {appeal ? (
+                      <AppealResult appeal={appeal} removed={removed} />
+                    ) : (
+                      deduction.status === 'active' && (
+                        <AppealDialog
+                          submissionId={submissionId}
+                          deduction={deduction}
+                          submitted={(value) => {
+                            setSent((previous) =>
+                              new Map(previous).set(value.constraintId, value),
+                            );
+                            retry();
+                          }}
+                        />
+                      )
+                    )}
+                  </Stack>
+                ),
+              };
+            })}
+          />
+        )}
         {mark.history.length > 0 && (
           <section aria-label="Lịch sử điểm" className="border-t px-5 py-3">
             <h3 className="text-sm font-semibold">Lịch sử điểm</h3>
@@ -147,22 +157,36 @@ export function MarksPanel({
   );
 }
 
-function AppealResult({ appeal }: { appeal: Appeal }) {
+function AppealResult({
+  appeal,
+  removed,
+}: {
+  appeal: Appeal;
+  removed: boolean;
+}) {
   return (
-    <Stack gap={1}>
-      <span>
+    <Stack
+      gap={1}
+      className="w-full border-t border-dashed pt-2 text-xs leading-relaxed"
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
         <AppealBadge state={appeal.status} />
-      </span>
-      <p className="text-xs text-muted-foreground">
+        {removed && <Badge kind="neutral" value="Đã gỡ khoản trừ" />}
+      </div>
+      <p className="text-muted-foreground">
         Đã gửi <Timestamp iso={appeal.createdAt} />
       </p>
-      <Reading>{appeal.explanation}</Reading>
+      <p className="wrap-anywhere whitespace-pre-wrap">{appeal.explanation}</p>
       {appeal.decidedBy && appeal.decidedAt && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-muted-foreground">
           {appeal.decidedBy.displayName} · <Timestamp iso={appeal.decidedAt} />
         </p>
       )}
-      {appeal.decisionReason && <Reading>{appeal.decisionReason}</Reading>}
+      {appeal.decisionReason && (
+        <p className="wrap-anywhere whitespace-pre-wrap">
+          {appeal.decisionReason}
+        </p>
+      )}
     </Stack>
   );
 }

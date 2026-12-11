@@ -74,14 +74,24 @@ export function LiveStatus(
 export function Timestamp({
   iso,
   precision,
+  recentFrom,
 }: {
   iso: string;
   precision?: 'minute' | 'second';
+  recentFrom?: number;
 }) {
-  const formatted = formatTimestamp(iso, precision);
+  const formatted = formatTimestamp(iso, precision, recentFrom);
   if (!formatted) return <span aria-label="Không rõ thời gian">—</span>;
+  const absolute =
+    recentFrom === undefined ? undefined : formatTimestamp(iso, precision);
   return (
-    <time dateTime={iso} className="whitespace-nowrap tabular-nums">
+    <time
+      dateTime={iso}
+      title={
+        absolute && absolute !== formatted ? absolute + ' GMT+7' : undefined
+      }
+      className="whitespace-nowrap tabular-nums"
+    >
       {formatted} <span className="text-xs text-muted-foreground">GMT+7</span>
     </time>
   );
@@ -137,9 +147,11 @@ export function Tooltip({
 export function IdChip({
   id,
   label = 'submission ID',
+  compact,
 }: {
   id: string;
   label?: string | undefined;
+  compact?: boolean;
 }) {
   const [status, setStatus] = useState('');
   async function copy() {
@@ -151,7 +163,12 @@ export function IdChip({
     }
   }
   return (
-    <span className="inline-flex items-center gap-0.5 text-sm">
+    <span
+      className={cn(
+        'inline-flex items-center gap-0.5',
+        compact ? 'text-xs' : 'text-sm',
+      )}
+    >
       <span aria-hidden className="font-mono tabular-nums">
         {id.slice(0, 8)}
       </span>
@@ -160,7 +177,7 @@ export function IdChip({
         <Button
           variant="ghost"
           size="icon"
-          className="size-8"
+          className={compact ? 'size-7' : 'size-8'}
           aria-label={`Sao chép ${label} ${id}`}
           onClick={() => void copy()}
         >
