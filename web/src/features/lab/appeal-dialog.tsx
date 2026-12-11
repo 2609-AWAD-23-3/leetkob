@@ -71,6 +71,7 @@ export function AppealDialog({
         </Button>
       }
       open={open}
+      closeDisabled={pending}
       onOpenChange={(next) => {
         if (!pending) {
           setOpen(next);

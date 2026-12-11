@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -11,6 +11,7 @@ export function CodeView({
   onToggleLine,
   notes,
   skipBefore,
+  scrollToEvidence,
 }: {
   source: string;
   start?: number | undefined;
@@ -20,15 +21,25 @@ export function CodeView({
   onToggleLine?: ((line: number) => void) | undefined;
   notes?: Readonly<Record<number, ReactNode>> | undefined;
   skipBefore?: string | undefined;
+  scrollToEvidence?: boolean | undefined;
 }) {
   const cited = new Set(evidence);
   const picked = new Set(selected);
+  const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!scrollToEvidence) return;
+    viewport.current
+      ?.querySelector('[data-evidence="true"]')
+      ?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  }, [evidence, scrollToEvidence, source, start]);
+
   return (
     <div
+      ref={viewport}
       role="region"
       aria-label="Mã nguồn"
       tabIndex={0}
-      className="code-text input-surface overflow-auto rounded-lg font-mono text-code leading-(--leading-code)"
+      className="code-text input-surface min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg font-mono text-code leading-(--leading-code)"
     >
       <div className="w-max min-w-full">
         {skipBefore && (

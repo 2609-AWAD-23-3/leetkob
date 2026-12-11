@@ -51,3 +51,16 @@ Trình duyệt ghi nhận thân 400, nhãn cột 500 và tiêu đề trang 600. 
 | Lab đã công bố  | [Ảnh](screens/ui-3-truoc-sang-lab-da-cong-bo.png)  | [Ảnh](screens/ui-3-sau-sang-lab-da-cong-bo.png)  | [Ảnh](screens/ui-3-truoc-toi-lab-da-cong-bo.png)  | [Ảnh](screens/ui-3-sau-toi-lab-da-cong-bo.png)  |
 
 “Chuỗi con dài nhất không lặp ký tự” còn 2 giờ, có badge “Sắp hết hạn” hổ phách. “Đếm từ” mở và có badge mòng két, còn “Ngăn xếp” đã đóng dùng badge xám. Hạn nộp có dòng tương đối. Giờ nộp bài giữ giây, còn mốc công bố và hạn khiếu nại hiện tới phút. Cả bốn màn vừa bề rộng khung. Lab nháp “Duyệt đồ thị BFS và DFS trên lưới” có trong fixture audit. API thật loại lab nháp khỏi danh sách sinh viên.
+
+## 11/12/2026 — Batch 4, hộp thoại và CodeView
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-4-modal`, base `0c3cd32`. Hai lượt dùng cùng bản sao fixture audit trên loopback, với 38 dòng chú thích thêm vào bài của lab Ngăn xếp để dòng bằng chứng 45 nằm ngoài màn hình lúc mở. Dòng mã dài ở hộp Chi tiết là của bài TLE, theo verdict trong fixture. [Audit F09](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Màn                       | Trước sáng                                            | Sau sáng                                            | Trước tối                                            | Sau tối                                            |
+| ------------------------- | ----------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| Chi tiết bài nộp          | [Ảnh](screens/ui-4-truoc-sang-chi-tiet.png)             | [Ảnh](screens/ui-4-sau-sang-chi-tiet.png)             | [Ảnh](screens/ui-4-truoc-toi-chi-tiet.png)             | [Ảnh](screens/ui-4-sau-toi-chi-tiet.png)             |
+| Chi tiết cuộn tới cuối    | [Ảnh](screens/ui-4-truoc-sang-chi-tiet-da-cuon.png)     | [Ảnh](screens/ui-4-sau-sang-chi-tiet-da-cuon.png)     | [Ảnh](screens/ui-4-truoc-toi-chi-tiet-da-cuon.png)     | [Ảnh](screens/ui-4-sau-toi-chi-tiet-da-cuon.png)     |
+| Mở từ “Xem bằng chứng”    | [Ảnh](screens/ui-4-truoc-sang-bang-chung.png)           | [Ảnh](screens/ui-4-sau-sang-bang-chung.png)           | [Ảnh](screens/ui-4-truoc-toi-bang-chung.png)           | [Ảnh](screens/ui-4-sau-toi-bang-chung.png)           |
+| Form Nộp bài             | [Ảnh](screens/ui-4-truoc-sang-nop-bai.png)              | [Ảnh](screens/ui-4-sau-sang-nop-bai.png)              | [Ảnh](screens/ui-4-truoc-toi-nop-bai.png)              | [Ảnh](screens/ui-4-sau-toi-nop-bai.png)              |
+
+Khi cuộn xuống cuối mã, tiêu đề, verdict, nút X và nút Đóng vẫn hiện. Dòng 26 của bài TLE giữ nguyên một dòng và cuộn ngang trong vùng mã. Hộp mở từ “Xem bằng chứng” đã hiện dòng 45 được tô ngay khi tải mã xong. Ảnh form Nộp bài kiểm ảnh hưởng của thay đổi thành phần dùng chung.

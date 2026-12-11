@@ -16,6 +16,7 @@ import { Badge, badgeValues } from '@/components/badges';
 import { Button } from '@/ui/button';
 import { CodeView } from '@/components/code-view';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Modal, ModalClose } from '@/components/modal';
 import {
   Field,
   FileField,
@@ -347,6 +348,65 @@ it('CodeView hiển thị text thuần, số dòng bấm được, evidence và 
   expect(screen.getByText('Ghi chú')).toBeVisible();
   fireEvent.click(line);
   expect(toggle).toHaveBeenCalledWith(24);
+});
+
+it('CodeView chỉ tự cuộn tới dòng evidence đầu tiên có trong đoạn mã khi được yêu cầu', () => {
+  const scroll = vi.mocked(HTMLElement.prototype.scrollIntoView);
+  const evidence = [99, 25, 24];
+  const source = 'auto a = 1;\nfirst_evidence();\nlast_evidence();';
+  const { rerender } = render(
+    <CodeView source={source} start={23} evidence={evidence} />,
+  );
+  expect(scroll).not.toHaveBeenCalled();
+
+  rerender(
+    <CodeView
+      source={source}
+      start={23}
+      evidence={evidence}
+      scrollToEvidence
+    />,
+  );
+  const code = screen.getByRole('region', { name: 'Mã nguồn' });
+  expect(code).toHaveClass('max-w-full', 'overflow-x-auto');
+  const first = within(code).getByText('first_evidence();');
+  expect(first).toHaveClass('whitespace-pre');
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({
+    block: 'center',
+    inline: 'nearest',
+  });
+  expect(scroll.mock.contexts[0]).toBe(first.closest('[data-evidence="true"]'));
+});
+
+it('Modal giữ tiêu đề và footer ngoài vùng cuộn, các cách đóng trả focus về nút mở', async () => {
+  const user = userEvent.setup();
+  render(
+    <Modal
+      title="Chi tiết"
+      trigger={<Button>Mở chi tiết</Button>}
+      footer={<ModalClose />}
+    >
+      <p>Nội dung cuộn</p>
+    </Modal>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Mở chi tiết' });
+  for (const name of ['Đóng hộp thoại', 'Đóng', 'Escape']) {
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Chi tiết' });
+    const body = within(dialog)
+      .getByText('Nội dung cuộn')
+      .closest('[data-slot="modal-body"]');
+    expect(body).toHaveClass('overflow-y-auto');
+    expect(body).not.toContainElement(within(dialog).getByRole('heading'));
+    expect(body).not.toContainElement(
+      within(dialog).getByRole('button', { name: 'Đóng' }),
+    );
+
+    if (name === 'Escape') await user.keyboard('{Escape}');
+    else await user.click(within(dialog).getByRole('button', { name }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  }
 });
 
 it('AlertDialog lấy focus Huỷ, Esc trả focus và giữ lỗi bên trong khi lưu thất bại', async () => {

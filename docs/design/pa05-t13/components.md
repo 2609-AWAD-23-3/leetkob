@@ -11,12 +11,13 @@
 | `ConstraintBadge`, `AppealBadge`     | pass/violation/unsure và chờ/chấp nhận/từ chối; viền đứt cho chưa chắc và chờ.                                                                                        |
 | `DecisionBadge`, `DecisionCard`      | “Chưa quyết định” có icon hỏi và viền đứt. Lựa chọn pass/violation dùng radio, icon và nền đặc khi đã chọn. Trang review kiểm điều kiện bằng chứng trước khi gọi API. |
 | `SubmissionResultBadge`              | Hiện một verdict cho bài đã chấm có kết quả. Nếu chưa có verdict thì hiện trạng thái chấm.                                                                            |
-| `CodeView`                           | Mã thuần, số dòng bằng button với `aria-pressed` ở chế độ chọn. Khi TA chọn dòng evidence, dòng dùng nền đã chọn và giữ vạch evidence. Ligature tắt.                 |
+| `CodeView`                           | Mã thuần, dòng dài giữ khoảng trắng và cuộn ngang trong vùng mã. Khi mở từ “Xem bằng chứng”, tự cuộn tới dòng evidence đầu tiên. Số dòng dùng button với `aria-pressed` ở chế độ chọn và giữ vạch evidence. Ligature tắt. |
 | `IdChip`, `Timestamp`                | Hiện ID rút gọn, sao chép ID đầy đủ. `IdChip.label` đặt tên loại ID cho thao tác sao chép. Khi hiện hạn hoặc giờ công bố, `precision="minute"` ẩn giây. Thời điểm nộp giữ giây và GMT+7. |
 | `DeductionBadge`                     | Hiện mức trừ với dấu `−`, định dạng số tiếng Việt và token `--deduction`.                                                                                              |
 | `LiveStatus`                         | Trực tiếp, kết nối lại và mất kết nối. T04 truyền trạng thái thật từ stream.                                                                                          |
 | `ProblemAlert`                       | Câu tiếng Việt theo slug, tiêu đề API làm fallback. Hỗ trợ cảnh báo, thông tin và lỗi tại chỗ.                                                                        |
 | `ConfirmDialog`, `ToastProvider`     | Radix AlertDialog giữ focus, Esc đóng khi đang chờ xác nhận. Lỗi khi lưu hiển thị trong hộp. Toast thông báo thành công.                                              |
+| `Modal`, `ModalMeta`               | Tiêu đề và nút đóng ở trên, phần thân cuộn riêng. Chi tiết bài nộp ghim verdict trên phần thân và đặt nút Đóng dưới vùng cuộn. Radix trả focus về nút mở. |
 | `EmptyState`, `Loading`              | Dữ liệu đã xác nhận rỗng dùng EmptyState. Khi chưa có kết quả, Loading giữ chỗ và hiện chỉ báo sau 180 ms.                                                            |
 | `Button`, `UnavailableAction`        | Đang xử lý giữ màu của biến thể và dùng spinner. Hành động chưa khả dụng dùng nền trung tính và có mô tả đọc được khi focus.                                          |
 | `SubmissionRow`                      | ID, giờ nộp, kết quả chấm và chip test. Feature truyền trạng thái bài được tính và badge chọn nhãn. |

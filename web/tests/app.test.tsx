@@ -559,13 +559,18 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   // Judged rows show one merged verdict badge instead of `judged` plus a verdict.
   expect(await screen.findByText('AC')).toBeVisible();
   expect(screen.queryByText('queued · chờ chấm')).not.toBeInTheDocument();
+  expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Xem bài' }));
+  const detail = screen.getByRole('dialog', { name: 'Chi tiết bài nộp' });
+  const verdict = await within(detail).findByRole('group', {
+    name: 'Kết quả từng test',
+  });
+  expect(verdict).toHaveTextContent('t1 AC');
+  expect(verdict.closest('.sticky')).toHaveClass('top-0');
   expect(
-    await screen.findByRole('group', { name: 'Kết quả từng test' }),
-  ).toHaveTextContent('t1 AC');
-  expect(screen.getByRole('region', { name: 'Mã nguồn' })).toHaveTextContent(
-    code,
-  );
+    within(detail).getByRole('region', { name: 'Mã nguồn' }),
+  ).toHaveTextContent(code);
+  expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
 });
 
 it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã tải', async () => {

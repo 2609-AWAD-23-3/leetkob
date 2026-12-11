@@ -267,3 +267,13 @@ Changed: Lab mở dùng badge mòng két, lab còn tối đa 24 giờ dùng hổ
 Rejected: Vitest phát hiện tôi bỏ sót hai kỳ vọng cũ dùng trạng thái thô và hạn nộp có giây. Test mốc công bố mới cũng tìm thấy hai phần tử vì fixture đặt giờ công bố trùng hạn nộp. Tôi cập nhật các kỳ vọng theo nội dung đã duyệt và đặt giờ công bố sau hạn để kiểm riêng từng mốc. Lượt mở fixture đầu gọi proxy trước khi Vite sẵn sàng, nên tôi kiểm lại dữ liệu qua proxy sau khi Vite lên rồi mới chụp.
 By hand: Codex chụp bốn màn ở hai theme trước và sau, đối chiếu 16 PNG ở 1366×768 và kiểm trực tiếp độ chính xác của giờ nộp, giờ công bố và hạn khiếu nại trong DOM. Đóng tab và hai tiến trình local sau khi kiểm.
 Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (92/92), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 490,74 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-3-badge-và-mốc-giờ).
+
+## 2026-12-11 — Batch 4, hộp thoại và CodeView
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Sửa F09 để hộp Chi tiết bài nộp giữ tiêu đề, verdict và nút Đóng khi cuộn, thêm nút X, giữ dòng mã dài trên một dòng và tự tìm dòng bằng chứng.
+Kept: Radix quản lý focus, kiểu nút và màu theo token, luồng tải chi tiết khi mở, trạng thái pending của các form và ngữ nghĩa line selection trong CodeView.
+Changed: Tách vùng cuộn dọc khỏi tiêu đề và footer, ghim metadata chấm bài trên vùng cuộn. Modal có nút X mang nhãn “Đóng hộp thoại”. CodeView giới hạn cuộn ngang trong vùng mã và chỉ tự cuộn tới evidence khi mở bằng “Xem bằng chứng”.
+Rejected: Lượt chụp đầu dùng bộ chọn `:has-text()` trong lệnh chờ của Orca và bị timeout. Tôi dùng tên nút từ cây accessibility để mở đúng hộp.
+By hand: Codex chụp bốn trạng thái ở hai theme trước và sau trên cùng bản sao fixture audit, có 38 dòng chú thích bổ sung cho ca bằng chứng. Đo 16 PNG 1366×768. Kiểm trong trình duyệt rằng tiêu đề, verdict và nút đóng giữ vị trí khi thân cuộn, mã cuộn ngang mà trang đứng yên, dòng 45 được đưa vào tầm nhìn và nút X trả focus về nút mở. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (94/94), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 490,74 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-4-hộp-thoại-và-codeview).
