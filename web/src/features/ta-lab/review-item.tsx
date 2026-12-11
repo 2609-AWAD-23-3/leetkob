@@ -1,6 +1,6 @@
-import { Check, ChevronLeft, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { asProblem, localProblem, request } from '@/api';
 import type { Problem, ReviewItem, ReviewQueue } from '@/api';
 import { useResource } from '@/api/use-resource';
@@ -23,6 +23,7 @@ import { formatNumber } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { labPath, useLabMarks } from './data';
+import { DetailBack } from './detail-back';
 
 type Detail = { item: ReviewItem; code: string };
 
@@ -54,11 +55,16 @@ function ReviewItemView({ itemId, all }: { itemId: string; all: boolean }) {
   const marks = useLabMarks(labId, !item);
   const name = item ? marks.name(item.studentId) : '';
   usePageTitle(item ? `Review · ${name}` : 'Chi tiết review');
+  const back = (
+    <DetailBack
+      fallback={item ? labPath(labId, all ? 'all' : undefined) : '/'}
+    />
+  );
 
   if (detail.resource.state !== 'ready' || !item)
     return (
       <>
-        <PageHeader title="Chi tiết review" />
+        <PageHeader title="Chi tiết review" action={back} />
         {detail.resource.state === 'error' ? (
           <ProblemAlert problem={detail.resource.problem} />
         ) : (
@@ -78,28 +84,18 @@ function ReviewItemView({ itemId, all }: { itemId: string; all: boolean }) {
   const published =
     (list.resource.state === 'ready' && list.resource.data.published) ||
     (queue.resource.state === 'ready' && queue.resource.data.published);
-  const back = all ? labPath(labId, 'all') : labPath(labId);
   return (
     <Stack>
-      <div className="space-y-3">
-        <Button
-          asChild
-          size="sm"
-          variant="outline"
-          icon={<ChevronLeft className="icon" aria-hidden />}
-        >
-          <Link to={back}>Quay lại</Link>
-        </Button>
-        <PageHeader
-          title={name}
-          reserveMeta
-          meta={
-            <span className="inline-flex items-center gap-1">
-              Bài <IdChip id={item.submissionId} />
-            </span>
-          }
-        />
-      </div>
+      <PageHeader
+        title={name}
+        action={back}
+        reserveMeta
+        meta={
+          <span className="inline-flex items-center gap-1">
+            Bài <IdChip id={item.submissionId} />
+          </span>
+        }
+      />
       <Panel title="Các kiểm tra">
         <Cluster role="group" aria-label="Chọn kiểm tra">
           {checks.map((check) => (

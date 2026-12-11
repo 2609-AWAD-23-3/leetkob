@@ -13,7 +13,13 @@ import { Loading, Timestamp } from '@/components/status';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { PageTabs } from '@/ui/tabs';
-import { labPath, reviewCounts, useLabMarks, useTaLab } from './data';
+import {
+  detailNavigation,
+  labPath,
+  reviewCounts,
+  useLabMarks,
+  useTaLab,
+} from './data';
 import { AppealsTab } from './tabs/appeals';
 import { MarksTab } from './tabs/marks';
 import { QueueTab } from './tabs/queue';
@@ -87,7 +93,9 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
     queue.resource.state === 'ready' ? queue.resource.data : undefined;
   const pendingAppeals =
     appeals.resource.state === 'ready' ? appeals.resource.data.appeals : [];
-  const published = review?.published ?? marks.sheet?.published ?? false;
+  const publicationKnown = review !== undefined || marks.sheet !== undefined;
+  const published =
+    review?.published === true || marks.sheet?.published === true;
   const counts = review && reviewCounts(review.state);
 
   return (
@@ -120,6 +128,7 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
               >
                 <Link
                   to={`/appeals/${encodeURIComponent(pendingAppeals[0].id)}`}
+                  state={detailNavigation}
                 >
                   Mở khiếu nại cũ nhất
                 </Link>
@@ -190,7 +199,16 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
         {tab === 'appeals' && (
           <AppealsTab lab={data} marks={marks} published={published} />
         )}
-        {tab === 'statement' && <StatementTab lab={data} />}
+        {tab === 'statement' && (
+          <StatementTab
+            lab={data}
+            published={publicationKnown ? published : undefined}
+            changed={() => {
+              lab.retry();
+              refresh();
+            }}
+          />
+        )}
       </Stack>
     </>
   );

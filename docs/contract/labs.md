@@ -1,6 +1,6 @@
 # Labs — PA03-T04 phase 2
 
-Create/read only. No update/delete, hidden/paused switches, admin provisioning, submissions or judging endpoints. The clock determines draft/open/closed; publication remains a separate T09 concern. Auth and Publish v1 contracts remain unchanged.
+The lab API supports creation, reads and audited deadline extensions. The clock determines draft/open/closed. Publication and grading use their own contracts.
 
 ## Endpoints and authorization
 
@@ -11,10 +11,20 @@ All lab routes use server session Bearer auth and `Cache-Control: no-store`.
 | POST /classes/:classId/labs | 201 `{ lab }`; Location: /labs/:id |
 | GET /classes/:classId/labs | 200 `{ labs: [...] }`, no pagination |
 | GET /labs/:labId | 200 `{ lab }`, role-specific detail |
+| GET /labs/:labId/deadline | 200 `{ history }`, most recent extension first, assigned TA only |
+| PATCH /labs/:labId/deadline | 200 `{ change }`, assigned TA only before Publish |
 
 Validate authentication, path ID, role and class membership before reading upload bodies. IDs match `[a-zA-Z0-9_-]{1,64}`. Only class TAs create labs. Student/admin creation and all admin lab access return 403. Missing/invalid/expired session returns 401 with WWW-Authenticate: Bearer. Unknown or inaccessible resources and student requests for draft labs return 404. A valid class with no visible labs returns an empty array.
 
 TA/student reads require both their principal role and matching membership role. Students can see labs of multiple classes if enrolled in them, but never other students' test/review data. Authorization is checked again on replay. Body identity fields, role and phase are rejected: classId comes from the path, createdBy from the session.
+
+## Deadline extensions (PA05-T05)
+
+`PATCH /labs/:labId/deadline` accepts JSON with exactly `deadline` (canonical UTC ISO with milliseconds) and `reason` (1–2,000 Unicode code points, nonblank, stored trimmed). The new deadline must be strictly later than both the current deadline and the server time under the lab lock. A second request for the same deadline returns 400 and retains the first history entry. A published lab returns 409 `conflict`. Students and admins receive 403 on both deadline endpoints, and TAs outside the class receive 404.
+
+An extension can reopen a closed, unpublished lab. Students read the new deadline through the existing list/detail endpoints and can submit before it. The counted submission is the latest eligible attempt. Recorded TA decisions still apply to unchanged verdict inputs. The saved pass sample is invalidated and recomputed after the extended deadline when the counted population is ready. Postgres updates the deadline, clears the old sample, and records the event in a single transaction under the same lab row lock as Publish and submission intake.
+
+Each `change` or history entry contains `previousDeadline`, `deadline`, `changedAt`, `changedBy: { id, displayName }`, and `reason`. History is empty for labs with no extensions and remains readable by assigned TAs after Publish.
 
 ## Creation and import
 

@@ -9,7 +9,7 @@ import {
   labFingerprint,
   LAB_CREATION_TTL_MS,
 } from '../lab-creation.js';
-import type { LabStore } from '../lab-store.js';
+import { validateDeadlineExtension, type LabStore } from '../lab-store.js';
 import {
   copyNewLab,
   requireOpensBeforeDeadline,
@@ -124,6 +124,81 @@ export async function insertLab(db: Queryable, lab: Lab): Promise<void> {
 
 export function createLabStore(ctx: PostgresContext): LabStore {
   return {
+    async listLabDeadlineChanges(labId) {
+      await ctx.ready;
+      const { rows } = await ctx.pool.query<{
+        previous_deadline: Date;
+        deadline: Date;
+        changed_at: Date;
+        changed_by: string;
+        display_name: string;
+        reason: string;
+      }>(
+        `SELECT c.previous_deadline, c.deadline, c.changed_at, c.changed_by,
+                c.reason, u.display_name
+         FROM lab_deadline_changes c JOIN users u ON u.id = c.changed_by
+         WHERE c.lab_id = $1 ORDER BY c.deadline DESC`,
+        [labId],
+      );
+      return rows.map((row) => ({
+        previousDeadline: isoRequired(row.previous_deadline),
+        deadline: isoRequired(row.deadline),
+        changedAt: isoRequired(row.changed_at),
+        changedBy: { id: row.changed_by, displayName: row.display_name },
+        reason: row.reason,
+      }));
+    },
+    async extendLabDeadline(labId, changedBy, deadline, reason) {
+      const input = validateDeadlineExtension(deadline, reason);
+      await ctx.ready;
+      return transaction(ctx.pool, async (client) => {
+        // Same lab-row lock as Publish and submission intake.
+        const { rows } = await client.query<{
+          deadline: Date;
+          display_name: string;
+        }>(
+          `SELECT l.deadline, u.display_name FROM labs l
+           JOIN class_memberships m ON m.class_id = l.class_id
+           JOIN users u ON u.id = m.user_id
+           WHERE l.id = $1 AND u.id = $2 AND u.role = 'TA' AND m.role = 'TA'
+           FOR UPDATE OF l FOR SHARE OF m`,
+          [labId, changedBy],
+        );
+        const lab = rows[0];
+        if (!lab) return { kind: 'not-found' };
+        const publication = await client.query(
+          'SELECT 1 FROM publications WHERE lab_id = $1',
+          [labId],
+        );
+        if (publication.rowCount) return { kind: 'published' };
+        const changedAt = ctx.now();
+        if (
+          Date.parse(deadline) <=
+          Math.max(lab.deadline.getTime(), Date.parse(changedAt))
+        )
+          return { kind: 'invalid-time' };
+        const change = {
+          ...input,
+          previousDeadline: isoRequired(lab.deadline),
+          changedAt,
+          changedBy: { id: changedBy, displayName: lab.display_name },
+        };
+        await client.query('UPDATE labs SET deadline = $2 WHERE id = $1', [
+          labId,
+          deadline,
+        ]);
+        await client.query('DELETE FROM review_samples WHERE lab_id = $1', [
+          labId,
+        ]);
+        await client.query(
+          `INSERT INTO lab_deadline_changes
+           (lab_id, previous_deadline, deadline, changed_at, changed_by, reason)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [labId, lab.deadline, deadline, changedAt, changedBy, change.reason],
+        );
+        return { kind: 'extended', change };
+      });
+    },
     async getLabSummary(labId) {
       await ctx.ready;
       const { rows } = await ctx.pool.query<

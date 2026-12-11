@@ -401,6 +401,48 @@ if (!url) {
     );
   });
 
+  test('postgres labs: failure recording an extension preserves the deadline and review sample', async (t) => {
+    const fixture = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date('2026-12-02T00:00:00.000Z'),
+    });
+    const lab = await fixture.store.createLab(newLab({ opensAt: LAB_NOW }));
+    assert.equal(
+      (await fixture.store.getReviewState(lab.id)).samplingReady,
+      true,
+    );
+    const db = createPool(url, schemas.at(-1));
+    t.after(() => db.end());
+    const sample = () =>
+      db.query('SELECT * FROM review_samples WHERE lab_id = $1', [lab.id]);
+    const before = (await sample()).rows;
+    assert.equal(before.length, 1);
+    await db.query(`CREATE FUNCTION reject_extension() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'test-only audit failure'; END; $$`);
+    await db.query(`CREATE TRIGGER fail_extension BEFORE INSERT ON lab_deadline_changes
+      FOR EACH ROW EXECUTE FUNCTION reject_extension()`);
+    const extend = () =>
+      fixture.store.extendLabDeadline(
+        lab.id,
+        'ta-1',
+        '2026-12-03T00:00:00.000Z',
+        'Make-up period',
+      );
+    await assert.rejects(extend(), /test-only audit failure/);
+    assert.equal((await fixture.store.getLab(lab.id)).deadline, lab.deadline);
+    assert.deepEqual((await sample()).rows, before);
+    assert.deepEqual(await fixture.store.listLabDeadlineChanges(lab.id), []);
+    await db.query('DROP TRIGGER fail_extension ON lab_deadline_changes');
+    const result = await extend();
+    assert.equal(result.kind, 'extended');
+    assert.deepEqual(await fixture.store.listLabDeadlineChanges(lab.id), [
+      result.change,
+    ]);
+    assert.equal((await sample()).rowCount, 0);
+    await fixture.reset();
+    assert.deepEqual(await fixture.store.listLabDeadlineChanges(lab.id), []);
+  });
+
   test('postgres auth: invalid text returns 400 and valid Unicode still logs in', async (t) => {
     const fixture = makeFixture({});
     const app = createApp({ auth: { store: fixture.store } });
@@ -711,6 +753,7 @@ if (!url) {
         '0008_review_samples',
         '0009_jobs_trace_context',
         '0010_pa05_classes_appeals_marks',
+        '0011_lab_deadline_changes',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -795,6 +838,7 @@ if (!url) {
           '0008_review_samples',
           '0009_jobs_trace_context',
           '0010_pa05_classes_appeals_marks',
+          '0011_lab_deadline_changes',
         ],
       );
     } finally {

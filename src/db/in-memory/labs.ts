@@ -2,13 +2,13 @@ import {
   DEFAULT_LAB_MODEL_COST_CAP_USD,
   type Lab,
 } from '../../shared/domain/index.js';
-import type { LabStore } from '../lab-store.js';
+import { validateDeadlineExtension, type LabStore } from '../lab-store.js';
 import {
   copyNewLab,
   requireOpensBeforeDeadline,
   validateNewLab,
 } from '../validation.js';
-import { clone, type Context } from './state.js';
+import { clone, key, type Context } from './state.js';
 import {
   normalizeLabKey,
   normalizeNewLab,
@@ -93,6 +93,43 @@ export function createLabStore(ctx: Context): LabStore {
     async getLab(labId) {
       const lab = ctx.state.labs.get(labId);
       return lab ? clone(lab) : undefined;
+    },
+
+    async listLabDeadlineChanges(labId) {
+      return clone(ctx.state.labDeadlineChanges.get(labId) ?? []);
+    },
+
+    async extendLabDeadline(labId, changedBy, deadline, reason) {
+      const input = validateDeadlineExtension(deadline, reason);
+      const { state } = ctx;
+      const lab = state.labs.get(labId);
+      const actor = state.users.get(changedBy);
+      if (
+        !lab ||
+        actor?.role !== 'TA' ||
+        state.memberships.get(key(changedBy, lab.classId))?.role !== 'TA'
+      )
+        return { kind: 'not-found' };
+      if (state.publications.has(labId)) return { kind: 'published' };
+      const changedAt = ctx.now();
+      if (
+        Date.parse(deadline) <=
+        Math.max(Date.parse(lab.deadline), Date.parse(changedAt))
+      )
+        return { kind: 'invalid-time' };
+      const change = {
+        ...input,
+        previousDeadline: lab.deadline,
+        changedAt,
+        changedBy: { id: changedBy, displayName: actor.displayName },
+      };
+      state.labs.set(labId, { ...lab, deadline });
+      state.reviewSamples.delete(labId);
+      state.labDeadlineChanges.set(labId, [
+        change,
+        ...(state.labDeadlineChanges.get(labId) ?? []),
+      ]);
+      return { kind: 'extended', change: clone(change) };
     },
 
     async listLabsForUser(userId) {

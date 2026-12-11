@@ -644,7 +644,10 @@ if (!url) {
       await old.query(`INSERT INTO classes (id, name) VALUES
         ('old-1', 'Old One'), ('old-2', 'Old Two'), ('old-3', 'Old Three')`);
       const applied = await migrate(pool, schema);
-      assert.deepEqual(applied, ['0010_pa05_classes_appeals_marks']);
+      assert.deepEqual(applied, [
+        '0010_pa05_classes_appeals_marks',
+        '0011_lab_deadline_changes',
+      ]);
       const { rows } = await old.query(
         `SELECT id, name, invite_code FROM classes ORDER BY id`,
       );

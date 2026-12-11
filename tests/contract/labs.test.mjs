@@ -423,6 +423,167 @@ test('labs: Swagger describes the mounted routes, upload schema and student-safe
   );
   const example = create.requestBody.content['application/json'].example;
   assert.equal((await h.create(example)).statusCode, 201);
+  const extension = document.paths['/labs/{labId}/deadline'];
+  for (const method of ['get', 'patch'])
+    assert.deepEqual(extension[method].security, [{ bearerAuth: [] }]);
+  assert.equal(
+    extension.patch.responses[409].content['application/problem+json'].schema
+      .$ref,
+    '#/components/schemas/Problem',
+  );
+});
+
+test('labs: only the assigned TA can extend or read the deadline history', async (t) => {
+  const h = await labsHarness(t);
+  const { lab } = (await h.create()).json();
+  const url = `/labs/${lab.id}/deadline`;
+  const update = {
+    deadline: '2026-12-03T00:00:00.000Z',
+    reason: 'Make-up period',
+  };
+  for (const [user, status] of [
+    [undefined, 401],
+    ['student-1', 403],
+    ['admin-1', 403],
+    ['ta-2', 404],
+  ]) {
+    const headers = user ? h.headers[user] : {};
+    assert.equal((await h.app.inject({ url, headers })).statusCode, status);
+    assert.equal(
+      (
+        await h.app.inject({
+          method: 'PATCH',
+          url,
+          headers: { ...headers, 'content-type': 'application/json' },
+          payload: '{',
+        })
+      ).statusCode,
+      status,
+    );
+  }
+  const headers = h.headers['ta-1'];
+  for (const payload of [
+    { ...update, deadline: lab.deadline },
+    { ...update, deadline: '2026-11-30T00:00:00.000Z' },
+    { ...update, deadline: '2026-12-03T00:00Z' },
+    { ...update, reason: '  ' },
+    { ...update, reason: 'a'.repeat(2001) },
+    { ...update, reason: 'a\u0000b' },
+    { ...update, tests: [] },
+  ]) {
+    const response = await h.app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload,
+    });
+    assert.equal(response.statusCode, 400, response.body);
+  }
+  assert.equal(
+    (
+      await h.app.inject({
+        method: 'PATCH',
+        url,
+        headers: { ...headers, 'content-type': 'text/plain' },
+        payload: 'text',
+      })
+    ).statusCode,
+    415,
+  );
+  assert.deepEqual((await h.app.inject({ url, headers })).json(), {
+    history: [],
+  });
+  assert.equal((await h.store.getLab(lab.id)).deadline, lab.deadline);
+  h.setTime(lab.deadline);
+  assert.equal(
+    (await h.store.publishLab({ labId: lab.id, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  const locked = await h.app.inject({
+    method: 'PATCH',
+    url,
+    headers,
+    payload: update,
+  });
+  assert.equal(locked.statusCode, 409, locked.body);
+  assert.match(locked.json().type, /\/conflict$/);
+  assert.equal((await h.store.getLab(lab.id)).deadline, lab.deadline);
+  assert.deepEqual((await h.app.inject({ url, headers })).json(), {
+    history: [],
+  });
+});
+
+test('labs: extending a closed lab reopens submissions and records each change', async (t) => {
+  const h = await labsHarness(t, true);
+  const { lab } = (await h.create()).json();
+  const url = `/labs/${lab.id}`;
+  const closedAt = '2026-12-02T00:00:00.000Z';
+  const extendedTo = '2026-12-03T00:00:00.000Z';
+  const extendedAgainTo = '2026-12-05T00:00:00.000Z';
+  const submit = () =>
+    h.app.inject({
+      method: 'POST',
+      url: `${url}/submissions`,
+      headers: { ...h.headers['student-1'], 'idempotency-key': randomUUID() },
+      payload: { code: 'int main() {}' },
+    });
+  assert.equal((await submit()).statusCode, 201);
+  h.setTime(closedAt);
+  assert.equal((await submit()).statusCode, 409);
+  const deadlineUrl = `${url}/deadline`;
+  const headers = h.headers['ta-1'];
+  const extend = (deadline, reason) =>
+    h.app.inject({
+      method: 'PATCH',
+      url: deadlineUrl,
+      headers,
+      payload: { deadline, reason },
+    });
+  assert.equal((await extend(closedAt, 'Equal to now')).statusCode, 400);
+  const first = await extend(extendedTo, '  Make-up period  ');
+  assert.equal(first.statusCode, 200, first.body);
+  assert.deepEqual(first.json(), {
+    change: {
+      previousDeadline: lab.deadline,
+      deadline: extendedTo,
+      reason: 'Make-up period',
+      changedAt: closedAt,
+      changedBy: { id: 'ta-1', displayName: 'TA One' },
+    },
+  });
+  const student = (
+    await h.app.inject({ url, headers: h.headers['student-1'] })
+  ).json().lab;
+  assert.equal(student.phase, 'open');
+  assert.equal(student.deadline, extendedTo);
+  assert.equal('history' in student, false);
+  const latest = await submit();
+  assert.equal(latest.statusCode, 201, latest.body);
+  const marks = await h.store.listLabMarks(lab.id);
+  assert.equal(
+    marks.find(({ studentId }) => studentId === 'student-1').submissionId,
+    latest.json().submission.id,
+  );
+  assert.equal(
+    (
+      await h.app.inject({
+        method: 'HEAD',
+        url,
+        headers: h.headers['student-1'],
+      })
+    ).statusCode,
+    200,
+  );
+  assert.equal((await extend(extendedTo, 'Duplicate')).statusCode, 400);
+  assert.equal((await extend(extendedAgainTo, 'Class change')).statusCode, 200);
+  const history = (await h.app.inject({ url: deadlineUrl, headers })).json()
+    .history;
+  assert.equal(history.length, 2);
+  assert.equal(history[0].previousDeadline, extendedTo);
+  assert.equal(history[0].deadline, extendedAgainTo);
+  assert.deepEqual(history[1], first.json().change);
+  h.setTime(extendedAgainTo);
+  assert.equal((await submit()).statusCode, 409);
 });
 
 test('labs: TA may set modelCostCapUsd, students never see it, and invalid caps return 400', async (t) => {

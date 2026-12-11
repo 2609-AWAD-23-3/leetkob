@@ -8,7 +8,7 @@ import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
 import { formatNumber } from '@/lib/format';
 import { Button } from '@/ui/button';
-import { labPath, useLabMarks } from '../data';
+import { detailNavigation, labPath, useLabMarks } from '../data';
 
 export function MarksTab({
   labId,
@@ -41,21 +41,42 @@ export function MarksTab({
     },
     {
       id: 'deductions',
-      label: 'Khoản trừ',
+      label: 'Điểm trừ',
       numeric: true,
-      cell: ({ deductionCount }) => deductionCount,
+      cell: ({ submissionId, deductionTotal }) =>
+        submissionId && deductionTotal != null
+          ? formatNumber(deductionTotal)
+          : '—',
     },
     {
       id: 'appeals',
-      label: 'Khiếu nại chờ',
-      cell: ({ pendingAppealCount }) =>
-        pendingAppealCount > 0 ? (
-          <Badge
-            kind="appeal"
-            value="pending"
-            label={`${pendingAppealCount} chờ`}
-          />
-        ) : null,
+      label: 'Khiếu nại',
+      cell: ({
+        pendingAppealCount,
+        acceptedAppealCount,
+        rejectedAppealCount,
+      }) => {
+        const statuses = [
+          ['pending', pendingAppealCount, 'chờ'],
+          ['accepted', acceptedAppealCount, 'chấp nhận'],
+          ['rejected', rejectedAppealCount, 'từ chối'],
+        ] as const;
+        const present = statuses.filter(([, count]) => count > 0);
+        return present.length ? (
+          <div className="flex flex-wrap gap-1">
+            {present.map(([status, count, label]) => (
+              <Badge
+                key={status}
+                kind="appeal"
+                value={status}
+                label={`${count} ${label}`}
+              />
+            ))}
+          </div>
+        ) : (
+          '—'
+        );
+      },
     },
     {
       id: 'open',
@@ -71,6 +92,7 @@ export function MarksTab({
           >
             <Link
               to={`${labPath(labId, 'marks')}/${encodeURIComponent(submissionId)}`}
+              state={detailNavigation}
             >
               <ChevronRight className="icon" aria-hidden />
             </Link>

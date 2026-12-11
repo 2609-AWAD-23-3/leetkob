@@ -57,6 +57,56 @@ function verdict(submissionId, constraintId, value, extra = {}) {
 }
 
 export function defineStoreConformance(label, makeFixture) {
+  test(`${label}: deadline extension races safely with Publish`, async () => {
+    const { clock } = controllableClock(FIXTURE_DEADLINE);
+    const { store } = makeFixture({ seed: createStoreSeed(), clock });
+    const newDeadline = new Date(
+      Date.parse(FIXTURE_DEADLINE) + 3600_000,
+    ).toISOString();
+    const [extension, publication] = await Promise.all([
+      store.extendLabDeadline(LAB, 'ta-1', newDeadline, 'Make-up period'),
+      store.publishLab({ labId: LAB, publishedBy: 'ta-1' }),
+    ]);
+    const stored = await store.getLab(LAB);
+    const audit = await store.listLabDeadlineChanges(LAB);
+    if (extension.kind === 'extended') {
+      assert.equal(stored.deadline, newDeadline);
+      assert.deepEqual(audit, [extension.change]);
+      assert.equal(publication.kind, 'before_deadline');
+      assert.equal(await store.getPublication(LAB), undefined);
+    } else {
+      assert.equal(extension.kind, 'published');
+      assert.equal(publication.kind, 'published');
+      assert.equal(stored.deadline, FIXTURE_DEADLINE);
+      assert.deepEqual(audit, []);
+    }
+  });
+
+  test(`${label}: identical concurrent extensions create one history entry`, async () => {
+    const { clock, set } = controllableClock();
+    const { store } = makeFixture({ seed: createStoreSeed(), clock });
+    const newDeadline = new Date(
+      Date.parse(FIXTURE_DEADLINE) + 3600_000,
+    ).toISOString();
+    set(FIXTURE_DEADLINE);
+    assert.equal((await store.getReviewState(LAB)).samplingReady, true);
+    const results = await Promise.all([
+      store.extendLabDeadline(LAB, 'ta-1', newDeadline, 'First request'),
+      store.extendLabDeadline(LAB, 'ta-1', newDeadline, 'Second request'),
+    ]);
+    assert.deepEqual(results.map(({ kind }) => kind).sort(), [
+      'extended',
+      'invalid-time',
+    ]);
+    const { change } = results.find(({ kind }) => kind === 'extended');
+    assert.deepEqual(await store.listLabDeadlineChanges(LAB), [change]);
+    assert.equal(change.previousDeadline, FIXTURE_DEADLINE);
+    assert.equal((await store.getLabSummary(LAB)).deadline, newDeadline);
+    assert.equal((await store.getReviewState(LAB)).samplingReady, false);
+    set(newDeadline);
+    assert.equal((await store.getReviewState(LAB)).samplingReady, true);
+  });
+
   test(`${label}: invalid display text is rejected before storing an account`, async () => {
     const { store } = makeFixture({});
     for (const displayName of ['A\u0000B', 'Name\ud800', '\udfff']) {

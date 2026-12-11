@@ -1,6 +1,5 @@
 import { CheckCheck, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
 import type { ReviewItem, ReviewQueue } from '@/api';
 import type { useResource } from '@/api/use-resource';
@@ -12,7 +11,7 @@ import { ProblemAlert } from '@/components/problem-alert';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
 import { Button } from '@/ui/button';
-import { labPath, reviewCounts, useLabMarks } from '../data';
+import { detailNavigation, labPath, reviewCounts, useLabMarks } from '../data';
 
 type Filter = 'all' | 'undecided' | 'violation' | 'unsure' | 'pass';
 type StudentRow = {
@@ -48,7 +47,19 @@ export function QueueTab({
   marks: ReturnType<typeof useLabMarks>;
   changed: () => void;
 }) {
-  const [filter, setFilter] = useState<Filter>('all');
+  const [search, setSearch] = useSearchParams();
+  const filter =
+    filters.find(({ id }) => id === search.get('filter'))?.id ?? 'all';
+  const setFilter = (id: Filter) =>
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (id === 'all') next.delete('filter');
+        else next.set('filter', id);
+        return next;
+      },
+      { replace: true },
+    );
   const every = useApi<{ items: ReviewItem[] }>(
     `${labPath(labId)}/review-items`,
     true,
@@ -157,7 +168,7 @@ export function QueueTab({
           variant="outline"
           aria-label={`Mở bài của ${marks.name(studentId)}`}
         >
-          <Link to={itemLink(firstVisible, all)}>
+          <Link to={itemLink(firstVisible, all)} state={detailNavigation}>
             Mở bài <ChevronRight className="icon" aria-hidden />
           </Link>
         </Button>
