@@ -26,3 +26,10 @@ Kept:
 - Vượng phát hiện khi review: assistant chưa có test nào bắt được việc bỏ khoá trong `decideAppeal`, và đã đọc giờ appeal sau khi giữ khoá thay vì lúc request tới. Cả hai đã có test đỏ trước khi sửa ([red-arrival-time.txt](red-arrival-time.txt), mutation 11).
   By hand: Vượng yêu cầu đọc Issue #67, duyệt danh sách yêu cầu và chỗ lệch, rồi cho làm. Assistant đọc contract và code, viết test, code, tài liệu và chạy kiểm tra.
   Checks: xem [README.md](README.md). `npm test` 716 pass, 4 skip; `npm run test:db` 165/165; gỡ từng kiểm tra trong 11 lần thử thì lần nào cũng có test fail.
+
+## 2026-12-11 — Ẩn trạng thái điểm của lab nháp
+
+- **Tool:** OpenAI Codex, sửa và kiểm tra local theo yêu cầu của Vượng.
+- **Changed:** Dùng `labPhase` và clock của module marks để trả `404 not-found` cho sinh viên trước giờ mở lab. Test contract kiểm tra trước giờ mở 1 ms, đúng giờ mở và quyền của TA.
+- **Rejected:** Dựa vào riêng quyền thành viên lớp. Vỹ phát hiện kiểm tra này chưa đủ khi ghép màn sinh viên với API thật ở #130, ghi ở Issue #67.
+- **Checks:** Bản sửa local trên `develop` tại `8316914`. `npm run lint`, `npm run format-check`, `npm run type-check`, `npm test` (737 pass, 4 skip) và `git diff --check` đều exit 0. Test quyền dùng fixture in-memory với clock xác định. Chưa kiểm trên deployment.

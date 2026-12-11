@@ -6,6 +6,7 @@ import {
   createInMemoryStore,
   createStoreSeed,
   FIXTURE_DEADLINE,
+  STORE_FIXTURE_OPENS_AT,
 } from '../../dist/db/index.js';
 
 // PA05-T03: docs/contract/marks-appeals.md through HTTP, on the in-memory Store.
@@ -318,6 +319,22 @@ test('marks: an appeal on a submission that is not counted is refused', async (t
     409,
     'submission-not-counted',
   );
+});
+
+test('marks: a student can read publication status only once the lab opens', async (t) => {
+  const h = await harness(t);
+  const path = '/labs/' + LAB + '/marks/mine';
+  h.set(new Date(Date.parse(STORE_FIXTURE_OPENS_AT) - 1).toISOString());
+  assertProblem(await h.call('student-2', 'GET', path), 404, 'not-found');
+  assert.equal(
+    (await h.call('ta-1', 'GET', '/labs/' + LAB + '/marks')).statusCode,
+    200,
+  );
+
+  h.set(STORE_FIXTURE_OPENS_AT);
+  const open = await h.call('student-2', 'GET', path);
+  assert.equal(open.statusCode, 200);
+  assert.deepEqual(open.json(), { labId: LAB, published: false });
 });
 
 test('marks: before Publish a student sees only that the lab is not published', async (t) => {
