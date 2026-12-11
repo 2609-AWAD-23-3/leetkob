@@ -15,6 +15,8 @@
   <a href="OWNERS.md"><b>Ai làm gì</b></a>
 </p>
 
+<sub>Bản web PA05 đang chờ deploy (<a href="https://github.com/2609-AWAD-23-3/leetkob/issues/71">#71</a>): hiện server chỉ trả <code>/health</code>, còn <code>/app/</code> và <code>/version</code> trả 404 cho tới khi deploy xong.</sub>
+
 <p>
   <a href="https://github.com/2609-AWAD-23-3/leetkob/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/2609-AWAD-23-3/leetkob/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 </p>
@@ -49,23 +51,23 @@ LeeTKOB là hệ thống chấm bài lập trình C++ cho lớp học, có ba va
 - TA tạo lab gồm đề bài, bộ test và các **constraint**, ví dụ "Do not use `std::sort`". Mỗi constraint có mức trừ điểm do TA chọn.
 - Student nộp code. Bài vào hàng đợi; một worker riêng compile và chạy bài trong **sandbox Docker** cô lập.
 - Bài Accepted được kiểm constraint theo hai lớp. **Hard rules** phân tích cú pháp C++ để quyết các constraint dạng cấm dùng. **Model** (Claude) chỉ xét các constraint ngữ nghĩa còn lại.
-- Mọi output của model đi qua **guardrails**. Mọi `violation`, mọi `unsure` và 10% số bài `pass` chọn ngẫu nhiên vào **review queue** của TA. Điểm chỉ tới sinh viên khi TA bấm **Publish**.
+- Mọi output của model đi qua **guardrails**. Mọi verdict `violation`, mọi verdict `unsure`, và một mẫu ngẫu nhiên 10% số verdict `pass` theo từng constraint (làm tròn lên) vào **review queue** của TA. Điểm chỉ tới sinh viên khi TA bấm **Publish**.
 - Sau Publish, sinh viên xem điểm và từng khoản trừ, rồi có thể **khiếu nại**. TA chấp nhận, hoặc từ chối kèm lý do.
 
 ## Tính năng chính
 
-| Nhóm                 | Tính năng                                                                                                                                                                                           |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lớp và tài khoản     | Ba vai trò, lớp, mã mời. TA lớp khác không xem được lab hay review queue của lớp này                                                                                                                |
-| Nộp bài và chấm      | Nộp bằng dán code hoặc tệp `.cpp`; `Idempotency-Key` chống nộp trùng; queue Postgres có lease, bài được chấm đúng một lần kể cả khi worker khởi động lại                                            |
-| Real-time            | Trạng thái `queued` → `judging` → `judged` cập nhật trên trang sinh viên qua SSE, không cần reload                                                                                                  |
-| Sandbox              | Không mạng; giới hạn CPU, thời gian, bộ nhớ, số process, output; user không phải root; không mount, không secrets. Cả chín mức tối thiểu đều có bài tấn công chạy trong CI                          |
-| Hard rules           | Phân tích token và scope của C++: hàm `sort` sinh viên tự viết, tên bị cấm trong comment hay string đều không bị bắt nhầm. Không gọi model cho constraint đã quyết                                  |
-| Model và guardrails  | Model chỉ nhận đề, constraint và code đã bỏ comment, che danh tính. Sai schema, evidence không khớp code, timeout hay vượt cost cap theo lab đều thành `unsure`. Model không bao giờ quyết điểm trừ |
-| Human gate           | API từ chối Publish khi còn verdict chưa review, kể cả khi gọi API trực tiếp                                                                                                                        |
-| Điểm và khiếu nại    | Điểm chỉ hiện sau Publish. Mỗi quyết định khiếu nại lưu ai quyết, khi nào, vì sao                                                                                                                   |
-| Checker và eval gate | Một lệnh CLI chấm cả thư mục dataset, có công tắc `MODEL_OFF=1`. CI chạy eval bằng model thật và là required check                                                                                  |
-| Vận hành             | Log có cấu trúc; trace đi từ request qua queue, sandbox, hard rules, model tới verdict; dashboard Grafana, SLO và alert; version endpoint; deploy và rollback bằng một lệnh                         |
+| Nhóm                 | Tính năng                                                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lớp và tài khoản     | Ba vai trò, lớp, mã mời. TA lớp khác không xem được lab hay review queue của lớp này                                                                                                                         |
+| Nộp bài và chấm      | Nộp bằng dán code hoặc tệp `.cpp`; `Idempotency-Key` chống nộp trùng; queue Postgres có lease: worker dừng giữa chừng thì lease hết hạn và worker khác chấm lại, chỉ kết quả của lease còn hiệu lực được lưu |
+| Real-time            | Trạng thái `queued` → `judging` → `judged` cập nhật trên trang sinh viên qua SSE, không cần reload                                                                                                           |
+| Sandbox              | Không mạng; giới hạn CPU, thời gian, bộ nhớ, số process, output; user không phải root; không mount, không secrets. Cả chín mức tối thiểu đều có bài tấn công chạy trong CI                                   |
+| Hard rules           | Phân tích token và scope của C++: hàm `sort` sinh viên tự viết, tên bị cấm trong comment hay string đều không bị bắt nhầm. Không gọi model cho constraint đã quyết                                           |
+| Model và guardrails  | Model chỉ nhận đề, constraint và code đã bỏ comment, che danh tính. Sai schema, evidence không khớp code, timeout hay vượt cost cap theo lab đều thành `unsure`. Model không bao giờ quyết điểm trừ          |
+| Human gate           | API từ chối Publish khi còn verdict chưa review, kể cả khi gọi API trực tiếp                                                                                                                                 |
+| Điểm và khiếu nại    | Điểm chỉ hiện sau Publish. Mỗi quyết định khiếu nại lưu ai quyết, khi nào, vì sao                                                                                                                            |
+| Checker và eval gate | Một lệnh CLI chấm cả thư mục dataset, có công tắc `MODEL_OFF=1`. CI chạy eval bằng model thật và là required check                                                                                           |
+| Vận hành             | Log có cấu trúc; trace đi từ request qua queue, sandbox, hard rules, model tới verdict; dashboard Grafana, SLO và alert; version endpoint; deploy và rollback bằng một lệnh                                  |
 
 ## Kiến trúc
 
@@ -107,6 +109,7 @@ Yêu cầu: Node.js **24.x** (từ 24.22.1), npm **11.x**, Git. Docker và Postg
 ```sh
 git clone https://github.com/2609-AWAD-23-3/leetkob.git
 cd leetkob
+git checkout develop   # main mới có tới PA04; code PA05 (web/, lớp, real-time) ở develop
 npm ci --ignore-scripts
 
 # Bốn lệnh kiểm tra, dùng chung với CI
@@ -125,10 +128,12 @@ npm run build
 # Lần đầu: copy .env.example thành .env (PowerShell: Copy-Item .env.example .env)
 npm run db:migrate
 npm start          # API, mặc định http://127.0.0.1:3000/health
-npm run worker     # terminal khác: worker chấm bài
+
+# Terminal khác: worker chấm bài, nạp cùng .env
+node --env-file-if-exists=.env dist/worker/index.js
 ```
 
-Các lệnh `npm run dev`, `npm start`, `npm run db:migrate` và `npm run db:seed` đọc `.env` ở thư mục gốc; biến đã đặt trong terminal hoặc trên deployment được ưu tiên hơn file. Swagger UI ở `http://127.0.0.1:3000/docs/`. Xem thêm [hướng dẫn thử API local](docs/guides/local-api.md).
+Các lệnh `npm run dev`, `npm start`, `npm run db:migrate` và `npm run db:seed` đọc `.env` ở thư mục gốc. `npm run worker` thì không đọc `.env`, nên lệnh trên gọi worker bằng `node --env-file-if-exists=.env`. Biến đã đặt trong terminal hoặc trên deployment được ưu tiên hơn file. Swagger UI ở `http://127.0.0.1:3000/docs/`. Xem thêm [hướng dẫn thử API local](docs/guides/local-api.md).
 
 ### Chạy web
 

@@ -16,4 +16,3 @@ Chi phí một lab 80 bài nộp, tính từ dev run thật ([evidence T10](../e
 - Độ nhạy: bài dài gấp đôi (≈ 3 300 input, 280 output mỗi call) thì 80 × (3 300 × 0.10 + 280 × 0.50) / 1e6 ≈ $0.038; mỗi job retry thêm một lần thì nhân tối đa 2. Lượt đo riêng của T08 (2 call, $0.0154/lab) cùng bậc độ lớn ([evidence T08](../evidence/PA03/T08/README.md#9-phép-tính-chi-phí-một-lab-80-bài)).
 
 Call bị timeout được ghi chi phí 0 trong call log dù provider có thể vẫn tính tiền. Từ PA04 mỗi lab có cost cap (`modelCostCapUsd`, worker áp dụng; checker CLI không áp): chạm cap thì constraint còn lại thành `unsure`/`cost_cap` kèm lý do cho TA. Một CI run `eval-gate` tốn khoảng $0.019 ([PA4.md](../../PA4.md) mục 2).
-

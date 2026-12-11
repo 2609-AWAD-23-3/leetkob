@@ -45,4 +45,3 @@ curl -X POST http://127.0.0.1:3000/labs/lab-1/publish -H "Authorization: Bearer 
 ```
 
 Fixture token là dữ liệu test công khai, không phải credential production. Lượt đầu trả 200 LabPublication; gọi lại giữ nguyên metadata, thêm `Idempotent-Replayed: true`. Không dùng demo làm cấu hình production. Xem [contract](../contract/publish.md) cho role TA/ownership, RFC 9457 errors, deadline/pending gate và versioning.
-
