@@ -316,3 +316,48 @@ Kept: Kiểm tra quyền của route, tiêu đề lab lấy từ catalog nếu �
 Changed: Breadcrumb của route bị chặn dùng tiêu đề 403. Tab trình duyệt lấy tiêu đề cụ thể của trang lỗi. Lab chưa biết tên hiện “Đang tải lab” trong lúc tải và breadcrumb chỉ hiện liên kết Lớp học. Lab có tiêu đề riêng cho 403, 404 và lỗi tải khác. Thêm vùng hành động vào `ProblemAlert` để hiện “Thử lại” bên dưới thông báo.
 By hand: Codex chụp 16 PNG 1366×768 trước và sau ở hai theme trên cùng fixture audit, base `4eacb0a`. Bấm “Thử lại” trong cả hai theme và kiểm trình duyệt gửi thêm yêu cầu chi tiết lab. CSP ghi 0 vi phạm trên 403, 404, 503 và đang tải. Đóng Chrome, fixture và preview cổng 4330–4332.
 Checks: Web `npm run lint`, `npm run typecheck`, `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,69 kB. `npm test` exit 1 với 102/103 test đạt do timeout 5 giây của ca “TA tạo lab: đổi giờ Việt Nam sang UTC…” trong `tests/ta-admin.test.tsx`. `npm test -- --testTimeout=15000` exit 0, đạt 103/103. Root `npx prettier --check` trên các file văn bản đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-8-lỗi-và-đang-tải).
+
+## 2026-12-12 — Redesign 12/2026, tám vòng reviewer chỉ xem ảnh
+
+Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), làm worker qua Orca. Mỗi vòng một subagent reviewer mới, chỉ nhận 92 ảnh và rubric, không nhận code, ý định hay review trước. Lead điều phối qua Orca.
+Asked for: Làm lại giao diện sinh viên cho chỉn chu, dễ đọc lâu và bớt màu mè. Lặp tới khi mọi tiêu chí của mọi màn đạt từ 4 trở lên, hoặc giải thích bằng văn bản. Không đổi API, contract, route hay hành vi. Font mới phải OFL, có tiếng Việt và tự host.
+Kept: Component shadcn/Radix, route, lời gọi API, toast lỗi vào lớp, nền hạt và viền chuyển màu ở đăng nhập, nút Nộp bài không khả dụng có lý do ở lab đã đóng. Màn của Vượng không bố cục lại.
+Changed:
+- Token nền, chữ và nhãn pha.
+- JetBrains Mono cho mã và mốc giờ.
+- Trang Lớp học:
+  - nhóm theo pha;
+  - thẻ “Hạn gần nhất” đứng đầu nhóm Đang mở;
+  - hai cột từ 1800 px.
+- Trang lab:
+  - dải thông tin `dl`;
+  - điểm đã công bố lên cột chính;
+  - cột bài nộp dính khi cuộn;
+  - “Nộp bài đầu tiên” trong trạng thái rỗng.
+- Lỗi dùng chung `ErrorPanel` + `ProblemAlert` có nút bên trong.
+- Khung xương khi tải lab.
+- Sidebar có vệt mờ ở đáy và tự cuộn tới lab đang xem.
+- Hộp nộp bài có tên lab và hạn. Hộp khiếu nại có mã và số điểm trừ.
+- Chi tiết ở [README thiết kế](../../../design/pa05-t13/README.md#redesign-122026-chỉn-chu-dễ-đọc-lâu-không-màu-mè).
+Rejected:
+- Cột 1160 px canh giữa: lead yêu cầu bám sidebar.
+- Bốn ô đếm: lặp tiêu đề nhóm và sidebar.
+- Banner sắp hết hạn ở trang lab: lặp nhãn và ô Hạn nộp.
+- Nhãn Đang mở trung tính ở vòng 5: vòng 6 chấm 3 giây thấp hơn, nên đổi sang xanh lá nhạt.
+- Viền gạch cho nút không khả dụng ở vòng 6: vòng 7 đọc thành vùng thả tệp.
+- Không tô màu cú pháp, không canh giữa form một thẻ, không đổi viền đăng nhập. Lý do: ngoài phạm vi, trái quyết định bám sidebar, hoặc đã được Vỹ duyệt.
+By hand:
+- Ảnh chụp bắt được một lỗi thật. `cn()` dùng tailwind-merge mặc định coi `text-stat` và `text-phase-closing-foreground` là cùng nhóm `text-*`, nên bỏ mất cỡ chữ của số đếm. Đã sửa bằng `extendTailwindMerge` khai báo các cỡ chữ riêng.
+- Test bắt lỗi thứ hai. Sidebar dùng `scrollIntoView` để hiện lab đang xem, nhưng lệnh này kéo cả trang, nên ca “student nộp bài…” trượt. Đã đổi sang chỉ cuộn vùng `nav` của sidebar.
+- CDP `CSS.getPlatformFontsForNode` cho thấy reviewer vòng 3 nói sai về font Courier: Chrome đã vẽ IBM Plex Mono. Font mono vẫn được đổi vì nét chân slab.
+Test đổi kỳ vọng, đều do cấu trúc hoặc chữ đổi có chủ đích:
+- nhãn badge đặc;
+- vùng “Hạn gần nhất” thay “Tóm tắt”;
+- breadcrumb 404 có “Không tìm thấy”;
+- trạng thái rỗng nằm trong card;
+- nút không khả dụng nền trong suốt.
+Điểm theo vòng ở các file `redesign-review-round-1..8.md`. Vòng 8:
+- các màn lab đạt 4–5 ở hầu hết tiêu chí;
+- còn 2 ở mục rộng 2560 của form một thẻ, lỗi, đang tải và lab công bố không nộp;
+- còn 2 ở màu và nhất quán của 404 và lỗi mạng.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm run build` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. `npx vitest run --testTimeout=15000` đạt 103/103. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Ảnh chụp bằng Chrome headless trên fixture loopback 4321/4325, không dùng tài khoản thật. Xem [ảnh trước/sau](screens/README.md#redesign-122026).

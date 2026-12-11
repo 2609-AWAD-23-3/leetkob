@@ -2,9 +2,13 @@ import { cva } from 'class-variance-authority';
 import {
   Check,
   CircleAlert,
+  CircleDot,
   CircleHelp,
   Clock,
   Flag,
+  Hourglass,
+  Lock,
+  PencilLine,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -16,19 +20,30 @@ import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
 
 const styles = cva(
-  'inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs leading-none font-medium [&_svg]:size-3.5',
+  'inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 text-xs leading-none font-semibold [&_svg]:size-3.5',
   {
     variants: {
       tone: {
-        neutral: 'border-border-strong bg-muted text-neutral-badge-foreground',
-        primary: 'border-primary-border bg-primary-soft text-primary-text',
-        success: 'border-success-border bg-success-soft text-success-text',
-        danger: 'border-danger-border bg-danger-soft text-danger-text',
-        warning: 'border-warning-border bg-warning-soft text-warning-text',
-        info: 'border-info-border bg-info-soft text-info-text',
+        neutral: 'bg-phase-closed text-phase-closed-foreground',
+        primary: 'bg-primary-soft text-primary-text',
+        success: 'bg-success-soft text-success-text',
+        danger: 'bg-danger-soft text-danger-text',
+        warning: 'bg-warning-soft text-warning-text',
+        info: 'bg-info-soft text-info-text',
+        open: 'bg-phase-open text-phase-open-foreground',
+        closing: 'bg-phase-closing text-phase-closing-foreground',
+        closed: 'bg-phase-closed text-phase-closed-foreground',
+        draft: 'bg-phase-draft text-phase-draft-foreground',
       },
       dashed: { true: 'border-dashed' },
     },
+    compoundVariants: [
+      { dashed: true, tone: 'neutral', class: 'border-border-strong' },
+      { dashed: true, tone: 'success', class: 'border-success-border' },
+      { dashed: true, tone: 'danger', class: 'border-danger-border' },
+      { dashed: true, tone: 'warning', class: 'border-warning-border' },
+      { dashed: true, tone: 'info', class: 'border-info-border' },
+    ],
   },
 );
 
@@ -124,10 +139,7 @@ export function Badge(
       className={cn(
         styles({
           tone: tones[status],
-          dashed:
-            status === 'tentative' ||
-            status === 'unsure' ||
-            status === 'pending',
+          dashed: status === 'unsure',
         }),
         className,
       )}
@@ -140,7 +152,7 @@ export function Badge(
 
 export function DeductionBadge({ amount }: { amount: number }) {
   return (
-    <span className="inline-flex h-6 items-center rounded-md border border-border-strong bg-muted px-2 text-xs font-semibold text-deduction tabular-nums">
+    <span className="inline-flex h-6 items-center rounded-md bg-muted px-2 text-xs font-semibold text-deduction tabular-nums">
       −{formatNumber(amount)}
     </span>
   );
@@ -239,28 +251,31 @@ export function AppealBadge({ state }: { state: BadgeValue<'appeal'> }) {
   return <Badge kind="appeal" value={state} />;
 }
 
-const phases: Record<Phase, string> = {
-  draft: 'Sắp mở',
-  open: 'Đang mở',
-  closed: 'Đã đóng',
-};
+const phases = {
+  draft: { label: 'Sắp mở', icon: PencilLine },
+  open: { label: 'Đang mở', icon: CircleDot },
+  closing: { label: 'Sắp hết hạn', icon: Hourglass },
+  closed: { label: 'Đã đóng', icon: Lock },
+} as const;
 
 export function PhaseBadge({
   phase,
   deadline,
+  className,
 }: {
   phase: Phase;
   deadline: string;
+  className?: string;
 }) {
   const displayPhase = labDisplayPhase(phase, deadline, useMinuteClock());
-  if (displayPhase === 'closed' || displayPhase === 'draft') {
-    return <Badge kind="neutral" value={phases[displayPhase]} />;
-  }
-
-  const closingSoon = displayPhase === 'closing';
+  const { label, icon: Icon } = phases[displayPhase];
   return (
-    <span className={styles({ tone: closingSoon ? 'warning' : 'primary' })}>
-      {closingSoon ? 'Sắp hết hạn' : phases.open}
+    <span
+      data-phase={displayPhase}
+      className={cn(styles({ tone: displayPhase }), className)}
+    >
+      <Icon aria-hidden />
+      {label}
     </span>
   );
 }

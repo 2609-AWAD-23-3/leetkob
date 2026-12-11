@@ -2,9 +2,9 @@ import { useState } from 'react';
 import type { Appeal, MyMark } from '@/api';
 import type { useResource } from '@/api/use-resource';
 import { AppealBadge, Badge } from '@/components/badges';
-import { EmptyState, Panel, Reading } from '@/components/layout';
+import { EmptyState, Panel } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
-import { ScoreReceipt } from '@/components/score-receipt';
+import { ScoreFigure, ScoreReceipt } from '@/components/score-receipt';
 import { Loading, Timestamp } from '@/components/status';
 import { Button } from '@/ui/button';
 import { formatNumber } from '@/lib/format';
@@ -56,15 +56,21 @@ export function MarksPanel({
     const submissionId = mark.submissionId;
     body = (
       <>
-        <p className="px-5 py-2 text-xs text-muted-foreground">
-          Công bố <Timestamp iso={publishedAt} precision="minute" />
+        <p className="px-5 py-2.5 text-sm text-muted-foreground">
+          Công bố lúc <Timestamp iso={publishedAt} precision="minute" />
         </p>
         {submissionId === null ? (
-          <EmptyState title="Bạn không nộp bài cho lab này" compact>
-            <span className="text-score font-semibold text-foreground tabular-nums">
-              {formatNumber(mark.score)} / 10
-            </span>
-          </EmptyState>
+          <div
+            data-slot="score-summary"
+            className="flex flex-wrap items-end justify-between gap-4 bg-muted px-5 py-5"
+          >
+            <div>
+              <p className="text-base font-semibold">
+                Bạn không nộp bài cho lab này
+              </p>
+            </div>
+            <ScoreFigure score={mark.score} />
+          </div>
         ) : (
           <ScoreReceipt
             summaryFirst
@@ -84,7 +90,7 @@ export function MarksPanel({
                 ...(deduction.reason !== null && { reason: deduction.reason }),
                 evidence: deduction.evidence,
                 action: (
-                  <Stack gap={1} className="items-start">
+                  <Stack gap={1} className="w-full items-start">
                     {lines.length > 0 && (
                       <SubmissionDetail
                         id={submissionId}
@@ -130,7 +136,9 @@ export function MarksPanel({
                   <p className="text-muted-foreground">
                     <Timestamp iso={change.at} />
                   </p>
-                  <Reading>{change.reason}</Reading>
+                  <p className="wrap-anywhere whitespace-pre-wrap">
+                    {change.reason}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -147,6 +155,9 @@ export function MarksPanel({
           <Badge
             kind="neutral"
             value={record.published ? 'Đã công bố' : 'Chưa công bố'}
+            className={
+              record.published ? 'bg-success-soft text-success-text' : undefined
+            }
           />
         )
       }
@@ -167,19 +178,22 @@ function AppealResult({
   return (
     <Stack
       gap={1}
-      className="w-full border-t border-dashed pt-2 text-xs leading-relaxed"
+      className="w-full border-t border-dashed pt-2 text-sm leading-relaxed"
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <AppealBadge state={appeal.status} />
-        {removed && <Badge kind="neutral" value="Đã gỡ khoản trừ" />}
+        {removed && appeal.status !== 'accepted' && (
+          <Badge kind="neutral" value="Đã gỡ khoản trừ" />
+        )}
       </div>
       <p className="text-muted-foreground">
-        Đã gửi <Timestamp iso={appeal.createdAt} />
+        Đã gửi <Timestamp iso={appeal.createdAt} precision="minute" />
       </p>
       <p className="wrap-anywhere whitespace-pre-wrap">{appeal.explanation}</p>
       {appeal.decidedBy && appeal.decidedAt && (
         <p className="text-muted-foreground">
-          {appeal.decidedBy.displayName} · <Timestamp iso={appeal.decidedAt} />
+          {appeal.decidedBy.displayName} ·{' '}
+          <Timestamp iso={appeal.decidedAt} precision="minute" />
         </p>
       )}
       {appeal.decisionReason && (

@@ -15,11 +15,11 @@
   --c-secondary-foreground: var(--c-foreground);
   --c-secondary-hover: var(--c-surface-hover);
   --c-muted: var(--c-neutral-2);
-  --c-muted-foreground: #605954;
+  --c-muted-foreground: #5e5a55;
   --c-accent: var(--c-surface-hover);
   --c-accent-foreground: var(--c-foreground);
-  --c-surface-hover: #f0eae4;
-  --c-surface-active: var(--c-neutral-4);
+  --c-surface-hover: #edebe7;
+  --c-surface-active: #e2dfdb;
   --c-border: var(--c-neutral-6);
   --c-border-strong: var(--c-neutral-7);
   --c-border-hover: var(--c-neutral-9);
@@ -56,21 +56,21 @@
   --c-danger-solid-foreground: #ffffff;
   --c-warning-solid: #c47b07;
   --c-warning-solid-foreground: #361e00;
-  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.06), 0 1px 1px rgb(28 25 23 / 0.03);
+  --shadow-card: 0 1px 2px rgb(29 26 23 / 0.05), 0 1px 3px rgb(29 26 23 / 0.04);
   --shadow-overlay:
     0 12px 32px -8px rgb(28 25 23 / 0.22), 0 2px 6px rgb(28 25 23 / 0.08);
-  --c-neutral-1: #fdf9f7;
-  --c-neutral-2: #f3eeea;
-  --c-neutral-3: #efe8e3;
-  --c-neutral-4: #eae3dd;
-  --c-neutral-5: #e5ddd7;
-  --c-neutral-6: #dbd4cf;
-  --c-neutral-7: #b6afa9;
-  --c-neutral-8: #7d7b79;
-  --c-neutral-9: #62605e;
-  --c-neutral-10: #625b56;
+  --c-neutral-1: #fefdfc;
+  --c-neutral-2: #f1efeb;
+  --c-neutral-3: #f4f2f0;
+  --c-neutral-4: #e2dfdb;
+  --c-neutral-5: #eae7e3;
+  --c-neutral-6: #e0ddda;
+  --c-neutral-7: #b9b5b0;
+  --c-neutral-8: #82807c;
+  --c-neutral-9: #65635f;
+  --c-neutral-10: #625e59;
   --c-neutral-11: var(--c-muted-foreground);
-  --c-neutral-12: #252422;
+  --c-neutral-12: #1d1a17;
   --c-accent-1: #eef6f5;
   --c-accent-2: #e0eeec;
   --c-accent-3: #d2e9e5;
@@ -135,6 +135,14 @@
   --c-gold: #f5b84a;
   --c-shine-warm: #f97352;
   --c-shine-cool: #14b8a6;
+  --c-phase-open: #dff6e2;
+  --c-phase-open-foreground: #266739;
+  --c-phase-closing: #fde8cb;
+  --c-phase-closing-foreground: #905211;
+  --c-phase-closed: var(--c-neutral-5);
+  --c-phase-closed-foreground: var(--c-muted-foreground);
+  --c-phase-draft: #fbe5f8;
+  --c-phase-draft-foreground: #8a3785;
   color-scheme: light;
 }
 
@@ -143,7 +151,7 @@
   --c-foreground: var(--c-neutral-12);
   --c-card: var(--c-neutral-3);
   --c-card-foreground: var(--c-foreground);
-  --c-popover: #3b3631;
+  --c-popover: #33302c;
   --c-popover-foreground: var(--c-foreground);
   --c-surface-raised: var(--c-popover);
   --c-surface-raised-hover: var(--c-surface-active);
@@ -154,14 +162,14 @@
   --c-secondary-foreground: var(--c-foreground);
   --c-secondary-hover: var(--c-surface-active);
   --c-muted: var(--c-neutral-4);
-  --c-muted-foreground: #c0b9b3;
+  --c-muted-foreground: #bebab4;
   --c-accent: var(--c-surface-hover);
   --c-accent-foreground: var(--c-foreground);
-  --c-surface-hover: #38332f;
+  --c-surface-hover: #2f2c29;
   --c-surface-active: var(--c-neutral-5);
   --c-border: var(--c-neutral-6);
   --c-border-strong: var(--c-neutral-7);
-  --c-border-hover: #a7a5a2;
+  --c-border-hover: #a8a49f;
   --c-input: var(--c-neutral-8);
   --c-ring: #4f8d86;
   --c-sidebar: var(--c-neutral-2);
@@ -172,21 +180,21 @@
   --c-sidebar-accent-foreground: var(--c-foreground);
   --c-sidebar-border: var(--c-border-strong);
   --c-sidebar-ring: var(--c-ring);
-  --c-sidebar-group: #2a2522;
+  --c-sidebar-group: #211f1c;
   --c-selected-bg: #172f2c;
   --c-selected-border: var(--c-accent-8);
   --c-glow: #c58b47;
   --c-glow-2: #59a9a0;
   --c-evidence-bg: #382612;
   --c-evidence: #c58b47;
-  --c-ok: #73a874;
-  --c-err: #d27e74;
-  --c-destructive: #d27e74;
-  --c-warn: #bd8e59;
+  --c-ok: #87ba88;
+  --c-err: #df9082;
+  --c-destructive: #df9082;
+  --c-warn: #d3a46e;
   --c-info: #719ccc;
   --c-rose: #d27e74;
   --c-gray: var(--c-muted-foreground);
-  --c-deduction: #d68278;
+  --c-deduction: #df9082;
   --c-danger-button: #b9564d;
   --c-danger-hover: #b9564d;
   --c-success-solid: #68ab6b;
@@ -198,18 +206,18 @@
   --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04);
   --shadow-overlay:
     inset 0 1px 0 rgb(255 255 255 / 0.06), 0 16px 40px -8px rgb(0 0 0 / 0.6);
-  --c-neutral-1: #1a1613;
-  --c-neutral-2: #231e1a;
-  --c-neutral-3: #2b2622;
-  --c-neutral-4: #35302c;
-  --c-neutral-5: #413c38;
-  --c-neutral-6: #45403c;
-  --c-neutral-7: #5c5752;
-  --c-neutral-8: #8a837d;
-  --c-neutral-9: #9b938d;
-  --c-neutral-10: #aaa39d;
+  --c-neutral-1: #151311;
+  --c-neutral-2: #1d1b17;
+  --c-neutral-3: #25221f;
+  --c-neutral-4: #2d2b28;
+  --c-neutral-5: #3d3a36;
+  --c-neutral-6: #3a3733;
+  --c-neutral-7: #504c48;
+  --c-neutral-8: #83807b;
+  --c-neutral-9: #9b9893;
+  --c-neutral-10: #aeaaa5;
   --c-neutral-11: var(--c-muted-foreground);
-  --c-neutral-12: #efeae6;
+  --c-neutral-12: #efece8;
   --c-accent-1: #0f1716;
   --c-accent-2: #121d1b;
   --c-accent-3: #142624;
@@ -270,6 +278,14 @@
   --c-info-10: #76ace8;
   --c-info-11: #719ccc;
   --c-info-12: #d7e8fd;
+  --c-phase-open: #1c3723;
+  --c-phase-open-foreground: #a0dcac;
+  --c-phase-closing: #492f14;
+  --c-phase-closing-foreground: #f1c189;
+  --c-phase-closed: #32302c;
+  --c-phase-closed-foreground: var(--c-muted-foreground);
+  --c-phase-draft: #442741;
+  --c-phase-draft-foreground: #e6b5e0;
   color-scheme: dark;
 }
 
@@ -339,6 +355,14 @@
   --info-soft: var(--c-info-3);
   --info-border: var(--c-info-8);
   --deduction: var(--c-deduction);
+  --phase-open: var(--c-phase-open);
+  --phase-open-foreground: var(--c-phase-open-foreground);
+  --phase-closing: var(--c-phase-closing);
+  --phase-closing-foreground: var(--c-phase-closing-foreground);
+  --phase-closed: var(--c-phase-closed);
+  --phase-closed-foreground: var(--c-phase-closed-foreground);
+  --phase-draft: var(--c-phase-draft);
+  --phase-draft-foreground: var(--c-phase-draft-foreground);
   --destructive: var(--c-danger-button);
   --destructive-foreground: var(--c-white);
   --destructive-hover: var(--c-danger-hover);
@@ -370,7 +394,7 @@
   --leading-tight: 1.25;
   --leading-code: 1.6;
   --duration-fast: 150ms;
-  --font-code: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-code: 'JetBrains Mono Variable', ui-monospace, monospace;
   --font-ui: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --font-title: var(--font-ui);
   --text-size: 100%;
@@ -381,15 +405,19 @@
   --font-adjust-heading: 0.698;
   --font-weight-body: 400;
   --font-weight-label: 500;
-  --title-size: 1.625rem;
-  --panel-title-size: 0.9375rem;
-  --table-body-size: 0.8125rem;
-  --table-label-size: 0.875rem;
-  --reading-size: 0.9375rem;
-  --code-size: 0.8125rem;
+  --title-size: 1.875rem;
+  --panel-title-size: 1.0625rem;
+  --table-body-size: 0.9375rem;
+  --table-label-size: 0.8125rem;
+  --reading-size: 1.0625rem;
+  --code-size: 0.875rem;
   --login-title-size: 1.75rem;
-  --score-size: 2.5rem;
-  --reading-leading: 1.75;
+  --score-size: 3rem;
+  --reading-leading: 1.7;
+  --content-width: 1160px;
+  --content-width-wide: 1600px;
+  --section-title-size: 1.375rem;
+  --stat-size: 2rem;
   --title-optical-tracking: -0.015em;
   --tight-optical-tracking: var(--title-optical-tracking);
   --title-tracking: calc(
@@ -402,6 +430,12 @@
   --danger-soft: var(--c-danger-4);
   --warning-soft: var(--c-warning-4);
   --info-soft: var(--c-info-4);
+}
+
+@media (min-width: 1800px) {
+  :root {
+    --content-width: var(--content-width-wide);
+  }
 }
 
 :root[data-text-size='large'] {
@@ -425,7 +459,7 @@
   --tight-optical-tracking: -0.025em;
 }
 :root[data-font='mono'] {
-  --font-ui: var(--font-code);
+  --font-ui: 'IBM Plex Mono', ui-monospace, monospace;
   --font-weight-body: 500;
   --font-weight-label: 600;
   --title-optical-tracking: -0.03em;
@@ -474,6 +508,14 @@
   --color-destructive: var(--destructive);
   --color-border-strong: var(--border-strong);
   --color-deduction: var(--deduction);
+  --color-phase-open: var(--phase-open);
+  --color-phase-open-foreground: var(--phase-open-foreground);
+  --color-phase-closing: var(--phase-closing);
+  --color-phase-closing-foreground: var(--phase-closing-foreground);
+  --color-phase-closed: var(--phase-closed);
+  --color-phase-closed-foreground: var(--phase-closed-foreground);
+  --color-phase-draft: var(--phase-draft);
+  --color-phase-draft-foreground: var(--phase-draft-foreground);
   --color-primary-soft: var(--primary-soft);
   --color-primary-text: var(--primary-text);
   --color-primary-border: var(--primary-border);
@@ -502,7 +544,15 @@
   --font-mono: var(--font-code);
   --font-weight-normal: var(--font-weight-body);
   --font-weight-medium: var(--font-weight-label);
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.625rem;
   --text-panel-title: var(--panel-title-size);
+  --text-section-title: var(--section-title-size);
+  --text-stat: var(--stat-size);
   --text-table-body: var(--table-body-size);
   --text-table-label: var(--table-label-size);
   --text-code: var(--code-size);

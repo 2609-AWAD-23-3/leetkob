@@ -64,7 +64,10 @@ export function AppSidebar({
         )}
       </Link>
       {search}
-      <nav aria-label="Điều hướng chính" className="flex-1 overflow-y-auto">
+      <nav
+        aria-label="Điều hướng chính"
+        className="flex-1 overflow-y-auto pb-6 [mask-image:linear-gradient(to_bottom,black_calc(100%-1.5rem),transparent)]"
+      >
         {appRoutes
           .filter((route) => route.menu && allows(route, user.role))
           .map(({ path, menu }) => {

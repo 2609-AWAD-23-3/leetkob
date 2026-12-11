@@ -71,6 +71,17 @@ export function LiveStatus(
   );
 }
 
+/** “hôm nay”, “hôm qua” là chữ, không phải số: để font chữ thường, chỉ giữ số ở font mono. */
+function relativeWord(formatted: string) {
+  const match = /^(\D+?) (\d.*)$/.exec(formatted);
+  if (!match) return formatted;
+  return (
+    <>
+      <span className="font-sans">{match[1]}</span> {match[2]}
+    </>
+  );
+}
+
 export function Timestamp({
   iso,
   precision,
@@ -92,7 +103,8 @@ export function Timestamp({
       }
       className="whitespace-nowrap tabular-nums"
     >
-      {formatted} <span className="text-xs text-muted-foreground">GMT+7</span>
+      {relativeWord(formatted)}{' '}
+      <span className="text-xs text-muted-foreground">GMT+7</span>
     </time>
   );
 }

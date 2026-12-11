@@ -151,8 +151,20 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
   check('chữ badge Đang mở', 'primary-text', 'primary-soft');
   check('viền badge Đang mở / card', 'primary-border', 'card', 3);
   for (const surface of ['sidebar', 'surface-hover', 'surface-active']) {
-    check(`chấm lab đang mở / ${surface}`, 'primary-text', surface, 3);
-    check(`chấm lab sắp hết hạn / ${surface}`, 'warning-text', surface, 3);
+    check(`chấm lab đang mở / ${surface}`, 'phase-open-foreground', surface, 3);
+    check(
+      `chấm lab sắp hết hạn / ${surface}`,
+      'phase-closing-foreground',
+      surface,
+      3,
+    );
+  }
+  for (const phase of ['open', 'closing', 'closed', 'draft']) {
+    check(
+      'chữ nhãn pha ' + phase,
+      'phase-' + phase + '-foreground',
+      'phase-' + phase,
+    );
   }
   check('chữ điểm trừ / card', 'deduction', 'card');
   check('chữ điểm trừ / chip', 'deduction', 'muted');

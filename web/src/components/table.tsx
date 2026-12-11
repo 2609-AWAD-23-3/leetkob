@@ -58,7 +58,14 @@ export function Table<T>({
   ];
   const visibleBodies = bodies.filter(({ rows }) => rows.length > 0);
   if (visibleBodies.length === 0) {
-    if (problem) return <ProblemAlert problem={problem} />;
+    if (problem)
+      return flush ? (
+        <div className="p-3">
+          <ProblemAlert problem={problem} />
+        </div>
+      ) : (
+        <ProblemAlert problem={problem} />
+      );
     if (loading) return <Loading label="Đang tải dữ liệu" />;
     return empty ?? <EmptyState title="Chưa có dữ liệu" />;
   }
@@ -74,7 +81,11 @@ export function Table<T>({
           'rounded-lg border border-border-strong shadow-(--shadow-card)',
       )}
     >
-      {problem && <ProblemAlert problem={problem} />}
+      {problem && (
+        <div className="p-3">
+          <ProblemAlert problem={problem} />
+        </div>
+      )}
       <table
         data-slot="table"
         aria-busy={loading || undefined}

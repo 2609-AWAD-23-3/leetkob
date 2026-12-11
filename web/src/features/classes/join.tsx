@@ -1,3 +1,4 @@
+import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
@@ -5,11 +6,12 @@ import { asProblem, request } from '@/api';
 import type { StudentClass } from '@/api';
 import { useCatalog } from '@/api/catalog';
 import { useSession } from '@/app/session';
-import { PageHeader, Panel } from '@/components/layout';
+import { PageHeader } from '@/components/layout';
 import { useToast } from '@/components/toast';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { Field, Form, Input, useFieldErrors } from '@/ui/field';
+import { problemMessage } from '@/lib/problem-copy';
 import { Stack } from '@/ui/layout';
 
 export function JoinPage() {
@@ -40,7 +42,12 @@ export function JoinPage() {
       retryNames();
       toast(`Đã vào ${result.class.name}`);
     } catch (error) {
-      toast(asProblem(error));
+      const problem = asProblem(error);
+      if (problem.slug === 'invite-code-invalid')
+        setErrors({
+          inviteCode: problemMessage(problem.slug) ?? problem.title,
+        });
+      toast(problem);
     } finally {
       setPending(false);
     }
@@ -56,11 +63,10 @@ export function JoinPage() {
   return (
     <>
       <PageHeader title="Vào lớp" />
-      <Panel title="Mã mời">
+      <div className="surface w-full max-w-[28rem] p-6">
         <Form
           ref={form}
           aria-label="Vào lớp"
-          width="compact"
           noValidate
           onSubmit={(event) => void join(event)}
         >
@@ -85,13 +91,17 @@ export function JoinPage() {
               )}
             </Field>
             <div>
-              <Button type="submit" loading={loading}>
+              <Button
+                type="submit"
+                loading={loading}
+                icon={<KeyRound className="icon" aria-hidden />}
+              >
                 {loading ? 'Đang vào lớp…' : 'Vào lớp'}
               </Button>
             </div>
           </Stack>
         </Form>
-      </Panel>
+      </div>
     </>
   );
 }

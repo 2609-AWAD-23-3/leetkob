@@ -2,7 +2,7 @@ import { ChevronLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Problem } from '@/api';
 import { Button } from '@/ui/button';
-import { Heading, Stack } from '@/components/layout';
+import { ErrorPanel, PageHeader } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
 import { usePageTitle } from '@/lib/page-title';
 
@@ -36,20 +36,32 @@ export function ErrorPage({
   const [slug, title, detail] = errors[status];
   usePageTitle(title);
   return (
-    <Stack gap={3} className="max-w-[640px] items-start py-24">
-      <p className="font-mono text-sm text-muted-foreground">
-        HTTP {status} · {slug}
-      </p>
-      <Heading className="text-3xl">{title}</Heading>
-      <p className="max-w-[52ch] text-muted-foreground">{detail}</p>
-      {problem && <ProblemAlert problem={problem} />}
-      {retry ? (
-        <Button onClick={retry}>Thử lại</Button>
-      ) : (
-        <Button asChild icon={<ChevronLeft className="icon" aria-hidden />}>
-          <Link to="/">Về trang đầu</Link>
-        </Button>
-      )}
-    </Stack>
+    <>
+      <PageHeader title={title} />
+      <ErrorPanel>
+        <ProblemAlert
+          problem={problem}
+          slug={problem?.slug ?? slug}
+          title={detail}
+          detail={false}
+          action={
+            retry ? (
+              <Button size="sm" onClick={retry}>
+                Thử lại
+              </Button>
+            ) : (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                icon={<ChevronLeft className="icon" aria-hidden />}
+              >
+                <Link to="/">Về trang đầu</Link>
+              </Button>
+            )
+          }
+        />
+      </ErrorPanel>
+    </>
   );
 }

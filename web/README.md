@@ -79,21 +79,23 @@ Giữ import một chiều. Feature gọi `api/` và ghép `components/`, `ui/`.
 
 `src/theme/tokens.css` chứa bảng màu B Stone v2 riêng cho sáng và tối. Token `--c-*` là bảng màu, token ngữ nghĩa chỉ vai trò hiển thị, và các variant dùng token ngữ nghĩa qua CSS hoặc Tailwind. Bố cục bộ C dùng chung màu nhấn mòng két cho lớp và lab. [Bộ component](../docs/design/pa05-t13/components.md)
 
-- Chỉnh chữ phụ qua `--c-muted-foreground`. Sáng dùng `#545351`, tối dùng `#a7a5a2`.
+- Chỉnh chữ phụ qua `--c-muted-foreground`. Sáng dùng `#5e5a55`, tối dùng `#bebab4`.
+- Nhãn pha lab dùng `--phase-open`, `--phase-closing`, `--phase-closed` và `--phase-draft`, mỗi token có `-foreground` tương ứng. Lam là đang mở, hổ phách là sắp hết hạn, xám là đã đóng, tím là nháp. Mòng két `--primary` chỉ dành cho hành động và liên kết.
+- Cột nội dung rộng tối đa `--content-width` (1160 px) qua `.page-shell` và `.content-row`. Thân chữ `text-sm` là 15 px. Tiêu đề nhóm dùng `--section-title-size`, số trong ô tóm tắt dùng `--stat-size`.
 - Chỉnh số trừ qua `--c-deduction` (sáng `#b42a27`, tối `#d27e74`). `--deduction` dùng trong ràng buộc và hoá đơn. Nút nguy hiểm dùng `--destructive`.
 - Dùng `--border` cho đường phân cách, `--border-strong` cho viền card, nhãn trung tính và lớp nổi, `--input` cho viền ô nhập, `--border-hover` khi rê chuột và `--ring` khi focus. `--sidebar-group` dùng cho khung nút Hiển thị và ô Tìm kiếm.
 - `--surface-raised` và `--surface-raised-hover` dùng cho lớp nổi và mục bên trong. `--surface-hover` và `--surface-active` tách trạng thái rê chuột và đang dùng. `--selected-bg` và `--selected-border` đánh dấu hàng bảng được chọn. `--secondary-hover` dùng cho nút phụ. Bóng theo theme qua `--shadow-card` và `--shadow-overlay`.
 - Badge màu dùng `--success-border`, `--danger-border`, `--warning-border`, `--info-border` ở bậc 8. Radio quyết định đang chọn dùng `--success-solid` hoặc `--danger-solid` và foreground tương ứng. `--warning-solid` sẵn cho cảnh báo cần nền đặc. Badge “Chưa quyết định” luôn có chữ, icon và viền đứt.
 - Đổi độ đậm thân và nhãn tại `--font-weight-body` và `--font-weight-label`. Plus Jakarta Sans mặc định và Serif dùng thân 400, nhãn 500. Khối `data-font='mono'` giữ thân 500, nhãn 600. Tiêu đề dùng 600, và `--title-optical-tracking` đặt khoảng cách chữ tiêu đề trang Sans ở −0,015 em.
 - Đổi cỡ chữ toàn giao diện qua `--text-size` trong các khối `data-text-size`. Vừa, Lớn và Rất lớn lần lượt là 100%, 112,5% và 125%. Thang chữ dùng `rem`.
-- Chỉnh `--text-letter-spacing` và `--text-word-spacing` trong các khối `data-text-spacing`. Khoảng cách ký tự mặc định theo font, mức Rộng thêm `0.035em`, mức Rất rộng thêm `0.07em`. Code view và ô dán mã giữ khoảng cách chuẩn của IBM Plex Mono.
-- Chỉnh chiều cao quang học bằng `--font-adjust-body` (x-height, mặc định 0.516) và `--font-adjust-heading` (cap-height, mặc định 0.698). `font-size-adjust` dùng hai tỷ lệ này khi `data-font` đổi họ chữ, kể cả Fraunces cho tiêu đề Serif. Mã và định danh giữ số đo IBM Plex Mono.
-- Chỉnh cỡ theo vai trò bằng `--title-size`, `--panel-title-size`, `--table-label-size`, `--table-body-size` và `--reading-size`. Cả ba font dùng cùng thang cỡ. [Ảnh và số đo](../docs/evidence/PA05/T13/screens/README.md#chuẩn-hoá-cỡ-chữ-ba-font)
+- Chỉnh `--text-letter-spacing` và `--text-word-spacing` trong các khối `data-text-spacing`. Khoảng cách ký tự mặc định theo font, mức Rộng thêm `0.035em`, mức Rất rộng thêm `0.07em`. Code view và ô dán mã giữ khoảng cách chuẩn của JetBrains Mono.
+- Chỉnh chiều cao quang học bằng `--font-adjust-body` (x-height, mặc định 0.516) và `--font-adjust-heading` (cap-height, mặc định 0.698). `font-size-adjust` dùng hai tỷ lệ này khi `data-font` đổi họ chữ, kể cả Fraunces cho tiêu đề Serif. Mã và định danh giữ số đo của font mono.
+- Chỉnh cỡ theo vai trò bằng `--title-size`, `--panel-title-size`, `--section-title-size`, `--table-label-size`, `--table-body-size` và `--reading-size`. Cả ba font dùng cùng thang cỡ. [Ảnh và số đo](../docs/evidence/PA05/T13/screens/README.md#chuẩn-hoá-cỡ-chữ-ba-font)
 - Chạy `node ../docs/design/pa05-t13/contrast-check.mjs` sau khi đổi màu.
 
 ## Theme, font và CSP
 
-Theme theo hệ thống ở lần đầu. Tuỳ chọn lưu tại `leetkob.theme` và `leetkob.font`. **Aa** chuyển Plus Jakarta Sans (mặc định) → Source Serif 4 (tiêu đề Fraunces) → IBM Plex Mono → Plus Jakarta Sans. File tĩnh `public/appearance.js` đặt `class="dark"` và `data-font` trên `<html>` trước React. Code, ô dán mã, định danh, mốc giờ và số dùng `tabular-nums` luôn IBM Plex Mono. Font được tự host qua Fontsource, có subset tiếng Việt và giấy phép OFL-1.1 tại `public/licenses/`. Thiết lập giảm chuyển động của hệ thống tắt hiệu ứng nền và micro-interaction.
+Theme theo hệ thống ở lần đầu. Tuỳ chọn lưu tại `leetkob.theme` và `leetkob.font`. **Aa** chuyển Plus Jakarta Sans (mặc định) → Source Serif 4 (tiêu đề Fraunces) → IBM Plex Mono → Plus Jakarta Sans. File tĩnh `public/appearance.js` đặt `class="dark"` và `data-font` trên `<html>` trước React. Code, ô dán mã, định danh, mốc giờ và số dùng `tabular-nums` luôn dùng JetBrains Mono. Font được tự host qua Fontsource, có subset tiếng Việt và giấy phép OFL-1.1 tại `public/licenses/`. Thiết lập giảm chuyển động của hệ thống tắt hiệu ứng nền và micro-interaction.
 
 Mở **Hiển thị** cạnh nút sáng/tối và Aa ở chân sidebar, hoặc tìm “Cỡ chữ” và “Khoảng cách chữ” qua Ctrl K. Dùng phím mũi tên và Enter để chọn. Hai tuỳ chọn lưu tại `leetkob.textSize` và `leetkob.textSpacing`. `public/appearance.js` đặt `data-text-size` và `data-text-spacing` trên `<html>` trước React. [Ảnh ba mức](../docs/evidence/PA05/T13/screens/README.md#tuỳ-chọn-cỡ-và-khoảng-cách-chữ)
 

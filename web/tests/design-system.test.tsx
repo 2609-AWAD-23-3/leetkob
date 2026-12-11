@@ -34,15 +34,17 @@ it('badge công khai giữ nhãn, tách màu ngữ nghĩa và hiện chip từng
       <AppealBadge state="accepted" />
     </>,
   );
+  // Nhãn trạng thái là nền màu nhạt có chữ cùng họ, không còn viền mảnh.
   expect(screen.getByText('judging · đang chấm')).toHaveClass(
-    'border-info-border',
+    'bg-info-soft',
+    'text-info-text',
   );
   const tests = screen.getByRole('group', { name: 'Kết quả từng test' });
   expect(tests).toHaveTextContent('t1 WA');
   expect(tests).toHaveTextContent('t2 AC');
-  expect(screen.getByText('pass')).toHaveClass('border-success-border');
-  expect(screen.getByText('violation')).toHaveClass('border-danger-border');
-  expect(screen.getByText('Đã chấp nhận')).toHaveClass('border-success-border');
+  expect(screen.getByText('pass')).toHaveClass('bg-success-soft');
+  expect(screen.getByText('violation')).toHaveClass('bg-danger-soft');
+  expect(screen.getByText('Đã chấp nhận')).toHaveClass('bg-success-soft');
 });
 
 it('DecisionCard chọn radio qua bàn phím và lấy màu của lựa chọn', async () => {
@@ -118,9 +120,7 @@ it('SubmissionRow gộp judged vào verdict và giữ các nhãn trung tính', (
   expect(row).toHaveTextContent('14/12/2025 21:42:08 GMT+7');
   expect(row).not.toHaveTextContent('judged');
   expect(row).toHaveTextContent('AC');
-  expect(within(row).getByText('Được tính')).toHaveClass(
-    'border-border-strong',
-  );
+  expect(within(row).getByText('Được tính')).toHaveClass('bg-phase-closed');
 });
 
 it('hàng bài nộp rút gọn theo ngày Việt Nam và giữ mốc đầy đủ tới giây', () => {
@@ -143,25 +143,23 @@ it('hàng bài nộp rút gọn theo ngày Việt Nam và giữ mốc đầy đ�
   }
 });
 
-it('pha mở đổi từ mòng két sang hổ phách ở 24 giờ và xám khi tới hạn', () => {
+it('pha mở đổi từ lam sang hổ phách ở 24 giờ, xám khi tới hạn và tím khi nháp', () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-13T14:41:08.000Z'));
   const deadline = '2026-12-14T14:42:08.000Z';
   const view = render(<PhaseBadge phase="open" deadline={deadline} />);
   try {
-    expect(screen.getByText('Đang mở')).toHaveClass('border-primary-border');
+    expect(screen.getByText('Đang mở')).toHaveClass('bg-phase-open');
 
     act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByText('Sắp hết hạn')).toHaveClass(
-      'border-warning-border',
-    );
+    expect(screen.getByText('Sắp hết hạn')).toHaveClass('bg-phase-closing');
 
     vi.setSystemTime(new Date('2026-12-14T14:41:08.000Z'));
     act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByText('Đã đóng')).toHaveClass('border-border-strong');
+    expect(screen.getByText('Đã đóng')).toHaveClass('bg-phase-closed');
 
     view.rerender(<PhaseBadge phase="draft" deadline={deadline} />);
-    expect(screen.getByText('Sắp mở')).toHaveClass('border-border-strong');
+    expect(screen.getByText('Sắp mở')).toHaveClass('bg-phase-draft');
   } finally {
     view.unmount();
     vi.useRealTimers();

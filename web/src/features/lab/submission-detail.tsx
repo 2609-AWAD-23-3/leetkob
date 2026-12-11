@@ -7,6 +7,7 @@ import { Modal, ModalClose, ModalMeta } from '@/components/modal';
 import { ProblemAlert } from '@/components/problem-alert';
 import { IdChip, Loading, Timestamp } from '@/components/status';
 import { Button } from '@/ui/button';
+import { cn } from '@/lib/utils';
 import { Cluster, Stack } from '@/ui/layout';
 
 export function SubmissionDetail({
@@ -25,7 +26,11 @@ export function SubmissionDetail({
     <Modal
       title="Chi tiết bài nộp"
       trigger={
-        <Button variant="ghost" size="sm">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(lines && '-ml-3 text-primary-text')}
+        >
           {label}
         </Button>
       }

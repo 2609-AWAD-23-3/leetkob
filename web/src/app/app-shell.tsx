@@ -45,7 +45,9 @@ function Breadcrumbs({ role }: { role: User['role'] }) {
   const className = entry ? classLabel(entry) : classId;
   const label = forbidden
     ? errorPageTitle(403)
-    : (className ?? route?.breadcrumb ?? route?.menu?.label);
+    : route
+      ? (className ?? route.breadcrumb ?? route.menu?.label)
+      : errorPageTitle(404);
   if (!showLab && !label) return null;
 
   return (
@@ -63,19 +65,15 @@ function Breadcrumbs({ role }: { role: User['role'] }) {
                   {className ?? 'Lớp học'}
                 </Link>
               </li>
-              {lab && (
-                <>
-                  <li>
-                    <ChevronRight
-                      aria-hidden
-                      className="size-3.5 text-muted-foreground"
-                    />
-                  </li>
-                  <li className="min-w-0 truncate" aria-current="page">
-                    {lab.title}
-                  </li>
-                </>
-              )}
+              <li>
+                <ChevronRight
+                  aria-hidden
+                  className="size-3.5 text-muted-foreground"
+                />
+              </li>
+              <li className="min-w-0 truncate" aria-current="page">
+                {lab ? lab.title : 'Lab'}
+              </li>
             </>
           ) : (
             <li className="min-w-0 truncate" aria-current="page">
@@ -148,19 +146,21 @@ export function AppShell({
             activeLab={activeLab}
           />
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="-ml-1 size-7"
-                aria-label="Thu gọn hoặc mở sidebar"
-                aria-expanded={open}
-                aria-controls="sidebar"
-                onClick={() => setOpen((value) => !value)}
-              >
-                <PanelLeft className="icon" aria-hidden />
-              </Button>
-              <Breadcrumbs role={user.role} />
+            <header className="h-14 shrink-0 border-b">
+              <div className="content-row flex h-full items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="-ml-1 size-7"
+                  aria-label="Thu gọn hoặc mở sidebar"
+                  aria-expanded={open}
+                  aria-controls="sidebar"
+                  onClick={() => setOpen((value) => !value)}
+                >
+                  <PanelLeft className="icon" aria-hidden />
+                </Button>
+                <Breadcrumbs role={user.role} />
+              </div>
             </header>
             <main id="main-content" className="page-shell" tabIndex={-1}>
               {logoutProblem && <ProblemAlert problem={logoutProblem} />}
@@ -175,8 +175,10 @@ export function AppShell({
                 <Outlet />
               </Suspense>
             </main>
-            <footer className="border-t px-(--page-padding-x) py-2">
-              <VersionLabel />
+            <footer className="border-t py-2">
+              <div className="content-row">
+                <VersionLabel />
+              </div>
             </footer>
           </div>
         </div>

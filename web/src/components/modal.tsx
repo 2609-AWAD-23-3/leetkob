@@ -36,7 +36,7 @@ export function Modal({
         <Dialog.Content
           className={cn(
             'confirmation z-[70] gap-0 overflow-hidden p-0',
-            wide && 'sm:w-3xl',
+            wide && 'sm:w-3xl 2xl:w-5xl',
           )}
           {...(description === undefined && { 'aria-describedby': undefined })}
         >

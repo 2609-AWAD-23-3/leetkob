@@ -220,9 +220,10 @@ it('route không tồn tại và footer version unknown khi 404', async () => {
     await screen.findByRole('heading', { name: 'Không tìm thấy' }),
   ).toBeVisible();
   expect(document.title).toBe('Không tìm thấy · LeeTKOB');
+  // Breadcrumb giữ ngữ cảnh của trang lỗi thay vì để trống thanh trên.
   expect(
-    screen.queryByRole('navigation', { name: 'Đường dẫn' }),
-  ).not.toBeInTheDocument();
+    screen.getByRole('navigation', { name: 'Đường dẫn' }),
+  ).toHaveTextContent('Không tìm thấy');
   expect(
     await within(screen.getByRole('contentinfo')).findByText('version unknown'),
   ).toBeVisible();
@@ -378,11 +379,13 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
     'title',
     expect.stringContaining('Sắp hết hạn'),
   );
-  expect(urgentLink.firstElementChild).toHaveClass('bg-warning-text');
+  expect(urgentLink.firstElementChild).toHaveClass(
+    'bg-phase-closing-foreground',
+  );
   expect(
     sidebar.getByRole('link', { name: later.title }).firstElementChild,
-  ).toHaveClass('bg-primary-text');
-  expect(sidebar.getByText('1 đang mở · 1 sắp hết hạn')).toBeVisible();
+  ).toHaveClass('bg-phase-open-foreground');
+  expect(sidebar.getByText('2 đang mở · 1 sắp hết hạn')).toBeVisible();
   expect(sidebar.getByRole('heading', { name: 'Lớp học' })).toBeVisible();
   expect(
     sidebar.queryByRole('link', { name: 'Lớp học' }),
@@ -405,9 +408,10 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
     'title',
     expect.stringContaining('đóng 2 giờ trước'),
   );
-  expect(
-    sidebar.getByRole('link', { name: recent.title }),
-  ).not.toHaveTextContent('đóng 2 giờ trước');
+  // Lab đã đóng có cùng chấm và dòng thời gian như lab đang mở.
+  expect(sidebar.getByRole('link', { name: recent.title })).toHaveTextContent(
+    'đóng 2 giờ trước',
+  );
   const all = sidebar.getByRole('link', { name: 'Xem tất cả (4)' });
   expect(all).toHaveAttribute('href', '/app/classes/lop-1');
 
@@ -429,7 +433,7 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
   ]);
 });
 
-it('trang đầu xem trước ba lab đã đóng, trang lớp hiện đủ và dùng cùng độ rộng cột', async () => {
+it('trang đầu gom lab theo pha, xem trước ba lab đã đóng và trang lớp hiện đủ', async () => {
   const time = Date.now();
   const fixtures = [
     ['mo-sau', 'Hạn còn xa', 'open', 72],
@@ -478,32 +482,39 @@ it('trang đầu xem trước ba lab đã đóng, trang lớp hiện đủ và d
   at('/');
   await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
   const main = within(screen.getByRole('main'));
-  const first = await main.findByRole('table', { name: 'Lab của Lớp 1' });
-  const second = main.getByRole('table', { name: 'Lab của Lớp 2' });
-  const columnClasses = (table: HTMLElement) =>
-    [...table.querySelectorAll('colgroup col')].map((col) => col.className);
-  expect(columnClasses(first)).toEqual(['', 'w-44', 'w-64']);
-  expect(columnClasses(second)).toEqual(columnClasses(first));
-  expect(first).toHaveClass('table-fixed');
+  // Trang đầu gom lab của mọi lớp theo pha: mỗi pha là một khối có tiêu đề.
+  const open = await main.findByRole('region', { name: 'Đang mở' });
+  // Lab có hạn gần nhất đứng đầu nhóm Đang mở, không lặp lại thành một dòng nữa.
+  const summary0 = () => main.getByRole('region', { name: 'Hạn gần nhất' });
   const titles = (group: HTMLElement) =>
     within(group)
       .getAllByRole('link')
       .map((link) => link.textContent);
-
-  const open = within(first).getByRole('rowgroup', { name: 'Đang mở' });
-  expect(titles(open)).toEqual(['Hạn gần', 'Hạn còn xa']);
-  expect(within(open).getByText('Sắp hết hạn')).toBeVisible();
+  expect(titles(open)).toEqual(['Hạn gần', 'Lab lớp 2', 'Hạn còn xa']);
   expect(
-    titles(within(first).getByRole('rowgroup', { name: 'Đã đóng' })),
-  ).toEqual(['Vừa đóng', 'Đóng thứ hai', 'Đóng thứ ba']);
+    within(summary0()).getByText(/thêm 1 lab đóng trong 24 giờ/),
+  ).toBeVisible();
+  expect(within(open).getByText('Lớp 2')).toBeVisible();
+  expect(titles(main.getByRole('region', { name: 'Đã đóng' }))).toEqual([
+    'Vừa đóng',
+    'Đóng thứ hai',
+    'Đóng thứ ba',
+  ]);
   expect(
     main.queryByRole('link', { name: 'Lab cũ nhất' }),
   ).not.toBeInTheDocument();
   expect(
     main.queryByRole('link', { name: 'Lab nháp' }),
   ).not.toBeInTheDocument();
+  expect(
+    within(summary0()).getByRole('link', { name: 'Hạn gần' }),
+  ).toBeVisible();
+  const classes = main.getByRole('region', { name: 'Lớp của bạn' });
+  expect(within(classes).getAllByRole('listitem')).toHaveLength(2);
 
-  await user.click(main.getByRole('link', { name: 'Xem tất cả (4)' }));
+  await user.click(
+    within(classes).getByRole('link', { name: 'Xem tất cả (6)' }),
+  );
   const classMain = within(screen.getByRole('main'));
   expect(
     await classMain.findByRole('heading', { name: 'Lớp 1', level: 1 }),
@@ -511,12 +522,16 @@ it('trang đầu xem trước ba lab đã đóng, trang lớp hiện đủ và d
   expect(
     classMain.queryByRole('heading', { name: 'Lớp 1', level: 2 }),
   ).not.toBeInTheDocument();
-  const full = await classMain.findByRole('table', { name: 'Lab của Lớp 1' });
   expect(
-    titles(within(full).getByRole('rowgroup', { name: 'Đã đóng' })),
+    titles(await classMain.findByRole('region', { name: 'Đã đóng' })),
   ).toEqual(['Vừa đóng', 'Đóng thứ hai', 'Đóng thứ ba', 'Lab cũ nhất']);
+  expect(titles(classMain.getByRole('region', { name: 'Đang mở' }))).toEqual([
+    'Hạn gần',
+    'Hạn còn xa',
+  ]);
+  expect(classMain.queryByText('Lớp 2')).not.toBeInTheDocument();
   expect(
-    classMain.queryByRole('link', { name: 'Xem tất cả (4)' }),
+    classMain.queryByRole('link', { name: 'Xem tất cả (6)' }),
   ).not.toBeInTheDocument();
 });
 
@@ -982,10 +997,14 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   const appealButton = await screen.findByRole('button', {
     name: 'Khiếu nại C1',
   });
-  const aside = within(screen.getByLabelText('Bài nộp và điểm'));
+  // Khi đã công bố, điểm lên đầu cột chính để khiếu nại có đủ chỗ đọc.
+  const aside = within(screen.getByRole('main'));
   expect(
     aside.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-  ).toEqual(['Điểm', 'Bài nộp của tôi']);
+  ).toEqual(['Điểm', 'Đề bài', 'Ràng buộc', 'Bài nộp của tôi']);
+  expect(
+    within(screen.getByLabelText('Bài nộp')).queryByText('Điểm'),
+  ).not.toBeInTheDocument();
   expect(aside.queryByText('Trực tiếp')).not.toBeInTheDocument();
   expect(aside.getByText('std::map a;').tagName).toBe('CODE');
   expect(
@@ -1089,13 +1108,18 @@ it('lab đã đóng vẫn nhận Publish và giải thích điểm 0 khi không 
       data: { labId: lab.id, publishedAt, counted: null },
     }),
   );
-  const aside = within(screen.getByLabelText('Bài nộp và điểm'));
+  const aside = within(screen.getByRole('main'));
   expect(await aside.findByText('Bạn không nộp bài cho lab này')).toBeVisible();
-  expect(aside.getByText('0 / 10')).toBeVisible();
+  // Điểm dùng cùng ScoreFigure với bài có nộp: số lớn và "/ 10" tách span.
+  expect(
+    aside
+      .getByText('Bạn không nộp bài cho lab này')
+      .closest('[data-slot="score-summary"]'),
+  ).toHaveTextContent('0 / 10');
   expect(aside.queryByText('Điểm gốc · bài được tính')).not.toBeInTheDocument();
   expect(
     aside.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-  ).toEqual(['Điểm', 'Bài nộp của tôi']);
+  ).toEqual(['Điểm', 'Đề bài', 'Ràng buộc', 'Bài nộp của tôi']);
 });
 
 it('sinh viên nhập mã mời và đi đến lớp được server trả về', async () => {
@@ -1175,8 +1199,10 @@ it('danh sách lớp chuyển từ tải đến lab rỗng mà không dựng b�
   expect(within(main).queryByText('Chưa có lab nào')).not.toBeInTheDocument();
   expect(within(main).queryByText('Đang tải lớp học…')).not.toBeInTheDocument();
   await act(async () => finish(Response.json({ labs: [] })));
-  expect(within(main).getByText('Chưa có lab nào')).toBeVisible();
-  expect(main.querySelector('.surface')).toBeNull();
+  // Trạng thái rỗng dùng chung một khung card, không có bảng.
+  expect(
+    within(main).getByText('Chưa có lab nào').closest('.surface'),
+  ).not.toBeNull();
   expect(within(main).queryByRole('table')).not.toBeInTheDocument();
   expect(within(main).getByRole('heading', { name: 'Lớp học' })).toBe(title);
 });

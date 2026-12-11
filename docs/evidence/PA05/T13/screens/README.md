@@ -118,3 +118,19 @@ Chrome ở 1366×768 với IBM Plex Mono trên bản web chạy fixture. Cột t
 | Hộp nộp bài   | [Sáng](web-stone-v2-sang-sv-lab-nop-bai.png) / [Tối](web-stone-v2-toi-sv-lab-nop-bai.png) | [Sáng](../../../../design/pa05-t13/screens/palette-p2v2-sang-sv-lab-nop-bai.png) / [Tối](../../../../design/pa05-t13/screens/palette-p2v2-toi-sv-lab-nop-bai.png) | Mẫu gallery có textarea với viền focus, nền mờ và nút nộp disabled.                                          |
 
 Script contrast đo viền badge trạng thái so với card đạt 3,34–3,36:1 ở sáng và 3,05–3,09:1 ở tối. Viền ô nhập đạt 3,84:1 và 3,41:1. Chữ trên nút quyết định đặc đạt tối thiểu 4,61:1.
+
+## Redesign 12/2026
+
+Chrome headless chụp `feat/pa05-t13-visual-redesign` trên fixture giàu dữ liệu ở loopback, ở 1366×768 và 2560×1440, sáng (S) và tối (T). Ảnh trước chụp từ `origin/develop` `7693d86`. Ảnh sau là bản vòng 8, sau tám vòng reviewer chỉ xem ảnh. [Hướng thiết kế và nguồn](../../../../design/pa05-t13/README.md#redesign-122026-chỉn-chu-dễ-đọc-lâu-không-màu-mè)
+
+| Màn | Trước | Sau |
+| --- | --- | --- |
+| Lớp học, tối 1366 | [ảnh](redesign-before-toi-1366-lop-hoc.png) | [ảnh](redesign-after-toi-1366-lop-hoc.png) |
+| Lớp học, sáng 2560 (màn rộng) | [ảnh](redesign-before-sang-2560-lop-hoc.png) | [ảnh](redesign-after-sang-2560-lop-hoc.png) |
+| Lab đang mở, sáng 1366 | [ảnh](redesign-before-sang-1366-lab-dang-mo.png) | [ảnh](redesign-after-sang-1366-lab-dang-mo.png) |
+| Lab chưa nộp, sáng 1366 | [ảnh](redesign-before-sang-1366-lab-chua-nop.png) | [ảnh](redesign-after-sang-1366-lab-chua-nop.png) |
+| Điểm và khiếu nại, tối 1366 | [ảnh](redesign-before-toi-1366-lab-diem-khieu-nai.png) | [ảnh](redesign-after-toi-1366-lab-diem-khieu-nai.png) |
+| Chi tiết bài nộp, sáng 1366 | [ảnh](redesign-before-sang-1366-xem-bai.png) | [ảnh](redesign-after-sang-1366-xem-bai.png) |
+| Lỗi mạng, tối 1366 | [ảnh](redesign-before-toi-1366-loi-mang.png) | [ảnh](redesign-after-toi-1366-loi-mang.png) |
+
+Repo chỉ giữ 7 cặp ảnh tiêu biểu. Mỗi vòng review chụp đủ 92 ảnh (20 màn × 2 theme × 2 độ rộng, cộng ảnh cả trang); bộ đầy đủ không commit để repo không phình, điểm từng màn vẫn ghi trong `redesign-review-round-1.md` đến `round-8.md`.

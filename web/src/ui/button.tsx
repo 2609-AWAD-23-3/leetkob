@@ -17,7 +17,7 @@ const buttonStyles = cva(
         destructive:
           'border-transparent bg-destructive text-destructive-foreground data-[button-state=ready]:hover:bg-(--destructive-hover)',
         ghost: 'btn-ghost',
-        unavailable: 'border-border bg-muted text-muted-foreground',
+        unavailable: 'border-border bg-transparent text-muted-foreground',
       },
       size: {
         sm: 'h-(--control-height-sm) px-3 text-sm',

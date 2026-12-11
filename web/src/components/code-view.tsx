@@ -87,7 +87,7 @@ export function CodeView({
                 )}
                 <code
                   className={cn(
-                    'px-4 text-sm whitespace-pre',
+                    'px-4 whitespace-pre',
                     isSelected
                       ? 'bg-line-selected shadow-[inset_0_-1px_var(--selected-border)]'
                       : isEvidence && 'bg-evidence',

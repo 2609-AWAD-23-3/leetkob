@@ -1,3 +1,4 @@
+import { MessageSquareWarning } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { asProblem, localProblem, request } from '@/api';
@@ -5,6 +6,7 @@ import type { Appeal, MarkDeduction, Problem } from '@/api';
 import { Modal, ModalClose } from '@/components/modal';
 import { ProblemAlert } from '@/components/problem-alert';
 import { useToast } from '@/components/toast';
+import { formatNumber } from '@/lib/format';
 import { Button } from '@/ui/button';
 import { Field, Form, Textarea } from '@/ui/field';
 import { Stack } from '@/ui/layout';
@@ -60,11 +62,19 @@ export function AppealDialog({
   return (
     <Modal
       title="Khiếu nại khoản trừ"
-      description={deduction.constraintText}
+      description={
+        <>
+          <span className="font-mono font-medium text-foreground">
+            {deduction.constraintId} · −{formatNumber(deduction.deduction)}
+          </span>{' '}
+          {deduction.constraintText}
+        </>
+      }
       trigger={
         <Button
           variant="outline"
           size="sm"
+          icon={<MessageSquareWarning className="icon" aria-hidden />}
           aria-label={`Khiếu nại ${deduction.constraintId}`}
         >
           Khiếu nại

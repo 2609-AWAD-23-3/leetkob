@@ -1,4 +1,4 @@
-import { Upload } from 'lucide-react';
+import { Lock, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { asProblem, localProblem, request } from '@/api';
@@ -6,6 +6,7 @@ import type { Lab, Problem, Submission } from '@/api';
 import { UnavailableAction } from '@/components/layout';
 import { Modal, ModalClose } from '@/components/modal';
 import { ProblemAlert } from '@/components/problem-alert';
+import { Timestamp } from '@/components/status';
 import { useToast } from '@/components/toast';
 import { Button } from '@/ui/button';
 import { Field, FileField, Form, RadioGroup, Textarea } from '@/ui/field';
@@ -22,9 +23,13 @@ const inputTypes = [
 export function SubmitDialog({
   lab,
   submitted,
+  label = 'Nộp bài',
+  variant = 'default',
 }: {
   lab: Lab;
   submitted: () => void;
+  label?: string;
+  variant?: 'default' | 'outline';
 }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -105,7 +110,7 @@ export function SubmitDialog({
       <UnavailableAction
         size="lg"
         className="h-10 px-4"
-        icon={icon}
+        icon={<Lock className="icon" aria-hidden />}
         reason="Lab đã đóng nhận bài."
       >
         Nộp bài
@@ -114,12 +119,20 @@ export function SubmitDialog({
   return (
     <Modal
       trigger={
-        <Button size="lg" className="h-10 px-4" icon={icon}>
-          Nộp bài
+        <Button size="lg" variant={variant} className="h-10 px-4" icon={icon}>
+          {label}
         </Button>
       }
       title="Nộp bài"
-      description={notice}
+      description={
+        <>
+          <span className="block font-medium text-foreground">
+            {lab.title} · hạn{' '}
+            <Timestamp iso={lab.deadline} precision="minute" />
+          </span>
+          <span className="mt-1 block max-w-[70ch] text-sm">{notice}</span>
+        </>
+      }
       open={open}
       closeDisabled={pending}
       onOpenChange={changeOpen}
@@ -160,7 +173,7 @@ export function SubmitDialog({
                 <Textarea
                   {...attrs}
                   mode="code"
-                  rows={9}
+                  rows={14}
                   value={code}
                   disabled={pending}
                   onChange={(event) => setCode(event.currentTarget.value)}

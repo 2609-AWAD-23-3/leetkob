@@ -45,11 +45,3 @@ export function HeroBackground() {
     </div>
   );
 }
-
-export function EmptyBackground() {
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0">
-      <Dust quantity={30} size={0.5} />
-    </div>
-  );
-}

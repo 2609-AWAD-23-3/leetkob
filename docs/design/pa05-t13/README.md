@@ -6,13 +6,85 @@ Mực là bản T13.2 đầu với header ngang và bị loại sau khi Vỹ ch�
 
 Qua ba vòng, prototype sửa ô tìm kiếm xuống dòng, cột ràng buộc bị cắt, animation đứng giữa hai trạng thái khi chụp, palette thiếu wrapper Cmdk, và vi phạm CSP từ font nội tuyến và stylesheet sinh lúc chạy. Ảnh có kích thước chuẩn 1366×768. Kiểm trực tiếp trình duyệt để thấy chuyển động thực tế.
 
+## Redesign 12/2026: chỉn chu, dễ đọc lâu, không màu mè
+
+Câu định hướng: “Tiếng Việt, dễ đọc lâu, trông chỉn chu, không màu mè”. Đây là sản phẩm sinh viên mở mỗi ngày, nên lab đang mở và hạn nộp phải thấy ngay. Tám batch của PR #146 sửa các số đo (tương phản, phân tầng ΔL), nhưng chưa ai chịu trách nhiệm về tổng thể.
+
+**Trước khi sửa** (ảnh `redesign-before-*` trong `docs/evidence/PA05/T13/screens`, repo giữ 7 cặp tiêu biểu):
+
+- Nội dung trải hết bề ngang. Ở 2560 px, tên lab và hạn nộp cách nhau hơn 1700 px.
+- Bảng dùng chữ 13 px và đề bài dùng 15 px, nhỏ so với một app đọc hằng ngày.
+- “Đang mở” và “Đã đóng” là các hàng đậm trong bảng, nên đọc như dữ liệu chứ không như tiêu đề.
+- Mọi bề mặt đều nâu xám. Nhãn trạng thái chỉ là viền mảnh, còn “Đang mở” trùng màu mòng két với nút chính.
+- Không có gì cho mắt bám vào. Lab còn 2 giờ chỉ khác lab còn 8 ngày ở một nhãn hổ phách nhỏ.
+- Mốc giờ mono dài nổi hơn tên lab, còn dòng “còn 2 giờ” lại là chữ phụ nhỏ.
+- Trang lab có ba panel cùng cỡ tiêu đề. Khi đã công bố, điểm và khiếu nại bị ép trong cột 400 px.
+
+**Hướng mới:**
+
+- **Bố cục:** cột nội dung bám cạnh sidebar, rộng tối đa 1160 px. Từ 1800 px, mọi trang dùng một bề rộng 1600 px và trang Lớp học chia hai cột: đang mở ở trái, đã đóng cùng lớp ở phải. Breadcrumb và chân trang dùng cùng cột. Cột bài nộp ở trang lab dính khi cuộn. Đề bài tối đa 75ch.
+- **Chữ:** thân 15 px (`--text-sm`), đề bài 17 px, tiêu đề trang 30 px, tiêu đề nhóm 22 px. Plus Jakarta Sans vẫn là font chính. Mã, định danh và mốc giờ chuyển sang JetBrains Mono (OFL-1.1, Fontsource, có subset tiếng Việt cho “ượ ữ ặ ỡ”, giấy phép ở `web/public/licenses/jetbrains-mono-OFL.txt`).
+  - Lý do đổi font mono: `CSS.getPlatformFontsForNode` cho thấy Chrome đã vẽ đúng IBM Plex Mono. Nét chân slab của Plex ở cỡ 12–13 px cạnh sans hình học vẫn bị hai reviewer đọc thành Courier.
+  - Aa → mono vẫn dùng IBM Plex Mono cho người thích kiểu đó.
+  - Số dòng và mã trong CodeView cùng một cỡ nên thẳng baseline.
+- **Trang Lớp học:**
+  - Thẻ “Hạn gần nhất” là tín hiệu hạn duy nhất, đứng đầu nhóm Đang mở thay cho dòng của chính lab đó. Thẻ ghi lớp và số lab khác đóng trong 24 giờ. Các ô đếm riêng bị bỏ vì lặp tiêu đề nhóm và sidebar.
+  - Mỗi pha là một khối gồm tiêu đề, số lượng, một dòng giải thích và danh sách.
+  - Dòng lab có tên đậm, hạn tương đối (hổ phách khi dưới 24 giờ) và mốc giờ nhỏ. Lab đã đóng nhạt hơn, thấp hơn và chỉ còn một dòng thời gian.
+  - Trang đầu gom lab của mọi lớp theo pha, rồi đến thẻ “Lớp của bạn”.
+- **Trạng thái:** nhãn nền màu đặc nhạt kèm icon và chữ. Đang mở là nhãn xanh lá nhạt có icon vòng tròn. Vòng 5 thử nhãn trung tính, nhưng vòng 6 chấm 3 giây thấp hơn vì trạng thái học sinh cần nhận ra nhất lại ít màu nhất. Màu không trùng lam của “judging” và mòng két của hành động. Hổ phách là sắp hết hạn, xám nền đặc là đã đóng, hồng tím là nháp (chỉ TA thấy). Mòng két chỉ dùng cho hành động và liên kết. Verdict giữ màu ngữ nghĩa. Chữ thành công, cảnh báo và lỗi ở theme tối sáng hơn.
+- **Một quy ước đếm:** “đang mở” luôn gồm cả lab sắp hết hạn, áp dụng ở sidebar, ô tóm tắt và thẻ lớp.
+- **Trang lab:**
+  - Dải thông tin gồm trạng thái, hạn nộp, CPU và bộ nhớ.
+  - Banner hổ phách khi còn dưới 24 giờ.
+  - Sau khi công bố, điểm lên đầu cột chính với số 48 px. Trước khi công bố, thẻ Điểm nằm dưới Ràng buộc ở cột chính để hai cột cân nhau.
+  - Lab mở mà chưa có bài nộp có nút “Nộp bài đầu tiên” ngay trong trạng thái rỗng.
+  - Lỗi dùng một mẫu (`ErrorPanel` + `ProblemAlert`):
+    - tiêu đề trang ở ngoài;
+    - một khối 640 px gồm icon, câu lỗi kèm slug, gợi ý và hàng nút ngay trong khối;
+    - breadcrumb của lab lỗi hiện “Lớp học › Lab”.
+  - Rỗng dùng `EmptyState` không còn nền hạt.
+  - Đang tải lab hiện khung xương theo hình trang sau 180 ms.
+  - Trang lab không còn banner sắp hết hạn: nhãn hổ phách và giờ còn lại cũng màu hổ phách ở ô Hạn nộp đã đủ. Tín hiệu mạnh duy nhất là thẻ “Hạn gần nhất” ở trang Lớp học.
+  - Nút không khả dụng dùng viền gạch, nền trong suốt và icon khoá, giống nhau ở hai theme. Nút “Nộp bài” ở đầu trang luôn đặc khi lab mở. Nút trong trạng thái rỗng là “Nộp bài đầu tiên” dạng viền.
+  - Từ 1800 px, cột bài nộp rộng 34rem. Nút đầu trang thẳng mép phải của lưới.
+  - Hộp nộp bài ghi tên lab và hạn. Hộp khiếu nại ghi mã và số điểm trừ.
+  - Hàng bài nộp dùng một bố cục cố định.
+- **Màu nền:** nền trung tính ít nâu hơn, card gần trắng, sidebar tối hơn nền. Tối dùng cùng thang và không phải bản đảo màu sau cùng. `contrast-check.mjs` kiểm thêm chữ của bốn nhãn pha và chấm sidebar theo màu pha mới.
+
+| Nguồn | Nguyên tắc lấy | Chỗ áp dụng trong LeeTKOB |
+| --- | --- | --- |
+| [Practical Typography](https://practicaltypography.com/summary-of-key-rules.html) (Butterick) | Chữ web 15–25 px, dòng 45–90 ký tự, giãn dòng 120–145% | Thân 15 px, đề bài 17 px ở 75ch |
+| [Refactoring UI](https://www.refactoringui.com/previews/labels-are-a-last-resort) (Wathan & Schoger) | Nhãn nhỏ và nhạt hơn giá trị, giảm nhấn bằng màu và cỡ thay vì thêm chữ | Dải thông tin lab, ô tóm tắt, dòng lab |
+| [NN/g, visual design principles](https://www.nngroup.com/articles/principles-visual-design/) | Tỷ lệ, phân cấp, tương phản và Gestalt: nhóm là một khối có tiêu đề | Khối nhóm thay hàng nhóm trong bảng, cột nội dung hẹp |
+| [GOV.UK Tag và Task list](https://design-system.service.gov.uk/components/tag/) | Tag chỉ dùng cho trạng thái, chữ ngắn | Nhãn pha và verdict, không dùng tag cho dữ liệu khác |
+| [IBM Carbon, status indicators](https://www.carbondesignsystem.com/patterns/status-indicator-pattern) · WCAG 1.4.1 | Trạng thái có icon, hình, màu và chữ, không chỉ màu | Mỗi nhãn pha có icon riêng (chấm, đồng hồ cát, khoá, bút) |
+| [Atlassian Lozenge](https://atlassian.design/components/lozenge/lozenge) · [Primer Label](https://primer.style/components/label) | Trạng thái dạng nền đặc dễ nhận hơn viền mảnh, mỗi biến thể theo ý nghĩa | Badge chuyển từ viền sang nền nhạt có chữ cùng họ màu |
+| [Shopify Polaris Badge](https://polaris.shopify.com/components/badge) | Chọn tone theo ý nghĩa, đặt badge sát vật thể | Hổ phách chỉ cho hạn dưới 24 giờ, nhãn ngay cạnh tên lab |
+| [Material 3 tone-based surfaces](https://material.io/blog/tone-based-surface-color-m3) | Bề mặt theo vai trò, tối là thang riêng | Thang nền, sidebar, card và lớp nổi riêng cho tối |
+| [Canvas To Do](https://community.canvaslms.com/docs/DOC-8345) · GitHub Classroom | Sinh viên cần danh sách việc sắp đến hạn của mọi khoá | Trang đầu gom lab đang mở của mọi lớp, xếp theo hạn |
+| Linear (danh sách theo nhóm) | Nhóm có tiêu đề và số đếm, dòng gọn | Tiêu đề nhóm kèm số lượng |
+
+Không chép asset, logo hay chữ của các nguồn trên.
+
+**Giữ sau review.** Một số góp ý của reviewer trái với quy tắc đã chốt nên không làm theo:
+
+- Mã trạng thái kèm nghĩa tiếng Việt, GMT+7 cạnh mốc giờ, slug lỗi và dòng phiên bản (mục 2a).
+- Lỗi vào lớp vẫn báo bằng toast, vì đó là hành vi của luồng T04.
+- Nền hạt và viền chuyển màu ở đăng nhập (Vỹ đã duyệt). Nền hạt trong vùng trống của app bị bỏ theo yêu cầu của lead vòng 5.
+- Khoản trừ đã gỡ hiện giá trị mới thay vì gạch ngang dấu trừ.
+- Nút Nộp bài mờ kèm lý do trên lab đã đóng. Danh sách bài nộp vẫn phân trang theo API.
+- Trang lớp không có trạng thái công bố từng lab, vì API chưa có (#69).
+
+[Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md)
+
 ## Quyết định đã chốt
 
 1. Tầng UI dùng React, Tailwind v4 và primitive shadcn/Radix theo ADR 0003 đang review.
 2. **Nút Khiếu nại trước Publish (A1).** Giữ nút ở luồng T04 để người chấm thực hiện A1. Hộp thoại chỉ liệt kê ràng buộc của lab (FAQ-08). API trả `409 appeal-before-publish`.
 3. **Bài được tính.** Dùng `counted.submissionId` từ server. Nhãn là “Đang được tính” khi `counted.final` còn false và “Được tính” khi điểm đã công bố.
 4. Màu nhấn mòng két thống nhất theo Stone v2. Sidebar và breadcrumb phân biệt lớp theo tên từ API, dùng mã lớp khi chưa có tên.
-5. Plus Jakarta Sans mặc định sau audit F04, với thân 400, nhãn 500, tiêu đề 600 và khoảng cách chữ tiêu đề −0,015 em. Aa xoay Plus Jakarta Sans → Source Serif 4 (tiêu đề Fraunces) → IBM Plex Mono và lưu lựa chọn. Mã, định danh, mốc giờ và số dùng `tabular-nums` luôn dùng IBM Plex Mono. Font tự host qua Fontsource với OFL-1.1, gồm subset tiếng Việt.
+5. Plus Jakarta Sans mặc định sau audit F04, với thân 400, nhãn 500, tiêu đề 600 và khoảng cách chữ tiêu đề −0,015 em. Aa xoay Plus Jakarta Sans → Source Serif 4 (tiêu đề Fraunces) → IBM Plex Mono và lưu lựa chọn. Mã, định danh, mốc giờ và số dùng `tabular-nums` luôn dùng JetBrains Mono (từ redesign 12/2026, trước đó là IBM Plex Mono). Font tự host qua Fontsource với OFL-1.1, gồm subset tiếng Việt.
 6. Radix Toast với CSS tĩnh đáp ứng CSP `default-src 'self'`. Probe bản Mực ghi nhận Sonner chèn stylesheet lúc nạp.
 7. TA cập nhật sau thao tác hoặc khi quay lại tab. Stream của contract dành cho sinh viên.
 
