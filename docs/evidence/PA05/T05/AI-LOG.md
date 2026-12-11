@@ -96,3 +96,8 @@ Checks: xem [README.md](README.md).
 - `npm run test:db` exit 0 với 171 pass trên PostgreSQL 17 local. Test bao phủ cả hai store, yêu cầu gia hạn đồng thời với Publish, gửi trùng hạn, rollback khi ghi lịch sử thất bại và reset fixture. Lint, type-check, format-check của root và `git diff --check` đều exit 0.
 
 - OpenAI Codex bổ sung nút Quay lại trên chi tiết điểm, khiếu nại và review trên cùng checkout. Lượt typecheck đầu bắt tuỳ chọn `exact` dùng sai trong test Testing Library. Đã sửa bằng biểu thức chính quy và chạy lại. Web lint, build gồm typecheck, 86 test web, root format-check và `git diff --check` đều exit 0. Trình duyệt local xác nhận quay từ khiếu nại về chi tiết điểm rồi về bảng điểm, và quay từ khiếu nại về danh sách với bộ lọc Tất cả. Phiên kiểm tra dùng dữ liệu demo trong bộ nhớ.
+
+
+## 2026-12-11 — Bổ sung test khóa gia hạn sau Publish
+
+OpenAI Codex bổ sung test tuần tự theo review của Vỹ trên `981305f72f06c648cc65ade162da5df804484c6e`. Test Publish thành công rồi thử gia hạn, kiểm kết quả `published`, hạn cũ và lịch sử trống. Build và 7 test tập trung trên InMemory và PostgreSQL 17 local exit 0. Khi bỏ điều kiện khóa sau Publish chỉ trong bản build PostgreSQL để kiểm mutation, test mới exit 1 vì nhận `extended`. Bản build đã được khôi phục và chạy xanh. Fixture dùng clock cố định.

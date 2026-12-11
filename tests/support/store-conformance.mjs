@@ -82,6 +82,26 @@ export function defineStoreConformance(label, makeFixture) {
     }
   });
 
+  test(`${label}: a published lab rejects any later deadline extension`, async () => {
+    const { clock } = controllableClock(FIXTURE_DEADLINE);
+    const { store } = makeFixture({ seed: createStoreSeed(), clock });
+    const newDeadline = new Date(
+      Date.parse(FIXTURE_DEADLINE) + 3600_000,
+    ).toISOString();
+
+    const publication = await store.publishLab({
+      labId: LAB,
+      publishedBy: 'ta-1',
+    });
+    assert.equal(publication.kind, 'published');
+    assert.deepEqual(
+      await store.extendLabDeadline(LAB, 'ta-1', newDeadline, 'Make-up period'),
+      { kind: 'published' },
+    );
+    assert.equal((await store.getLabSummary(LAB)).deadline, FIXTURE_DEADLINE);
+    assert.deepEqual(await store.listLabDeadlineChanges(LAB), []);
+  });
+
   test(`${label}: identical concurrent extensions create one history entry`, async () => {
     const { clock, set } = controllableClock();
     const { store } = makeFixture({ seed: createStoreSeed(), clock });
