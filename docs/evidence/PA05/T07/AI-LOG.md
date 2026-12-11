@@ -37,6 +37,20 @@ Mistakes caught:
 - Lượt kiểm tra SSE đầu tiên đọc nhầm `data.token` thay vì `data.accessToken` từ `/auth/login` nên bị `401`; sửa lại đúng field thì `GET /classes/pa3-class-1/labs` trả `200` và stream SSE nhận ngay `event: snapshot` không bị nén.
 By hand: Đọc và duyệt kế hoạch từng bước trước khi chạy SSH lên VPS, đối chiếu kết quả rollback `13dd03d` → `4332077` → `13dd03d` trên `/version` công khai, kiểm tra `ACCESS.md` không hiện trong `git status` và lưu bằng chứng đã lọc sạch secret.
 
+## 2026-12-12 — Sửa review PR #137 và chạy lại checksum migration trên `leetkob_verify`
+
+Tool: Antigravity assistant (Gemini 4).
+Asked for: Kiểm tra PR #137, sửa 3 góp ý review của Vượng (`@vinny2707`) và chạy lại đối chiếu checksum toàn bộ bảng PA04 trên bản dump `pre-pa05-20261211T073153Z.sql`.
+Kept: Giữ nguyên các phần evidence deploy/rollback trước đó và checklist `[x]` mục diễn tập migration T14 sau khi có đủ checksum.
+Changed:
+- Sửa `docs/deploy/pa05-runbook.md` Bước 2: bỏ wildcard `pre-pa05-*.sql` sau `<`, thay bằng biến `BACKUP_FILE` chỉ định rõ một file kèm `test -r "$BACKUP_FILE"`.
+- Bổ sung bảng kết quả SHA-256 trước/sau migration cho cả 17 bảng PA04 (chỉ ghi số dòng và hash, không in dữ liệu thật) vào `docs/evidence/PA05/T07/README.md` và cập nhật `docs/plans/PA05.md`; sửa lỗi chính tả `leetskob_verify` thành `leetkob_verify`.
+Rejected: Không dùng phương án bỏ tick `[ ]` mục T14 để đi nhanh, mà chạy lại đối chiếu hash đầy đủ trên VPS; cũng không in dữ liệu thật của DB vào terminal hay evidence.
+Mistakes caught:
+- Góp ý của Vượng chỉ ra đúng chỗ runbook dùng `< ~/backups/pre-pa05-*.sql` sẽ bị `ambiguous redirect` khi có 2 file backup cùng mẫu, và lần chạy đầu mới kiểm 5 bảng theo số dòng chứ chưa kiểm hash cột cũ.
+- Lần chạy script SSH đầu tiên dùng `docker compose exec -T` trong `bash -s` bị nuốt mất stdin nên ngắt giữa chừng; đổi sang ghi script tạm rồi xóa ngay sau khi chạy thì lấy đủ SHA-256 cả 17 bảng khớp 100%.
+By hand: Đọc kỹ comment của Vượng trên PR #137, chọn hướng kiểm tra đủ checksum và rà lại diff trước khi push lại nhánh.
+
 ## Việc còn lại cho T07
 
 Còn bổ sung URL + tài khoản Viewer Grafana Cloud vào `ACCESS.md` sau khi làm T06, kiểm tra credit Azure VM trên portal bảo đảm chạy tới `31/12/2026`, nhờ Vượng (`@vinny2707`) kiểm tra chéo rollback + đăng nhập `ACCESS.md`, và redeploy đúng tag `pa5` vào `16/12`.

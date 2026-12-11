@@ -10,22 +10,35 @@ Issue [#71](https://github.com/2609-AWAD-23-3/leetkob/issues/71) (kèm diễn t�
 
 ## 2. Diễn tập Migration `0009`–`0010` trên bản sao dữ liệu thật (`leetkob_verify`)
 
-- **Bản backup PA04 đầu vào:** `/home/deploy/backups/pre-pa05-20261211T073153Z.sql` (`909,009` bytes).
-- **Cách thử:** Build trước image `api` mới (`13dd03d`), nạp bản dump PA04 vào database tạm `leetkob_verify`, chạy `createPostgresStore` để áp `0009_jobs_trace_context` và `0010_pa05_classes_appeals_marks`, đối chiếu số dòng dữ liệu cũ rồi `DROP DATABASE leetskob_verify`.
+- **Bản backup PA04 đầu vào:** `/home/deploy/backups/pre-pa05-20261211T073153Z.sql` (`909,009` bytes, `test -r` đạt).
+- **Cách thử:** Build trước image `api` mới (`13dd03d`), nạp bản dump PA04 vào database tạm `leetkob_verify`, chạy đối chiếu số dòng và SHA-256 trên toàn bộ cột cũ của cả 17 bảng PA04 (trong `SET TIME ZONE 'UTC'`, sắp xếp theo khóa chính ổn định `COLLATE "C"` / `seq`) trước và sau khi gọi `createPostgresStore` áp `0009_jobs_trace_context` + `0010_pa05_classes_appeals_marks`, rồi `DROP DATABASE leetkob_verify`.
 
-| Bảng / Hạng mục | Trước migration (`leetkob_verify`) | Sau migration (`leetkob_verify`) |
-| --- | ---: | ---: |
-| `schema_migrations` | 8 | 10 (`0001_init` .. `0010_pa05_classes_appeals_marks`) |
-| `users` | 5 | 5 |
-| `classes` | 2 | 2 |
-| `labs` | 20 | 20 |
-| `submissions` | 75 | 75 |
-| `verdicts` | 118 | 118 |
+| Bảng PA04 | Số dòng (trước = sau) | SHA-256 các cột cũ (trước = sau) |
+| --- | ---: | --- |
+| `users` | 5 | `13cab7079dd3a6c558f5b5366c9f170ec6dd87f30a775a5061bba1f111ad3c33` |
+| `classes` | 2 | `9ef2c58bd4b54faddc21ab75d69da0ef23b5cb22834015d45b125ea65a4dddea` |
+| `class_memberships` | 4 | `cff49508f6f26e70bbce4bf2d73b7a75774f2d966139deaf5ca169d031004851` |
+| `sessions` | 94 | `07233a3ba9eb2c07aab07ed5a6a13647997c787a375bf95e03e4b372c1cf757f` |
+| `labs` | 20 | `459736be51aceca8d5cb3465b6f868323881bc6b7a8ec263802059be560dd9ac` |
+| `lab_tests` | 51 | `7ca312a2bb22bf17a9e59ddc00358cc99d6f9cabddb909df7ecee1db8ff88d14` |
+| `lab_constraints` | 38 | `756a6f0bd320f628b7bcb4d75f9545e112d27ac9c4a19aa269072c63e1d6ec73` |
+| `submissions` | 75 | `24e0a8615ef0229e2a7f9d64a9fefc006a8f95d08a09b9ed4ab8321bf53446ea` |
+| `jobs` | 75 | `3c0aedd40bf107b778f0d75c2c13622431804b669c0aa1ce587abf7951deccd0` |
+| `verdicts` | 118 | `0f9470a73f0cea1af1f91eb465d9abbbb11389413b62263e217bb5ddfaaf5948` |
+| `review_decisions` | 6 | `c3a0ff651f5a3e06e1ae0876f5dbd6426144ad86633c30cbe5ac982010ff1b19` |
+| `model_calls` | 54 | `9207f79d87624bb8cdb4d66f6e3eaf6e7966ed7e7a136390b39bcd19be7ca785` |
+| `publications` | 3 | `910ee17e211016e7515f63a5806f861d6f04939b2405412f59ca02f173345d0e` |
+| `lab_creation_requests` | 20 | `89f92e3418e2d24af4b1f7582d65ac20776d851ad5c6d1b2568d4913f422aea6` |
+| `submission_intake_requests` | 75 | `220019ba203cf60e0b1031f54bc28a99b1cd407cbe57dbe39f74344d0cb918ca` |
+| `lab_cost_reservations` | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| `review_samples` | 4 | `a259ac73b69cf83e6a871003770e3465c956bc6a3a69c355c0ef1fd2ccc1b0eb` |
 
+- `schema_migrations`: `8` (`0001_init` .. `0008_review_samples`) ➔ `10` (`0001_init` .. `0010_pa05_classes_appeals_marks`).
 - Kết quả `createPostgresStore`: `Migration verify OK`.
-- Bảng mới kiểm tra trong `information_schema.tables`: `appeals`, `mark_events`.
+- Đối chiếu `diff -u` giữa kết quả checksum trước và sau migration: `CHECKSUM_MATCH=ALL_17_TABLES_IDENTICAL`.
+- Bảng mới kiểm tra trong `information_schema.tables` / `pg_tables`: `appeals`, `mark_events`.
 - Cột mới kiểm tra trong `information_schema.columns`: `classes.invite_code`, `jobs.trace_context`.
-- Dọn dẹp: `DROP DATABASE leetskob_verify` thành công.
+- Dọn dẹp: `DROP DATABASE leetkob_verify` thành công.
 
 ## 3. Deploy một lệnh & Seed tài khoản
 
