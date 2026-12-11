@@ -11,7 +11,7 @@ Nguồn: [rubric PA05](docs/reference/PA05/README.md), [plan PA05](docs/plans/PA
 - **URL giao diện (SPA):** `https://app.flytest.io.vn/app/`
 - **URL API & Health:** `https://app.flytest.io.vn/health` (`200 {"status":"ok"}`)
 - **Version endpoint:** `GET https://app.flytest.io.vn/version` (không yêu cầu đăng nhập, `Cache-Control: no-store`), trả `{ commit, shortCommit, tag, builtAt }` từ Docker build args `BUILD_COMMIT`, `BUILD_TAG`, `BUILD_BUILT_AT`. Thiếu `BUILD_COMMIT` trả `commit: "unknown"` (coi là deploy hỏng). Footer trên mọi màn hình `web/` hiển thị `shortCommit` và `tag`.
-- **Commit / Tag đang chạy:** _(cập nhật khi gắn tag `pa5` và redeploy bản cuối ngày 16/12)_.
+- **Commit / Tag đang chạy:** Preview trên `develop` (`13dd03def285c3e10e37721d61e31bbf752d5665`, deploy ngày `11/12/2026`). _(Sẽ cập nhật lại khi gắn tag `pa5` và redeploy bản cuối ngày 16/12.)_
 
 ---
 
@@ -55,7 +55,7 @@ cd ~/leetkob
 
 [`deploy/rollback.sh`](deploy/rollback.sh) sao chép `deploy/deploy.sh` ra file tạm trước khi `git checkout --detach`, tự động `git fetch origin --tags` (không bị kẹt ở nhánh local cũ), và tự chuyển sang kiểm tra `/health` nếu rollback về commit trước T07 (như `pa4` chưa có `/version`). Nếu commit cũ không tương thích schema mới, khôi phục bản dump SQL trong `~/backups/` theo mục 4 của [`docs/deploy/pa05-runbook.md`](docs/deploy/pa05-runbook.md).
 
-- **Bằng chứng thử rollback thật trên VPS (Reviewer: `@vinny2707`):** _(chờ chạy sau khi merge PR T07 và deploy lên VPS)_.
+- **Bằng chứng thử rollback thật trên VPS (Reviewer: `@vinny2707`):** Đã diễn tập ngày `11/12/2026` từ `13dd03d` lùi về `4332077` (`./deploy/rollback.sh 4332077`, `GET /version` chuyển sang `4332077039883d1330966b29b9c711e312a0f182`, `GET /health` 200) rồi khôi phục lại `develop` (`./deploy/rollback.sh develop`, `GET /version` về `13dd03def285c3e10e37721d61e31bbf752d5665`). Chi tiết xem [`docs/evidence/PA05/T07/README.md`](docs/evidence/PA05/T07/README.md) _(đang chờ `@vinny2707` xác nhận review)_.
 
 ---
 
