@@ -78,13 +78,15 @@ Scores and deductions are JSON numbers with at most two decimal places. `score` 
 | Method and path | Caller | Success |
 | --- | --- | --- |
 | `GET /labs/{labId}/marks/mine` | student member | `200 { labId, published: false }` before Publish; `200 { labId, published: true, publishedAt, appealDeadline, mark }` after |
-| `GET /labs/{labId}/marks` | TA of the class | `200 { labId, published, publishedAt, appealDeadline, marks: [{ studentId, displayName, submissionId, score, deductionCount, pendingAppealCount }] }`, one row per student member, ordered by display name. Before Publish `score` is `null` |
+| `GET /labs/{labId}/marks` | TA of the class | `200 { labId, published, publishedAt, appealDeadline, marks: [{ studentId, displayName, submissionId, score, deductionCount, deductionTotal, pendingAppealCount, acceptedAppealCount, rejectedAppealCount }] }`, one row per student member, ordered by display name. Before Publish `score` is `null` |
 | `GET /submissions/{submissionId}/mark` | TA of the class; or the owner student after Publish | `200 { mark }` |
 | `POST /submissions/{submissionId}/mark-adjustments` | TA of the class | Body `{ score, reason }`. `201 { mark }` with a new `adjustment` event |
 | `POST /submissions/{submissionId}/appeals` | owner student | Body `{ constraintId, explanation }`. `201 { appeal }`, `Location: /appeals/{id}` |
 | `GET /labs/{labId}/appeals?status=pending` | TA of the class | `200 { appeals }`, oldest first; `status` optional |
 | `GET /appeals/{appealId}` | TA of the class; or the owner student | `200 { appeal }` |
 | `POST /appeals/{appealId}/decision` | TA of the class | Body `{ decision: "accepted" \| "rejected", reason }`. `200 { appeal, mark }` |
+
+`deductionCount` counts active deductions. `deductionTotal` sums their points and rounds to two decimals. The total can exceed 10 points. An accepted appeal removes its deduction from that total and contributes to `acceptedAppealCount`. A rejected appeal keeps its deduction active. Manual adjustments contribute to `score` through the mark history.
 
 `appealDeadline = publishedAt + 7 × 24 hours`. An appeal received at or after it is late. Time comes from the server clock when the request arrives, as for submissions.
 

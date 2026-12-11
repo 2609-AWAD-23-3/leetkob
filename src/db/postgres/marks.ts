@@ -10,6 +10,7 @@ import {
   isValidScore,
   requireReason,
   roundScore,
+  summarizeDeductions,
   type Appeal,
   type AppealStatus,
   type Mark,
@@ -282,11 +283,7 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
           displayName: student.display_name,
           submissionId: mark.submissionId,
           score: published ? mark.score : null,
-          deductionCount: mark.deductions.filter((d) => d.status === 'active')
-            .length,
-          pendingAppealCount: mark.deductions.filter(
-            (d) => d.appeal?.status === 'pending',
-          ).length,
+          ...summarizeDeductions(mark.deductions),
         });
       }
       return rows;

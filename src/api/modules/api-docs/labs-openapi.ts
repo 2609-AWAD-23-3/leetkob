@@ -48,12 +48,50 @@ export function addLabsOpenApi(document: Document): void {
     example,
   });
   const security = [{ bearerAuth: [] }];
+  const deadlineInput: Schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['deadline', 'reason'],
+    properties: {
+      deadline: {
+        type: 'string',
+        format: 'date-time',
+        description:
+          'Canonical UTC ISO with milliseconds, later than the current deadline and server time.',
+      },
+      reason: { type: 'string', minLength: 1, maxLength: 2000 },
+    },
+  };
   document.tags!.push({
     name: 'Labs',
     description:
       'TA creates labs; students see only their own classes, without judge test data.',
   });
   Object.assign(document.components!.schemas!, {
+    LabDeadlineChange: {
+      type: 'object',
+      required: [
+        'previousDeadline',
+        'deadline',
+        'changedAt',
+        'changedBy',
+        'reason',
+      ],
+      properties: {
+        previousDeadline: { type: 'string', format: 'date-time' },
+        deadline: { type: 'string', format: 'date-time' },
+        changedAt: { type: 'string', format: 'date-time' },
+        changedBy: {
+          type: 'object',
+          required: ['id', 'displayName'],
+          properties: {
+            id: { type: 'string' },
+            displayName: { type: 'string' },
+          },
+        },
+        reason: { type: 'string' },
+      },
+    },
     LabTest: {
       type: 'object',
       additionalProperties: false,
@@ -368,6 +406,50 @@ export function addLabsOpenApi(document: Document): void {
           required: ['lab'],
           properties: { lab: { oneOf: [ref('TaLab'), ref('StudentLab')] } },
         }),
+      },
+    },
+  };
+  document.paths['/labs/{labId}/deadline'] = {
+    get: {
+      tags: ['Labs'],
+      operationId: 'listLabDeadlineChanges',
+      summary: 'Lịch sử gia hạn của lab',
+      description: 'Chỉ TA được gán vào lớp. Lần gia hạn mới nhất đứng đầu.',
+      security,
+      parameters: [parameter('labId', 'replace-with-created-lab-id')],
+      responses: {
+        ...errors,
+        200: response('Lab deadline history.', {
+          type: 'object',
+          required: ['history'],
+          properties: {
+            history: { type: 'array', items: ref('LabDeadlineChange') },
+          },
+        }),
+      },
+    },
+    patch: {
+      tags: ['Labs'],
+      operationId: 'extendLabDeadline',
+      summary: 'Gia hạn lab trước Publish',
+      description:
+        'Chỉ TA được gán vào lớp. Lab đã hết hạn có thể mở lại đến hạn mới.',
+      security,
+      parameters: [parameter('labId', 'replace-with-created-lab-id')],
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: deadlineInput } },
+      },
+      responses: {
+        ...errors,
+        200: response('Deadline extended and recorded.', {
+          type: 'object',
+          required: ['change'],
+          properties: { change: ref('LabDeadlineChange') },
+        }),
+        409: error(409, 'A published lab cannot be extended.'),
+        413: error(413, 'Request body is too large.'),
+        415: error(415, 'Content-Type must be application/json.'),
       },
     },
   };

@@ -438,7 +438,10 @@ test('marks: after Publish each student reads their mark and deductions, never v
       submissionId: h.one.id,
       score: 10,
       deductionCount: 0,
+      deductionTotal: 0,
       pendingAppealCount: 0,
+      acceptedAppealCount: 0,
+      rejectedAppealCount: 0,
     },
     {
       studentId: 'student-2',
@@ -446,7 +449,10 @@ test('marks: after Publish each student reads their mark and deductions, never v
       submissionId: h.two.id,
       score: 3,
       deductionCount: 2,
+      deductionTotal: 7,
       pendingAppealCount: 0,
+      acceptedAppealCount: 0,
+      rejectedAppealCount: 0,
     },
   ]);
 });
@@ -461,6 +467,11 @@ test('marks: reject with a reason is shown to the student; accept changes the pu
   const second = (
     await h.call('student-2', 'POST', url, appealBody('c2'))
   ).json().appeal;
+  const studentRow = async () =>
+    (await h.call('ta-1', 'GET', `/labs/${LAB}/marks`))
+      .json()
+      .marks.find(({ studentId }) => studentId === 'student-2');
+  assert.equal((await studentRow()).pendingAppealCount, 2);
   for (const body of [
     {},
     { decision: 'rejected' },
@@ -551,6 +562,12 @@ test('marks: reject with a reason is shown to the student; accept changes the pu
       appealId: second.id,
     },
   ]);
+  const row = await studentRow();
+  assert.equal(row.score, 7);
+  assert.equal(row.deductionTotal, 3);
+  assert.equal(row.pendingAppealCount, 0);
+  assert.equal(row.acceptedAppealCount, 1);
+  assert.equal(row.rejectedAppealCount, 1);
   const list = await h.call(
     'ta-1',
     'GET',
@@ -611,6 +628,9 @@ test('marks: the TA adjusts a published mark with a reason; history keeps the ol
     await h.call('student-2', 'GET', `/labs/${LAB}/marks/mine`)
   ).json().mark;
   assert.equal(mine.score, 4.5);
+  const sheet = (await h.call('ta-1', 'GET', `/labs/${LAB}/marks`)).json();
+  assert.equal(sheet.marks[1].score, 4.5);
+  assert.equal(sheet.marks[1].deductionTotal, 7);
   assert.deepEqual(
     mine.history.map(({ kind, scoreBefore, scoreAfter, reason }) => [
       kind,

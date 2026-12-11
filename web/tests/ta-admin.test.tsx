@@ -12,6 +12,7 @@ import { saveToken } from '@/api';
 import type {
   Appeal,
   ClassInfo,
+  LabDeadlineChange,
   LabMarks,
   Mark,
   ReviewItem,
@@ -115,7 +116,10 @@ const sheet = (published = false): LabMarks => ({
       submissionId: 'sub-1',
       score: published ? 7 : null,
       deductionCount: 1,
+      deductionTotal: 3,
       pendingAppealCount: published ? 1 : 0,
+      acceptedAppealCount: 0,
+      rejectedAppealCount: 0,
     },
     {
       studentId: 's2',
@@ -123,7 +127,10 @@ const sheet = (published = false): LabMarks => ({
       submissionId: 'sub-2',
       score: published ? 10 : null,
       deductionCount: 0,
+      deductionTotal: 0,
       pendingAppealCount: 0,
+      acceptedAppealCount: 0,
+      rejectedAppealCount: 0,
     },
   ],
 });
@@ -186,6 +193,7 @@ function signedIn(role: Role, routes: Record<string, Handler> = {}) {
       }),
     'GET /labs/lab-1': () => Response.json({ lab }),
     'GET /labs/lab-1/review-queue': () => Response.json(queue()),
+    'GET /labs/lab-1/deadline': () => Response.json({ history: [] }),
     'GET /labs/lab-1/marks': () => Response.json(sheet()),
     'GET /labs/lab-1/appeals?status=pending': () =>
       Response.json({ appeals: [] }),
@@ -216,6 +224,139 @@ function at(path: string) {
 
 const body = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+it('đề bài: TA xác nhận gia hạn theo giờ Việt Nam, cập nhật hạn và thấy lịch sử', async ({
+  onTestFinished,
+}) => {
+  vi.setSystemTime(new Date('2026-12-02T01:00:00.000Z'));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const path = '/labs/lab-1/deadline';
+  const history: LabDeadlineChange[] = [];
+  let current = lab;
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1': () => Response.json({ lab: current }),
+    [`GET ${path}`]: () => Response.json({ history }),
+    [`PATCH ${path}`]: (init) => {
+      const { deadline, reason } = body(init) as {
+        deadline: string;
+        reason: string;
+      };
+      const change = {
+        previousDeadline: current.deadline,
+        deadline,
+        reason,
+        changedAt: '2026-12-02T01:00:00.000Z',
+        changedBy: { id: 'u1', displayName: 'TA phụ trách' },
+      };
+      history.push(change);
+      current = { ...current, deadline, phase: 'open' };
+      return Response.json({ change });
+    },
+  });
+  at('/labs/lab-1/statement');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Gia hạn' }));
+  const dialog = screen.getByRole('dialog');
+  const confirm = within(dialog).getByRole('button', {
+    name: 'Xác nhận gia hạn',
+  });
+  expect(dialog).toHaveTextContent('01/12/2026 23:59:00');
+  await user.click(confirm);
+  expect(await within(dialog).findByText(/Hạn mới phải sau/)).toBeVisible();
+  fireEvent.change(within(dialog).getByLabelText('Hạn mới'), {
+    target: { value: '2026-12-05T23:30' },
+  });
+  await user.click(confirm);
+  expect(await within(dialog).findByText(/Nhập lý do/)).toBeVisible();
+  expect(sent('PATCH', path)).toHaveLength(0);
+  await user.type(within(dialog).getByLabelText('Lý do'), 'Bù buổi thực hành');
+  await user.click(confirm);
+  expect(await screen.findByText('Lịch sử gia hạn')).toBeVisible();
+  expect(screen.getByText('Bù buổi thực hành')).toBeVisible();
+  expect(screen.getByText(/TA phụ trách/)).toBeVisible();
+  await waitFor(() => {
+    expect(screen.getAllByText('05/12/2026 23:30')).toHaveLength(2);
+    expect(screen.getAllByText('còn 3 ngày')).toHaveLength(2);
+  });
+  expect(screen.getByText('05/12/2026 23:30:00')).toBeVisible();
+  expect(sent('PATCH', path).map(([, init]) => body(init))).toEqual([
+    { deadline: '2026-12-05T16:30:00.000Z', reason: 'Bù buổi thực hành' },
+  ]);
+});
+
+it('đề bài: sau Publish, TA xem lịch sử nhưng không có nút gia hạn', async () => {
+  signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () => Response.json(queue(true)),
+    'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
+    'GET /labs/lab-1/deadline': () =>
+      Response.json({
+        history: [
+          {
+            previousDeadline: lab.deadline,
+            deadline: '2026-12-02T00:00:00.000Z',
+            changedAt: '2026-12-01T08:00:00.000Z',
+            changedBy: { id: 'u1', displayName: 'TA phụ trách' },
+            reason: 'Bù buổi thực hành',
+          },
+        ],
+      }),
+  });
+  at('/labs/lab-1/statement');
+  expect(await screen.findByText(/Hạn nộp đã khoá/)).toBeVisible();
+  expect(await screen.findByText('Bù buổi thực hành')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Gia hạn' })).toBeNull();
+});
+
+it('bảng điểm: một dòng mỗi sinh viên, điểm sửa và điểm trừ tách biệt, hiện ba trạng thái khiếu nại', async () => {
+  const published = sheet(true);
+  Object.assign(published.marks[0]!, {
+    score: 6.75,
+    deductionCount: 2,
+    deductionTotal: 3.5,
+    pendingAppealCount: 1,
+    acceptedAppealCount: 2,
+    rejectedAppealCount: 1,
+  });
+  published.marks.push({
+    studentId: 's3',
+    displayName: 'Sinh viên C',
+    submissionId: null,
+    score: 0,
+    deductionCount: 0,
+    deductionTotal: 0,
+    pendingAppealCount: 0,
+    acceptedAppealCount: 0,
+    rejectedAppealCount: 0,
+  });
+  signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () => Response.json(queue(true)),
+    'GET /labs/lab-1/marks': () => Response.json(published),
+  });
+  at('/labs/lab-1/marks');
+  const table = within(await screen.findByRole('table', { name: 'Bảng điểm' }));
+  expect(
+    await table.findByRole('columnheader', { name: 'Điểm trừ' }),
+  ).toBeVisible();
+  const student = within(
+    await table.findByRole('row', { name: /Sinh viên A/ }),
+  );
+  expect(student.getByRole('cell', { name: '6,75' })).toBeVisible();
+  expect(student.getByRole('cell', { name: '3,5' })).toBeVisible();
+  for (const status of ['1 chờ', '2 chấp nhận', '1 từ chối'])
+    expect(student.getByText(status)).toBeVisible();
+  expect(student.getByRole('link')).toHaveAttribute(
+    'href',
+    '/app/labs/lab-1/marks/sub-1',
+  );
+  expect(
+    within(table.getByRole('row', { name: /Sinh viên C/ })).getByText(
+      'Không nộp',
+    ),
+  ).toBeVisible();
+  expect(table.getAllByRole('row')).toHaveLength(4);
+});
 
 it.each([
   { role: 'admin', path: '/labs/lab-1/marks' },
@@ -572,6 +713,7 @@ it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () =
   });
   expect(within(reviewTable).getAllByRole('row')).toHaveLength(3);
   const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: /^violation / }));
   expect(within(studentRow).getAllByRole('link')).toHaveLength(1);
   await user.click(
     within(studentRow).getByRole('link', { name: 'Mở bài của Sinh viên A' }),
@@ -584,8 +726,12 @@ it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () =
   expect(
     within(queueChecks).queryByRole('button', { name: /^C2 / }),
   ).toBeNull();
-  await user.click(screen.getByRole('link', { name: 'Quay lại' }));
+  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
   await screen.findByRole('table', { name: 'Review queue' });
+  expect(screen.getByRole('button', { name: /^violation / })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 
   await user.click(screen.getByRole('link', { name: 'Mọi verdict' }));
   const allTable = await screen.findByRole('table', { name: 'Mọi verdict' });
@@ -621,10 +767,69 @@ it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () =
     expect(sent('POST', '/review-items/item-3/decision')).toHaveLength(1),
   );
   expect(sent('POST', '/review-items/item-1/decision')).toHaveLength(0);
-  await user.click(screen.getByRole('link', { name: 'Quay lại' }));
+  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
   expect(
     await screen.findByRole('table', { name: 'Mọi verdict' }),
   ).toBeVisible();
+});
+
+it('quay lại từng bước từ khiếu nại trong chi tiết điểm đến bảng điểm', async () => {
+  signedIn('TA', {
+    'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
+    'GET /submissions/sub-1/mark': () => Response.json({ mark }),
+    'GET /appeals/appeal-1': () => Response.json({ appeal }),
+  });
+  at('/labs/lab-1/marks');
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('link', { name: 'Mở điểm của Sinh viên A' }),
+  );
+  await user.click(await screen.findByRole('link', { name: 'Chờ quyết định' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Sinh viên A · C1' }),
+  ).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+  expect(
+    await screen.findByRole('heading', { name: /^Sinh viên A$/ }),
+  ).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+  expect(await screen.findByRole('table', { name: 'Bảng điểm' })).toBeVisible();
+});
+
+it('quay lại danh sách khiếu nại giữ bộ lọc và mở trực tiếp có đường về lab', async () => {
+  const accepted = { ...appeal, status: 'accepted' as const };
+  signedIn('TA', {
+    'GET /labs/lab-1/marks': () => Response.json(sheet(true)),
+    'GET /labs/lab-1/appeals': () => Response.json({ appeals: [accepted] }),
+    'GET /appeals/appeal-1': () => Response.json({ appeal: accepted }),
+    'GET /submissions/sub-1/mark': () => Response.json({ mark }),
+  });
+  const view = at('/labs/lab-1/appeals');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Tất cả' }));
+  await user.click(
+    await screen.findByRole('link', {
+      name: 'Mở khiếu nại C1 của Sinh viên A',
+    }),
+  );
+  await screen.findByRole('heading', { name: 'Sinh viên A · C1' });
+  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+  expect(await screen.findByRole('button', { name: 'Tất cả' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(
+    await screen.findByRole('link', {
+      name: 'Mở khiếu nại C1 của Sinh viên A',
+    }),
+  ).toBeVisible();
+  view.unmount();
+  at('/appeals/appeal-1');
+  await screen.findByRole('heading', { name: 'Sinh viên A · C1' });
+  expect(screen.getByRole('link', { name: 'Quay lại' })).toHaveAttribute(
+    'href',
+    '/app/labs/lab-1/appeals',
+  );
 });
 
 it('kết quả TA cập nhật tiến độ riêng và giữ verdict gốc khi lọc', async () => {

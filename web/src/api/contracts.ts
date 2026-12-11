@@ -214,7 +214,18 @@ export type LabMarkRow = {
   submissionId: string | null;
   score: number | null;
   deductionCount: number;
+  deductionTotal: number;
   pendingAppealCount: number;
+  acceptedAppealCount: number;
+  rejectedAppealCount: number;
+};
+
+export type LabDeadlineChange = {
+  previousDeadline: string;
+  deadline: string;
+  changedAt: string;
+  changedBy: { id: string; displayName: string };
+  reason: string;
 };
 export type LabMarks = {
   labId: string;

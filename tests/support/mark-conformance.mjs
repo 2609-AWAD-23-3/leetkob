@@ -194,7 +194,10 @@ export function defineMarkConformance(label, makeFixture) {
         submissionId: one.id,
         score: 10,
         deductionCount: 0,
+        deductionTotal: 0,
         pendingAppealCount: 0,
+        acceptedAppealCount: 0,
+        rejectedAppealCount: 0,
       },
       {
         studentId: 'student-2',
@@ -202,7 +205,10 @@ export function defineMarkConformance(label, makeFixture) {
         submissionId: two.id,
         score: 3,
         deductionCount: 2,
+        deductionTotal: 7,
         pendingAppealCount: 0,
+        acceptedAppealCount: 0,
+        rejectedAppealCount: 0,
       },
     ]);
     assert.equal(await store.listLabMarks('missing'), undefined);
@@ -492,8 +498,12 @@ export function defineMarkConformance(label, makeFixture) {
       await store.getStudentMark(LAB, 'student-2'),
       decided.mark,
     );
-    assert.equal((await store.listLabMarks(LAB))[1].score, 7);
-    assert.equal((await store.listLabMarks(LAB))[1].deductionCount, 1);
+    const row = (await store.listLabMarks(LAB))[1];
+    assert.equal(row.score, 7);
+    assert.equal(row.deductionCount, 1);
+    assert.equal(row.deductionTotal, 3);
+    assert.equal(row.pendingAppealCount, 0);
+    assert.equal(row.acceptedAppealCount, 1);
   });
 
   test(`${label}: an adjustment needs Publish and the counted submission, keeps the old mark, and a later accept wins`, async () => {
@@ -548,6 +558,9 @@ export function defineMarkConformance(label, makeFixture) {
     assert.equal(adjusted.kind, 'adjusted');
     assert.equal(adjusted.mark.score, 5.25);
     assert.equal(adjusted.mark.computedScore, 3);
+    const row = (await store.listLabMarks(LAB))[1];
+    assert.equal(row.score, 5.25);
+    assert.equal(row.deductionTotal, 7);
     assert.deepEqual(adjusted.mark.history, [
       {
         kind: 'adjustment',

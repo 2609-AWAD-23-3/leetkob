@@ -3,6 +3,7 @@ import type { LabMarks, ReviewState, TaLab } from '@/api';
 import { useResource } from '@/api/use-resource';
 
 export const enc = encodeURIComponent;
+export const detailNavigation = { taDetail: true };
 
 /**
  * Splits `pendingCount` (review-queue.md): it counts undecided queue items and

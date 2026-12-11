@@ -1,6 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Appeal, TaLab } from '@/api';
 import { useResource } from '@/api/use-resource';
 import { AppealBadge } from '@/components/badges';
@@ -9,9 +8,7 @@ import { Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
 import { Button } from '@/ui/button';
-import { labPath, useLabMarks } from '../data';
-
-type Filter = 'pending' | 'all';
+import { detailNavigation, labPath, useLabMarks } from '../data';
 
 export function AppealsTab({
   lab,
@@ -22,7 +19,8 @@ export function AppealsTab({
   marks: ReturnType<typeof useLabMarks>;
   published: boolean;
 }) {
-  const [filter, setFilter] = useState<Filter>('pending');
+  const [search, setSearch] = useSearchParams();
+  const filter = search.get('filter') === 'all' ? 'all' : 'pending';
   const { resource } = useResource<{ appeals: Appeal[] }>(
     `${labPath(lab.id)}/appeals${filter === 'pending' ? '?status=pending' : ''}`,
   );
@@ -71,7 +69,10 @@ export function AppealsTab({
           size="icon"
           aria-label={`Mở khiếu nại ${appeal.constraintId} của ${student(appeal)}`}
         >
-          <Link to={`/appeals/${encodeURIComponent(appeal.id)}`}>
+          <Link
+            to={`/appeals/${encodeURIComponent(appeal.id)}`}
+            state={detailNavigation}
+          >
             <ChevronRight className="icon" aria-hidden />
           </Link>
         </Button>
@@ -96,7 +97,17 @@ export function AppealsTab({
             variant={filter === id ? 'outline' : 'ghost'}
             size="sm"
             aria-pressed={filter === id}
-            onClick={() => setFilter(id)}
+            onClick={() =>
+              setSearch(
+                (current) => {
+                  const next = new URLSearchParams(current);
+                  if (id === 'all') next.set('filter', id);
+                  else next.delete('filter');
+                  return next;
+                },
+                { replace: true },
+              )
+            }
           >
             {label}
           </Button>

@@ -21,6 +21,7 @@ import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { Field, RadioGroup, Textarea } from '@/ui/field';
 import { enc, labPath, useLabMarks } from './data';
+import { DetailBack } from './detail-back';
 import { reasonValid, useSubmissionMark } from './submission-data';
 
 type Decision = 'accepted' | 'rejected';
@@ -45,11 +46,14 @@ function AppealView({ appealId }: { appealId: string }) {
   const [errors, setErrors] = useState<{ decision?: string; reason?: string }>(
     {},
   );
+  const back = (
+    <DetailBack fallback={data ? labPath(data.labId, 'appeals') : '/'} />
+  );
 
   if (!data || appeal.resource.state !== 'ready')
     return (
       <>
-        <PageHeader title="Khiếu nại" />
+        <PageHeader title="Khiếu nại" action={back} />
         {appeal.resource.state === 'error' ? (
           <ProblemAlert problem={appeal.resource.problem} />
         ) : (
@@ -92,41 +96,44 @@ function AppealView({ appealId }: { appealId: string }) {
           </>
         }
         action={
-          pending && (
-            <ConfirmDialog
-              title={`${verb} khiếu nại ${data.constraintId} của ${name}?`}
-              confirmLabel={`${verb} khiếu nại`}
-              destructive={decision === 'rejected'}
-              success="Đã lưu quyết định"
-              getProblem={asProblem}
-              onConfirm={async () => {
-                await request(`/appeals/${enc(data.id)}/decision`, {
-                  method: 'POST',
-                  json: { decision, reason },
-                });
-                appeal.retry();
-                submission.retry();
-                marks.retry();
-              }}
-              trigger={
-                <Button
-                  icon={<Check className="icon" aria-hidden />}
-                  onClick={(event) => {
-                    if (!check()) event.preventDefault();
-                  }}
-                >
-                  Lưu quyết định
-                </Button>
-              }
-            >
-              <p className="text-sm">
-                {decision === 'rejected'
-                  ? 'Khoản trừ giữ nguyên. Sinh viên thấy lý do của bạn.'
-                  : 'Khoản trừ được gỡ và điểm đổi ngay. Sinh viên thấy lý do của bạn.'}{' '}
-                Không đổi lại được quyết định này.
-              </p>
-            </ConfirmDialog>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {back}
+            {pending && (
+              <ConfirmDialog
+                title={`${verb} khiếu nại ${data.constraintId} của ${name}?`}
+                confirmLabel={`${verb} khiếu nại`}
+                destructive={decision === 'rejected'}
+                success="Đã lưu quyết định"
+                getProblem={asProblem}
+                onConfirm={async () => {
+                  await request(`/appeals/${enc(data.id)}/decision`, {
+                    method: 'POST',
+                    json: { decision, reason },
+                  });
+                  appeal.retry();
+                  submission.retry();
+                  marks.retry();
+                }}
+                trigger={
+                  <Button
+                    icon={<Check className="icon" aria-hidden />}
+                    onClick={(event) => {
+                      if (!check()) event.preventDefault();
+                    }}
+                  >
+                    Lưu quyết định
+                  </Button>
+                }
+              >
+                <p className="text-sm">
+                  {decision === 'rejected'
+                    ? 'Khoản trừ giữ nguyên. Sinh viên thấy lý do của bạn.'
+                    : 'Khoản trừ được gỡ và điểm đổi ngay. Sinh viên thấy lý do của bạn.'}{' '}
+                  Không đổi lại được quyết định này.
+                </p>
+              </ConfirmDialog>
+            )}
+          </div>
         }
       />
       {submission.problem && <ProblemAlert problem={submission.problem} />}

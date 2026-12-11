@@ -64,7 +64,10 @@ export interface LabMarkRow {
   submissionId: string | null;
   score: number | null; // null before Publish
   deductionCount: number;
+  deductionTotal: number;
   pendingAppealCount: number;
+  acceptedAppealCount: number;
+  rejectedAppealCount: number;
 }
 
 // Where a submission belongs, for authorization in the API.
@@ -196,6 +199,29 @@ export interface MarkSource {
 // FAQ-04, FAQ-11: base 10 for AC, otherwise 0 and no deductions; a
 // deduction is a constraint the TA confirmed as violation; an accepted
 // appeal removes it; the published score is the newest event's scoreAfter.
+function activeDeductionTotal(deductions: readonly Deduction[]): number {
+  return deductions.reduce(
+    (total, entry) => total + (entry.status === 'active' ? entry.deduction : 0),
+    0,
+  );
+}
+
+export function summarizeDeductions(deductions: readonly Deduction[]) {
+  const appealCounts = { pending: 0, accepted: 0, rejected: 0 };
+  let deductionCount = 0;
+  for (const entry of deductions) {
+    if (entry.status === 'active') deductionCount++;
+    if (entry.appeal) appealCounts[entry.appeal.status]++;
+  }
+  return {
+    deductionCount,
+    deductionTotal: roundScore(activeDeductionTotal(deductions)),
+    pendingAppealCount: appealCounts.pending,
+    acceptedAppealCount: appealCounts.accepted,
+    rejectedAppealCount: appealCounts.rejected,
+  };
+}
+
 export function computeMark(source: MarkSource): Mark {
   const baseScore = source.judgeVerdict === 'AC' ? 10 : 0;
   const appeals = new Map(source.appeals.map((a) => [a.constraintId, a]));
@@ -217,9 +243,7 @@ export function computeMark(source: MarkSource): Mark {
         appeal: appeal ? structuredClone(appeal) : null,
       });
     }
-  const active = deductions
-    .filter((d) => d.status === 'active')
-    .reduce((sum, d) => sum + d.deduction, 0);
+  const active = activeDeductionTotal(deductions);
   const computedScore = roundScore(Math.max(0, baseScore - active));
   const history = structuredClone(source.events);
   return {
