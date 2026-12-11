@@ -79,3 +79,10 @@ Checks: xem [README.md](README.md).
 - **Rejected:** Dùng chung cột Kết quả kiểm tra để thể hiện tiến độ. Khi đã lưu quyết định, chữ `violation` của pipeline vẫn còn đúng nhưng dễ bị hiểu là TA chưa xử lý.
 - **Checks:** HEAD `e116cda` với thay đổi local. `npm run format-check`, `git diff --check`, web lint, build (gồm typecheck) và test (81/81) đều exit 0. Test kiểm tra tiến độ tăng sau xác nhận pass và giữ đúng khi lọc. Trình duyệt demo hiển thị Student One 1/3 và Student Two 0/2.
 - **Tinh chỉnh theo phản hồi của Vượng:** Cột Tiến độ TA chỉ hiện thanh và số mục đã quyết định. Cả hai tab tính tiến độ theo các mục bắt buộc trong Review queue. Web lint, build và test (81/81) đều exit 0, và đã kiểm tra lại cột trên lab demo.
+
+## 2026-12-11 — Chụp lại ảnh review theo góp ý của Vỹ
+
+- **Tool:** OpenAI Codex. Vượng yêu cầu chạy lại UI, chụp hai màn review và cập nhật commit.
+- **Changed:** Chụp lại ảnh 08–09 ở `7f9a5d8`. Ảnh 08 ghi cảnh báo thiếu dòng, ảnh 09 ghi quyết định đã lưu với dòng 5. README được cập nhật theo bố cục mới và ghi rõ hai ảnh dùng verdict demo.
+- **Rejected:** Giữ ảnh giao diện cũ cho bước review. Giao diện hiện tại có bộ chọn ràng buộc và nút Quay lại trên chi tiết từng bài.
+- **Checks:** Cài dependency root và web bằng `npm ci --ignore-scripts`. Root build, lint, format-check, type-check và test (736 pass, 4 skip), web lint, typecheck, build và test (81/81), cùng `git diff --check` đều exit 0. Qua trình duyệt, lưu quyết định xong quay về thấy hàng chờ giảm từ 5 xuống 4. Demo dùng dữ liệu trong bộ nhớ, không gọi model.

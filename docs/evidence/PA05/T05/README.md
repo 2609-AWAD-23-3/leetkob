@@ -20,17 +20,19 @@ Chỉ sửa `web/`, backend giữ nguyên. Mọi màn dùng layout và component
     - CPU, bộ nhớ, cost cap.
     Request gửi `Idempotency-Key` và dùng lại key khi thử lại với cùng nội dung.
   - Trang lab có 6 tab:
-    - review queue, có lọc theo quyết định, tiến độ và nút xác nhận các pass;
-    - mọi verdict (FAQ-10);
+    - review queue, có bộ lọc từng verdict và nút xác nhận các pass, tự khoá khi hết pass chưa quyết định;
+    - mọi verdict, gồm cả pass ngoài mẫu (FAQ-10);
     - mọi bài nộp;
     - bảng điểm;
     - khiếu nại;
     - đề bài.
     Nút chính là Publish kèm số mục còn chờ. Sau Publish, nút chính là "Mở khiếu nại cũ nhất".
-  - Chi tiết mục review:
+    Hai tab review hiển thị một dòng cho mỗi sinh viên, tách tổng hợp verdict hệ thống khỏi thanh tiến độ các mục bắt buộc của TA.
+  - Chi tiết review theo bài được tính:
+    - bấm **Mở bài** để xem mã nguồn và chọn từng ràng buộc trên cùng trang, lưu quyết định riêng cho từng mục;
     - verdict, nguồn (`hard_rule`/`model`), evidence, mức trừ, nguyên nhân và lý do `unsure`;
     - code có số dòng, bấm để chọn dòng; chọn `violation` mà chưa chọn dòng thì không gửi (FAQ-09);
-    - chuyển sang mục trước hoặc sau;
+    - nút **Quay lại** đưa về đúng tab đã mở bài;
     - sau Publish thì khoá.
   - Khiếu nại: chấp nhận hoặc từ chối kèm lý do, qua hộp xác nhận.
   - Điểm một bài: phiếu điểm, chỉnh điểm có lý do qua hộp xác nhận (chỉ sau Publish), lịch sử điểm.
@@ -48,19 +50,19 @@ Chỉ sửa `web/`, backend giữ nguyên. Mọi màn dùng layout và component
 
 ## Kiểm tra
 
-Chạy trên `develop` `7366649` + thay đổi T05 chưa commit. Node v24.22.3, npm 11.19.1, Windows 11.
+Chạy lại trên commit T05 `7f9a5d8`. Node v24.22.3, npm 11.19.1, Windows 11.
 
 | Lệnh | Exit | Kết quả |
 | --- | ---: | --- |
 | `web`: `npm run lint` | 0 | |
 | `web`: `npm run typecheck` | 0 | |
-| `web`: `npm test` | 0 | 6 file, 78/78 pass (20 test mới ở `tests/ta-admin.test.tsx`) |
+| `web`: `npm test` | 0 | 6 file, 81/81 pass |
 | `web`: `npm run build` | 0 | |
 | `npm run build` | 0 | |
 | `npm run lint` | 0 | |
 | `npm run type-check` | 0 | |
 | `npm run format-check` | 0 | |
-| `npm test` (không đặt `TEST_DATABASE_URL`) | 0 | 729 test: 725 pass, 0 fail, 4 skip (các suite Postgres) |
+| `npm test` (không đặt `TEST_DATABASE_URL`) | 0 | 740 test: 736 pass, 0 fail, 4 skip (các suite Postgres) |
 | `git diff --check` | 0 | |
 
 **Test viết sau code.** Test T05 viết sau khi đã có màn hình, nên không có lần chạy đỏ trước. Bù lại, mục dưới gỡ từng kiểm tra để xem test có bắt được không.
@@ -113,7 +115,8 @@ API (`npm start`) và web (`npm run preview`) chạy local, đăng nhập bằng
 | — | admin | Danh sách lớp, trang lớp (gán TA, mã mời), tài khoản TA | [01](screens/01-admin-lop-hoc.jpg), [02](screens/02-admin-lop.jpg), [03](screens/03-admin-tai-khoan-ta.jpg) |
 | 1 | ta01 | Mở lớp, tạo lab "Đếm từ" (constraint C1 cấm `std::map`, trừ 3), vào lab vừa tạo | [04](screens/04-ta-lop.jpg), [05](screens/05-ta-tao-lab.jpg), [06](screens/06-ta-lab-vua-tao.jpg) |
 | 2 | student001, student002 | Nộp bài qua API; worker chấm xong cả hai AC | — |
-| 3 | ta01 | Publish trước hạn: hiện `before-deadline`. Chọn `violation` mà không chọn dòng: bị chặn; chọn dòng 5 rồi lưu | [07](screens/07-ta-publish-truoc-han.jpg), [08](screens/08-ta-review-thieu-dong.jpg), [09](screens/09-ta-review-da-luu.jpg) |
+| 3 | ta01 | Publish trước hạn: hiện `before-deadline` trong walkthrough ban đầu | [07](screens/07-ta-publish-truoc-han.jpg) |
+| 3 | ta1 (demo) | Mở bài của Student One, chọn C1 và thử lưu `violation` khi chưa chọn dòng. Sau khi thấy lỗi, chọn dòng 5, lưu và quay về hàng chờ. Huy hiệu giảm từ 5 xuống 4 | [08](screens/08-ta-review-thieu-dong.jpg), [09](screens/09-ta-review-da-luu.jpg) |
 | 3 | ta01 | Sau hạn: xác nhận mẫu pass, Publish qua hộp xác nhận | [11](screens/11-ta-publish-confirm.jpg), [12](screens/12-ta-da-publish.jpg) |
 | 4 | student001 | Khiếu nại khoản trừ C1 qua API | — |
 | 5 | ta01 | "Mở khiếu nại cũ nhất"; lưu khi chưa chọn: báo thiếu; từ chối có lý do qua hộp xác nhận | [13](screens/13-ta-khieu-nai-thieu-input.jpg), [14](screens/14-ta-khieu-nai-xac-nhan.jpg), [15](screens/15-ta-khieu-nai-da-quyet.jpg) |
@@ -123,7 +126,8 @@ API (`npm start`) và web (`npm run preview`) chạy local, đăng nhập bằng
 
 **Ghi chú khi chạy:**
 
-- **Worker gọi model thật.** Lab dùng constraint nên worker soát bằng model. `MODEL_OFF=1` chỉ có tác dụng với checker; worker đọc `MODEL_API_KEY` từ `.env` local, nên lần chạy này gọi model thật 2 lần (mỗi bài 1 verdict). Evidence này không dùng lần chạy đó làm bằng chứng model thật, và không ghi request id. Không in key ra log hay evidence.
+- Ảnh 08–09 chụp lại trên giao diện tại `7f9a5d8`, dùng tài khoản và verdict demo đã seed trong bộ nhớ. Quyết định được lưu qua API local. Các ảnh khác thuộc walkthrough ban đầu.
+- Walkthrough ban đầu bật cấu hình model cho worker. Log ghi hai lượt xử lý nhưng thiếu request ID từ provider, nên không dùng lần chạy đó làm bằng chứng gọi model thật.
 - **Lời giải thích khiếu nại bị lỗi dấu** (ảnh 13–15). Nguyên nhân: request gửi bằng `curl` trong Git Bash trên Windows, chữ tiếng Việt đi theo codepage của console. Đây là lỗi của cách gửi thử, không phải của API hay web; lý do do TA nhập trên màn hình vẫn đúng dấu.
 - **Lỗi 500 toàn trang:** gặp một lần khi build lại web lúc preview đang chạy (tên chunk đổi). Tải lại trang thì hết.
 
@@ -136,5 +140,5 @@ API (`npm start`) và web (`npm run preview`) chạy local, đăng nhập bằng
 
 - **TA không có real-time.** Trang lab tải lại khi TA quay lại tab, không nhận sự kiện đẩy. Brief và contract chỉ yêu cầu real-time cho sinh viên (`realtime-and-version.md` trả `403` cho role khác). TA real-time dự tính làm ở T10 (tính năng vượt brief): stream SSE riêng cho TA của lớp, có sự kiện cho bài nộp, review queue, khiếu nại mới, Publish và chỉnh điểm.
 - Breadcrumb ở trang chi tiết review và khiếu nại chỉ hiện nhãn, chưa có tên lớp và lab.
-- **Test `401 … mở lại đúng lab` (T04) flaky:** fail một lần khi chạy cả bộ, chạy riêng thì pass. Các lần chạy cả bộ sau đó đều 77/77.
+- **Test `401 … mở lại đúng lab` (T04) từng chập chờn:** xem ghi chú kiểm tra ở [AI-LOG](AI-LOG.md) và kết quả lần chạy hiện tại ở trên.
 - Chưa chạy trên deployment `pa5`; thuộc T07 và T15.
