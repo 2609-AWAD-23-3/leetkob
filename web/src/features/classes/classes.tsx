@@ -13,7 +13,7 @@ import {
 } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
 import { ClassNamesAlert } from './class-names-alert';
-import { Loading, Timestamp } from '@/components/status';
+import { DeadlineHint, Loading } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
 import { usePageTitle } from '@/lib/page-title';
@@ -35,12 +35,16 @@ const columns: readonly Column<LabSummary>[] = [
   {
     id: 'phase',
     label: 'Trạng thái',
-    cell: ({ phase }) => <PhaseBadge phase={phase} />,
+    cell: ({ phase, deadline }) => (
+      <PhaseBadge phase={phase} deadline={deadline} />
+    ),
   },
   {
     id: 'deadline',
     label: 'Hạn nộp',
-    cell: ({ deadline }) => <Timestamp iso={deadline} />,
+    cell: ({ deadline, phase }) => (
+      <DeadlineHint deadline={deadline} phase={phase} />
+    ),
   },
 ];
 

@@ -460,7 +460,7 @@ it('lab giữ khung, chỉ hiện panel khi DTO đã về', async () => {
   );
   expect(screen.getByRole('heading', { name: 'Đếm từ' })).toBeVisible();
   expect(screen.getByText('Đọc <đầu vào> và in từ.')).toBeVisible();
-  expect(screen.getByText('15/12/2026 23:59:00')).toBeVisible();
+  expect(screen.getByText('15/12/2026 23:59')).toBeVisible();
   expect(screen.getByText('Chưa có ràng buộc')).toBeVisible();
   expect(await screen.findByText('Chưa có bài nộp')).toBeVisible();
   expect(screen.queryByText('0 bài')).not.toBeInTheDocument();
@@ -541,8 +541,8 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
     target: { value: code },
   });
   await user.click(within(dialog).getByRole('button', { name: 'Nộp bài' }));
-  expect(await screen.findByText('queued')).toBeVisible();
-  expect(screen.getByText('Tạm tính')).toBeVisible();
+  expect(await screen.findByText('queued · chờ chấm')).toBeVisible();
+  expect(screen.getByText('Đang được tính')).toBeVisible();
   const post = fetch.mock.calls.find(
     ([path]) => path === '/labs/dem-tu/submissions',
   );
@@ -558,7 +558,7 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   );
   // Judged rows show one merged verdict badge instead of `judged` plus a verdict.
   expect(await screen.findByText('AC')).toBeVisible();
-  expect(screen.queryByText('queued')).not.toBeInTheDocument();
+  expect(screen.queryByText('queued · chờ chấm')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Xem bài' }));
   expect(
     await screen.findByRole('group', { name: 'Kết quả từng test' }),
@@ -601,7 +601,7 @@ it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã
   });
   at('/labs/dem-tu');
   expect(await screen.findByText('WA')).toBeVisible();
-  expect(screen.queryByText('Tạm tính')).not.toBeInTheDocument();
+  expect(screen.queryByText('Đang được tính')).not.toBeInTheDocument();
   expect(
     screen.queryByText(/sẽ được tính thay bài AC/),
   ).not.toBeInTheDocument();
@@ -610,7 +610,7 @@ it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã
   await act(() =>
     stream.send({ type: 'submission', data: { ...wa, counted: selected } }),
   );
-  const badge = await screen.findByText('Tạm tính');
+  const badge = await screen.findByText('Đang được tính');
   const warning = await screen.findByText(
     /Bài này sẽ được tính thay bài AC lúc/,
   );
@@ -628,7 +628,7 @@ it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã
     }),
   );
   expect(await screen.findByText('Được tính')).toBeVisible();
-  expect(screen.queryByText('Tạm tính')).not.toBeInTheDocument();
+  expect(screen.queryByText('Đang được tính')).not.toBeInTheDocument();
   expect(warning).not.toBeInTheDocument();
 });
 
@@ -695,8 +695,8 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   const published: Extract<MyMark, { published: true }> = {
     labId: 'dem-tu',
     published: true,
-    publishedAt: deadline,
-    appealDeadline: '2026-12-22T16:59:00.000Z',
+    publishedAt: '2026-12-15T17:01:08.000Z',
+    appealDeadline: '2026-12-22T17:01:08.000Z',
     mark: {
       submissionId: 'submission-1',
       judgeVerdict: 'AC',
@@ -711,10 +711,19 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   await act(() =>
     stream.send({
       type: 'published',
-      data: { labId: 'dem-tu', publishedAt: deadline, counted: null },
+      data: {
+        labId: 'dem-tu',
+        publishedAt: published.publishedAt,
+        counted: null,
+      },
     }),
   );
-  await user.click(await screen.findByRole('button', { name: 'Khiếu nại C1' }));
+  const appealButton = await screen.findByRole('button', {
+    name: 'Khiếu nại C1',
+  });
+  expect(screen.getByText('16/12/2026 00:01')).toBeVisible();
+  expect(screen.getByText('23/12/2026 00:01')).toBeVisible();
+  await user.click(appealButton);
   await user.type(screen.getByLabelText('Lý do'), appeal.explanation);
   const action = within(screen.getByRole('dialog')).getByRole('button', {
     name: 'Gửi khiếu nại',

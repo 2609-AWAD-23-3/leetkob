@@ -18,13 +18,38 @@ export function formatClockTime(iso: string) {
   return `${hour}:${minute}`;
 }
 
-export function formatTimestamp(iso: string) {
+export function formatTimestamp(
+  iso: string,
+  precision: 'minute' | 'second' = 'second',
+) {
   const date = new Date(iso);
   if (!Number.isFinite(date.valueOf())) return null;
   const parts = Object.fromEntries(
     clock.formatToParts(date).map(({ type, value }) => [type, value]),
   );
-  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+  const value = `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+  return precision === 'second' ? `${value}:${parts.second}` : value;
+}
+
+const minuteMs = 60_000;
+const hourMs = 60 * minuteMs;
+export const dayMs = 24 * hourMs;
+
+export function formatDeadlineHint(iso: string, now: number) {
+  const remaining = Date.parse(iso) - now;
+  if (!Number.isFinite(remaining)) return null;
+  const distance = Math.abs(remaining);
+  if (distance < minuteMs) {
+    return remaining > 0 ? 'còn dưới 1 phút' : 'vừa đóng';
+  }
+
+  const duration =
+    distance >= dayMs
+      ? `${Math.floor(distance / dayMs)} ngày`
+      : distance >= hourMs
+        ? `${Math.floor(distance / hourMs)} giờ`
+        : `${Math.floor(distance / minuteMs)} phút`;
+  return remaining > 0 ? `còn ${duration}` : `đóng ${duration} trước`;
 }
 
 export const formatNumber = new Intl.NumberFormat('vi-VN', {

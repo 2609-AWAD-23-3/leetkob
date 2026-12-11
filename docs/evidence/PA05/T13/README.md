@@ -38,3 +38,16 @@ Theme tối có ΔL OKLCH 0,0355 từ nền đến sidebar, 0,0334 từ sidebar 
 | Lab có điểm và khiếu nại | [Ảnh](screens/ui-2-truoc-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-2-sau-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-2-truoc-toi-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-2-sau-toi-lab-diem-khieu-nai.png) |
 
 Trình duyệt ghi nhận thân 400, nhãn cột 500 và tiêu đề trang 600. Tiêu đề 26 px có khoảng cách chữ −0,39 px (−0,015 em). Mốc giờ vẫn dùng IBM Plex Mono. Vùng nội dung ở cả ba màn đều vừa bề rộng khung. Sidebar hiện thêm ký tự và vẫn rút gọn các tên dài.
+
+## 11/12/2026 — Batch 3, badge và mốc giờ
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-3-badges`, base `2e17691`. Hai lượt dùng cùng fixture audit trên loopback, font Sans mặc định và cùng vị trí đầu trang. Trình chụp ẩn thanh cuộn để giữ đủ 1366 px. [Audit F05, F06, F21–F23](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Màn             | Trước sáng                                       | Sau sáng                                       | Trước tối                                       | Sau tối                                       |
+| --------------- | ------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------- | --------------------------------------------- |
+| Lớp học         | [Ảnh](screens/ui-3-truoc-sang-lop-hoc.png)         | [Ảnh](screens/ui-3-sau-sang-lop-hoc.png)         | [Ảnh](screens/ui-3-truoc-toi-lop-hoc.png)         | [Ảnh](screens/ui-3-sau-toi-lop-hoc.png)         |
+| Trang lớp       | [Ảnh](screens/ui-3-truoc-sang-trang-lop.png)       | [Ảnh](screens/ui-3-sau-sang-trang-lop.png)       | [Ảnh](screens/ui-3-truoc-toi-trang-lop.png)       | [Ảnh](screens/ui-3-sau-toi-trang-lop.png)       |
+| Lab đang mở     | [Ảnh](screens/ui-3-truoc-sang-lab-dang-mo.png)     | [Ảnh](screens/ui-3-sau-sang-lab-dang-mo.png)     | [Ảnh](screens/ui-3-truoc-toi-lab-dang-mo.png)     | [Ảnh](screens/ui-3-sau-toi-lab-dang-mo.png)     |
+| Lab đã công bố  | [Ảnh](screens/ui-3-truoc-sang-lab-da-cong-bo.png)  | [Ảnh](screens/ui-3-sau-sang-lab-da-cong-bo.png)  | [Ảnh](screens/ui-3-truoc-toi-lab-da-cong-bo.png)  | [Ảnh](screens/ui-3-sau-toi-lab-da-cong-bo.png)  |
+
+“Chuỗi con dài nhất không lặp ký tự” còn 2 giờ, có badge “Sắp hết hạn” hổ phách. “Đếm từ” mở và có badge mòng két, còn “Ngăn xếp” đã đóng dùng badge xám. Hạn nộp có dòng tương đối. Giờ nộp bài giữ giây, còn mốc công bố và hạn khiếu nại hiện tới phút. Cả bốn màn vừa bề rộng khung. Lab nháp “Duyệt đồ thị BFS và DFS trên lưới” có trong fixture audit. API thật loại lab nháp khỏi danh sách sinh viên.

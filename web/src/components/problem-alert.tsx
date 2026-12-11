@@ -72,7 +72,7 @@ export function ProblemAlert({
   ) {
     hint = (
       <>
-        Hạn nộp <Timestamp iso={extensions.deadline} />.
+        Hạn nộp <Timestamp iso={extensions.deadline} precision="minute" />.
       </>
     );
   }
@@ -83,7 +83,8 @@ export function ProblemAlert({
   ) {
     hint = (
       <>
-        Hạn khiếu nại <Timestamp iso={extensions.appealDeadline} />.
+        Hạn khiếu nại{' '}
+        <Timestamp iso={extensions.appealDeadline} precision="minute" />.
       </>
     );
   }

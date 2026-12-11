@@ -1,7 +1,7 @@
 import type { TaLab } from '@/api';
 import { DeductionBadge } from '@/components/badges';
 import { EmptyState, PageColumns, Panel, Reading } from '@/components/layout';
-import { Timestamp } from '@/components/status';
+import { DeadlineHint, Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import { formatNumber } from '@/lib/format';
 
@@ -19,7 +19,7 @@ export function StatementTab({ lab }: { lab: TaLab }) {
               </dd>
               <dt className="text-muted-foreground">Hạn nộp</dt>
               <dd>
-                <Timestamp iso={lab.deadline} />
+                <DeadlineHint deadline={lab.deadline} phase={lab.phase} />
               </dd>
               <dt className="text-muted-foreground">CPU</dt>
               <dd>

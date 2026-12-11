@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Phase } from '@/api';
-import { formatNumber } from '@/lib/format';
+import { dayMs, formatNumber } from '@/lib/format';
+import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
 
 const styles = cva(
@@ -19,6 +20,7 @@ const styles = cva(
     variants: {
       tone: {
         neutral: 'border-border-strong bg-muted text-neutral-badge-foreground',
+        primary: 'border-primary-border bg-primary-soft text-primary-text',
         success: 'border-success-border bg-success-soft text-success-text',
         danger: 'border-danger-border bg-danger-soft text-danger-text',
         warning: 'border-warning-border bg-warning-soft text-warning-text',
@@ -82,9 +84,19 @@ const marks: Readonly<
   rejected: <X aria-hidden />,
 };
 
+export const submissionStatusLabels: Readonly<
+  Record<BadgeValue<'job'>, string>
+> = {
+  queued: 'queued · chờ chấm',
+  judging: 'judging · đang chấm',
+  judged: 'judged · đã chấm',
+  failed: 'failed · lỗi chấm',
+};
+
 const labels: Readonly<
   Partial<Record<BadgeValue<keyof typeof badgeValues>, string>>
 > = {
+  ...submissionStatusLabels,
   pending: 'Chờ quyết định',
   accepted: 'Đã chấp nhận',
   rejected: 'Đã từ chối',
@@ -232,6 +244,23 @@ const phases: Record<Phase, string> = {
   closed: 'Đã đóng',
 };
 
-export function PhaseBadge({ phase }: { phase: Phase }) {
-  return <Badge kind="neutral" value={phases[phase]} />;
+export function PhaseBadge({
+  phase,
+  deadline,
+}: {
+  phase: Phase;
+  deadline: string;
+}) {
+  const remaining = Date.parse(deadline) - useMinuteClock();
+  if (phase !== 'open' || remaining <= 0) {
+    const label = phase === 'open' ? phases.closed : phases[phase];
+    return <Badge kind="neutral" value={label} />;
+  }
+
+  const closingSoon = remaining <= dayMs;
+  return (
+    <span className={styles({ tone: closingSoon ? 'warning' : 'primary' })}>
+      {closingSoon ? 'Sắp hết hạn' : phases.open}
+    </span>
+  );
 }

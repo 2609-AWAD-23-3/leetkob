@@ -148,7 +148,8 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
   check('số dòng được chọn / nền cột số dòng', 'primary-text', 'muted');
   check('chữ / hàng bảng được chọn', 'foreground', 'selected-bg');
   check('lỗi theo slug', 'destructive-text', 'destructive-soft');
-  check('chữ nhấn', 'primary-text', 'primary-soft');
+  check('chữ badge Đang mở', 'primary-text', 'primary-soft');
+  check('viền badge Đang mở / card', 'primary-border', 'card', 3);
   check('chữ điểm trừ / card', 'deduction', 'card');
   check('chữ điểm trừ / chip', 'deduction', 'muted');
   check('chữ ở chip trung tính', 'status-neutral', 'neutral-count-bg');

@@ -349,6 +349,7 @@
   --line-selected-bg: var(--selected-bg);
   --primary-soft: var(--selected-bg);
   --primary-text: var(--c-accent-11);
+  --primary-border: var(--c-accent-8);
   --focus-ring: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
   --input-focus-ring: 0 0 0 3px color-mix(in srgb, var(--ring) 30%, transparent);
 
@@ -474,6 +475,8 @@
   --color-border-strong: var(--border-strong);
   --color-deduction: var(--deduction);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-text: var(--primary-text);
+  --color-primary-border: var(--primary-border);
   --color-destructive-text: var(--destructive-text);
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-foreground: var(--destructive-foreground);

@@ -84,7 +84,7 @@ export function MarksTab({
       side={
         sheet?.published && sheet.appealDeadline ? (
           <Meta label="Hạn khiếu nại">
-            <Timestamp iso={sheet.appealDeadline} />
+            <Timestamp iso={sheet.appealDeadline} precision="minute" />
           </Meta>
         ) : (
           <Badge kind="neutral" value="Chưa công bố" />

@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { useState } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   AppealBadge,
   ConstraintBadge,
@@ -15,6 +15,7 @@ import {
 import { DecisionCard } from '@/components/decision-card';
 import type { Decision } from '@/components/decision-card';
 import { ScoreReceipt } from '@/components/score-receipt';
+import { DeadlineHint, Timestamp } from '@/components/status';
 import { SubmissionRow } from '@/components/submission-row';
 
 it('badge công khai giữ nhãn, tách màu ngữ nghĩa và hiện chip từng test', () => {
@@ -33,7 +34,9 @@ it('badge công khai giữ nhãn, tách màu ngữ nghĩa và hiện chip từng
       <AppealBadge state="accepted" />
     </>,
   );
-  expect(screen.getByText('judging')).toHaveClass('border-info-border');
+  expect(screen.getByText('judging · đang chấm')).toHaveClass(
+    'border-info-border',
+  );
   const tests = screen.getByRole('group', { name: 'Kết quả từng test' });
   expect(tests).toHaveTextContent('t1 WA');
   expect(tests).toHaveTextContent('t2 AC');
@@ -105,7 +108,6 @@ it('SubmissionRow gộp judged vào verdict và giữ các nhãn trung tính', (
           fresh
         />
       </ul>
-      <PhaseBadge phase="open" />
     </div>,
   );
   const row = screen.getByRole('listitem');
@@ -119,7 +121,63 @@ it('SubmissionRow gộp judged vào verdict và giữ các nhãn trung tính', (
   expect(within(row).getByText('Được tính')).toHaveClass(
     'border-border-strong',
   );
-  expect(screen.getByText('Đang mở')).toHaveClass('border-border-strong');
+});
+
+it('pha mở đổi từ mòng két sang hổ phách ở 24 giờ và xám khi tới hạn', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-13T14:41:08.000Z'));
+  const deadline = '2026-12-14T14:42:08.000Z';
+  const view = render(<PhaseBadge phase="open" deadline={deadline} />);
+  try {
+    expect(screen.getByText('Đang mở')).toHaveClass('border-primary-border');
+
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByText('Sắp hết hạn')).toHaveClass(
+      'border-warning-border',
+    );
+
+    vi.setSystemTime(new Date('2026-12-14T14:41:08.000Z'));
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByText('Đã đóng')).toHaveClass('border-border-strong');
+
+    view.rerender(<PhaseBadge phase="draft" deadline={deadline} />);
+    expect(screen.getByText('Sắp mở')).toHaveClass('border-border-strong');
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
+
+it('hạn nộp có dòng tương đối cập nhật mỗi phút và mốc GMT+7 tới phút', () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-14T14:40:08.000Z'));
+  const deadline = '2026-12-14T14:42:08.000Z';
+  const view = render(
+    <>
+      <DeadlineHint deadline={deadline} phase="open" />
+      <DeadlineHint deadline="2026-12-11T14:39:08.000Z" phase="closed" />
+      <Timestamp iso={deadline} />
+    </>,
+  );
+  try {
+    const [limit, , submission] = screen.getAllByText('GMT+7');
+    expect(limit?.closest('time')).toHaveTextContent('14/12/2026 21:42 GMT+7');
+    expect(limit?.closest('time')).toHaveAttribute('datetime', deadline);
+    expect(submission?.closest('time')).toHaveTextContent(
+      '14/12/2026 21:42:08 GMT+7',
+    );
+    expect(screen.getByText('còn 2 phút')).toBeVisible();
+    expect(screen.getByText('đóng 3 ngày trước')).toBeVisible();
+
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.queryByText('còn 2 phút')).not.toBeInTheDocument();
+    expect(screen.getByText('còn 1 phút')).toBeVisible();
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByText('vừa đóng')).toBeVisible();
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
 });
 
 it('giữ ranh giới import giữa UI, component, API và các feature', () => {

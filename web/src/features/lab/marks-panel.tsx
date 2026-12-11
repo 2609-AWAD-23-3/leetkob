@@ -57,7 +57,7 @@ export function MarksPanel({
     body = (
       <>
         <p className="px-5 py-2 text-xs text-muted-foreground">
-          Công bố <Timestamp iso={publishedAt} />
+          Công bố <Timestamp iso={publishedAt} precision="minute" />
         </p>
         <ScoreReceipt
           baseScore={mark.baseScore}

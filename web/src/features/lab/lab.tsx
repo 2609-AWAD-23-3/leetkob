@@ -13,7 +13,7 @@ import {
   Reading,
 } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
-import { Loading, Timestamp } from '@/components/status';
+import { DeadlineHint, Loading } from '@/components/status';
 import { formatNumber } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
@@ -146,9 +146,9 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
 function LabMeta({ lab }: { lab: Lab }) {
   return (
     <>
-      <PhaseBadge phase={lab.phase} />
+      <PhaseBadge phase={lab.phase} deadline={lab.deadline} />
       <Meta label="Hạn nộp">
-        <Timestamp iso={lab.deadline} />
+        <DeadlineHint deadline={lab.deadline} phase={lab.phase} />
       </Meta>
       <span
         className="inline-flex items-center gap-1.5"

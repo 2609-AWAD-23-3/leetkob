@@ -96,7 +96,8 @@ export function ScoreReceipt({
           <p className="text-sm font-medium">Điểm đã công bố</p>
           {appealDeadline && (
             <p className="text-xs text-muted-foreground">
-              Khiếu nại tới <Timestamp iso={appealDeadline} />
+              Khiếu nại tới{' '}
+              <Timestamp iso={appealDeadline} precision="minute" />
             </p>
           )}
         </div>

@@ -70,7 +70,6 @@ export function SubmissionHistory({
                 {...(row.verdict && { verdict: row.verdict })}
                 {...(row.id === counted?.submissionId && {
                   counted: counted.final ? 'final' : 'tentative',
-                  countedLabel: counted.final ? undefined : 'Tạm tính',
                   note: previous && (
                     <>
                       Bài này sẽ được tính thay bài AC lúc{' '}

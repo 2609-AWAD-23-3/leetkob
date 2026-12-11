@@ -233,7 +233,10 @@ it('Badge hiện đủ 16 giá trị theo họ, cùng trung tính và bài đư�
     </>,
   );
   for (const value of [
-    ...badgeValues.job,
+    'queued · chờ chấm',
+    'judging · đang chấm',
+    'judged · đã chấm',
+    'failed · lỗi chấm',
     ...badgeValues.verdict,
     ...badgeValues.review,
     'Chờ quyết định',
@@ -457,7 +460,10 @@ it('Loading có aria-busy; EmptyState, Timestamp, Steps, LiveStatus và IdChip c
     'datetime',
     iso,
   );
-  expect(screen.getByText('judging')).toHaveAttribute('aria-current', 'step');
+  expect(screen.getByText('judging · đang chấm')).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
   expect(screen.getByText('Trực tiếp')).toHaveAttribute('role', 'status');
   expect(screen.getByText('Đang kết nối lại (5 s)')).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Thử lại' }));

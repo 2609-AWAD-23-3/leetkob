@@ -2,9 +2,12 @@ import { Check, Copy, LoaderCircle } from 'lucide-react';
 import { Tooltip as RadixTooltip } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import type { Phase } from '@/api';
 import { Button } from '@/ui/button';
-import { formatTimestamp } from '@/lib/format';
+import { formatDeadlineHint, formatTimestamp } from '@/lib/format';
+import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
+import { submissionStatusLabels } from './badges';
 export { EmptyState } from './layout';
 
 export function Loading({ label }: { label: string }) {
@@ -68,13 +71,39 @@ export function LiveStatus(
   );
 }
 
-export function Timestamp({ iso }: { iso: string }) {
-  const formatted = formatTimestamp(iso);
+export function Timestamp({
+  iso,
+  precision,
+}: {
+  iso: string;
+  precision?: 'minute' | 'second';
+}) {
+  const formatted = formatTimestamp(iso, precision);
   if (!formatted) return <span aria-label="Không rõ thời gian">—</span>;
   return (
     <time dateTime={iso} className="whitespace-nowrap tabular-nums">
       {formatted} <span className="text-xs text-muted-foreground">GMT+7</span>
     </time>
+  );
+}
+
+export function DeadlineHint({
+  deadline,
+  phase,
+}: {
+  deadline: string;
+  phase: Phase;
+}) {
+  const now = useMinuteClock();
+  const hint = phase === 'draft' ? null : formatDeadlineHint(deadline, now);
+  return (
+    <span
+      data-slot="deadline-hint"
+      className="inline-flex flex-col items-start gap-0.5 py-1 align-middle"
+    >
+      <Timestamp iso={deadline} precision="minute" />
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+    </span>
   );
 }
 
@@ -156,7 +185,7 @@ export function Steps({ current }: { current: (typeof steps)[number] }) {
   const active = steps.indexOf(current);
   return (
     <ol
-      className="flex items-center gap-2 text-xs text-muted-foreground"
+      className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
       aria-label="Tiến trình chấm"
     >
       {steps.map((step, index) => (
@@ -179,7 +208,7 @@ export function Steps({ current }: { current: (typeof steps)[number] }) {
             />
           )}
           {index < active && <Check aria-hidden className="size-3.5" />}
-          {step}
+          {submissionStatusLabels[step]}
         </li>
       ))}
     </ol>

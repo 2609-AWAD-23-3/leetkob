@@ -238,8 +238,11 @@ export function AppSidebar({
             <>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-medium">{user.displayName}</span>
-                <span className="text-xs text-muted-foreground">
-                  {user.role}
+                <span
+                  className="text-xs text-muted-foreground"
+                  title={user.role}
+                >
+                  {user.role === 'student' ? 'Sinh viên' : user.role}
                 </span>
               </span>
               <ChevronsUpDown aria-hidden />
