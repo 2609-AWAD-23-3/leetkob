@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Phase } from '@/api';
-import { dayMs, formatNumber } from '@/lib/format';
+import { formatNumber } from '@/lib/format';
+import { labDisplayPhase } from '@/lib/lab-phase';
 import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
 
@@ -251,13 +252,12 @@ export function PhaseBadge({
   phase: Phase;
   deadline: string;
 }) {
-  const remaining = Date.parse(deadline) - useMinuteClock();
-  if (phase !== 'open' || remaining <= 0) {
-    const label = phase === 'open' ? phases.closed : phases[phase];
-    return <Badge kind="neutral" value={label} />;
+  const displayPhase = labDisplayPhase(phase, deadline, useMinuteClock());
+  if (displayPhase === 'closed' || displayPhase === 'draft') {
+    return <Badge kind="neutral" value={phases[displayPhase]} />;
   }
 
-  const closingSoon = remaining <= dayMs;
+  const closingSoon = displayPhase === 'closing';
   return (
     <span className={styles({ tone: closingSoon ? 'warning' : 'primary' })}>
       {closingSoon ? 'Sắp hết hạn' : phases.open}

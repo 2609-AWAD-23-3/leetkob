@@ -7,6 +7,7 @@
 | `PageHeader`, `Panel`, `PageColumns` | Một hành động chính ở phải tiêu đề. Meta nằm dưới tiêu đề. Thanh trên của shell giữ breadcrumb riêng.                                                                 |
 | `StatusBadge`                        | Giữ `queued`, `judging`, `judged`, `failed` kèm nghĩa tiếng Việt. Ở hàng có verdict, `SubmissionResultBadge` vẫn ưu tiên verdict. |
 | `PhaseBadge`, `DeadlineHint`         | Lab mở dùng mòng két. Còn tối đa 24 giờ dùng hổ phách. Lab đóng dùng xám. Hạn nộp giữ mốc tuyệt đối và có dòng tương đối cập nhật mỗi phút. |
+| `SidebarClassTree`                   | Nhóm lab theo pha, xếp lab đang mở theo hạn, gập lab đã đóng và dùng tooltip cho tên đầy đủ. Hiện hai chữ đại diện lớp khi sidebar thu gọn. |
 | `VerdictBadge`                       | AC, WA, TLE, MLE, RE, CE; nhận danh sách chip `{ id, verdict }` cho các test đã được phép thấy.                                                                       |
 | `ConstraintBadge`, `AppealBadge`     | pass/violation/unsure và chờ/chấp nhận/từ chối; viền đứt cho chưa chắc và chờ.                                                                                        |
 | `DecisionBadge`, `DecisionCard`      | “Chưa quyết định” có icon hỏi và viền đứt. Lựa chọn pass/violation dùng radio, icon và nền đặc khi đã chọn. Trang review kiểm điều kiện bằng chứng trước khi gọi API. |

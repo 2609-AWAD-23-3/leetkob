@@ -110,9 +110,11 @@ export function DeadlineHint({
 export function Tooltip({
   children,
   text,
+  side,
 }: {
   children: ReactElement;
   text: string;
+  side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
   return (
     <RadixTooltip.Provider>
@@ -121,6 +123,7 @@ export function Tooltip({
         <RadixTooltip.Portal>
           <RadixTooltip.Content
             sideOffset={6}
+            side={side}
             className="z-60 max-w-[320px] rounded-md bg-foreground px-2.5 py-1.5 text-sm wrap-anywhere text-background shadow-sm"
           >
             {text}

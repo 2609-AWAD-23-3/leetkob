@@ -150,6 +150,10 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
   check('lỗi theo slug', 'destructive-text', 'destructive-soft');
   check('chữ badge Đang mở', 'primary-text', 'primary-soft');
   check('viền badge Đang mở / card', 'primary-border', 'card', 3);
+  for (const surface of ['sidebar', 'surface-hover', 'surface-active']) {
+    check(`chấm lab đang mở / ${surface}`, 'primary-text', surface, 3);
+    check(`chấm lab sắp hết hạn / ${surface}`, 'warning-text', surface, 3);
+  }
   check('chữ điểm trừ / card', 'deduction', 'card');
   check('chữ điểm trừ / chip', 'deduction', 'muted');
   check('chữ ở chip trung tính', 'status-neutral', 'neutral-count-bg');

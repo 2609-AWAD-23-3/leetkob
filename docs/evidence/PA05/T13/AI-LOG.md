@@ -277,3 +277,13 @@ Changed: Tách vùng cuộn dọc khỏi tiêu đề và footer, ghim metadata c
 Rejected: Lượt chụp đầu dùng bộ chọn `:has-text()` trong lệnh chờ của Orca và bị timeout. Tôi dùng tên nút từ cây accessibility để mở đúng hộp.
 By hand: Codex chụp bốn trạng thái ở hai theme trước và sau trên cùng bản sao fixture audit, có 38 dòng chú thích bổ sung cho ca bằng chứng. Đo 16 PNG 1366×768. Kiểm trong trình duyệt rằng tiêu đề, verdict và nút đóng giữ vị trí khi thân cuộn, mã cuộn ngang mà trang đứng yên, dòng 45 được đưa vào tầm nhìn và nút X trả focus về nút mở. Đóng tab và hai tiến trình local sau khi kiểm.
 Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (94/94), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 490,74 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-4-hộp-thoại-và-codeview).
+
+## 2026-12-11 — Batch 5, sidebar lớp và lab
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Áp dụng các đề xuất F03, F10 và các dòng không cần API ở mục 5 của audit.
+Kept: Nguồn lớp và lab đã tải, điều hướng theo vai trò, nút tìm kiếm, cài đặt hiển thị và cơ chế thu gọn sidebar.
+Changed: Sidebar mở rộng 272 px, có nhãn nhóm Lớp học và tóm tắt số lab theo trạng thái. Lab đang mở xếp theo hạn, có chấm màu và dòng đếm ngược. Nhóm đã đóng gập mặc định và mở sẵn khi xem một lab đã đóng. Tối đa ba lab hiện trong nhóm, gồm lab hiện tại nếu nằm ngoài ba lab gần nhất. Giữ tên đầy đủ trong tooltip, có chữ viết tắt khi thu gọn.
+Rejected: Typecheck bắt lỗi vì mảng tên lớp trong test chưa là tuple. Hai ca Vitest trượt vì test mới bỏ qua basename `/app` và test tìm kiếm tìm tiêu đề Lớp học mà chưa chỉ định cấp 1. Tôi sửa phạm vi truy vấn và giữ các kỳ vọng về điều hướng.
+By hand: Codex chụp 12 PNG 1366×768 trong hai theme trên cùng fixture local. Kiểm tên tối đa hai dòng, tooltip bằng bàn phím, lab đang xem trong nhóm đóng, liên kết Xem tất cả và số request chi tiết lab trên trang đầu bằng 0. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (96/96), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,13 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-5-sidebar-lớp-và-lab).

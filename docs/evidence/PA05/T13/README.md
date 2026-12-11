@@ -64,3 +64,17 @@ Trình duyệt ghi nhận thân 400, nhãn cột 500 và tiêu đề trang 600. 
 | Form Nộp bài             | [Ảnh](screens/ui-4-truoc-sang-nop-bai.png)              | [Ảnh](screens/ui-4-sau-sang-nop-bai.png)              | [Ảnh](screens/ui-4-truoc-toi-nop-bai.png)              | [Ảnh](screens/ui-4-sau-toi-nop-bai.png)              |
 
 Khi cuộn xuống cuối mã, tiêu đề, verdict, nút X và nút Đóng vẫn hiện. Dòng 26 của bài TLE giữ nguyên một dòng và cuộn ngang trong vùng mã. Hộp mở từ “Xem bằng chứng” đã hiện dòng 45 được tô ngay khi tải mã xong. Ảnh form Nộp bài kiểm ảnh hưởng của thay đổi thành phần dùng chung.
+
+## 11/12/2026 — Batch 5, sidebar lớp và lab
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-5-sidebar`, base `afa0c67`. Hai lượt dùng cùng fixture audit trên loopback và font Sans mặc định. [Audit F03, F10 và đề xuất mục 5](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Màn                      | Trước sáng                                           | Sau sáng                                           | Trước tối                                           | Sau tối                                           |
+| ------------------------ | ---------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------- |
+| Trang đầu, sidebar mở     | [Ảnh](screens/ui-5-truoc-sang-sidebar-mo.png)          | [Ảnh](screens/ui-5-sau-sang-sidebar-mo.png)          | [Ảnh](screens/ui-5-truoc-toi-sidebar-mo.png)          | [Ảnh](screens/ui-5-sau-toi-sidebar-mo.png)          |
+| Trang đầu, sidebar gọn    | [Ảnh](screens/ui-5-truoc-sang-sidebar-thu.png)         | [Ảnh](screens/ui-5-sau-sang-sidebar-thu.png)         | [Ảnh](screens/ui-5-truoc-toi-sidebar-thu.png)         | [Ảnh](screens/ui-5-sau-toi-sidebar-thu.png)         |
+| Đang xem một lab đã đóng  | [Ảnh](screens/ui-5-truoc-sang-sidebar-lab-da-dong.png) | [Ảnh](screens/ui-5-sau-sang-sidebar-lab-da-dong.png) | [Ảnh](screens/ui-5-truoc-toi-sidebar-lab-da-dong.png) | [Ảnh](screens/ui-5-sau-toi-sidebar-lab-da-dong.png) |
+
+Sidebar rộng 272 px khi mở và 56 px khi thu gọn, hiện chữ CT và KT cho hai lớp fixture. Ở trang đầu, cả hai lớp vừa trong vùng điều hướng. Danh sách đang mở đưa lab còn 2 giờ lên đầu. Khi xem một lab đã đóng ngoài ba lab gần nhất, nhóm mở sẵn và giữ lab đó cùng hai lab đóng gần nhất. Nhóm vẫn có tối đa ba dòng lab và liên kết “Xem tất cả (N)” tới trang lớp. Ở ca này, vùng điều hướng cuộn riêng, còn trang vừa ngang 1366 px.
+
+Kiểm ở mức cỡ chữ và khoảng cách chữ lớn nhất với Sans, Serif và Mono. Trang và vùng điều hướng đều vừa ngang trong cả hai trạng thái mở và thu gọn.

@@ -9,6 +9,7 @@ import { readToken, saveToken } from '@/api';
 import type {
   CountedSubmission,
   Lab,
+  LabSummary,
   MyMark,
   Role,
   Submission,
@@ -306,6 +307,136 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
   expect(classButton).toHaveAttribute('aria-expanded', 'false');
 });
 
+it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đang xem trong ba dòng', async () => {
+  const hour = 3_600_000;
+  const now = Date.now();
+  const makeLab = (
+    id: string,
+    title: string,
+    phase: LabSummary['phase'],
+    offset: number,
+  ): LabSummary => ({
+    ...lab,
+    id,
+    title,
+    phase,
+    deadline: new Date(now + offset * hour).toISOString(),
+    createdAt: lab.opensAt,
+  });
+  const urgent = makeLab('sap-het', 'Lab gần hạn', 'open', 2.5);
+  const later = makeLab('con-lau', 'Lab còn lâu', 'open', 48);
+  const draft = makeLab('nhap', 'Lab nháp', 'draft', 96);
+  const recent = makeLab('cu-1', 'Đóng gần đây', 'closed', -2);
+  const second = makeLab('cu-2', 'Đóng thứ hai', 'closed', -3);
+  const third = makeLab('cu-3', 'Đóng thứ ba', 'closed', -4);
+  const older = makeLab('cu-4', 'Đóng lâu nhất', 'closed', -8);
+  signedIn({
+    labsResponse: () =>
+      Response.json({
+        labs: [later, older, draft, third, urgent, recent, second],
+      }),
+    classResponse: () =>
+      Response.json({ classes: [{ id: 'lop-1', name: 'CTDL & GT' }] }),
+    fallback: (path) =>
+      path === '/labs/cu-4'
+        ? Response.json({ lab: { ...lab, ...older } })
+        : notFound(),
+  });
+  const user = userEvent.setup();
+  at('/');
+  const sidebar = within(
+    await screen.findByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  const urgentLink = await sidebar.findByRole('link', { name: urgent.title });
+  const labTitles = () =>
+    sidebar
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('href')?.startsWith('/app/labs/'))
+      .map((link) => link.getAttribute('aria-label'));
+  expect(labTitles()).toEqual([urgent.title, later.title]);
+  expect(urgentLink).toHaveTextContent('còn 2 giờ');
+  expect(urgentLink).toHaveAttribute(
+    'title',
+    expect.stringContaining('Sắp hết hạn'),
+  );
+  expect(urgentLink.firstElementChild).toHaveClass('bg-warning-text');
+  expect(
+    sidebar.getByRole('link', { name: later.title }).firstElementChild,
+  ).toHaveClass('bg-primary-text');
+  expect(sidebar.getByText('1 đang mở · 1 sắp hết hạn')).toBeVisible();
+  expect(sidebar.getByRole('heading', { name: 'Lớp học' })).toBeVisible();
+  expect(
+    sidebar.queryByRole('link', { name: 'Lớp học' }),
+  ).not.toBeInTheDocument();
+  expect(
+    sidebar.queryByRole('link', { name: draft.title }),
+  ).not.toBeInTheDocument();
+
+  const closed = sidebar.getByRole('button', { name: 'Đã đóng (4)' });
+  expect(closed).toHaveAttribute('aria-expanded', 'false');
+  await user.click(closed);
+  expect(labTitles()).toEqual([
+    urgent.title,
+    later.title,
+    recent.title,
+    second.title,
+    third.title,
+  ]);
+  expect(sidebar.getByRole('link', { name: recent.title })).toHaveAttribute(
+    'title',
+    expect.stringContaining('đóng 2 giờ trước'),
+  );
+  expect(
+    sidebar.getByRole('link', { name: recent.title }),
+  ).not.toHaveTextContent('đóng 2 giờ trước');
+  expect(sidebar.getByRole('link', { name: 'Xem tất cả (4)' })).toHaveAttribute(
+    'href',
+    '/app/classes/lop-1',
+  );
+
+  await user.click(
+    within(screen.getByRole('main')).getByRole('link', { name: older.title }),
+  );
+  expect(
+    await sidebar.findByRole('link', { name: older.title }),
+  ).toHaveAttribute('aria-current', 'page');
+  expect(labTitles()).toEqual([
+    urgent.title,
+    later.title,
+    recent.title,
+    second.title,
+    older.title,
+  ]);
+});
+
+it('sidebar thu gọn phân biệt các lớp bằng chữ viết tắt và giữ tên đầy đủ', async () => {
+  const names = ['CTDL & GT · Nhóm 2', 'Kỹ thuật lập trình · Nhóm 1'] as const;
+  signedIn({
+    memberships: ['lop-1', 'lop-2'],
+    classResponse: () =>
+      Response.json({
+        classes: names.map((name, i) => ({ id: `lop-${i + 1}`, name })),
+      }),
+    fallback: (path) =>
+      path === '/classes/lop-2/labs' ? Response.json({ labs: [] }) : notFound(),
+  });
+  const user = userEvent.setup();
+  at('/');
+  const sidebar = within(
+    await screen.findByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  await sidebar.findByRole('link', { name: names[1] });
+  await user.click(
+    screen.getByRole('button', { name: 'Thu gọn hoặc mở sidebar' }),
+  );
+  expect(sidebar.getByRole('link', { name: names[0] })).toHaveTextContent('CT');
+  const second = sidebar.getByRole('link', { name: names[1] });
+  expect(second).toHaveTextContent('KT');
+  expect(second).toHaveAttribute('title', names[1]);
+  fireEvent.focus(second);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(names[1]);
+});
+
 it('đổi cỡ và khoảng cách chữ bằng bàn phím rồi khôi phục sau khi dựng lại app', async () => {
   const user = userEvent.setup();
   signedIn();
@@ -362,7 +493,7 @@ it('Ctrl K chỉ tìm dữ liệu đã tải, Esc đóng và Enter đi đến la
   const user = userEvent.setup();
   const fetch = signedIn();
   at('/');
-  await screen.findByRole('heading', { name: 'Lớp học' });
+  await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
   const main = screen.getByRole('main');
   expect(
     await within(main).findByRole('link', { name: 'Đếm từ' }),
