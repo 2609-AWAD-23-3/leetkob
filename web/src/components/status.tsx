@@ -120,7 +120,7 @@ export function IdChip({
   }
   return (
     <span className="inline-flex items-center gap-0.5 text-sm">
-      <span aria-hidden className="font-mono">
+      <span aria-hidden className="font-mono tabular-nums">
         {id.slice(0, 8)}
       </span>
       <span className="sr-only">{id}</span>

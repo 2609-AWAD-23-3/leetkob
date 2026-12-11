@@ -370,7 +370,7 @@
   --leading-code: 1.6;
   --duration-fast: 150ms;
   --font-code: 'IBM Plex Mono', ui-monospace, monospace;
-  --font-ui: var(--font-code);
+  --font-ui: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --font-title: var(--font-ui);
   --text-size: 100%;
   --text-letter-spacing: 0em;
@@ -378,8 +378,8 @@
   /* Chiều cao quang học lấy IBM Plex Mono trong bộ C làm chuẩn. */
   --font-adjust-body: 0.516;
   --font-adjust-heading: 0.698;
-  --font-weight-body: 500;
-  --font-weight-label: 600;
+  --font-weight-body: 400;
+  --font-weight-label: 500;
   --title-size: 1.625rem;
   --panel-title-size: 0.9375rem;
   --table-body-size: 0.8125rem;
@@ -389,7 +389,8 @@
   --login-title-size: 1.75rem;
   --score-size: 2.5rem;
   --reading-leading: 1.75;
-  --title-optical-tracking: -0.03em;
+  --title-optical-tracking: -0.015em;
+  --tight-optical-tracking: var(--title-optical-tracking);
   --title-tracking: calc(
     var(--title-optical-tracking) + var(--text-letter-spacing)
   );
@@ -417,18 +418,17 @@
   --text-word-spacing: 0.08em;
 }
 
-:root[data-font='sans'],
-:root[data-font='serif'] {
-  --font-weight-body: 400;
-  --font-weight-label: 500;
-  --title-optical-tracking: -0.015em;
-}
-:root[data-font='sans'] {
-  --font-ui: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-}
 :root[data-font='serif'] {
   --font-ui: 'Source Serif 4 Variable', serif;
   --font-title: 'Fraunces Variable', 'Source Serif 4 Variable', serif;
+  --tight-optical-tracking: -0.025em;
+}
+:root[data-font='mono'] {
+  --font-ui: var(--font-code);
+  --font-weight-body: 500;
+  --font-weight-label: 600;
+  --title-optical-tracking: -0.03em;
+  --tight-optical-tracking: -0.025em;
 }
 
 @theme inline {
@@ -505,7 +505,9 @@
   --text-code: var(--code-size);
   --text-login-title: var(--login-title-size);
   --text-score: var(--score-size);
-  --tracking-tight: calc(-0.025em + var(--text-letter-spacing));
+  --tracking-tight: calc(
+    var(--tight-optical-tracking) + var(--text-letter-spacing)
+  );
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

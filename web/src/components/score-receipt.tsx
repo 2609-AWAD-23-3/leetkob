@@ -57,9 +57,14 @@ export function ScoreReceipt({
                 </div>
                 {removed ? (
                   // A struck minus reads as another glyph, so show the new value.
-                  <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-muted-foreground tabular-nums">
-                    <span className="font-semibold">0</span>
-                    <span className="text-xs">gỡ −{formatNumber(amount)}</span>
+                  <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-muted-foreground">
+                    <span className="font-semibold tabular-nums">0</span>
+                    <span className="text-xs">
+                      gỡ{' '}
+                      <span className="tabular-nums">
+                        −{formatNumber(amount)}
+                      </span>
+                    </span>
                   </span>
                 ) : (
                   <span className="font-semibold text-deduction tabular-nums">
@@ -99,7 +104,10 @@ export function ScoreReceipt({
           <span className="text-score leading-none tabular-nums">
             {formatNumber(total)}
           </span>
-          <span className="text-lg text-muted-foreground"> / 10</span>
+          <span className="text-lg text-muted-foreground tabular-nums">
+            {' '}
+            / 10
+          </span>
         </p>
       </div>
     </div>

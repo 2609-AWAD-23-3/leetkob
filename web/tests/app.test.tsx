@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -228,10 +231,8 @@ it('theme và Aa giữ lựa chọn sau khi dựng lại app', async () => {
   });
   const aa = (font: string) =>
     screen.getByRole('button', { name: 'Đổi font (hiện tại: ' + font + ')' });
-  expect(document.documentElement.dataset.font).toBe('mono');
-  fireEvent.click(theme);
-  fireEvent.click(aa('IBM Plex Mono'));
   expect(document.documentElement.dataset.font).toBe('sans');
+  fireEvent.click(theme);
   fireEvent.click(aa('Plus Jakarta Sans'));
   expect(document.documentElement.dataset.font).toBe('serif');
   expect(localStorage.getItem('leetkob.theme')).toBe('dark');
@@ -243,7 +244,29 @@ it('theme và Aa giữ lựa chọn sau khi dựng lại app', async () => {
   expect(document.documentElement.dataset.font).toBe('serif');
   fireEvent.click(aa('Source Serif 4'));
   expect(document.documentElement.dataset.font).toBe('mono');
+  fireEvent.click(aa('IBM Plex Mono'));
+  expect(document.documentElement.dataset.font).toBe('sans');
+  expect(localStorage.getItem('leetkob.font')).toBe('sans');
 });
+
+it.each([
+  [null, 'sans'],
+  ['unknown', 'sans'],
+  ['sans', 'sans'],
+  ['serif', 'serif'],
+  ['mono', 'mono'],
+])(
+  'appearance giữ font %s nhất quán trước và sau khi mở app',
+  (saved, font) => {
+    if (saved !== null) localStorage.setItem('leetkob.font', saved);
+    const script = readFileSync(resolve('public/appearance.js'), 'utf8');
+    runInNewContext(script, { document, localStorage, matchMedia });
+    expect(document.documentElement.dataset.font).toBe(font);
+    at('/login');
+    expect(document.documentElement.dataset.font).toBe(font);
+    expect(localStorage.getItem('leetkob.font')).toBe(saved);
+  },
+);
 
 it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role', async () => {
   signedIn({ role: 'TA' });

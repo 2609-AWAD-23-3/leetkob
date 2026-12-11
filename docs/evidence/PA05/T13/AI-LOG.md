@@ -247,3 +247,13 @@ Changed: Dùng nền kem sáng và ca cao tối. Điều chỉnh nhẹ sidebar v
 Rejected: Sau lượt đổi nền đầu, check tương phản bắt viền chân sidebar sáng còn 1,54:1 và chữ số trừ trên chip tối còn 4,33:1. Chỉnh hai token để đạt 1,61:1 và 4,55:1. Kiểm ảnh cũng bắt lần đầu chụp chỉ rộng 1351 px vì thanh cuộn. Ẩn thanh cuộn trong trình chụp và đo lại 12 ảnh 1366×768.
 By hand: Codex chụp cùng ba màn ở hai theme trước và sau bằng fixture audit local, đối chiếu ảnh và kiểm liên kết. Thử cố ý cho nền và sidebar tối trùng nhau để xác nhận cổng ΔL báo trượt. Dừng fixture và Vite riêng sau khi chụp.
 Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (85/85), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-1-màu-nền-và-phân-tầng).
+
+## 2026-12-11 — Batch 2, font mặc định
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Áp dụng quyết định của Vỹ cho audit F04, đổi font mặc định và giữ sở thích đã lưu. Cập nhật PA05 §2a và quyết định 5 của tài liệu thiết kế.
+Kept: Ba lựa chọn font, chiều cao quang học, hai tuỳ chọn cỡ và khoảng cách chữ, cùng bảng màu bộ C.
+Changed: Bootstrap, React và token dùng Plus Jakarta Sans làm mặc định. Thân 400, nhãn 500, tiêu đề 600. Aa xoay Sans → Serif → Mono và giữ lựa chọn khi tải lại. Mã, ID, giờ và số có `tabular-nums` dùng IBM Plex Mono.
+Rejected: Vitest phát hiện URL đọc script khởi tạo trong 5 ca mới trỏ sai thành `C:\appearance.js`. Tôi đổi sang đọc từ thư mục làm việc của web, theo cách test design-system tìm `src`. Lệnh chụp thử dùng cờ đường dẫn mà Orca không hỗ trợ. Tôi lấy đường dẫn Orca trả về rồi sao chép ảnh vào repo.
+By hand: Codex dùng Orca chụp ba màn ở hai theme trước và sau trên cùng fixture local, đo kích thước 12 PNG và kiểm độ đậm, tracking và font qua computed style. Kiểm vòng Aa trong bộ component và IBM Plex Mono cho ID, giờ, điểm trên lab đã công bố. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (90/90), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 485,32 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-2-font-mặc-định).

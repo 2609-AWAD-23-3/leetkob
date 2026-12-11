@@ -36,7 +36,7 @@ export function Field({
     .join(' ');
   return (
     <Stack gap={2}>
-      <Label htmlFor={id} className="text-sm font-semibold">
+      <Label htmlFor={id} className="text-sm font-medium">
         {label}
         {optional && (
           <span className="font-normal text-muted-foreground">
@@ -288,7 +288,7 @@ export function RadioGroup({
             <RadixRadio.Indicator className="size-2 rounded-full bg-primary" />
           </span>
           <span>
-            <strong className="block font-semibold">{title}</strong>
+            <strong className="block font-medium">{title}</strong>
             {hint && (
               <span className="text-sm text-muted-foreground">{hint}</span>
             )}

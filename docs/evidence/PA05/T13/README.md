@@ -26,3 +26,15 @@ Toast dùng cặp token chữ và nền `success` hoặc `danger` như badge. T�
 | Lab có điểm và khiếu nại | [Ảnh](screens/ui-1-truoc-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-1-sau-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-1-truoc-toi-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-1-sau-toi-lab-diem-khieu-nai.png) |
 
 Theme tối có ΔL OKLCH 0,0355 từ nền đến sidebar, 0,0334 từ sidebar đến card và 0,0404 từ card đến header bảng. Theme sáng dùng sidebar `#e5ddd7` và header `#f3eeea` để giữ ΔL tối thiểu 0,03 cho các cặp kiểm. Viền chân sidebar sáng đạt 1,61:1, vòng focus trên sidebar đạt 3,04:1 và chữ điểm trừ trên chip tối đạt 4,55:1.
+
+## 11/12/2026 — Batch 2, font mặc định
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-2-font`, base `6e7de70`. Cả hai lượt dùng cùng fixture audit trên loopback và xoá lựa chọn font, cỡ và khoảng cách chữ đã lưu. Ảnh trước dùng IBM Plex Mono mặc định, ảnh sau dùng Plus Jakarta Sans mặc định. Trình chụp ẩn thanh cuộn để PNG giữ bề rộng 1366 px. [Audit F04](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Màn                      | Trước sáng                                          | Sau sáng                                          | Trước tối                                          | Sau tối                                          |
+| ------------------------ | --------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------ |
+| Lớp học                  | [Ảnh](screens/ui-2-truoc-sang-lop-hoc.png)            | [Ảnh](screens/ui-2-sau-sang-lop-hoc.png)            | [Ảnh](screens/ui-2-truoc-toi-lop-hoc.png)            | [Ảnh](screens/ui-2-sau-toi-lop-hoc.png)            |
+| Lab đang mở              | [Ảnh](screens/ui-2-truoc-sang-lab-dang-mo.png)        | [Ảnh](screens/ui-2-sau-sang-lab-dang-mo.png)        | [Ảnh](screens/ui-2-truoc-toi-lab-dang-mo.png)        | [Ảnh](screens/ui-2-sau-toi-lab-dang-mo.png)        |
+| Lab có điểm và khiếu nại | [Ảnh](screens/ui-2-truoc-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-2-sau-sang-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-2-truoc-toi-lab-diem-khieu-nai.png) | [Ảnh](screens/ui-2-sau-toi-lab-diem-khieu-nai.png) |
+
+Trình duyệt ghi nhận thân 400, nhãn cột 500 và tiêu đề trang 600. Tiêu đề 26 px có khoảng cách chữ −0,39 px (−0,015 em). Mốc giờ vẫn dùng IBM Plex Mono. Vùng nội dung ở cả ba màn đều vừa bề rộng khung. Sidebar hiện thêm ký tự và vẫn rút gọn các tên dài.

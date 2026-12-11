@@ -69,10 +69,10 @@ export function Table<T>({
                 key={id}
                 scope="col"
                 className={cn(
-                  'border-b border-border text-left font-semibold whitespace-nowrap',
+                  'border-b border-border text-left font-medium whitespace-nowrap',
                   compact ? 'h-9 px-2.5' : 'h-10 px-4',
                   flush && 'first:pl-5 last:pr-5',
-                  numeric && 'text-right tabular-nums',
+                  numeric && 'text-right',
                 )}
               >
                 {action ? (

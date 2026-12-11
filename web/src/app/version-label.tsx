@@ -25,7 +25,7 @@ export function VersionLabel() {
           {version.tag && <span className="font-mono">{version.tag}</span>}
         </>
       ) : (
-        <span className="inline-flex items-center gap-1 font-mono text-warning-text">
+        <span className="inline-flex items-center gap-1 text-warning-text">
           <TriangleAlert aria-hidden className="size-3.5" />
           version unknown
         </span>

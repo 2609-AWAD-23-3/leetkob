@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 export type Theme = 'light' | 'dark';
-const fontCycle = { mono: 'sans', sans: 'serif', serif: 'mono' } as const;
+const fontCycle = { sans: 'serif', serif: 'mono', mono: 'sans' } as const;
 type Font = keyof typeof fontCycle;
 export const fontLabel: Record<Font, string> = {
   mono: 'IBM Plex Mono',
@@ -38,7 +38,7 @@ function getTheme(): Theme {
 
 function getFont(): Font {
   const saved = localStorage.getItem(storage.font);
-  return saved === 'sans' || saved === 'serif' ? saved : 'mono';
+  return saved === 'serif' || saved === 'mono' ? saved : 'sans';
 }
 
 function readOption<Key extends string>(

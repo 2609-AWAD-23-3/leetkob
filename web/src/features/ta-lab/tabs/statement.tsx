@@ -22,12 +22,19 @@ export function StatementTab({ lab }: { lab: TaLab }) {
                 <Timestamp iso={lab.deadline} />
               </dd>
               <dt className="text-muted-foreground">CPU</dt>
-              <dd className="tabular-nums">{lab.limits.cpuTimeMs} ms</dd>
+              <dd>
+                <span className="tabular-nums">{lab.limits.cpuTimeMs}</span> ms
+              </dd>
               <dt className="text-muted-foreground">Bộ nhớ</dt>
-              <dd className="tabular-nums">{lab.limits.memoryMb} MB</dd>
+              <dd>
+                <span className="tabular-nums">{lab.limits.memoryMb}</span> MB
+              </dd>
               <dt className="text-muted-foreground">Cost cap</dt>
-              <dd className="tabular-nums">
-                {formatNumber(lab.modelCostCapUsd)} USD
+              <dd>
+                <span className="tabular-nums">
+                  {formatNumber(lab.modelCostCapUsd)}
+                </span>{' '}
+                USD
               </dd>
             </dl>
           </Panel>

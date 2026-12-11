@@ -32,9 +32,9 @@ export function MarksTab({
       numeric: true,
       cell: ({ score, submissionId }) =>
         !submissionId ? (
-          <span className="text-muted-foreground">Không nộp</span>
+          <span className="font-sans text-muted-foreground">Không nộp</span>
         ) : score === null ? (
-          <span className="text-muted-foreground">Chưa công bố</span>
+          <span className="font-sans text-muted-foreground">Chưa công bố</span>
         ) : (
           <strong className="tabular-nums">{formatNumber(score)}</strong>
         ),

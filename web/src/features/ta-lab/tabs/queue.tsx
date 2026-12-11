@@ -109,10 +109,10 @@ export function QueueTab({
               count > 0 && (
                 <span
                   key={verdict}
-                  className="inline-flex items-center gap-1.5 tabular-nums"
+                  className="inline-flex items-center gap-1.5"
                 >
                   <Badge kind="review" value={verdict} />
-                  {count}
+                  <span className="tabular-nums">{count}</span>
                 </span>
               )
             );
@@ -133,8 +133,11 @@ export function QueueTab({
           );
         return (
           <div className="min-w-32 space-y-1.5 py-2">
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {progress.decided}/{progress.total} đã quyết định
+            <p className="text-xs text-muted-foreground">
+              <span className="tabular-nums">
+                {progress.decided}/{progress.total}
+              </span>{' '}
+              đã quyết định
             </p>
             <progress
               className="block h-1.5 w-full max-w-40 accent-primary"

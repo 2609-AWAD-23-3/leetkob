@@ -12,7 +12,7 @@ Qua ba vòng, prototype sửa ô tìm kiếm xuống dòng, cột ràng buộc b
 2. **Nút Khiếu nại trước Publish (A1).** Giữ nút ở luồng T04 để người chấm thực hiện A1. Hộp thoại chỉ liệt kê ràng buộc của lab (FAQ-08). API trả `409 appeal-before-publish`.
 3. **Bài được tính.** Client suy ra lần nộp hợp lệ gần nhất, dùng nhãn “Đang được tính” trước hạn và “Được tính” sau hạn. Sau Publish dùng `mark.submissionId`.
 4. Màu nhấn mòng két thống nhất theo Stone v2. Sidebar và breadcrumb phân biệt lớp theo tên từ API, dùng mã lớp khi chưa có tên.
-5. IBM Plex Mono mặc định. Aa luân phiên Plus Jakarta Sans và Source Serif 4 (tiêu đề Fraunces). Mã và định danh luôn IBM Plex Mono. Font tự host qua Fontsource với OFL-1.1, gồm subset tiếng Việt.
+5. Plus Jakarta Sans mặc định sau audit F04, với thân 400, nhãn 500, tiêu đề 600 và khoảng cách chữ tiêu đề −0,015 em. Aa xoay Plus Jakarta Sans → Source Serif 4 (tiêu đề Fraunces) → IBM Plex Mono và lưu lựa chọn. Mã, định danh, mốc giờ và số dùng `tabular-nums` luôn dùng IBM Plex Mono. Font tự host qua Fontsource với OFL-1.1, gồm subset tiếng Việt.
 6. Radix Toast với CSS tĩnh đáp ứng CSP `default-src 'self'`. Probe bản Mực ghi nhận Sonner chèn stylesheet lúc nạp.
 7. TA cập nhật sau thao tác hoặc khi quay lại tab. Stream của contract dành cho sinh viên.
 
