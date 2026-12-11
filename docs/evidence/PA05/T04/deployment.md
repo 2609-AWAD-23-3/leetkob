@@ -49,4 +49,4 @@ Lần 2 bị phát hiện vì review queue và tab "Mọi verdict" đều trốn
 ## Ghi chú
 
 - C1 do model quyết (`source = model`), không phải hard rule. Ràng buộc được nhập là `Do not use std::sort`, thiếu backticks quanh tên, nên [classify.ts](../../../../src/pipeline/hard-rules/classify.ts) xếp vào nhóm semantic. Đây là lỗi nhập liệu của lần kiểm, không phải lỗi code. Lần kiểm này có một lần gọi model thật.
-- Khiếu nại test đang chờ TA quyết định. Cần TA từ chối kèm ghi chú "kiểm thử" để không còn khiếu nại treo.
+- Sau lần kiểm, TA `pa3.ta1` từ chối khiếu nại test (`2fe233e9-319f-45db-931a-50220436dc8c`) lúc 11/12 khoảng 16:00, lý do ghi "Kiểm thử T04 trên deployment, đóng khiếu nại test", để không còn khiếu nại treo trên deployment.
