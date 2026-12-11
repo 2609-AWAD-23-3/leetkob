@@ -122,9 +122,11 @@ Nút đang chạy đổi chữ sang dạng tiếp diễn và khoá lại: "Đang
 
 | Ngữ cảnh | Chữ |
 | --- | --- |
-| Lab | Sắp mở, Đang mở, Đã đóng |
+| Lab | Sắp mở, Đang mở (mòng két), Sắp hết hạn (hổ phách, còn tối đa 24 giờ), Đã đóng (xám) |
 | Điểm | Chưa công bố, Đã công bố |
-| Bài được tính | Đang được tính (trước hạn), Được tính (sau hạn) |
+| Bài được tính | Đang được tính (trước Publish), Được tính (sau Publish) |
+| Chấm bài | queued · chờ chấm, judging · đang chấm, judged · đã chấm, failed · lỗi chấm |
+| Tài khoản sinh viên | Sinh viên, tooltip giữ mã `student` |
 | Khiếu nại | Chờ quyết định, Đã chấp nhận, Đã từ chối |
 | Mục review chưa có quyết định của TA | Chưa quyết định |
 | Real-time | Trực tiếp, Đang kết nối lại (`<n>` s), Mất kết nối · Thử lại |
@@ -134,10 +136,10 @@ Nút đang chạy đổi chữ sang dạng tiếp diễn và khoá lại: "Đang
 
 ## 7. Giờ
 
-- Mọi giờ hiện theo `Asia/Ho_Chi_Minh`, dạng `dd/MM/yyyy HH:mm:ss` rồi `GMT+7` nhỏ và nhạt: `14/12/2026 21:42:08 GMT+7`. Dùng `Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', ... })`, không tự cộng 7 giờ.
+- Mọi giờ hiện theo `Asia/Ho_Chi_Minh` kèm `GMT+7` nhỏ và nhạt. Hạn nộp, giờ công bố và hạn khiếu nại dùng `dd/MM/yyyy HH:mm`. Giờ nộp bài vẫn hiện đến giây, ví dụ `14/12/2026 21:42:08 GMT+7`. Dùng `Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', ... })`.
 - Giờ là chữ mono, số `tabular-nums`. Phần `<time datetime="...">` giữ chuỗi ISO UTC của server.
 - Ô nhập giờ (`datetime-local`) có gợi ý "Giờ Việt Nam (GMT+7)" và đổi sang UTC trước khi gửi.
-- Không dùng giờ tương đối ("5 phút trước") ở chỗ cần làm bằng chứng: bài nộp, Publish, khiếu nại, chỉnh điểm.
+- Hạn nộp có dòng tương đối dưới mốc tuyệt đối, ví dụ “còn 2 giờ” hoặc “đóng 3 ngày trước”, cập nhật mỗi phút. Bài nộp, Publish, khiếu nại và chỉnh điểm giữ mốc tuyệt đối để đối chiếu.
 
 ## 8. Câu thông tin cố định
 

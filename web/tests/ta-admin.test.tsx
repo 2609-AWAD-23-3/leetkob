@@ -276,9 +276,11 @@ it('đề bài: TA xác nhận gia hạn theo giờ Việt Nam, cập nhật h�
   expect(await screen.findByText('Lịch sử gia hạn')).toBeVisible();
   expect(screen.getByText('Bù buổi thực hành')).toBeVisible();
   expect(screen.getByText(/TA phụ trách/)).toBeVisible();
-  await waitFor(() =>
-    expect(screen.getAllByText('05/12/2026 23:30:00')).toHaveLength(3),
-  );
+  await waitFor(() => {
+    expect(screen.getAllByText('05/12/2026 23:30')).toHaveLength(2);
+    expect(screen.getAllByText('còn 3 ngày')).toHaveLength(2);
+  });
+  expect(screen.getByText('05/12/2026 23:30:00')).toBeVisible();
   expect(sent('PATCH', path).map(([, init]) => body(init))).toEqual([
     { deadline: '2026-12-05T16:30:00.000Z', reason: 'Bù buổi thực hành' },
   ]);

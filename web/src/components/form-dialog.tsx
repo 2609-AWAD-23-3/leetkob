@@ -66,6 +66,7 @@ export function FormDialog({
       description={description}
       trigger={trigger}
       open={open}
+      closeDisabled={pending}
       {...(wide && { wide })}
       onOpenChange={(next) => {
         if (pending) return;

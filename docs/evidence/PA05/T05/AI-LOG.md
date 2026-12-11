@@ -101,3 +101,8 @@ Checks: xem [README.md](README.md).
 ## 2026-12-11 — Bổ sung test khóa gia hạn sau Publish
 
 OpenAI Codex bổ sung test tuần tự theo review của Vỹ trên `981305f72f06c648cc65ade162da5df804484c6e`. Test Publish thành công rồi thử gia hạn, kiểm kết quả `published`, hạn cũ và lịch sử trống. Build và 7 test tập trung trên InMemory và PostgreSQL 17 local exit 0. Khi bỏ điều kiện khóa sau Publish chỉ trong bản build PostgreSQL để kiểm mutation, test mới exit 1 vì nhận `extended`. Bản build đã được khôi phục và chạy xanh. Fixture dùng clock cố định.
+
+
+## 2026-12-12 — Gỡ conflict với develop
+
+OpenAI Codex merge `develop` tại `7693d86d6f7ef183d9a7aef1d69681f08842c7a0` vào PR #147. Phần hiển thị thời gian còn lại của T13 được đặt trong khung Hạn nộp cùng nút gia hạn và lịch sử. Test web kiểm hạn mới, thời gian còn lại và dấu thời gian trong lịch sử. Lượt chạy web song song với backend có hai lỗi chờ UI. Chạy riêng hai test đạt và lượt web độc lập đạt 108/108. Root test có 742 pass và 4 suite PostgreSQL được bỏ qua theo cấu hình mặc định. Bốn test PostgreSQL tập trung vào gia hạn, Publish và rollback đều pass. Lint, type-check, format-check, build và kiểm tra diff đều exit 0.

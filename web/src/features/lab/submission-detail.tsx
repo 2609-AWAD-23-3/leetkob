@@ -3,7 +3,7 @@ import type { Submission, SubmissionStatus } from '@/api';
 import { useResource } from '@/api/use-resource';
 import { StatusBadge, VerdictBadge } from '@/components/badges';
 import { CodeView } from '@/components/code-view';
-import { Modal, ModalClose } from '@/components/modal';
+import { Modal, ModalClose, ModalMeta } from '@/components/modal';
 import { ProblemAlert } from '@/components/problem-alert';
 import { IdChip, Loading, Timestamp } from '@/components/status';
 import { Button } from '@/ui/button';
@@ -25,20 +25,18 @@ export function SubmissionDetail({
     <Modal
       title="Chi tiết bài nộp"
       trigger={
-        <Button variant="outline" size="sm">
+        <Button variant="ghost" size="sm">
           {label}
         </Button>
       }
       open={open}
       onOpenChange={setOpen}
       wide
+      footer={<ModalClose />}
     >
       {open && (
         <DetailBody key={status ?? id} id={id} {...(lines && { lines })} />
       )}
-      <div className="flex justify-end">
-        <ModalClose />
-      </div>
     </Modal>
   );
 }
@@ -68,21 +66,26 @@ function DetailBody({ id, lines }: { id: string; lines?: readonly number[] }) {
   const result = submission.judgeResult;
   return (
     <Stack>
-      <Cluster>
-        <IdChip id={submission.id} />
-        <Timestamp iso={submission.submittedAt} />
-        <StatusBadge status={submission.status} />
-        {result && (
-          <VerdictBadge
-            verdict={result.verdict}
-            tests={result.tests.map(({ testId, verdict }) => ({
-              id: testId,
-              verdict,
-            }))}
-          />
-        )}
-      </Cluster>
-      <CodeView source={submission.code} {...(lines && { evidence: lines })} />
+      <ModalMeta>
+        <Cluster>
+          <IdChip id={submission.id} />
+          <Timestamp iso={submission.submittedAt} />
+          <StatusBadge status={submission.status} />
+          {result && (
+            <VerdictBadge
+              verdict={result.verdict}
+              tests={result.tests.map(({ testId, verdict }) => ({
+                id: testId,
+                verdict,
+              }))}
+            />
+          )}
+        </Cluster>
+      </ModalMeta>
+      <CodeView
+        source={submission.code}
+        {...(lines && { evidence: lines, scrollToEvidence: true })}
+      />
     </Stack>
   );
 }

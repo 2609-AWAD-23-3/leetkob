@@ -5,7 +5,7 @@ import { useResource } from '@/api/use-resource';
 import { FormDialog } from '@/components/form-dialog';
 import { Panel, Stack } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
-import { Loading, Timestamp } from '@/components/status';
+import { DeadlineHint, Loading, Timestamp } from '@/components/status';
 import { vnLocalToIso } from '@/lib/format';
 import { Button } from '@/ui/button';
 import { Field, Input, Textarea } from '@/ui/field';
@@ -40,7 +40,8 @@ export function DeadlinePanel({
     >
       <Stack>
         <p className="text-sm">
-          Hạn hiện tại <Timestamp iso={lab.deadline} />
+          Hạn hiện tại{' '}
+          <DeadlineHint deadline={lab.deadline} phase={lab.phase} />
         </p>
         {published && (
           <p className="text-sm text-muted-foreground">

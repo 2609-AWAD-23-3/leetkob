@@ -9,7 +9,7 @@ import { Badge, PhaseBadge } from '@/components/badges';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Meta, PageHeader, Stack } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
-import { Loading, Timestamp } from '@/components/status';
+import { DeadlineHint, Loading, Timestamp } from '@/components/status';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { PageTabs } from '@/ui/tabs';
@@ -105,14 +105,14 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
         reserveMeta
         meta={
           <>
-            <PhaseBadge phase={data.phase} />
+            <PhaseBadge phase={data.phase} deadline={data.deadline} />
             <Meta label="Hạn nộp">
-              <Timestamp iso={data.deadline} />
+              <DeadlineHint deadline={data.deadline} phase={data.phase} />
             </Meta>
             {review &&
               (published && review.publishedAt ? (
                 <Meta label="Đã công bố">
-                  <Timestamp iso={review.publishedAt} />
+                  <Timestamp iso={review.publishedAt} precision="minute" />
                 </Meta>
               ) : (
                 <Badge kind="neutral" value="Chưa công bố" />

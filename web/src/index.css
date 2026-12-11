@@ -31,7 +31,7 @@
       'opsz' 48,
       'SOFT' 30;
   }
-  :where(code, pre, .font-mono) {
+  :where(code, pre, .font-mono, .tabular-nums) {
     font-size-adjust: none;
     font-variant-ligatures: none;
   }
@@ -41,7 +41,8 @@
     word-spacing: normal;
   }
   code,
-  pre {
+  pre,
+  .tabular-nums {
     font-family: var(--font-code);
   }
   kbd {

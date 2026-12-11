@@ -121,6 +121,7 @@ export function SubmitDialog({
       title="Nộp bài"
       description={notice}
       open={open}
+      closeDisabled={pending}
       onOpenChange={changeOpen}
       wide
     >

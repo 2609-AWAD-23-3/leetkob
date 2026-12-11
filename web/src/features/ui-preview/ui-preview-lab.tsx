@@ -16,7 +16,7 @@ export function LabExample() {
         <div className="space-y-2">
           <h2 className="text-2xl font-semibold">Đếm từ</h2>
           <Cluster>
-            <PhaseBadge phase="closed" />
+            <PhaseBadge phase="closed" deadline={submittedAt} />
             <span className="text-sm text-muted-foreground">Dữ liệu mẫu</span>
             <Timestamp iso={submittedAt} />
           </Cluster>

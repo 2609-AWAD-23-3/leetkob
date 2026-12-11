@@ -2,9 +2,12 @@ import { Check, Copy, LoaderCircle } from 'lucide-react';
 import { Tooltip as RadixTooltip } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import type { Phase } from '@/api';
 import { Button } from '@/ui/button';
-import { formatTimestamp } from '@/lib/format';
+import { formatDeadlineHint, formatTimestamp } from '@/lib/format';
+import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
+import { submissionStatusLabels } from './badges';
 export { EmptyState } from './layout';
 
 export function Loading({ label }: { label: string }) {
@@ -68,22 +71,60 @@ export function LiveStatus(
   );
 }
 
-export function Timestamp({ iso }: { iso: string }) {
-  const formatted = formatTimestamp(iso);
+export function Timestamp({
+  iso,
+  precision,
+  recentFrom,
+}: {
+  iso: string;
+  precision?: 'minute' | 'second';
+  recentFrom?: number;
+}) {
+  const formatted = formatTimestamp(iso, precision, recentFrom);
   if (!formatted) return <span aria-label="Không rõ thời gian">—</span>;
+  const absolute =
+    recentFrom === undefined ? undefined : formatTimestamp(iso, precision);
   return (
-    <time dateTime={iso} className="whitespace-nowrap tabular-nums">
+    <time
+      dateTime={iso}
+      title={
+        absolute && absolute !== formatted ? absolute + ' GMT+7' : undefined
+      }
+      className="whitespace-nowrap tabular-nums"
+    >
       {formatted} <span className="text-xs text-muted-foreground">GMT+7</span>
     </time>
+  );
+}
+
+export function DeadlineHint({
+  deadline,
+  phase,
+}: {
+  deadline: string;
+  phase: Phase;
+}) {
+  const now = useMinuteClock();
+  const hint = phase === 'draft' ? null : formatDeadlineHint(deadline, now);
+  return (
+    <span
+      data-slot="deadline-hint"
+      className="inline-flex flex-col items-start gap-0.5 py-1 align-middle"
+    >
+      <Timestamp iso={deadline} precision="minute" />
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+    </span>
   );
 }
 
 export function Tooltip({
   children,
   text,
+  side,
 }: {
   children: ReactElement;
   text: string;
+  side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
   return (
     <RadixTooltip.Provider>
@@ -92,6 +133,7 @@ export function Tooltip({
         <RadixTooltip.Portal>
           <RadixTooltip.Content
             sideOffset={6}
+            side={side}
             className="z-60 max-w-[320px] rounded-md bg-foreground px-2.5 py-1.5 text-sm wrap-anywhere text-background shadow-sm"
           >
             {text}
@@ -105,9 +147,11 @@ export function Tooltip({
 export function IdChip({
   id,
   label = 'submission ID',
+  compact,
 }: {
   id: string;
   label?: string | undefined;
+  compact?: boolean;
 }) {
   const [status, setStatus] = useState('');
   async function copy() {
@@ -119,8 +163,13 @@ export function IdChip({
     }
   }
   return (
-    <span className="inline-flex items-center gap-0.5 text-sm">
-      <span aria-hidden className="font-mono">
+    <span
+      className={cn(
+        'inline-flex items-center gap-0.5',
+        compact ? 'text-xs' : 'text-sm',
+      )}
+    >
+      <span aria-hidden className="font-mono tabular-nums">
         {id.slice(0, 8)}
       </span>
       <span className="sr-only">{id}</span>
@@ -128,7 +177,7 @@ export function IdChip({
         <Button
           variant="ghost"
           size="icon"
-          className="size-8"
+          className={compact ? 'size-7' : 'size-8'}
           aria-label={`Sao chép ${label} ${id}`}
           onClick={() => void copy()}
         >
@@ -156,7 +205,7 @@ export function Steps({ current }: { current: (typeof steps)[number] }) {
   const active = steps.indexOf(current);
   return (
     <ol
-      className="flex items-center gap-2 text-xs text-muted-foreground"
+      className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
       aria-label="Tiến trình chấm"
     >
       {steps.map((step, index) => (
@@ -179,7 +228,7 @@ export function Steps({ current }: { current: (typeof steps)[number] }) {
             />
           )}
           {index < active && <Check aria-hidden className="size-3.5" />}
-          {step}
+          {submissionStatusLabels[step]}
         </li>
       ))}
     </ol>

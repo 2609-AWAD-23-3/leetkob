@@ -1,11 +1,12 @@
-import { Component, lazy, Suspense } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Loading } from '@/components/status';
 import { LoginPage } from '@/features/auth/login';
 import { ErrorPage } from '@/features/errors/error-page';
 import { AppearanceProvider } from '@/theme/appearance';
-import { ToastProvider } from '@/components/toast';
+import { localProblem, sessionExpired } from '@/api';
+import { ToastProvider, useToast } from '@/components/toast';
 import { AppShell } from './app-shell';
 import { CatalogProvider } from '@/api/catalog';
 import { allows, appRoutes } from './route-config';
@@ -88,6 +89,25 @@ function SessionRoutes() {
   const { token, endReason, resource, retry, logout, leaving, logoutProblem } =
     useSession();
   const location = useLocation();
+  const toast = useToast();
+  const shownNotice = useRef<'logout' | 'expired' | undefined>(undefined);
+  useEffect(() => {
+    if (token) {
+      shownNotice.current = undefined;
+      return;
+    }
+    if (location.pathname !== '/login' || leaving) return;
+    const notice =
+      endReason === 'logout'
+        ? 'logout'
+        : sessionExpired()
+          ? 'expired'
+          : undefined;
+    if (!notice || shownNotice.current === notice) return;
+    shownNotice.current = notice;
+    if (notice === 'logout') toast('Đã đăng xuất');
+    else toast(localProblem('unauthenticated', 'Phiên đăng nhập đã hết', 401));
+  }, [endReason, leaving, location.pathname, toast, token]);
   if (location.pathname === '/login')
     return <LoginPage signedIn={token !== null} version={<VersionLabel />} />;
   if (location.pathname === '/register')
