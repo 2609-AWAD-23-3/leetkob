@@ -222,6 +222,7 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
         const now = times.get(request)!;
         const labs = await options.store.listLabSummariesForClass(
           request.params.classId,
+          user.role === 'student' ? user.id : undefined,
         );
         return {
           labs: labs

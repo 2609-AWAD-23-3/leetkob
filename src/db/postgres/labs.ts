@@ -1,7 +1,6 @@
 import {
   DEFAULT_LAB_MODEL_COST_CAP_USD,
   type Lab,
-  type LabSummary,
 } from '../../shared/domain/index.js';
 import {
   normalizeLabKey,
@@ -9,7 +8,14 @@ import {
   labFingerprint,
   LAB_CREATION_TTL_MS,
 } from '../lab-creation.js';
-import { validateDeadlineExtension, type LabStore } from '../lab-store.js';
+import {
+  validateDeadlineExtension,
+  type ClassLabSummary,
+  type LabStore,
+  type StudentLabStatus,
+} from '../lab-store.js';
+import { scoreAfterDeductions } from '../mark-store.js';
+import { COUNTED_WINDOW_SQL, SUBMISSION_RECENCY_SQL } from './submissions.js';
 import {
   copyNewLab,
   requireOpensBeforeDeadline,
@@ -17,6 +23,7 @@ import {
 } from '../validation.js';
 import {
   isoRequired,
+  iso,
   transaction,
   type PostgresContext,
   type Queryable,
@@ -34,6 +41,20 @@ interface LabRow {
   model_cost_cap_usd: number;
   created_by: string;
   created_at: Date;
+}
+
+interface ClassLabRow extends Pick<
+  LabRow,
+  'id' | 'class_id' | 'title' | 'opens_at' | 'deadline' | 'created_at'
+> {
+  published_at: Date | null;
+  last_status: StudentLabStatus['lastStatus'];
+  last_verdict: StudentLabStatus['lastVerdict'];
+  counted_id: string | null;
+  counted_verdict: StudentLabStatus['lastVerdict'];
+  pending_appeals: number;
+  score_after: string | null;
+  active_deductions: number[];
 }
 
 // Loads full labs (with tests and constraints in their original order).
@@ -295,25 +316,74 @@ export function createLabStore(ctx: PostgresContext): LabStore {
         return { kind: 'created', lab };
       });
     },
-    async listLabSummariesForClass(classId) {
+    async listLabSummariesForClass(classId, studentId) {
       await ctx.ready;
-      const { rows } = await ctx.pool.query<
-        Pick<
-          LabRow,
-          'id' | 'class_id' | 'title' | 'opens_at' | 'deadline' | 'created_at'
-        >
-      >(
-        'SELECT id,class_id,title,opens_at,deadline,created_at FROM labs WHERE class_id=$1 ORDER BY created_at DESC,id COLLATE "C" ASC',
-        [classId],
+      const { rows } = await ctx.pool.query<ClassLabRow>(
+        `SELECT l.id, l.class_id, l.title, l.opens_at, l.deadline, l.created_at, p.published_at,
+                latest.status AS last_status, latest.verdict AS last_verdict,
+                counted.id AS counted_id, counted.verdict AS counted_verdict,
+                (SELECT count(*)::int FROM appeals a
+                 WHERE a.submission_id = counted.id AND a.status = 'pending') AS pending_appeals,
+                (SELECT e.score_after FROM mark_events e
+                 WHERE e.submission_id = counted.id ORDER BY e.seq DESC LIMIT 1) AS score_after,
+                ARRAY(SELECT c.deduction FROM lab_constraints c
+                      JOIN verdicts v ON v.constraint_id = c.id AND v.submission_id = counted.id
+                      LEFT JOIN appeals a ON a.submission_id = v.submission_id
+                           AND a.constraint_id = c.id AND a.status = 'accepted'
+                      WHERE c.lab_id = l.id
+                        AND v.ta_decision = 'violation' AND a.id IS NULL
+                        AND counted.verdict = 'AC' AND p.published_at IS NOT NULL
+                      ORDER BY c.position) AS active_deductions
+         FROM labs l LEFT JOIN publications p ON p.lab_id = l.id
+         LEFT JOIN LATERAL (
+           SELECT s.status, s.judge_result->>'verdict' AS verdict
+           FROM submissions s WHERE s.lab_id = l.id AND s.student_id = $2
+           ORDER BY ${SUBMISSION_RECENCY_SQL} LIMIT 1
+         ) latest ON true
+         LEFT JOIN LATERAL (
+           SELECT s.id, CASE WHEN s.status = 'judged' THEN s.judge_result->>'verdict' END AS verdict
+           FROM submissions s WHERE s.lab_id = l.id AND s.student_id = $2
+             AND ${COUNTED_WINDOW_SQL}
+           ORDER BY ${SUBMISSION_RECENCY_SQL} LIMIT 1
+         ) counted ON true
+         WHERE l.class_id = $1
+         ORDER BY l.created_at DESC, l.id COLLATE "C"`,
+        [classId, studentId ?? null],
       );
-      return rows.map((row): LabSummary => ({
-        id: row.id,
-        classId: row.class_id,
-        title: row.title,
-        opensAt: isoRequired(row.opens_at),
-        deadline: isoRequired(row.deadline),
-        createdAt: isoRequired(row.created_at),
-      }));
+      return rows.map((row): ClassLabSummary => {
+        const summary = {
+          id: row.id,
+          classId: row.class_id,
+          title: row.title,
+          opensAt: isoRequired(row.opens_at),
+          deadline: isoRequired(row.deadline),
+          createdAt: isoRequired(row.created_at),
+          publishedAt: iso(row.published_at),
+        };
+        if (studentId === undefined) return summary;
+        const published = summary.publishedAt !== null;
+        const score =
+          row.score_after === null
+            ? scoreAfterDeductions(
+                row.counted_verdict === 'AC' ? 10 : 0,
+                row.active_deductions.reduce((a, b) => a + b, 0),
+              )
+            : Number(row.score_after);
+        return {
+          ...summary,
+          mine: {
+            submitted: row.last_status !== null,
+            lastStatus: row.last_status,
+            lastVerdict: row.last_verdict,
+            counted: row.counted_id
+              ? { submissionId: row.counted_id, final: published }
+              : null,
+            published,
+            score: published ? score : null,
+            pendingAppeals: published ? row.pending_appeals : 0,
+          },
+        };
+      });
     },
     async createLab(input) {
       await ctx.ready;

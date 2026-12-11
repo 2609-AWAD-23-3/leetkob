@@ -109,8 +109,8 @@ function readNewUser(body: unknown): {
 // Students never see the invite code or the member counts.
 function classView(classDetails: ClassDetails, role: User['role']) {
   if (role !== 'student') return classDetails;
-  const { id, name, createdAt } = classDetails;
-  return { id, name, createdAt };
+  const { id, name, createdAt, tas } = classDetails;
+  return { id, name, createdAt, tas };
 }
 
 export function createClassesModule(

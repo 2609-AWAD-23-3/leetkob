@@ -162,6 +162,13 @@ export function roundScore(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+export function scoreAfterDeductions(
+  baseScore: number,
+  active: number,
+): number {
+  return roundScore(Math.max(0, baseScore - active));
+}
+
 export function isValidScore(value: unknown): value is number {
   return (
     typeof value === 'number' &&
@@ -244,7 +251,7 @@ export function computeMark(source: MarkSource): Mark {
       });
     }
   const active = activeDeductionTotal(deductions);
-  const computedScore = roundScore(Math.max(0, baseScore - active));
+  const computedScore = scoreAfterDeductions(baseScore, active);
   const history = structuredClone(source.events);
   return {
     submissionId: source.submissionId,

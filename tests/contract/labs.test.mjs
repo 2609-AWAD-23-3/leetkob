@@ -65,6 +65,68 @@ test('labs: TA creates once, double-click replays, changed payload conflicts', a
   assert.equal('statement' in list.json().labs[0], false);
 });
 
+test('labs: class lists return own submission status only and redact draft and unpublished scores', async (t) => {
+  const h = await labsHarness(t);
+  const { lab } = (await h.create()).json();
+  const { lab: draft } = (
+    await h.create(
+      labBody({ opensAt: '2026-11-25T00:00:00.000Z' }),
+      randomUUID(),
+    )
+  ).json();
+  const { id } = await h.store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main() {}',
+  });
+  const list = (userId, classId = 'class-1') =>
+    h.app.inject({
+      url: `/classes/${classId}/labs`,
+      headers: h.headers[userId],
+    });
+  const mine = (await list('student-1')).json().labs;
+  assert.deepEqual(
+    mine.map(({ id }) => id),
+    [lab.id],
+  );
+  assert.equal(mine[0].publishedAt, null);
+  assert.deepEqual(mine[0].mine, {
+    submitted: true,
+    lastStatus: 'queued',
+    lastVerdict: null,
+    counted: { submissionId: id, final: false },
+    published: false,
+    score: null,
+    pendingAppeals: 0,
+  });
+  const other = (await list('student-2')).json().labs;
+  assert.deepEqual(other[0].mine, {
+    submitted: false,
+    lastStatus: null,
+    lastVerdict: null,
+    counted: null,
+    published: false,
+    score: null,
+    pendingAppeals: 0,
+  });
+  assert.equal((await list('student-3')).statusCode, 404);
+  assert.equal((await list('admin-1')).statusCode, 403);
+  const staff = (await list('ta-1')).json().labs;
+  assert.equal(
+    staff.some(({ id }) => id === draft.id),
+    true,
+  );
+  assert.equal(
+    staff.some((row) => 'mine' in row),
+    false,
+  );
+  const draftResponse = await h.app.inject({
+    url: `/labs/${draft.id}`,
+    headers: h.headers['student-1'],
+  });
+  assert.equal(draftResponse.statusCode, 404);
+});
+
 test('labs: class ownership, role gates, draft filtering and student DTO', async (t) => {
   const h = await labsHarness(t);
   assert.equal(
@@ -421,6 +483,13 @@ test('labs: Swagger describes the mounted routes, upload schema and student-safe
     'tests' in document.components.schemas.StudentLab.properties,
     false,
   );
+  const { LabSummary, StudentLabStatus } = document.components.schemas;
+  assert.equal(LabSummary.properties.publishedAt.nullable, true);
+  assert.equal(
+    LabSummary.properties.mine.$ref,
+    '#/components/schemas/StudentLabStatus',
+  );
+  assert.equal(StudentLabStatus.properties.score.nullable, true);
   const example = create.requestBody.content['application/json'].example;
   assert.equal((await h.create(example)).statusCode, 201);
   const extension = document.paths['/labs/{labId}/deadline'];

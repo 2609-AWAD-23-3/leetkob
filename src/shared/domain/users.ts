@@ -23,6 +23,7 @@ export interface ClassDetails extends ClassRoom {
   taCount: number;
   studentCount: number;
   createdAt: string;
+  tas: Pick<User, 'id' | 'displayName'>[];
 }
 
 // A TA may belong to many classes; a student may study in many classes (FAQ-01).

@@ -71,6 +71,15 @@ PostgreSQL serializes a scope with a transaction-level advisory lock. Lab, tests
 
 ## Read DTOs and errors
 
-List items contain only id, classId, title, opensAt, deadline, createdAt, phase; ordered by createdAt descending, then ID ascending (C/ASCII order). PostgreSQL reads only labs metadata, not all tests/constraints. Student lists exclude draft. TA details contain the full Lab (including `modelCostCapUsd`) plus phase. Student details contain exactly id, classId, title, statement, opensAt, deadline, limits, constraints, phase; no tests, createdBy, `modelCostCapUsd` or review data. Students retain access to closed labs of their classes. Timestamps determine phase at the boundaries: opensAt inclusive, deadline exclusive for open.
+List items contain `id`, `classId`, `title`, `opensAt`, `deadline`, `createdAt`, `phase` and `publishedAt` (UTC timestamp or `null`). Items are ordered by creation time descending and ID ascending (C/ASCII order). TA details contain the full Lab (including `modelCostCapUsd`) plus phase. Student details contain exactly id, classId, title, statement, opensAt, deadline, limits, constraints, phase. Students retain access to closed labs of their classes. Timestamps determine phase at the boundaries. The lab opens at `opensAt` and closes at `deadline`.
+
+For a student caller, each visible list item includes `mine` for the authenticated student. Draft labs are omitted from the list and return 404 on direct reads. TA list items omit `mine`.
+
+| Field | Meaning |
+| --- | --- |
+| `submitted`, `lastStatus`, `lastVerdict` | Whether the student has submitted. The latest attempt is ordered by server receipt time, then insertion order. Status and verdict are nullable. |
+| `counted` | `{ submissionId, final }` for the latest eligible attempt under FAQ-02, or `null`. `final` is true after Publish. |
+| `published`, `score` | Whether the lab is published and the same score returned by `marks/mine`. Before Publish the score is `null`. A published lab with no eligible submission has score 0. |
+| `pendingAppeals` | The number of pending appeals for the counted attempt. Before Publish the count is 0. |
 
 Errors use the existing RFC 9457 namespace and application/problem+json: 400 validation/parsing/time; 401 unauthenticated; 403 wrong role; 404 inaccessible/unknown; 409 key conflict; 413 byte limit; 415 media type; 503 temporary database outage; 500 sanitized internal failures. Never map every Store TypeError to client validation: only the parsing/validation boundary does that. Responses/logs do not include raw database errors or uploaded payloads.

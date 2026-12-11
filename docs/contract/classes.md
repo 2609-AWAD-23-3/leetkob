@@ -30,6 +30,7 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 | `inviteCode` | string \| absent | 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Returned **only** to admin and to TAs of the class; never to students |
 | `taCount`, `studentCount` | integer | Admin and TA views only |
 | `createdAt` | string | UTC ISO timestamp |
+| `tas` | `{ id, displayName }[]` | Assigned TAs, ordered by ID. Available to class members and admins on class responses. |
 
 ### User (admin view)
 

@@ -44,14 +44,17 @@ export function toSubmission(row: SubmissionRow): Submission {
 
 // The last submission received in [opens_at, deadline) of each student
 // (FAQ-02), ordered by arrival. Ties on time go to the later insert.
+export const COUNTED_WINDOW_SQL =
+  's.submitted_at >= l.opens_at AND s.submitted_at < l.deadline';
+export const SUBMISSION_RECENCY_SQL = 's.submitted_at DESC, s.seq DESC';
+
 export const COUNTED_SUBMISSIONS_SQL = `
   SELECT counted.* FROM (
     SELECT DISTINCT ON (s.student_id) s.*
     FROM submissions s JOIN labs l ON l.id = s.lab_id
     WHERE s.lab_id = $1
-      AND s.submitted_at >= l.opens_at
-      AND s.submitted_at < l.deadline
-    ORDER BY s.student_id, s.submitted_at DESC, s.seq DESC
+      AND ${COUNTED_WINDOW_SQL}
+    ORDER BY s.student_id, ${SUBMISSION_RECENCY_SQL}
   ) counted
   ORDER BY counted.seq`;
 
