@@ -207,3 +207,13 @@ Changed: Prop optional của component dùng chung khai `| undefined` để tran
 Rejected: `Breadcrumbs` do assistant viết ở T13.2 rơi về nhãn "Lỗi" cho mọi route không có `menu`, nên trang TA mới của T05 hiện breadcrumb "Lỗi". Test của T13 chỉ có các route sẵn có nên không bắt được; Vượng phát hiện khi ghép trang thật ở #120. Bản sửa không còn nhãn dự phòng "Lỗi": route không khai nhãn thì không hiện mục đó, và có test cho route chỉ khai `breadcrumb`.
 By hand: Lead review diff và commit; Vượng review và approve.
 Checks: Web lint, typecheck, test, build và contrast-check exit 0; root `npm run format-check` exit 0.
+
+## 2026-12-09 — Logo `<✓>`, favicon và ảnh cho GitHub
+
+Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), phiên lead.
+Asked for: Vỹ thấy logo ba vạch cũ giống icon "căn lề trái" chung chung, muốn logo riêng cho web, tab trình duyệt và GitHub.
+Kept: Hình tròn gradient của `.brand-mark`; phương án B `<✓>` (ngoặc nhọn của code và dấu tick của bài chấm đạt), Vỹ chọn trên canvas so sánh có cỡ 128, 32 và 16 px.
+Changed: `BrandMark` vẽ `<✓>` bằng SVG nội tuyến (màu nét qua class `stroke-(--brand-ink)`, không dùng thuộc tính `var()`); thêm `favicon.svg` nét dày 2,2 thay vì 1,5, `favicon-32.png`, `apple-touch-icon.png` và khai trong `web/index.html`; thêm `docs/brand/` (SVG biểu tượng, logo sáng và tối, PNG 512, ảnh xem trước 1280×640) và logo đầu README.
+Rejected: Phương án A (chữ K từ `|` và `<`) Vỹ thấy chưa sáng tạo; B2 (ngoặc và tick liền một nét) Vỹ thấy xấu. Assistant ghi B gốc "mất tick ở 16 px" chỉ dựa vào ước lượng kích thước; ảnh chụp thật của Vỹ cho thấy vẫn đọc được, nên sửa nhận xét và giữ B gốc. Ảnh xem trước bản đầu xuống dòng để lại một chữ "điểm." ở dòng cuối; nới bề rộng chữ rồi xuất lại.
+By hand: Vỹ chọn hướng và phương án cuối. Assistant vẽ SVG, xuất PNG bằng Chrome headless với font Plus Jakarta Sans của web, chụp trang đăng nhập local để kiểm.
+Checks: Web lint, typecheck, test 59/59, build exit 0; bản build trỏ favicon tới `/app/favicon.svg` đúng base của Vite; contrast-check exit 0; Prettier đạt trên các file đổi.
