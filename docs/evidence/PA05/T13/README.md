@@ -109,3 +109,16 @@ Với cỡ chữ và khoảng cách chữ lớn nhất, hai bảng vẫn thẳng
 | Đã công bố, sinh viên không nộp | [Ảnh](screens/ui-7-truoc-sang-lab-khong-nop.png) | [Ảnh](screens/ui-7-sau-sang-lab-khong-nop.png) | [Ảnh](screens/ui-7-truoc-toi-lab-khong-nop.png) | [Ảnh](screens/ui-7-sau-toi-lab-khong-nop.png) |
 
 Ở lab Ngăn xếp, đầu dòng điểm chuyển từ y≈1286 xuống y≈291, hiện trong màn đầu. Khi đã công bố, điểm và khoản trừ đứng trước bài nộp, còn ràng buộc có thể mở lại ở cột trái. Lab đã đóng vẫn nhận sự kiện công bố dù không hiện nhãn “Trực tiếp”. Ca không nộp bài giải thích điểm 0, và thẻ khoản trừ hiện đoạn mã bằng chứng cùng kết quả khiếu nại.
+
+## 11/12/2026 — Batch 8, lỗi và đang tải
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-8-errors`, base `4eacb0a`. Hai lượt dùng Chrome headless, cùng fixture audit trên loopback và font Sans mặc định. [Audit F16 và F17](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Trạng thái                 | Trước sáng                                     | Sau sáng                                     | Trước tối                                     | Sau tối                                     |
+| -------------------------- | ---------------------------------------------- | -------------------------------------------- | --------------------------------------------- | ------------------------------------------- |
+| Sinh viên mở màn review TA | [Ảnh](screens/ui-8-sang-403-truoc.png)          | [Ảnh](screens/ui-8-sang-403-sau.png)          | [Ảnh](screens/ui-8-toi-403-truoc.png)          | [Ảnh](screens/ui-8-toi-403-sau.png)          |
+| URL không tồn tại          | [Ảnh](screens/ui-8-sang-404-truoc.png)          | [Ảnh](screens/ui-8-sang-404-sau.png)          | [Ảnh](screens/ui-8-toi-404-truoc.png)          | [Ảnh](screens/ui-8-toi-404-sau.png)          |
+| Lỗi tải lab, HTTP 503      | [Ảnh](screens/ui-8-sang-503-truoc.png)          | [Ảnh](screens/ui-8-sang-503-sau.png)          | [Ảnh](screens/ui-8-toi-503-truoc.png)          | [Ảnh](screens/ui-8-toi-503-sau.png)          |
+| Đang tải lab chưa có tên   | [Ảnh](screens/ui-8-sang-loading-truoc.png)      | [Ảnh](screens/ui-8-sang-loading-sau.png)      | [Ảnh](screens/ui-8-toi-loading-truoc.png)      | [Ảnh](screens/ui-8-toi-loading-sau.png)      |
+
+Breadcrumb 403 dùng cùng nhãn với tiêu đề trang. Tab trình duyệt hiển thị tiêu đề riêng cho 403 và 404. Khi chưa biết tên lab, tiêu đề hiện trạng thái đang tải hoặc lỗi, còn breadcrumb chỉ hiện liên kết về Lớp học. Ở 503, nút “Thử lại” nằm trong thông báo và gửi lại yêu cầu chi tiết lab.

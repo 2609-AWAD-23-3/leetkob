@@ -11,17 +11,18 @@ import type { Problem, User } from '@/api';
 import { ProblemAlert } from '@/components/problem-alert';
 import { ClassNamesAlert } from '@/features/classes/class-names-alert';
 import { Loading } from '@/components/status';
+import { errorPageTitle } from '@/features/errors/error-page';
 import { useAppearance } from '@/theme/appearance';
 import { Button } from '@/ui/button';
 import { AppSidebar } from './app-sidebar';
 import { classLabel, useCatalog } from '@/api/catalog';
 import { CommandPalette } from './command-palette';
-import { appRoutes } from './route-config';
+import { allows, appRoutes } from './route-config';
 import { VersionLabel } from './version-label';
 
 const wide = '(min-width: 768px)';
 
-function Breadcrumbs() {
+function Breadcrumbs({ role }: { role: User['role'] }) {
   const { classes } = useCatalog();
   const { pathname } = useLocation();
   const labId = useMatch('/labs/:labId/*')?.params.labId;
@@ -39,16 +40,20 @@ function Breadcrumbs() {
   const route = appRoutes.find(
     ({ path }) => path !== '*' && matchPath(path, pathname),
   );
+  const forbidden = route !== undefined && !allows(route, role);
+  const showLab = labId && !forbidden;
   const className = entry ? classLabel(entry) : classId;
-  const label = className ?? route?.breadcrumb ?? route?.menu?.label;
-  if (!labId && !label) return null;
+  const label = forbidden
+    ? errorPageTitle(403)
+    : (className ?? route?.breadcrumb ?? route?.menu?.label);
+  if (!showLab && !label) return null;
 
   return (
     <>
       <span aria-hidden className="mr-1 h-4 border-l" />
       <nav aria-label="Đường dẫn" className="min-w-0">
         <ol className="flex items-center gap-2 text-sm">
-          {labId ? (
+          {showLab ? (
             <>
               <li className="min-w-0 truncate text-muted-foreground">
                 <Link
@@ -58,15 +63,19 @@ function Breadcrumbs() {
                   {className ?? 'Lớp học'}
                 </Link>
               </li>
-              <li>
-                <ChevronRight
-                  aria-hidden
-                  className="size-3.5 text-muted-foreground"
-                />
-              </li>
-              <li className="min-w-0 truncate" aria-current="page">
-                {lab ? lab.title : 'Lab'}
-              </li>
+              {lab && (
+                <>
+                  <li>
+                    <ChevronRight
+                      aria-hidden
+                      className="size-3.5 text-muted-foreground"
+                    />
+                  </li>
+                  <li className="min-w-0 truncate" aria-current="page">
+                    {lab.title}
+                  </li>
+                </>
+              )}
             </>
           ) : (
             <li className="min-w-0 truncate" aria-current="page">
@@ -151,7 +160,7 @@ export function AppShell({
               >
                 <PanelLeft className="icon" aria-hidden />
               </Button>
-              <Breadcrumbs />
+              <Breadcrumbs role={user.role} />
             </header>
             <main id="main-content" className="page-shell" tabIndex={-1}>
               {logoutProblem && <ProblemAlert problem={logoutProblem} />}

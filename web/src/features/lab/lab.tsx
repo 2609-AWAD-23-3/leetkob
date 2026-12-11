@@ -105,22 +105,33 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
   const knownTitle = classes
     .flatMap(({ list }) => (list.state === 'ready' ? list.labs : []))
     .find(({ id }) => id === labId)?.title;
-  const title = lab?.title ?? knownTitle ?? 'Lab';
-  usePageTitle(title);
-
+  let title = lab?.title ?? knownTitle ?? 'Chưa có lab';
   let action;
   let body;
-  if (resource.state === 'loading') body = <Loading label="Đang tải lab" />;
+  if (resource.state === 'loading') {
+    title = knownTitle ?? 'Đang tải lab';
+    body = <Loading label="Đang tải nội dung lab" />;
+  }
   if (resource.state === 'error') {
     const { problem } = resource;
-    action = problem.status !== 403 && problem.status !== 404 && (
-      <Button onClick={retry} loading={retrying}>
-        {retrying ? 'Đang tải…' : 'Thử lại'}
-      </Button>
-    );
+    const forbidden = problem.status === 403;
+    const notFound = problem.status === 404;
+    title = 'Không tải được lab';
+    if (forbidden) title = 'Không có quyền xem lab này';
+    if (notFound) title = 'Không tìm thấy lab';
     body = (
       <>
-        <ProblemAlert problem={problem} />
+        <ProblemAlert
+          problem={problem}
+          action={
+            !forbidden &&
+            !notFound && (
+              <Button size="sm" onClick={retry} loading={retrying}>
+                {retrying ? 'Đang tải…' : 'Thử lại'}
+              </Button>
+            )
+          }
+        />
         <div>
           <Button
             asChild
@@ -166,6 +177,7 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
       );
     }
   }
+  usePageTitle(title);
   return (
     <>
       <PageHeader

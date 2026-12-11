@@ -40,6 +40,7 @@ export function ProblemAlert({
   title,
   slug = problem?.slug,
   detail,
+  action,
   variant = 'danger',
   context,
   onClose,
@@ -48,6 +49,7 @@ export function ProblemAlert({
   title?: string | undefined;
   slug?: string | undefined;
   detail?: ReactNode;
+  action?: ReactNode;
   variant?: keyof typeof tone | undefined;
   context?: ProblemContext | undefined;
   onClose?: (() => void) | undefined;
@@ -119,6 +121,7 @@ export function ProblemAlert({
           )}
         </p>
         {hint && <div className="mt-0.5 text-sm">{hint}</div>}
+        {action && <div className="mt-2">{action}</div>}
       </div>
       {onClose && (
         <Button
