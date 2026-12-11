@@ -18,7 +18,7 @@ import {
   Panel,
 } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
-import { IdChip, Loading, Timestamp } from '@/components/status';
+import { DeadlineHint, IdChip, Loading, Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
 import { usePageTitle } from '@/lib/page-title';
@@ -179,7 +179,9 @@ const labColumns: readonly Column<LabSummary>[] = [
   {
     id: 'phase',
     label: 'Trạng thái',
-    cell: ({ phase }) => <PhaseBadge phase={phase} />,
+    cell: ({ phase, deadline }) => (
+      <PhaseBadge phase={phase} deadline={deadline} />
+    ),
   },
   {
     id: 'opensAt',
@@ -189,7 +191,9 @@ const labColumns: readonly Column<LabSummary>[] = [
   {
     id: 'deadline',
     label: 'Hạn nộp',
-    cell: ({ deadline }) => <Timestamp iso={deadline} />,
+    cell: ({ deadline, phase }) => (
+      <DeadlineHint deadline={deadline} phase={phase} />
+    ),
   },
 ];
 

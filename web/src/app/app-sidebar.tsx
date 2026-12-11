@@ -1,13 +1,5 @@
-import {
-  BookOpen,
-  ChevronRight,
-  ChevronsUpDown,
-  LogOut,
-  Moon,
-  Sun,
-  Type,
-} from 'lucide-react';
-import { Collapsible, DropdownMenu } from 'radix-ui';
+import { ChevronsUpDown, LogOut, Moon, Sun, Type } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
@@ -17,73 +9,9 @@ import { cn } from '@/lib/utils';
 import { fontLabel, useAppearance } from '@/theme/appearance';
 import { DisplayMenu } from '@/theme/display-menu';
 import { Button } from '@/ui/button';
-import { classLabel, useCatalog } from '@/api/catalog';
-import type { ClassEntry } from '@/api/catalog';
+import { useCatalog } from '@/api/catalog';
 import { allows, appRoutes } from './route-config';
-
-function ClassTree({
-  entry,
-  expanded,
-  sidebarOpen,
-  onExpand,
-}: {
-  entry: ClassEntry;
-  expanded: boolean;
-  sidebarOpen: boolean;
-  onExpand: () => void;
-}) {
-  const title = classLabel(entry);
-  const classPath = `/classes/${encodeURIComponent(entry.id)}`;
-  if (!sidebarOpen || entry.list.state !== 'ready')
-    return (
-      <NavLink to={classPath} title={title} className="sidebar-button">
-        <BookOpen aria-hidden />
-        <span className={cn(!sidebarOpen && 'sr-only')}>{title}</span>
-      </NavLink>
-    );
-
-  return (
-    <Collapsible.Root open={expanded} onOpenChange={onExpand}>
-      <div className="sidebar-button gap-0 p-0">
-        <NavLink
-          to={classPath}
-          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pl-2 pr-1"
-          title={title}
-        >
-          <BookOpen aria-hidden className="icon" />
-          <span className="truncate">{title}</span>
-        </NavLink>
-        <Collapsible.Trigger
-          aria-label={'Thu gọn hoặc mở lab của ' + title}
-          className="grid h-full w-8 shrink-0 place-items-center rounded-md"
-        >
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              'size-4 transition-transform',
-              expanded && 'rotate-90',
-            )}
-          />
-        </Collapsible.Trigger>
-      </div>
-      <Collapsible.Content>
-        <ul className="mx-3.5 flex flex-col gap-1 border-l border-sidebar-border px-2.5 py-0.5">
-          {entry.list.labs.map(({ id, title: labTitle }) => (
-            <li key={id}>
-              <NavLink
-                to={`/labs/${encodeURIComponent(id)}`}
-                className="sidebar-button h-7"
-                title={labTitle}
-              >
-                <span>{labTitle}</span>
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </Collapsible.Content>
-    </Collapsible.Root>
-  );
-}
+import { SidebarClassTree } from './sidebar-class-tree';
 
 export function AppSidebar({
   user,
@@ -119,7 +47,7 @@ export function AppSidebar({
       data-open={open}
       className={cn(
         'sticky top-2 flex h-[calc(100dvh-1rem)] shrink-0 flex-col gap-2 overflow-hidden rounded-lg border border-sidebar-border bg-sidebar p-2 text-sidebar-foreground shadow-(--shadow-card) transition-[width]',
-        open ? 'w-60' : 'w-14',
+        open ? 'w-68' : 'w-14',
       )}
     >
       <Link
@@ -141,47 +69,53 @@ export function AppSidebar({
           .filter((route) => route.menu && allows(route, user.role))
           .map(({ path, menu }) => {
             if (!menu) return null;
-            const Icon = menu.icon;
-            return (
-              <div key={path} className={cn(path === '/' && 'mt-2')}>
+            if (path !== '/') {
+              const Icon = menu.icon;
+              return (
                 <NavLink
+                  key={path}
                   to={path}
                   end
                   title={menu.label}
-                  className={
-                    path === '/' && open
-                      ? 'sidebar-button text-xs font-medium text-muted-foreground'
-                      : 'sidebar-button'
-                  }
+                  className="sidebar-button"
                 >
-                  {!(path === '/' && open) && <Icon aria-hidden />}
+                  <Icon aria-hidden />
                   <span className={cn(!open && 'sr-only')}>{menu.label}</span>
                 </NavLink>
-                {path === '/' && (
-                  <ul className="flex flex-col gap-0.5">
-                    {classes.map((entry, index) => {
-                      const byRoute =
-                        index === 0 ||
-                        (entry.list.state === 'ready' &&
-                          entry.list.labs.some(({ id }) => id === activeLab));
-                      return (
-                        <li key={entry.id}>
-                          <ClassTree
-                            entry={entry}
-                            sidebarOpen={open}
-                            expanded={expanded[entry.id] ?? byRoute}
-                            onExpand={() => {
-                              setExpanded((current) => ({
-                                ...current,
-                                [entry.id]: !(current[entry.id] ?? byRoute),
-                              }));
-                            }}
-                          />
-                        </li>
-                      );
-                    })}
-                  </ul>
+              );
+            }
+            return (
+              <div key={path} className="mt-2">
+                {open && (
+                  <h2 className="px-2 py-1.5 text-xs font-medium text-muted-foreground uppercase">
+                    {menu.label}
+                  </h2>
                 )}
+                <ul className="flex flex-col gap-0.5">
+                  {classes.map((entry, index) => {
+                    const byRoute =
+                      index === 0 ||
+                      (entry.list.state === 'ready' &&
+                        entry.list.labs.some(({ id }) => id === activeLab));
+                    return (
+                      <li key={entry.id}>
+                        <SidebarClassTree
+                          entry={entry}
+                          sidebarOpen={open}
+                          expanded={expanded[entry.id] ?? byRoute}
+                          role={user.role}
+                          activeLab={activeLab}
+                          onExpand={() => {
+                            setExpanded((current) => ({
+                              ...current,
+                              [entry.id]: !(current[entry.id] ?? byRoute),
+                            }));
+                          }}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             );
           })}
@@ -238,8 +172,11 @@ export function AppSidebar({
             <>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-medium">{user.displayName}</span>
-                <span className="text-xs text-muted-foreground">
-                  {user.role}
+                <span
+                  className="text-xs text-muted-foreground"
+                  title={user.role}
+                >
+                  {user.role === 'student' ? 'Sinh viên' : user.role}
                 </span>
               </span>
               <ChevronsUpDown aria-hidden />

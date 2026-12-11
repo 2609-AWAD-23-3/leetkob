@@ -227,3 +227,92 @@ Changed: Ba phần dài của README cũ (checker và held-out, thử API local,
 Rejected: Ghi "Grafana" chung chung; ADR 0004 và `ops/grafana/README.md` cho thấy nhóm dùng Grafana Cloud qua OTLP, không tự host, nên badge và sơ đồ ghi Grafana Cloud.
 By hand: Vỹ đưa yêu cầu và chọn giữ link `/app` dù deployment chưa chạy bản PA05.
 Checks: Script kiểm mọi đường dẫn tương đối trong README và `docs/guides/` đều tồn tại; tải cả 14 badge shields.io và kiểm mỗi badge có logo; `npm run format-check` và `git diff --check` exit 0.
+
+## 2026-12-11 — Màn auth, toast và nút Vào lớp
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Hoàn thiện góp ý ở issue #112 về lỗi đăng nhập, bố cục đăng ký, phản hồi đăng xuất, vị trí nút Vào lớp và hai biến thể toast ở góc trên phải.
+Kept: Radix Toast dùng chung, tự đóng sau 4 giây và có nút đóng, màu từ token Stone v2. Giữ đường quay về sau hết phiên, chuyển tới lớp sau join và chuyển về đăng nhập sau đăng ký thành công.
+Changed: Đăng nhập và đăng ký dùng chung layout, card, trường có icon và `login-motion.ts`. Đăng ký thêm xác nhận mật khẩu, giữ gợi ý 15–128 ký tự. Lỗi ô trống hoặc không khớp hiện dưới ô. Lỗi server của đăng nhập, đăng ký và vào lớp dùng chung câu tiếng Việt và slug trên toast. Nút Vào lớp chuyển xuống dưới ô mã. Toast đăng xuất hiện khi về trang đăng nhập.
+Rejected: Lint phát hiện còn import `waitFor` sau khi tôi đổi test sang tìm lỗi trong vùng toast. Tôi bỏ import nhưng chưa định dạng lại cụm import, nên Prettier phát hiện thêm một file test lệch và tôi chạy lại Prettier. Lượt ảnh đầu dùng cổng fixture cố định đang bị tiến trình local khác chiếm. Kiểm ảnh thấy tên ở sidebar lệch dữ liệu fixture. Tôi thay cả bộ ảnh bằng ảnh chụp sau khi mở fixture trên cổng động và xác nhận proxy trả đúng danh sách lớp của tiến trình mới.
+By hand: Vỹ chỉ ra toast đăng nhập nằm trong card và màn đăng ký chưa đồng bộ khi thử deployment; lead đi thêm một vòng `/app`, mở lại #112 và giao việc. Lead xem lại ảnh và chạy lại web lint, typecheck, test (85/85). Codex thao tác bằng trình duyệt Orca trên fixture loopback, nhập sai thông tin đăng nhập, thử mật khẩu xác nhận khác, gửi đăng ký trùng, nhấn Enter với mã lớp sai và đăng xuất. Codex kiểm kích thước 12 PNG và dừng tab cùng các tiến trình đã mở.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (85/85), `npm run build -- --outDir node_modules/.cache/leetkob-t13-auth` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Root `git diff --check` exit 0. `npm run format-check` exit 1 do sáu file `prototype/` ngoài Git. Chạy lại `npm run format-check -- '!prototype/**'` exit 0. Xem [ảnh theo trạng thái](README.md#11122026--đăng-nhập-đăng-ký-đăng-xuất-và-vào-lớp).
+
+## 2026-12-11 — Batch 1, màu nền và phân tầng
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Áp dụng audit #112 phần phân tầng bộ C, cập nhật thang trung tính, viền bậc 8, ô nhập và vòng focus. Lưu báo cáo, bộ ảnh mô phỏng và bằng chứng trước/sau.
+Kept: Component, font và bố cục hiện tại. Các vai trò màu vẫn qua token ngữ nghĩa, màu trạng thái giữ sắc độ. Lưu sáu mock-up và ba ảnh tối hiện trạng của audit.
+Changed: Dùng nền kem sáng và ca cao tối. Điều chỉnh nhẹ sidebar và header bảng sáng để qua ΔL 0,03. Nâng viền badge tối, cập nhật viền ô nhập và vòng focus, và thêm kiểm tra thứ tự cùng chênh lệch sáng tối thiểu bằng OKLCH L. Bảng màu vẫn là nguồn duy nhất trong `tokens.css`.
+Rejected: Sau lượt đổi nền đầu, check tương phản bắt viền chân sidebar sáng còn 1,54:1 và chữ số trừ trên chip tối còn 4,33:1. Chỉnh hai token để đạt 1,61:1 và 4,55:1. Kiểm ảnh cũng bắt lần đầu chụp chỉ rộng 1351 px vì thanh cuộn. Ẩn thanh cuộn trong trình chụp và đo lại 12 ảnh 1366×768.
+By hand: Codex chụp cùng ba màn ở hai theme trước và sau bằng fixture audit local, đối chiếu ảnh và kiểm liên kết. Thử cố ý cho nền và sidebar tối trùng nhau để xác nhận cổng ΔL báo trượt. Dừng fixture và Vite riêng sau khi chụp.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (85/85), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-1-màu-nền-và-phân-tầng).
+
+## 2026-12-11 — Batch 2, font mặc định
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Áp dụng quyết định của Vỹ cho audit F04, đổi font mặc định và giữ sở thích đã lưu. Cập nhật PA05 §2a và quyết định 5 của tài liệu thiết kế.
+Kept: Ba lựa chọn font, chiều cao quang học, hai tuỳ chọn cỡ và khoảng cách chữ, cùng bảng màu bộ C.
+Changed: Bootstrap, React và token dùng Plus Jakarta Sans làm mặc định. Thân 400, nhãn 500, tiêu đề 600. Aa xoay Sans → Serif → Mono và giữ lựa chọn khi tải lại. Mã, ID, giờ và số có `tabular-nums` dùng IBM Plex Mono.
+Rejected: Vitest phát hiện URL đọc script khởi tạo trong 5 ca mới trỏ sai thành `C:\appearance.js`. Tôi đổi sang đọc từ thư mục làm việc của web, theo cách test design-system tìm `src`. Lệnh chụp thử dùng cờ đường dẫn mà Orca không hỗ trợ. Tôi lấy đường dẫn Orca trả về rồi sao chép ảnh vào repo.
+By hand: Codex dùng Orca chụp ba màn ở hai theme trước và sau trên cùng fixture local, đo kích thước 12 PNG và kiểm độ đậm, tracking và font qua computed style. Kiểm vòng Aa trong bộ component và IBM Plex Mono cho ID, giờ, điểm trên lab đã công bố. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (90/90), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 485,32 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-2-font-mặc-định).
+
+## 2026-12-11 — Batch 3, badge và mốc giờ
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Làm badge pha lab, hạn nộp tương đối, mốc tới phút, nhãn bài được tính và nghĩa tiếng Việt cho trạng thái chấm theo audit F05, F06 và F21–F23.
+Kept: Contract API và điều kiện nộp bài, mã trạng thái kỹ thuật, verdict từng test, ISO UTC ở `datetime` và giây ở thời điểm nộp bài.
+Changed: Lab mở dùng badge mòng két, lab còn tối đa 24 giờ dùng hổ phách và lab đã đóng dùng xám. Badge và dòng hạn dùng một đồng hồ cập nhật mỗi phút. Hạn nộp, giờ công bố và hạn khiếu nại hiện tới phút. Bài được tính dùng hai nhãn theo `counted.final`. Trạng thái chấm có nghĩa tiếng Việt, và vai trò sinh viên giữ `student` trong tooltip. Bổ sung phép đo tương phản badge mở.
+Rejected: Vitest phát hiện tôi bỏ sót hai kỳ vọng cũ dùng trạng thái thô và hạn nộp có giây. Test mốc công bố mới cũng tìm thấy hai phần tử vì fixture đặt giờ công bố trùng hạn nộp. Tôi cập nhật các kỳ vọng theo nội dung đã duyệt và đặt giờ công bố sau hạn để kiểm riêng từng mốc. Lượt mở fixture đầu gọi proxy trước khi Vite sẵn sàng, nên tôi kiểm lại dữ liệu qua proxy sau khi Vite lên rồi mới chụp.
+By hand: Codex chụp bốn màn ở hai theme trước và sau, đối chiếu 16 PNG ở 1366×768 và kiểm trực tiếp độ chính xác của giờ nộp, giờ công bố và hạn khiếu nại trong DOM. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (92/92), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 490,74 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-3-badge-và-mốc-giờ).
+
+## 2026-12-11 — Batch 4, hộp thoại và CodeView
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Sửa F09 để hộp Chi tiết bài nộp giữ tiêu đề, verdict và nút Đóng khi cuộn, thêm nút X, giữ dòng mã dài trên một dòng và tự tìm dòng bằng chứng.
+Kept: Radix quản lý focus, kiểu nút và màu theo token, luồng tải chi tiết khi mở, trạng thái pending của các form và ngữ nghĩa line selection trong CodeView.
+Changed: Tách vùng cuộn dọc khỏi tiêu đề và footer, ghim metadata chấm bài trên vùng cuộn. Modal có nút X mang nhãn “Đóng hộp thoại”. CodeView giới hạn cuộn ngang trong vùng mã và chỉ tự cuộn tới evidence khi mở bằng “Xem bằng chứng”.
+Rejected: Lượt chụp đầu dùng bộ chọn `:has-text()` trong lệnh chờ của Orca và bị timeout. Tôi dùng tên nút từ cây accessibility để mở đúng hộp.
+By hand: Codex chụp bốn trạng thái ở hai theme trước và sau trên cùng bản sao fixture audit, có 38 dòng chú thích bổ sung cho ca bằng chứng. Đo 16 PNG 1366×768. Kiểm trong trình duyệt rằng tiêu đề, verdict và nút đóng giữ vị trí khi thân cuộn, mã cuộn ngang mà trang đứng yên, dòng 45 được đưa vào tầm nhìn và nút X trả focus về nút mở. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (94/94), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 490,74 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-4-hộp-thoại-và-codeview).
+
+## 2026-12-11 — Batch 5, sidebar lớp và lab
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Áp dụng các đề xuất F03, F10 và các dòng không cần API ở mục 5 của audit.
+Kept: Nguồn lớp và lab đã tải, điều hướng theo vai trò, nút tìm kiếm, cài đặt hiển thị và cơ chế thu gọn sidebar.
+Changed: Sidebar mở rộng 272 px, có nhãn nhóm Lớp học và tóm tắt số lab theo trạng thái. Lab đang mở xếp theo hạn, có chấm màu và dòng đếm ngược. Nhóm đã đóng gập mặc định và mở sẵn khi xem một lab đã đóng. Tối đa ba lab hiện trong nhóm, gồm lab hiện tại nếu nằm ngoài ba lab gần nhất. Giữ tên đầy đủ trong tooltip, có chữ viết tắt khi thu gọn.
+Rejected: Typecheck bắt lỗi vì mảng tên lớp trong test chưa là tuple. Hai ca Vitest trượt vì test mới bỏ qua basename `/app` và test tìm kiếm tìm tiêu đề Lớp học mà chưa chỉ định cấp 1. Tôi sửa phạm vi truy vấn và giữ các kỳ vọng về điều hướng.
+By hand: Codex chụp 12 PNG 1366×768 trong hai theme trên cùng fixture local. Kiểm tên tối đa hai dòng, tooltip bằng bàn phím, lab đang xem trong nhóm đóng, liên kết Xem tất cả và số request chi tiết lab trên trang đầu bằng 0. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (96/96), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,13 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-5-sidebar-lớp-và-lab).
+
+## 2026-12-11 — Batch 6, trang Lớp học và trang lớp
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Chia nhóm lab theo pha và hạn, mở danh sách đầy đủ từ trang lớp, bỏ tiêu đề lặp và căn các cột giữa lớp theo F05–F07, F14 và F19.
+Kept: Dữ liệu lớp từ catalog, component badge và thời hạn, các trạng thái lỗi và rỗng, quyền của sinh viên và màn quản lý lớp riêng của TA và admin.
+Changed: Mỗi bảng dùng nhóm hàng có nhãn và một bộ tiêu đề cột. Trang đầu ưu tiên lab đang mở theo hạn tăng dần và xem trước ba lab đóng gần nhất. “Xem tất cả (N)” dẫn tới trang lớp khi còn lab đã đóng ngoài bản xem trước. Trang lớp sinh viên hiện đầy đủ hai nhóm với tên lớp ở tiêu đề trang. Các bảng dùng cột chung qua `colgroup`. Cập nhật test sidebar để đi qua trang lớp khi mở một lab cũ.
+Rejected: Test mới lấy vùng `main` lúc ứng dụng còn tải phiên. Testing Library báo không tìm được bảng trong vùng đó sau khi ứng dụng thay vùng tải bằng trang chính. Tôi chờ tiêu đề cấp 1 trước khi giới hạn truy vấn.
+By hand: Codex chụp 12 PNG trước và sau tại 1366×768 trên cùng fixture và hai theme. Đo ba cột sau sửa lần lượt 581, 176 và 256 px ở cả hai lớp. Kiểm “Xem tất cả (5)” dẫn tới đúng trang lớp và hiện đủ năm lab đóng. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (97/97), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,15 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-6-trang-lớp-học-và-trang-lớp).
+
+## 2026-12-11 — Batch 7, trang lab sinh viên
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Áp dụng F02, F11, F12, F15, F18 và F20 để ưu tiên điểm đã công bố, đọc bài nộp nhanh hơn và thấy bằng chứng cạnh khoản trừ.
+Kept: Dữ liệu thật từ API hiện tại, luồng nhận sự kiện công bố, quyền hiển thị bằng chứng sau Publish, mốc giờ nộp giữ giây, và bố cục mặc định của ScoreReceipt ở màn TA.
+Changed: Sau Publish, điểm lên đầu cột phải, hạn khiếu nại có thêm thời gian còn lại, còn ràng buộc có thể mở lại ở cột trái. Lab không có bài nộp giải thích số điểm server trả. Hàng bài nộp ưu tiên verdict, rút gọn mốc gần đây, để ID ở hàng dưới và biến “Xem bài” thành nút ghost. Nhãn CPU và Bộ nhớ xuất hiện trên trang. Khoản trừ hiện mã bằng chứng và phần khiếu nại gọn hơn.
+Rejected: Orca ngắt lượt chụp trước khi đủ ảnh gốc. Codex chạy lại toàn bộ hai lượt bằng Chrome headless từ audit để giữ cùng trình duyệt và fixture. Vitest toàn bộ và lượt tuần tự cùng chạm timeout 5 giây ở ca TA tạo lab. Lượt chạy riêng ca đó không tìm thấy nút “Tạo lab” kịp thời.
+By hand: Codex đối chiếu 24 PNG 1366×768 trong hai theme. Đầu dòng điểm của lab Ngăn xếp chuyển từ y≈1286 lên y≈291. Kiểm thêm lab đã đóng, lab công bố khi không nộp, khiếu nại được chấp nhận và bị từ chối. Đóng tab thử, kiểm cổng 4330–4332 và xoá script chụp tạm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,51 kB. `npm test` và `npm test -- --maxWorkers=1` exit 1 với 98/99 test đạt, đều trượt ca TA đã nêu. Chạy `npm test -- tests/ta-admin.test.tsx` trên bản sao sạch của base `4fd2ca3` cũng tái hiện đúng timeout đó, cùng một lỗi chờ tiêu đề ở ca multipart. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-7-trang-lab-sinh-viên).
+
+## 2026-12-11 — Batch 8, lỗi và đang tải
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Sửa F16 và F17 để breadcrumb 403 dùng nhãn phù hợp với quyền, lab có tiêu đề theo trạng thái và nút “Thử lại” ở ngay chỗ xảy ra lỗi.
+Kept: Kiểm tra quyền của route, tiêu đề lab lấy từ catalog nếu đã biết trong lúc tải, chỉ báo tải có độ trễ, slug của API và liên kết quay về Lớp học.
+Changed: Breadcrumb của route bị chặn dùng tiêu đề 403. Tab trình duyệt lấy tiêu đề cụ thể của trang lỗi. Lab chưa biết tên hiện “Đang tải lab” trong lúc tải và breadcrumb chỉ hiện liên kết Lớp học. Lab có tiêu đề riêng cho 403, 404 và lỗi tải khác. Thêm vùng hành động vào `ProblemAlert` để hiện “Thử lại” bên dưới thông báo.
+By hand: Codex chụp 16 PNG 1366×768 trước và sau ở hai theme trên cùng fixture audit, base `4eacb0a`. Bấm “Thử lại” trong cả hai theme và kiểm trình duyệt gửi thêm yêu cầu chi tiết lab. CSP ghi 0 vi phạm trên 403, 404, 503 và đang tải. Đóng Chrome, fixture và preview cổng 4330–4332.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,69 kB. `npm test` exit 1 với 102/103 test đạt do timeout 5 giây của ca “TA tạo lab: đổi giờ Việt Nam sang UTC…” trong `tests/ta-admin.test.tsx`. `npm test -- --testTimeout=15000` exit 0, đạt 103/103. Root `npx prettier --check` trên các file văn bản đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-8-lỗi-và-đang-tải).

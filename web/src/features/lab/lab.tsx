@@ -1,4 +1,6 @@
-import { ChevronLeft, Cpu, MemoryStick } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
+import { Collapsible } from 'radix-ui';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Lab, MyMark, Role } from '@/api';
 import { useCatalog } from '@/api/catalog';
@@ -13,7 +15,7 @@ import {
   Reading,
 } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
-import { Loading, Timestamp } from '@/components/status';
+import { DeadlineHint, Loading } from '@/components/status';
 import { formatNumber } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
@@ -22,34 +24,60 @@ import { SubmissionHistory } from './submission-history';
 import { SubmitDialog } from './submit-dialog';
 import { useHistory } from './use-history';
 
-function Constraints({ constraints }: { constraints: Lab['constraints'] }) {
+function Constraints({
+  constraints,
+  collapsible,
+}: {
+  constraints: Lab['constraints'];
+  collapsible: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
   return (
-    <Panel
-      title="Ràng buộc"
-      side={
-        <span className="text-xs text-muted-foreground">trừ trên thang 10</span>
-      }
-      flush
+    <Collapsible.Root
+      open={!collapsible || expanded}
+      onOpenChange={setExpanded}
     >
-      {constraints.length === 0 ? (
-        <EmptyState title="Chưa có ràng buộc" compact />
-      ) : (
-        <ul>
-          {constraints.map(({ id, text, deduction }) => (
-            <li
-              key={id}
-              className="flex items-start gap-4 border-b px-5 py-3.5 last:border-b-0"
-            >
-              <code className="mt-0.5 text-xs text-muted-foreground">{id}</code>
-              <p className="flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
-                {text}
-              </p>
-              <DeductionBadge amount={deduction} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
+      <Panel
+        title="Ràng buộc"
+        side={
+          collapsible ? (
+            <Collapsible.Trigger asChild>
+              <Button variant="ghost" size="sm">
+                {expanded ? 'Thu gọn ràng buộc' : 'Hiện ràng buộc'}
+              </Button>
+            </Collapsible.Trigger>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              trừ trên thang 10
+            </span>
+          )
+        }
+        flush
+      >
+        <Collapsible.Content>
+          {constraints.length === 0 ? (
+            <EmptyState title="Chưa có ràng buộc" compact />
+          ) : (
+            <ul>
+              {constraints.map(({ id, text, deduction }) => (
+                <li
+                  key={id}
+                  className="flex items-start gap-4 border-b px-5 py-3.5 last:border-b-0"
+                >
+                  <code className="mt-0.5 text-xs text-muted-foreground">
+                    {id}
+                  </code>
+                  <p className="flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                    {text}
+                  </p>
+                  <DeductionBadge amount={deduction} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Collapsible.Content>
+      </Panel>
+    </Collapsible.Root>
   );
 }
 
@@ -77,22 +105,33 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
   const knownTitle = classes
     .flatMap(({ list }) => (list.state === 'ready' ? list.labs : []))
     .find(({ id }) => id === labId)?.title;
-  const title = lab?.title ?? knownTitle ?? 'Lab';
-  usePageTitle(title);
-
+  let title = lab?.title ?? knownTitle ?? 'Chưa có lab';
   let action;
   let body;
-  if (resource.state === 'loading') body = <Loading label="Đang tải lab" />;
+  if (resource.state === 'loading') {
+    title = knownTitle ?? 'Đang tải lab';
+    body = <Loading label="Đang tải nội dung lab" />;
+  }
   if (resource.state === 'error') {
     const { problem } = resource;
-    action = problem.status !== 403 && problem.status !== 404 && (
-      <Button onClick={retry} loading={retrying}>
-        {retrying ? 'Đang tải…' : 'Thử lại'}
-      </Button>
-    );
+    const forbidden = problem.status === 403;
+    const notFound = problem.status === 404;
+    title = 'Không tải được lab';
+    if (forbidden) title = 'Không có quyền xem lab này';
+    if (notFound) title = 'Không tìm thấy lab';
     body = (
       <>
-        <ProblemAlert problem={problem} />
+        <ProblemAlert
+          problem={problem}
+          action={
+            !forbidden &&
+            !notFound && (
+              <Button size="sm" onClick={retry} loading={retrying}>
+                {retrying ? 'Đang tải…' : 'Thử lại'}
+              </Button>
+            )
+          }
+        />
         <div>
           <Button
             asChild
@@ -112,24 +151,33 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
       body = <EmptyState title="Chưa có nội dung quản lý lab" />;
     else {
       action = <SubmitDialog lab={visibleLab} submitted={history.retry} />;
+      const submissions = (
+        <SubmissionHistory
+          key="submissions"
+          lab={visibleLab}
+          history={history}
+        />
+      );
+      const points = <MarksPanel key="marks" marks={marks} />;
       body = (
         <PageColumns
           asideLabel="Bài nộp và điểm"
           aside={
-            <>
-              <SubmissionHistory lab={visibleLab} history={history} />
-              <MarksPanel marks={marks} />
-            </>
+            record?.published ? [points, submissions] : [submissions, points]
           }
         >
           <Panel title="Đề bài">
             <Reading>{visibleLab.statement}</Reading>
           </Panel>
-          <Constraints constraints={visibleLab.constraints} />
+          <Constraints
+            constraints={visibleLab.constraints}
+            collapsible={record?.published === true}
+          />
         </PageColumns>
       );
     }
   }
+  usePageTitle(title);
   return (
     <>
       <PageHeader
@@ -146,24 +194,19 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
 function LabMeta({ lab }: { lab: Lab }) {
   return (
     <>
-      <PhaseBadge phase={lab.phase} />
+      <PhaseBadge phase={lab.phase} deadline={lab.deadline} />
       <Meta label="Hạn nộp">
-        <Timestamp iso={lab.deadline} />
+        <DeadlineHint deadline={lab.deadline} phase={lab.phase} />
       </Meta>
-      <span
-        className="inline-flex items-center gap-1.5"
-        aria-label={`CPU ${formatNumber(lab.limits.cpuTimeMs / 1000)} s`}
-      >
-        <Cpu className="icon" aria-hidden />
-        {formatNumber(lab.limits.cpuTimeMs / 1000)} s
-      </span>
-      <span
-        className="inline-flex items-center gap-1.5"
-        aria-label={`Bộ nhớ ${lab.limits.memoryMb} MB`}
-      >
-        <MemoryStick className="icon" aria-hidden />
-        {lab.limits.memoryMb} MB
-      </span>
+      <Meta label="CPU">
+        <span className="tabular-nums">
+          {formatNumber(lab.limits.cpuTimeMs / 1000)}
+        </span>{' '}
+        s
+      </Meta>
+      <Meta label="Bộ nhớ">
+        <span className="tabular-nums">{lab.limits.memoryMb}</span> MB
+      </Meta>
     </>
   );
 }

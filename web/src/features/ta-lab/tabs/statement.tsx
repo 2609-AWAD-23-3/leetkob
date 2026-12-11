@@ -1,7 +1,7 @@
 import type { TaLab } from '@/api';
 import { DeductionBadge } from '@/components/badges';
 import { EmptyState, PageColumns, Panel, Reading } from '@/components/layout';
-import { Timestamp } from '@/components/status';
+import { DeadlineHint, Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import { formatNumber } from '@/lib/format';
 
@@ -19,15 +19,22 @@ export function StatementTab({ lab }: { lab: TaLab }) {
               </dd>
               <dt className="text-muted-foreground">Hạn nộp</dt>
               <dd>
-                <Timestamp iso={lab.deadline} />
+                <DeadlineHint deadline={lab.deadline} phase={lab.phase} />
               </dd>
               <dt className="text-muted-foreground">CPU</dt>
-              <dd className="tabular-nums">{lab.limits.cpuTimeMs} ms</dd>
+              <dd>
+                <span className="tabular-nums">{lab.limits.cpuTimeMs}</span> ms
+              </dd>
               <dt className="text-muted-foreground">Bộ nhớ</dt>
-              <dd className="tabular-nums">{lab.limits.memoryMb} MB</dd>
+              <dd>
+                <span className="tabular-nums">{lab.limits.memoryMb}</span> MB
+              </dd>
               <dt className="text-muted-foreground">Cost cap</dt>
-              <dd className="tabular-nums">
-                {formatNumber(lab.modelCostCapUsd)} USD
+              <dd>
+                <span className="tabular-nums">
+                  {formatNumber(lab.modelCostCapUsd)}
+                </span>{' '}
+                USD
               </dd>
             </dl>
           </Panel>

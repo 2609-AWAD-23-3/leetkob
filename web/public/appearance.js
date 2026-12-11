@@ -9,7 +9,7 @@ document.documentElement.classList.toggle(
       matchMedia('(prefers-color-scheme: dark)').matches),
 );
 document.documentElement.dataset.font =
-  savedFont === 'sans' || savedFont === 'serif' ? savedFont : 'mono';
+  savedFont === 'serif' || savedFont === 'mono' ? savedFont : 'sans';
 document.documentElement.dataset.textSize =
   savedTextSize === 'large' || savedTextSize === 'largest'
     ? savedTextSize

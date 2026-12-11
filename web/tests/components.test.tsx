@@ -16,6 +16,7 @@ import { Badge, badgeValues } from '@/components/badges';
 import { Button } from '@/ui/button';
 import { CodeView } from '@/components/code-view';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Modal, ModalClose } from '@/components/modal';
 import {
   Field,
   FileField,
@@ -233,7 +234,10 @@ it('Badge hiện đủ 16 giá trị theo họ, cùng trung tính và bài đư�
     </>,
   );
   for (const value of [
-    ...badgeValues.job,
+    'queued · chờ chấm',
+    'judging · đang chấm',
+    'judged · đã chấm',
+    'failed · lỗi chấm',
     ...badgeValues.verdict,
     ...badgeValues.review,
     'Chờ quyết định',
@@ -346,6 +350,65 @@ it('CodeView hiển thị text thuần, số dòng bấm được, evidence và 
   expect(toggle).toHaveBeenCalledWith(24);
 });
 
+it('CodeView chỉ tự cuộn tới dòng evidence đầu tiên có trong đoạn mã khi được yêu cầu', () => {
+  const scroll = vi.mocked(HTMLElement.prototype.scrollIntoView);
+  const evidence = [99, 25, 24];
+  const source = 'auto a = 1;\nfirst_evidence();\nlast_evidence();';
+  const { rerender } = render(
+    <CodeView source={source} start={23} evidence={evidence} />,
+  );
+  expect(scroll).not.toHaveBeenCalled();
+
+  rerender(
+    <CodeView
+      source={source}
+      start={23}
+      evidence={evidence}
+      scrollToEvidence
+    />,
+  );
+  const code = screen.getByRole('region', { name: 'Mã nguồn' });
+  expect(code).toHaveClass('max-w-full', 'overflow-x-auto');
+  const first = within(code).getByText('first_evidence();');
+  expect(first).toHaveClass('whitespace-pre');
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({
+    block: 'center',
+    inline: 'nearest',
+  });
+  expect(scroll.mock.contexts[0]).toBe(first.closest('[data-evidence="true"]'));
+});
+
+it('Modal giữ tiêu đề và footer ngoài vùng cuộn, các cách đóng trả focus về nút mở', async () => {
+  const user = userEvent.setup();
+  render(
+    <Modal
+      title="Chi tiết"
+      trigger={<Button>Mở chi tiết</Button>}
+      footer={<ModalClose />}
+    >
+      <p>Nội dung cuộn</p>
+    </Modal>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Mở chi tiết' });
+  for (const name of ['Đóng hộp thoại', 'Đóng', 'Escape']) {
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Chi tiết' });
+    const body = within(dialog)
+      .getByText('Nội dung cuộn')
+      .closest('[data-slot="modal-body"]');
+    expect(body).toHaveClass('overflow-y-auto');
+    expect(body).not.toContainElement(within(dialog).getByRole('heading'));
+    expect(body).not.toContainElement(
+      within(dialog).getByRole('button', { name: 'Đóng' }),
+    );
+
+    if (name === 'Escape') await user.keyboard('{Escape}');
+    else await user.click(within(dialog).getByRole('button', { name }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+  }
+});
+
 it('AlertDialog lấy focus Huỷ, Esc trả focus và giữ lỗi bên trong khi lưu thất bại', async () => {
   const user = userEvent.setup();
   render(
@@ -394,6 +457,37 @@ it('Toast thành công có vùng thông báo và đóng được', async () => {
   expect(within(region).queryByText('Đã nộp bài')).not.toBeInTheDocument();
 });
 
+it('Toast lỗi ở góc trên phải, có slug và tự đóng sau bốn giây', async () => {
+  function Trigger() {
+    const toast = useToast();
+    return (
+      <Button
+        onClick={() => toast(localProblem('network', 'Network error', 0))}
+      >
+        Hiện lỗi
+      </Button>
+    );
+  }
+  vi.useFakeTimers();
+  try {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hiện lỗi' }));
+    const region = screen.getByRole('region', { name: 'Thông báo' });
+    expect(region.querySelector('ol')).toHaveClass('top-6', 'right-6');
+    expect(within(region).getByText('(network)')).toBeVisible();
+    await act(async () => vi.advanceTimersByTimeAsync(3999));
+    expect(within(region).getByText('(network)')).toBeVisible();
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(within(region).queryByText('(network)')).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('Loading có aria-busy; EmptyState, Timestamp, Steps, LiveStatus và IdChip có tên truy cập', async () => {
   const retry = vi.fn();
   const id = '3f9c2a17-6b1e-4f0a-9d42-0c5e8b7a1d63';
@@ -426,7 +520,10 @@ it('Loading có aria-busy; EmptyState, Timestamp, Steps, LiveStatus và IdChip c
     'datetime',
     iso,
   );
-  expect(screen.getByText('judging')).toHaveAttribute('aria-current', 'step');
+  expect(screen.getByText('judging · đang chấm')).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
   expect(screen.getByText('Trực tiếp')).toHaveAttribute('role', 'status');
   expect(screen.getByText('Đang kết nối lại (5 s)')).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Thử lại' }));

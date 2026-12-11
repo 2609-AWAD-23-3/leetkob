@@ -2,20 +2,20 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { asProblem, request } from '@/api';
-import type { Problem, StudentClass } from '@/api';
+import type { StudentClass } from '@/api';
 import { useCatalog } from '@/api/catalog';
 import { useSession } from '@/app/session';
 import { PageHeader, Panel } from '@/components/layout';
-import { ProblemAlert } from '@/components/problem-alert';
 import { useToast } from '@/components/toast';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
-import { Field, Form, Input } from '@/ui/field';
+import { Field, Form, Input, useFieldErrors } from '@/ui/field';
 import { Stack } from '@/ui/layout';
 
 export function JoinPage() {
   const [pending, setPending] = useState(false);
-  const [problem, setProblem] = useState<Problem>();
+  const { form, errors, setErrors, clearError } =
+    useFieldErrors<'inviteCode'>();
   const [joined, setJoined] = useState<StudentClass>();
   const session = useSession();
   const { retryNames } = useCatalog();
@@ -27,8 +27,9 @@ export function JoinPage() {
     if (pending || joined) return;
     const values = new FormData(event.currentTarget);
     const inviteCode = String(values.get('inviteCode') ?? '').trim();
+    setErrors(inviteCode ? {} : { inviteCode: 'Nhập mã mời của lớp.' });
+    if (!inviteCode) return;
     setPending(true);
-    setProblem(undefined);
     try {
       const result = await request<{ class: StudentClass }>('/classes/join', {
         method: 'POST',
@@ -39,7 +40,7 @@ export function JoinPage() {
       retryNames();
       toast(`Đã vào ${result.class.name}`);
     } catch (error) {
-      setProblem(asProblem(error));
+      toast(asProblem(error));
     } finally {
       setPending(false);
     }
@@ -54,26 +55,21 @@ export function JoinPage() {
   const loading = pending || joined !== undefined;
   return (
     <>
-      <PageHeader
-        title="Vào lớp"
-        action={
-          <Button type="submit" form="join-form" loading={loading}>
-            {loading ? 'Đang vào lớp…' : 'Vào lớp'}
-          </Button>
-        }
-      />
+      <PageHeader title="Vào lớp" />
       <Panel title="Mã mời">
         <Form
-          id="join-form"
+          ref={form}
           aria-label="Vào lớp"
+          width="compact"
+          noValidate
           onSubmit={(event) => void join(event)}
         >
           <Stack>
-            {problem && <ProblemAlert problem={problem} />}
             <Field
               id="invite-code"
               label="Mã mời của lớp"
               hint="Lấy mã mời 8 ký tự từ TA."
+              error={errors.inviteCode}
             >
               {(attrs) => (
                 <Input
@@ -81,12 +77,18 @@ export function JoinPage() {
                   name="inviteCode"
                   autoComplete="off"
                   autoCapitalize="characters"
-                  className="max-w-sm font-mono"
+                  monospace
                   required
                   disabled={loading}
+                  onChange={() => clearError('inviteCode')}
                 />
               )}
             </Field>
+            <div>
+              <Button type="submit" loading={loading}>
+                {loading ? 'Đang vào lớp…' : 'Vào lớp'}
+              </Button>
+            </div>
           </Stack>
         </Form>
       </Panel>

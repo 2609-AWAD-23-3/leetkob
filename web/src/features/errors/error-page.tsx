@@ -20,6 +20,10 @@ const errors = {
   500: ['internal', 'Máy chủ đang gặp lỗi', 'Thử lại sau ít phút.'],
 } as const;
 
+export function errorPageTitle(status: keyof typeof errors) {
+  return errors[status][1];
+}
+
 export function ErrorPage({
   status,
   problem,
@@ -29,8 +33,8 @@ export function ErrorPage({
   problem?: Problem;
   retry?: () => void;
 }) {
-  usePageTitle('Lỗi');
   const [slug, title, detail] = errors[status];
+  usePageTitle(title);
   return (
     <Stack gap={3} className="max-w-[640px] items-start py-24">
       <p className="font-mono text-sm text-muted-foreground">

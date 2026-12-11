@@ -631,7 +631,7 @@ function Row({
 }) {
   return (
     <fieldset className="min-w-0 rounded-lg border border-border p-4">
-      <legend className="px-1 text-sm font-semibold">{label}</legend>
+      <legend className="px-1 text-sm font-medium">{label}</legend>
       <Stack>
         {children}
         <div>

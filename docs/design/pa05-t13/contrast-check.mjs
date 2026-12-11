@@ -32,11 +32,24 @@ function rgb(hex) {
   );
 }
 
-function luminance(rgbValue) {
-  const [r, g, b] = rgbValue.map((value) =>
+function linearRgb(rgbValue) {
+  return rgbValue.map((value) =>
     value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
   );
+}
+
+function luminance(rgbValue) {
+  const [r, g, b] = linearRgb(rgbValue);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function lightness(rgbValue) {
+  const [r, g, b] = linearRgb(rgbValue);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  // L is the same coordinate in OKLab and OKLCH.
+  return 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
 }
 
 function hue([r, g, b]) {
@@ -70,6 +83,33 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
     console.log(mode, label, ratio.toFixed(2), ok ? 'đạt' : 'trượt');
   }
 
+  function checkLayer(darker, lighter) {
+    const delta = lightness(color(lighter)) - lightness(color(darker));
+    const ok = delta >= 0.03;
+    if (!ok) fail++;
+    console.log(
+      mode,
+      `ΔL ${darker} → ${lighter}`,
+      delta.toFixed(4),
+      ok ? 'đạt' : 'trượt',
+    );
+  }
+
+  // Enforce the order as well as the difference. The light sidebar is a
+  // slightly darker neutral than the page. The dark sidebar sits above it.
+  if (mode === 'dark') {
+    checkLayer('background', 'sidebar');
+    checkLayer('sidebar', 'card');
+    checkLayer('card', 'muted');
+    checkLayer('card', 'surface-hover');
+    checkLayer('card', 'popover');
+  } else {
+    checkLayer('sidebar', 'background');
+    checkLayer('sidebar', 'card');
+    checkLayer('background', 'card');
+    checkLayer('muted', 'card');
+  }
+
   for (const surface of [
     'background',
     'card',
@@ -95,6 +135,7 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
   check('nút nguy hiểm hover', 'destructive-foreground', 'destructive-hover');
   check('vòng focus / nền trang', 'ring', 'background', 3);
   check('vòng focus / card', 'ring', 'card', 3);
+  check('vòng focus / sidebar', 'ring', 'sidebar', 3);
   check('viền ô nhập', 'input', 'card', 3);
   check('viền ô nhập hover', 'border-hover', 'card', 3);
   check('viền card / nền trang', 'border-strong', 'background', 1.6);
@@ -107,7 +148,12 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
   check('số dòng được chọn / nền cột số dòng', 'primary-text', 'muted');
   check('chữ / hàng bảng được chọn', 'foreground', 'selected-bg');
   check('lỗi theo slug', 'destructive-text', 'destructive-soft');
-  check('chữ nhấn', 'primary-text', 'primary-soft');
+  check('chữ badge Đang mở', 'primary-text', 'primary-soft');
+  check('viền badge Đang mở / card', 'primary-border', 'card', 3);
+  for (const surface of ['sidebar', 'surface-hover', 'surface-active']) {
+    check(`chấm lab đang mở / ${surface}`, 'primary-text', surface, 3);
+    check(`chấm lab sắp hết hạn / ${surface}`, 'warning-text', surface, 3);
+  }
   check('chữ điểm trừ / card', 'deduction', 'card');
   check('chữ điểm trừ / chip', 'deduction', 'muted');
   check('chữ ở chip trung tính', 'status-neutral', 'neutral-count-bg');
