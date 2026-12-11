@@ -389,13 +389,14 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
   expect(
     sidebar.getByRole('link', { name: recent.title }),
   ).not.toHaveTextContent('đóng 2 giờ trước');
-  expect(sidebar.getByRole('link', { name: 'Xem tất cả (4)' })).toHaveAttribute(
-    'href',
-    '/app/classes/lop-1',
-  );
+  const all = sidebar.getByRole('link', { name: 'Xem tất cả (4)' });
+  expect(all).toHaveAttribute('href', '/app/classes/lop-1');
 
+  await user.click(all);
   await user.click(
-    within(screen.getByRole('main')).getByRole('link', { name: older.title }),
+    await within(screen.getByRole('main')).findByRole('link', {
+      name: older.title,
+    }),
   );
   expect(
     await sidebar.findByRole('link', { name: older.title }),
@@ -407,6 +408,97 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
     second.title,
     older.title,
   ]);
+});
+
+it('trang đầu xem trước ba lab đã đóng, trang lớp hiện đủ và dùng cùng độ rộng cột', async () => {
+  const time = Date.now();
+  const fixtures = [
+    ['mo-sau', 'Hạn còn xa', 'open', 72],
+    ['cu-nhat', 'Lab cũ nhất', 'closed', -72],
+    ['cu-gan', 'Vừa đóng', 'closed', -3],
+    ['sap-het', 'Hạn gần', 'open', 2],
+    ['nhap', 'Lab nháp', 'draft', 144],
+    ['cu-thu-ba', 'Đóng thứ ba', 'closed', -24],
+    ['cu-thu-hai', 'Đóng thứ hai', 'closed', -12],
+  ] as const;
+  const labs = fixtures.map(([id, title, phase, hours]) => ({
+    ...lab,
+    id,
+    title,
+    phase,
+    createdAt: lab.opensAt,
+    deadline: new Date(time + hours * 3_600_000).toISOString(),
+  }));
+  signedIn({
+    memberships: ['lop-1', 'lop-2'],
+    classResponse: () =>
+      Response.json({
+        classes: [
+          { id: 'lop-1', name: 'Lớp 1' },
+          { id: 'lop-2', name: 'Lớp 2' },
+        ],
+      }),
+    labsResponse: () => Response.json({ labs }),
+    fallback: (path) =>
+      path === '/classes/lop-2/labs'
+        ? Response.json({
+            labs: [
+              {
+                ...lab,
+                id: 'lop-2-mo',
+                classId: 'lop-2',
+                title: 'Lab lớp 2',
+                deadline: new Date(time + 24 * 3_600_000).toISOString(),
+                createdAt: lab.opensAt,
+              },
+            ],
+          })
+        : notFound(),
+  });
+  const user = userEvent.setup();
+  at('/');
+  await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
+  const main = within(screen.getByRole('main'));
+  const first = await main.findByRole('table', { name: 'Lab của Lớp 1' });
+  const second = main.getByRole('table', { name: 'Lab của Lớp 2' });
+  const columnClasses = (table: HTMLElement) =>
+    [...table.querySelectorAll('colgroup col')].map((col) => col.className);
+  expect(columnClasses(first)).toEqual(['', 'w-44', 'w-64']);
+  expect(columnClasses(second)).toEqual(columnClasses(first));
+  expect(first).toHaveClass('table-fixed');
+  const titles = (group: HTMLElement) =>
+    within(group)
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+
+  const open = within(first).getByRole('rowgroup', { name: 'Đang mở' });
+  expect(titles(open)).toEqual(['Hạn gần', 'Hạn còn xa']);
+  expect(within(open).getByText('Sắp hết hạn')).toBeVisible();
+  expect(
+    titles(within(first).getByRole('rowgroup', { name: 'Đã đóng' })),
+  ).toEqual(['Vừa đóng', 'Đóng thứ hai', 'Đóng thứ ba']);
+  expect(
+    main.queryByRole('link', { name: 'Lab cũ nhất' }),
+  ).not.toBeInTheDocument();
+  expect(
+    main.queryByRole('link', { name: 'Lab nháp' }),
+  ).not.toBeInTheDocument();
+
+  await user.click(main.getByRole('link', { name: 'Xem tất cả (4)' }));
+  const classMain = within(screen.getByRole('main'));
+  expect(
+    await classMain.findByRole('heading', { name: 'Lớp 1', level: 1 }),
+  ).toBeVisible();
+  expect(
+    classMain.queryByRole('heading', { name: 'Lớp 1', level: 2 }),
+  ).not.toBeInTheDocument();
+  const full = await classMain.findByRole('table', { name: 'Lab của Lớp 1' });
+  expect(
+    titles(within(full).getByRole('rowgroup', { name: 'Đã đóng' })),
+  ).toEqual(['Vừa đóng', 'Đóng thứ hai', 'Đóng thứ ba', 'Lab cũ nhất']);
+  expect(
+    classMain.queryByRole('link', { name: 'Xem tất cả (4)' }),
+  ).not.toBeInTheDocument();
 });
 
 it('sidebar thu gọn phân biệt các lớp bằng chữ viết tắt và giữ tên đầy đủ', async () => {

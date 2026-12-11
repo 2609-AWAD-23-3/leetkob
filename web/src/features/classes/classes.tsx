@@ -16,6 +16,8 @@ import { ClassNamesAlert } from './class-names-alert';
 import { DeadlineHint, Loading } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
+import { groupLabs } from '@/lib/lab-phase';
+import { useMinuteClock } from '@/lib/minute-clock';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 
@@ -25,7 +27,7 @@ const columns: readonly Column<LabSummary>[] = [
     label: 'Lab',
     cell: ({ id, title }) => (
       <Link
-        className="font-semibold hover:underline"
+        className="font-semibold wrap-anywhere hover:underline"
         to={`/labs/${encodeURIComponent(id)}`}
       >
         {title}
@@ -35,6 +37,7 @@ const columns: readonly Column<LabSummary>[] = [
   {
     id: 'phase',
     label: 'Trạng thái',
+    widthClassName: 'w-44',
     cell: ({ phase, deadline }) => (
       <PhaseBadge phase={phase} deadline={deadline} />
     ),
@@ -42,36 +45,48 @@ const columns: readonly Column<LabSummary>[] = [
   {
     id: 'deadline',
     label: 'Hạn nộp',
+    widthClassName: 'w-64',
     cell: ({ deadline, phase }) => (
       <DeadlineHint deadline={deadline} phase={phase} />
     ),
   },
 ];
+const closedPreviewLimit = 3;
 
 function ClassPanel({
   entry,
-  classLink,
+  preview = false,
   role,
 }: {
   entry: ClassEntry;
-  classLink?: boolean;
+  preview?: boolean;
   role: Role;
 }) {
   const { retryLabs } = useCatalog();
+  const now = useMinuteClock();
   const title = classLabel(entry);
   const { list } = entry;
-  const name = classLink ? (
-    <Link
-      className="hover:underline"
-      to={'/classes/' + encodeURIComponent(entry.id)}
-    >
+  const classPath = '/classes/' + encodeURIComponent(entry.id);
+  const name = (
+    <Link className="hover:underline" to={classPath}>
       {title}
     </Link>
-  ) : (
-    title
   );
   if (list.state === 'loading') return <Loading label="Đang tải lab của lớp" />;
-  if (list.state === 'ready' && list.labs.length === 0) {
+
+  const { open, closed, draft } = groupLabs(
+    list.state === 'ready' ? list.labs : [],
+    now,
+  );
+  const groups = [
+    { label: 'Đang mở', rows: open },
+    ...(role === 'TA' ? [{ label: 'Sắp mở', rows: draft }] : []),
+    {
+      label: 'Đã đóng',
+      rows: preview ? closed.slice(0, closedPreviewLimit) : closed,
+    },
+  ];
+  if (list.state === 'ready' && groups.every(({ rows }) => rows.length === 0)) {
     const empty = (
       <EmptyState title="Chưa có lab nào">
         {role === 'TA'
@@ -79,7 +94,7 @@ function ClassPanel({
           : 'Lab hiện ở đây khi lớp mở nhận bài.'}
       </EmptyState>
     );
-    return classLink ? (
+    return preview ? (
       <section>
         <h2 className="text-panel-title font-semibold">{name}</h2>
         {empty}
@@ -88,6 +103,31 @@ function ClassPanel({
       empty
     );
   }
+  const content =
+    list.state === 'error' ? (
+      <Stack className={preview ? 'items-start p-5' : 'items-start'}>
+        <ProblemAlert problem={list.problem} />
+        <Button
+          variant="outline"
+          size="sm"
+          loading={list.retrying ?? false}
+          onClick={() => retryLabs(entry.id)}
+        >
+          {list.retrying ? 'Đang tải…' : 'Thử lại'}
+        </Button>
+      </Stack>
+    ) : (
+      <Table
+        flush={preview}
+        columns={columns}
+        groups={groups}
+        rowId={(lab) => lab.id}
+        caption={'Lab của ' + title}
+        tableClassName="min-w-[40rem]"
+      />
+    );
+  if (!preview) return content;
+
   return (
     <Panel
       title={
@@ -96,29 +136,19 @@ function ClassPanel({
           {name}
         </Cluster>
       }
+      footer={
+        closed.length > closedPreviewLimit && (
+          <Link
+            to={classPath}
+            className="font-medium text-primary-text hover:underline"
+          >
+            Xem tất cả ({closed.length})
+          </Link>
+        )
+      }
       flush
     >
-      {list.state === 'error' ? (
-        <Stack className="items-start p-5">
-          <ProblemAlert problem={list.problem} />
-          <Button
-            variant="outline"
-            size="sm"
-            loading={list.retrying ?? false}
-            onClick={() => retryLabs(entry.id)}
-          >
-            {list.retrying ? 'Đang tải…' : 'Thử lại'}
-          </Button>
-        </Stack>
-      ) : (
-        <Table
-          flush
-          columns={columns}
-          rows={list.labs}
-          rowId={(lab) => lab.id}
-          caption={'Lab của ' + title}
-        />
-      )}
+      {content}
     </Panel>
   );
 }
@@ -147,7 +177,7 @@ export function HomePage({ role }: { role: Role }) {
       ) : role !== 'admin' && classes.length > 0 ? (
         <Stack gap={6}>
           {classes.map((entry) => (
-            <ClassPanel key={entry.id} entry={entry} classLink role={role} />
+            <ClassPanel key={entry.id} entry={entry} preview role={role} />
           ))}
         </Stack>
       ) : role === 'admin' && namesError ? null : (

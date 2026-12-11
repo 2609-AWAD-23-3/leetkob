@@ -78,3 +78,19 @@ Khi cuộn xuống cuối mã, tiêu đề, verdict, nút X và nút Đóng vẫ
 Sidebar rộng 272 px khi mở và 56 px khi thu gọn, hiện chữ CT và KT cho hai lớp fixture. Ở trang đầu, cả hai lớp vừa trong vùng điều hướng. Danh sách đang mở đưa lab còn 2 giờ lên đầu. Khi xem một lab đã đóng ngoài ba lab gần nhất, nhóm mở sẵn và giữ lab đó cùng hai lab đóng gần nhất. Nhóm vẫn có tối đa ba dòng lab và liên kết “Xem tất cả (N)” tới trang lớp. Ở ca này, vùng điều hướng cuộn riêng, còn trang vừa ngang 1366 px.
 
 Kiểm ở mức cỡ chữ và khoảng cách chữ lớn nhất với Sans, Serif và Mono. Trang và vùng điều hướng đều vừa ngang trong cả hai trạng thái mở và thu gọn.
+
+## 11/12/2026 — Batch 6, trang Lớp học và trang lớp
+
+Ảnh 1366×768 từ `fix/pa05-t13-ui-6-classes`, base `1ebb308`. Hai lượt dùng cùng fixture audit trên loopback và font Sans mặc định. Ảnh “Hai bảng lớp” cuộn tới vị trí có hàng của cả hai lớp để đối chiếu đường cột. [Audit F05–F07, F14 và F19](../../../design/pa05-t13/audit-2026-12-11.md)
+
+| Màn             | Trước sáng                                         | Sau sáng                                         | Trước tối                                         | Sau tối                                         |
+| --------------- | -------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------- | ----------------------------------------------- |
+| Lớp học         | [Ảnh](screens/ui-6-truoc-sang-lop-hoc.png)         | [Ảnh](screens/ui-6-sau-sang-lop-hoc.png)         | [Ảnh](screens/ui-6-truoc-toi-lop-hoc.png)         | [Ảnh](screens/ui-6-sau-toi-lop-hoc.png)         |
+| Hai bảng lớp    | [Ảnh](screens/ui-6-truoc-sang-lop-hoc-hai-lop.png) | [Ảnh](screens/ui-6-sau-sang-lop-hoc-hai-lop.png) | [Ảnh](screens/ui-6-truoc-toi-lop-hoc-hai-lop.png) | [Ảnh](screens/ui-6-sau-toi-lop-hoc-hai-lop.png) |
+| Trang lớp       | [Ảnh](screens/ui-6-truoc-sang-trang-lop.png)       | [Ảnh](screens/ui-6-sau-sang-trang-lop.png)       | [Ảnh](screens/ui-6-truoc-toi-trang-lop.png)       | [Ảnh](screens/ui-6-sau-toi-trang-lop.png)       |
+
+Ở lớp CTDL & GT, lab còn khoảng hai giờ đứng đầu nhóm đang mở. Trang đầu hiện bốn lab mở và ba lab đóng gần nhất. “Xem tất cả (5)” mở trang lớp, nơi hiện đủ năm lab đã đóng và chỉ có một tiêu đề lớp trong nội dung chính. Lab nháp do fixture trả về đã được lọc khỏi hai màn sinh viên.
+
+Cột Lab, Trạng thái và Hạn nộp lần lượt rộng 581, 176 và 256 px ở cả hai bảng sau sửa. Trước sửa, hai bảng lần lượt đo 505/181/327 và 463/196/354 px.
+
+Với cỡ chữ và khoảng cách chữ lớn nhất, hai bảng vẫn thẳng cột và trang vừa ngang 1366 px ở cả Sans, Serif và Mono.

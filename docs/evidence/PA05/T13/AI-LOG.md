@@ -287,3 +287,13 @@ Changed: Sidebar mở rộng 272 px, có nhãn nhóm Lớp học và tóm tắt 
 Rejected: Typecheck bắt lỗi vì mảng tên lớp trong test chưa là tuple. Hai ca Vitest trượt vì test mới bỏ qua basename `/app` và test tìm kiếm tìm tiêu đề Lớp học mà chưa chỉ định cấp 1. Tôi sửa phạm vi truy vấn và giữ các kỳ vọng về điều hướng.
 By hand: Codex chụp 12 PNG 1366×768 trong hai theme trên cùng fixture local. Kiểm tên tối đa hai dòng, tooltip bằng bàn phím, lab đang xem trong nhóm đóng, liên kết Xem tất cả và số request chi tiết lab trên trang đầu bằng 0. Đóng tab và hai tiến trình local sau khi kiểm.
 Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (96/96), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,13 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-5-sidebar-lớp-và-lab).
+
+## 2026-12-11 — Batch 6, trang Lớp học và trang lớp
+
+Tool: OpenAI Codex CLI (`gpt-6.2-sol`) làm worker qua Orca; lead là Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), review và commit.
+Asked for: Chia nhóm lab theo pha và hạn, mở danh sách đầy đủ từ trang lớp, bỏ tiêu đề lặp và căn các cột giữa lớp theo F05–F07, F14 và F19.
+Kept: Dữ liệu lớp từ catalog, component badge và thời hạn, các trạng thái lỗi và rỗng, quyền của sinh viên và màn quản lý lớp riêng của TA và admin.
+Changed: Mỗi bảng dùng nhóm hàng có nhãn và một bộ tiêu đề cột. Trang đầu ưu tiên lab đang mở theo hạn tăng dần và xem trước ba lab đóng gần nhất. “Xem tất cả (N)” dẫn tới trang lớp khi còn lab đã đóng ngoài bản xem trước. Trang lớp sinh viên hiện đầy đủ hai nhóm với tên lớp ở tiêu đề trang. Các bảng dùng cột chung qua `colgroup`. Cập nhật test sidebar để đi qua trang lớp khi mở một lab cũ.
+Rejected: Test mới lấy vùng `main` lúc ứng dụng còn tải phiên. Testing Library báo không tìm được bảng trong vùng đó sau khi ứng dụng thay vùng tải bằng trang chính. Tôi chờ tiêu đề cấp 1 trước khi giới hạn truy vấn.
+By hand: Codex chụp 12 PNG trước và sau tại 1366×768 trên cùng fixture và hai theme. Đo ba cột sau sửa lần lượt 581, 176 và 256 px ở cả hai lớp. Kiểm “Xem tất cả (5)” dẫn tới đúng trang lớp và hiện đủ năm lab đóng. Đóng tab và hai tiến trình local sau khi kiểm.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm test` (97/97), `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,15 kB. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-6-trang-lớp-học-và-trang-lớp).
