@@ -10,7 +10,6 @@ import {
   PageHeader,
   Panel,
   Stack,
-  UnavailableAction,
 } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
 import { ClassNamesAlert } from './class-names-alert';
@@ -48,9 +47,11 @@ const columns: readonly Column<LabSummary>[] = [
 function ClassPanel({
   entry,
   classLink,
+  role,
 }: {
   entry: ClassEntry;
   classLink?: boolean;
+  role: Role;
 }) {
   const { retryLabs } = useCatalog();
   const title = classLabel(entry);
@@ -69,7 +70,9 @@ function ClassPanel({
   if (list.state === 'ready' && list.labs.length === 0) {
     const empty = (
       <EmptyState title="Chưa có lab nào">
-        Lab hiện ở đây khi lớp mở nhận bài.
+        {role === 'TA'
+          ? 'Mở lớp để tạo lab.'
+          : 'Lab hiện ở đây khi lớp mở nhận bài.'}
       </EmptyState>
     );
     return classLink ? (
@@ -121,7 +124,7 @@ export function HomePage({ role }: { role: Role }) {
   const waitingForNames =
     (role === 'admin' || classes.length > 0) && namesLoading;
   const waitingForLabs =
-    role === 'student' && classes.some(({ list }) => list.state === 'loading');
+    role !== 'admin' && classes.some(({ list }) => list.state === 'loading');
   usePageTitle('Lớp học');
   return (
     <>
@@ -137,10 +140,10 @@ export function HomePage({ role }: { role: Role }) {
       />
       {waitingForNames || waitingForLabs ? (
         <Loading label="Đang tải lớp học" />
-      ) : role === 'student' && classes.length > 0 ? (
+      ) : role !== 'admin' && classes.length > 0 ? (
         <Stack gap={6}>
           {classes.map((entry) => (
-            <ClassPanel key={entry.id} entry={entry} classLink />
+            <ClassPanel key={entry.id} entry={entry} classLink role={role} />
           ))}
         </Stack>
       ) : role === 'admin' && namesError ? null : (
@@ -198,31 +201,10 @@ export function ClassPage({ role }: { role: Role }) {
     <>
       <PageHeader title={title} />
       {role === 'student' ? (
-        <ClassPanel entry={entry} />
+        <ClassPanel entry={entry} role={role} />
       ) : (
         <EmptyState title="Chưa có nội dung lớp học" />
       )}
-    </>
-  );
-}
-
-export function PlaceholderPage({
-  title,
-  empty,
-  action,
-}: {
-  title: string;
-  empty: string;
-  action: string;
-}) {
-  usePageTitle(title);
-  return (
-    <>
-      <PageHeader
-        title={title}
-        action={<UnavailableAction>{action}</UnavailableAction>}
-      />
-      <EmptyState title={empty} />
     </>
   );
 }

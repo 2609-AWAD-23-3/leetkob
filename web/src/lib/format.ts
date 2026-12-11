@@ -40,3 +40,21 @@ export function slugify(label: string) {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 }
+
+// `datetime-local` inputs show Vietnam time (GMT+7, no daylight saving); the
+// API takes canonical UTC with milliseconds.
+const vnOffsetMs = 7 * 60 * 60 * 1000;
+
+export function vnLocalToIso(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute] = match.map(Number) as number[];
+  const ms = Date.UTC(year!, month! - 1, day!, hour!, minute!) - vnOffsetMs;
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+export function isoToVnLocal(iso: string) {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return '';
+  return new Date(ms + vnOffsetMs).toISOString().slice(0, 16);
+}

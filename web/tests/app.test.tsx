@@ -770,24 +770,6 @@ it('sinh viên nhập mã mời và đi đến lớp được server trả về'
   ).toBe('{"inviteCode":"LOP1ABCD"}');
 });
 
-it.each([
-  { role: 'admin', path: '/ta-accounts', action: 'Tạo tài khoản TA' },
-] as const)(
-  'action $action đọc được lý do khi focus và không kích hoạt',
-  async ({ role, path, action }) => {
-    signedIn({ role });
-    at(path);
-    const user = userEvent.setup();
-    const button = await screen.findByRole('button', { name: action });
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveAccessibleDescription('Tính năng chưa khả dụng.');
-    button.focus();
-    await user.keyboard('{Enter}');
-    expect(button).toHaveFocus();
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-  },
-);
-
 it('danh sách lớp chuyển từ tải đến lab rỗng mà không dựng bảng hay card', async () => {
   let finish!: (value: Response) => void;
   signedIn({
@@ -815,23 +797,26 @@ it('admin chờ danh sách lớp và hiện trạng thái rỗng khi API trả m
   let finish!: (value: Response) => void;
   signedIn({
     role: 'admin',
-    classResponse: () =>
-      new Promise<Response>((done) => {
-        finish = done;
-      }),
+    classResponse: () => Response.json({ classes: [] }),
+    fallback: (path) =>
+      path === '/admin/classes'
+        ? new Promise<Response>((done) => {
+            finish = done;
+          })
+        : notFound(),
   });
   at('/');
-  await screen.findByLabelText('Đang tải lớp học');
+  await screen.findByLabelText('Đang tải dữ liệu');
   expect(screen.queryByText('Chưa có lớp nào')).not.toBeInTheDocument();
   await act(async () => finish(Response.json({ classes: [] })));
   expect(screen.getByText('Chưa có lớp nào')).toBeVisible();
-  expect(screen.getByRole('main').querySelector('.surface')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Tạo lớp' })).toBeVisible();
 });
 
-it('trang chi tiết lớp của admin hiện lỗi tải danh sách lớp và cho thử lại', async () => {
-  const classResponse = vi
+it('trang chi tiết lớp của admin hiện lỗi tải lớp và cho thử lại', async () => {
+  const classDetail = vi
     .fn<() => Response>()
-    .mockReturnValueOnce(
+    .mockImplementationOnce(() =>
       Response.json(
         {
           type: 'https://leetkob.example/problems/internal',
@@ -843,27 +828,37 @@ it('trang chi tiết lớp của admin hiện lỗi tải danh sách lớp và c
         },
       ),
     )
-    .mockReturnValue(
-      Response.json({ classes: [{ id: 'lop-1', name: 'Lớp 1' }] }),
+    .mockImplementation(() =>
+      Response.json({
+        class: {
+          id: 'lop-1',
+          name: 'Lớp 1',
+          inviteCode: 'LOP1ABCD',
+          taCount: 1,
+          studentCount: 0,
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      }),
     );
-  signedIn({ role: 'admin', classResponse });
+  signedIn({
+    role: 'admin',
+    classResponse: () =>
+      Response.json({ classes: [{ id: 'lop-1', name: 'Lớp 1' }] }),
+    fallback: (path) =>
+      path === '/classes/lop-1' ? classDetail() : notFound(),
+  });
   at('/classes/lop-1');
 
-  const pageTitle = await screen.findByRole('heading', { name: 'Lớp học' });
-  const main = screen.getByRole('main');
-  expect(main).toContainElement(pageTitle);
-  expect(await within(main).findByRole('alert')).toHaveTextContent(
+  expect(await screen.findByRole('alert')).toHaveTextContent(
     'Máy chủ đang gặp lỗi (internal)',
   );
-  fireEvent.click(
-    within(main).getByRole('button', { name: 'Thử tải lại tên lớp' }),
-  );
+  const main = screen.getByRole('main');
+  fireEvent.click(within(main).getByRole('button', { name: 'Thử lại' }));
 
   expect(
-    await within(main).findByRole('heading', { name: 'Lớp 1' }),
+    await within(main).findByRole('heading', { name: 'Lớp 1', level: 1 }),
   ).toBeVisible();
-  expect(within(main).queryByRole('alert')).not.toBeInTheDocument();
-  expect(classResponse).toHaveBeenCalledTimes(2);
+  expect(classDetail).toHaveBeenCalledTimes(2);
 });
 
 it('lab hiện lỗi tại trang, Thử lại lấy dữ liệu mới', async () => {

@@ -71,6 +71,7 @@ export function Table<T>({
                 className={cn(
                   'border-b border-border text-left font-semibold whitespace-nowrap',
                   compact ? 'h-9 px-2.5' : 'h-10 px-4',
+                  flush && 'first:pl-5 last:pr-5',
                   numeric && 'text-right tabular-nums',
                 )}
               >
@@ -101,6 +102,7 @@ export function Table<T>({
                       compact
                         ? 'h-(--row-height-compact) px-2.5'
                         : 'h-(--row-height-comfortable)',
+                      flush && 'first:pl-5 last:pr-5',
                       numeric && 'text-right tabular-nums',
                     )}
                   >

@@ -11,11 +11,47 @@ const ClassPage = lazy(() =>
 const HomePage = lazy(() =>
   loadClasses().then(({ HomePage }) => ({ default: HomePage })),
 );
-const PlaceholderPage = lazy(() =>
-  loadClasses().then(({ PlaceholderPage }) => ({ default: PlaceholderPage })),
-);
 const LabPage = lazy(() =>
   import('@/features/lab/lab').then(({ LabPage }) => ({ default: LabPage })),
+);
+const AdminHomePage = lazy(() =>
+  import('@/features/staff/admin-home').then(({ AdminHomePage }) => ({
+    default: AdminHomePage,
+  })),
+);
+const StaffClassPage = lazy(() =>
+  import('@/features/staff/class-page').then(({ StaffClassPage }) => ({
+    default: StaffClassPage,
+  })),
+);
+const TaAccountsPage = lazy(() =>
+  import('@/features/staff/ta-accounts').then(({ TaAccountsPage }) => ({
+    default: TaAccountsPage,
+  })),
+);
+const loadTaLab = () => import('@/features/ta-lab/ta-lab');
+const TaLabPage = lazy(() =>
+  loadTaLab().then(({ TaLabPage }) => ({ default: TaLabPage })),
+);
+const LabCreatePage = lazy(() =>
+  import('@/features/ta-lab/lab-create').then(({ LabCreatePage }) => ({
+    default: LabCreatePage,
+  })),
+);
+const ReviewItemPage = lazy(() =>
+  import('@/features/ta-lab/review-item').then(({ ReviewItemPage }) => ({
+    default: ReviewItemPage,
+  })),
+);
+const AppealPage = lazy(() =>
+  import('@/features/ta-lab/appeal').then(({ AppealPage }) => ({
+    default: AppealPage,
+  })),
+);
+const MarkPage = lazy(() =>
+  import('@/features/ta-lab/mark').then(({ MarkPage }) => ({
+    default: MarkPage,
+  })),
 );
 const JoinPage = lazy(() =>
   import('@/features/classes/join').then(({ JoinPage }) => ({
@@ -35,13 +71,46 @@ export const appRoutes: readonly AppRoute[] = [
   {
     path: '/',
     menu: { label: 'Lớp học', icon: BookOpen },
-    page: (role) => <HomePage role={role} />,
+    page: (role) =>
+      role === 'admin' ? <AdminHomePage /> : <HomePage role={role} />,
   },
-  { path: '/classes/:classId', page: (role) => <ClassPage role={role} /> },
+  {
+    path: '/classes/:classId',
+    page: (role) =>
+      role === 'student' ? (
+        <ClassPage role={role} />
+      ) : (
+        <StaffClassPage role={role} />
+      ),
+  },
+  {
+    path: '/classes/:classId/labs/new',
+    roles: ['TA'],
+    breadcrumb: 'Tạo lab',
+    page: () => <LabCreatePage />,
+  },
   {
     path: '/labs/:labId',
     roles: ['student', 'TA'],
-    page: (role) => <LabPage role={role} />,
+    page: (role) => (role === 'TA' ? <TaLabPage /> : <LabPage role={role} />),
+  },
+  { path: '/labs/:labId/:tab', roles: ['TA'], page: () => <TaLabPage /> },
+  {
+    path: '/labs/:labId/marks/:submissionId',
+    roles: ['TA'],
+    page: () => <MarkPage />,
+  },
+  {
+    path: '/review-items/:itemId',
+    roles: ['TA'],
+    breadcrumb: 'Chi tiết review',
+    page: () => <ReviewItemPage />,
+  },
+  {
+    path: '/appeals/:appealId',
+    roles: ['TA'],
+    breadcrumb: 'Khiếu nại',
+    page: () => <AppealPage />,
   },
   {
     path: '/join',
@@ -53,13 +122,7 @@ export const appRoutes: readonly AppRoute[] = [
     path: '/ta-accounts',
     roles: ['admin'],
     menu: { label: 'Tài khoản TA', icon: UsersRound },
-    page: () => (
-      <PlaceholderPage
-        title="Tài khoản TA"
-        empty="Chưa có tài khoản TA"
-        action="Tạo tài khoản TA"
-      />
-    ),
+    page: () => <TaAccountsPage />,
   },
   { path: '*', page: () => <ErrorPage status={404} /> },
 ];
