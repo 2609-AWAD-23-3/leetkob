@@ -37,21 +37,25 @@ docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
 ```
 
 ### Bước 2 — Diễn tập migration `0009`–`0010` trên bản sao dữ liệu thật (hoàn tất checklist T14)
-Build trước image `api` mới (trong khi stack cũ vẫn đang phục vụ bình thường) để có mã nguồn migration mới nhất. Sau đó **chỉ định rõ một file backup cụ thể** và kiểm tra file đọc được (tránh dùng wildcard `pre-pa05-*.sql` trực tiếp sau `<` vì Bash báo `ambiguous redirect` khi `~/backups/` có từ 2 file trở lên), nạp vào database tạm `leetkob_verify` (tách riêng hai câu `DROP DATABASE` và `CREATE DATABASE` để Postgres không báo lỗi `cannot run inside a transaction block`) rồi chạy thử migrate:
+Build trước image `api` mới (trong khi stack cũ vẫn đang phục vụ bình thường) để có mã nguồn migration mới nhất. Sau đó **chỉ định rõ một file backup cụ thể** và kiểm tra file đọc được, khác rỗng (tránh dùng wildcard `pre-pa05-*.sql` trực tiếp sau `<` vì Bash báo `ambiguous redirect` khi `~/backups/` có từ 2 file trở lên). Toàn bộ khối từ kiểm tra file, tạo DB tạm `leetkob_verify`, restore dump tới chạy thử migrate được bọc trong subshell `( set -euo pipefail; ... )` để dừng ngay nếu kiểm tra file hoặc `psql` restore thất bại (chỉ chạy migrate sau khi restore thành công mà không làm văng phiên SSH tương tác):
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yml build api
 ls -l ~/backups/pre-pa05-*.sql
 BACKUP_FILE="$HOME/backups/pre-pa05-<TIMESTAMP>.sql"
-test -r "$BACKUP_FILE"
 
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-  sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;" -c "CREATE DATABASE leetkob_verify;"'
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-  sh -c 'psql -U "$POSTGRES_USER" -d leetkob_verify -v ON_ERROR_STOP=1 -q' < "$BACKUP_FILE"
-docker compose --env-file deploy/.env -f deploy/compose.yml run --rm --no-deps api \
-  sh -c 'DATABASE_URL="${DATABASE_URL%/*}/leetkob_verify" node -e "import(\"./dist/db/postgres/index.js\").then(async ({ createPostgresStore }) => { const f = createPostgresStore({ connectionString: process.env.DATABASE_URL }); await f.ready; await f.store.close(); console.log(\"Migration verify OK\"); })"'
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-  sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;"'
+(
+  set -euo pipefail
+  test -r "$BACKUP_FILE"
+  test -s "$BACKUP_FILE"
+  docker compose --env-file deploy/.env -f deploy/compose.yml build api
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;" -c "CREATE DATABASE leetkob_verify;"'
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d leetkob_verify -v ON_ERROR_STOP=1 -q' < "$BACKUP_FILE"
+  docker compose --env-file deploy/.env -f deploy/compose.yml run --rm --no-deps api \
+    sh -c 'DATABASE_URL="${DATABASE_URL%/*}/leetkob_verify" node -e "import(\"./dist/db/postgres/index.js\").then(async ({ createPostgresStore }) => { const f = createPostgresStore({ connectionString: process.env.DATABASE_URL }); await f.ready; await f.store.close(); console.log(\"Migration verify OK\"); })"'
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;"'
+)
 ```
 
 ### Bước 3 — Deploy một lệnh (zero-build-downtime, backup, inject `BUILD_*`, verify `/version`)

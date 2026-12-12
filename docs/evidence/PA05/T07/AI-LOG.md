@@ -43,11 +43,12 @@ Tool: Antigravity assistant (Gemini 4).
 Asked for: Kiểm tra PR #137, sửa 3 góp ý review của Vượng (`@vinny2707`) và chạy lại đối chiếu checksum toàn bộ bảng PA04 trên bản dump `pre-pa05-20261211T073153Z.sql`.
 Kept: Giữ nguyên các phần evidence deploy/rollback trước đó và checklist `[x]` mục diễn tập migration T14 sau khi có đủ checksum.
 Changed:
-- Sửa `docs/deploy/pa05-runbook.md` Bước 2: bỏ wildcard `pre-pa05-*.sql` sau `<`, thay bằng biến `BACKUP_FILE` chỉ định rõ một file kèm `test -r "$BACKUP_FILE"`.
+- Sửa `docs/deploy/pa05-runbook.md` Bước 2: bỏ wildcard `pre-pa05-*.sql` sau `<`, thay bằng biến `BACKUP_FILE` chỉ định rõ một file, rồi bọc toàn bộ khối `test -r "$BACKUP_FILE"`, `test -s "$BACKUP_FILE"`, build, tạo DB tạm, restore, migrate và dọn `leetkob_verify` trong subshell `( set -euo pipefail; ... )` để dừng ngay nếu kiểm tra file hoặc restore lỗi.
 - Bổ sung bảng kết quả SHA-256 trước/sau migration cho cả 17 bảng PA04 (chỉ ghi số dòng và hash, không in dữ liệu thật) vào `docs/evidence/PA05/T07/README.md` và cập nhật `docs/plans/PA05.md`; sửa lỗi chính tả `leetskob_verify` thành `leetkob_verify`.
 Rejected: Không dùng phương án bỏ tick `[ ]` mục T14 để đi nhanh, mà chạy lại đối chiếu hash đầy đủ trên VPS; cũng không in dữ liệu thật của DB vào terminal hay evidence.
 Mistakes caught:
 - Góp ý của Vượng chỉ ra đúng chỗ runbook dùng `< ~/backups/pre-pa05-*.sql` sẽ bị `ambiguous redirect` khi có 2 file backup cùng mẫu, và lần chạy đầu mới kiểm 5 bảng theo số dòng chứ chưa kiểm hash cột cũ.
+- Ở lượt sửa `80d7a29`, Vượng phát hiện thêm `test -r "$BACKUP_FILE"` và lệnh `psql` restore đứng rời nhau nên nếu paste vào Bash mặc định không có `set -e` thì migrate vẫn chạy trên DB rỗng hoặc restore lỗi; bọc lại vào subshell `( set -euo pipefail; ... )` kèm `test -s` để chặn lỗi ngay từ đầu mà không làm văng phiên SSH.
 - Lần chạy script SSH đầu tiên dùng `docker compose exec -T` trong `bash -s` bị nuốt mất stdin nên ngắt giữa chừng; đổi sang ghi script tạm rồi xóa ngay sau khi chạy thì lấy đủ SHA-256 cả 17 bảng khớp 100%.
 By hand: Đọc kỹ comment của Vượng trên PR #137, chọn hướng kiểm tra đủ checksum và rà lại diff trước khi push lại nhánh.
 
