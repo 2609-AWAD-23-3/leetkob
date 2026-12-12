@@ -591,3 +591,10 @@ Changed: Catalog truyền `mine`, `publishedAt` và `tas` tới các màn sinh v
 Rejected: Ảnh đầu chỉ có chấm ở cạnh điểm trong danh sách chính, cần rê chuột mới biết ý nghĩa. Tôi thêm số khiếu nại đang chờ ngay cạnh điểm và giữ chấm gọn trong sidebar. Lần đo request qua Vite dev đếm hai lượt do StrictMode. Tôi đo lại bằng bản production.
 By hand: Codex xem trang đầu, sidebar và trang lớp ở Giấy và Tối, 1366×768. Khi mở trang đầu và chuyển sang lớp, Chrome ghi một request danh sách lab cho mỗi lớp và không gọi API theo từng lab. Kiểm fixture bằng sinh viên A, sinh viên B và TA. [Ảnh và điểm tự review](screens/README.md#vòng-12--trạng-thái-lab-và-ta-phụ-trách).
 Checks: Lint, typecheck, build, Prettier, contrast (`fail=0`) và `git diff --check` exit 0. Vite cảnh báo chunk chính 510,56 kB, sau gzip 161,90 kB. `npx vitest run --testTimeout=15000` exit 1 với 114/115 test đạt. Ca đã biết “TA xác nhận gia hạn theo giờ Việt Nam” không tìm thấy nút “Gia hạn” khi chạy local. Diff của file test TA chỉ bổ sung `tas` cho fixture kiểu `ClassInfo`. Các server kiểm thử đã dừng.
+
+## 2026-12-13 — Đồng bộ trạng thái lab ở sidebar
+
+Tool: OpenAI Codex CLI làm worker qua Orca theo [review của Phúc trên PR #149](https://github.com/2609-AWAD-23-3/leetkob/pull/149#pullrequestreview-6314726120).
+Changed: SSE `submission`, `published`, `mark` và khiếu nại thành công báo catalog tải lại danh sách đúng lớp. Catalog gom các tín hiệu đến trong 150 ms vào một lượt tải và giữ danh sách cũ đến khi có phản hồi. Snapshot đầu không tải thêm catalog.
+Rejected: Typecheck phát hiện ca kết nối lại vẫn gọi chữ ký cũ của `useHistory`. Tôi cập nhật cách gọi và giữ nguyên các kỳ vọng về backoff và 401.
+By hand: Trước bản sửa, test gom sự kiện thiếu lần tải danh sách và test Publish không thấy điểm trong sidebar. Sau khi nối lại catalog, Vitest xác nhận sidebar lên AC, trang Lớp học dùng kết quả đã làm mới, và sidebar hiện số khiếu nại sau khi gửi thành công. Lint, typecheck, build, Prettier và `git diff --check` exit 0. Build cảnh báo chunk chính 510,95 kB. `npx vitest run --testTimeout=15000` exit 1 với 115/116 test đạt. Chỉ ca gia hạn TA đã biết còn lỗi local.

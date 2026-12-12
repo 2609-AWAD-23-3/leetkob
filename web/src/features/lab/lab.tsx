@@ -107,17 +107,24 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
   const { resource, retry, retrying } = useResource<{ lab: Lab }>(labPath);
   const lab = resource.state === 'ready' ? resource.data.lab : undefined;
   const student = lab !== undefined && role === 'student';
+  const { classes, invalidateLabs } = useCatalog();
+  function refreshLabSummary() {
+    if (student) invalidateLabs(lab.classId);
+  }
   const marks = useResource<MyMark>(
     `${labPath}/marks/mine`,
     true,
     student ? undefined : null,
   );
-  const history = useHistory(labId, marks.retry, student);
+  const history = useHistory(labId, {
+    enabled: student,
+    onMarksChanged: marks.retry,
+    onLabSummaryChanged: refreshLabSummary,
+  });
   const record =
     marks.resource.state === 'ready' ? marks.resource.data : undefined;
   const visibleLab =
     lab && record?.published ? { ...lab, phase: 'closed' as const } : lab;
-  const { classes } = useCatalog();
   const owner = classes.find(
     ({ list }) =>
       list.state === 'ready' && list.labs.some(({ id }) => id === labId),
@@ -195,7 +202,13 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
           }
         />
       );
-      const points = <MarksPanel key="marks" marks={marks} />;
+      const points = (
+        <MarksPanel
+          key="marks"
+          marks={marks}
+          onAppealSubmitted={refreshLabSummary}
+        />
+      );
       body = (
         <>
           <PageColumns asideLabel="Bài nộp" aside={submissions}>

@@ -14,8 +14,10 @@ import { SubmissionDetail } from './submission-detail';
 
 export function MarksPanel({
   marks,
+  onAppealSubmitted,
 }: {
   marks: ReturnType<typeof useResource<MyMark>>;
+  onAppealSubmitted: () => void;
 }) {
   const [sent, setSent] = useState<ReadonlyMap<string, Appeal>>(new Map());
   const { resource, retry, retrying } = marks;
@@ -113,6 +115,7 @@ export function MarksPanel({
                               new Map(previous).set(value.constraintId, value),
                             );
                             retry();
+                            onAppealSubmitted();
                           }}
                         />
                       )

@@ -162,7 +162,7 @@ Theo góp ý của Vỹ sau khi bấm thử vòng 9.
 
 Theo API #148 cho đề xuất #69, sidebar, trang Lớp học và trang lớp sinh viên dùng `GET /classes/{classId}/labs` đã có trong catalog. Lab đang mở hiện “Chưa nộp”, trạng thái hàng chấm hoặc verdict bài gần nhất. Thẻ Hạn gần nhất ghi rõ đã nộp hay chưa. Danh sách lab đã đóng hiện “Chưa công bố” hoặc điểm trên thang 10, kể cả 0. Sidebar giữ trạng thái bài nộp cho đến khi có điểm. Chấm khiếu nại ở sidebar có số lượng trong tooltip. Danh sách chính ghi số khiếu nại đang chờ ngay cạnh điểm.
 
-Tên TA lấy từ `tas` trong danh sách lớp, giữ thứ tự API và nối bằng dấu phẩy. Sidebar rút gọn dòng tên bằng dấu ba chấm khi thiếu chỗ, tooltip giữ đủ tên. Các màn danh sách hiển thị dữ liệu của lần tải catalog. Luồng bài nộp và điểm theo thời gian thực tiếp tục chạy ở trang lab. Màn TA và admin giữ cách hiển thị hiện có.
+Tên TA lấy từ `tas` trong danh sách lớp, giữ thứ tự API và nối bằng dấu phẩy. Sidebar rút gọn dòng tên bằng dấu ba chấm khi thiếu chỗ, tooltip giữ đủ tên. Khi trang lab nhận SSE về bài nộp, công bố hoặc điểm, hay gửi khiếu nại thành công, catalog tải lại danh sách của lớp đó. Các thay đổi gần nhau dùng chung một lượt tải. Màn TA và admin giữ cách hiển thị hiện có.
 
 ## Quyết định đã chốt
 

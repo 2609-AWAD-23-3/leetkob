@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import { asProblem, request } from '@/api';
 import type {
@@ -29,6 +36,7 @@ type Catalog = {
   retryNames: () => void;
   retryingNames: boolean;
   retryLabs: (id: string) => void;
+  invalidateLabs: (id: string) => void;
 };
 const CatalogContext = createContext<Catalog>({
   classes: [],
@@ -36,6 +44,7 @@ const CatalogContext = createContext<Catalog>({
   retryNames() {},
   retryingNames: false,
   retryLabs() {},
+  invalidateLabs() {},
 });
 
 export function useCatalog() {
@@ -71,7 +80,15 @@ export function CatalogProvider({
     [me.memberships, role],
   );
   const [lists, setLists] = useState<Record<string, LabList>>({});
-  const [retries, setRetries] = useState<Record<string, number>>({});
+  const [attempts, setAttempts] = useState<Record<string, number>>({});
+  const pendingRefreshes = useRef(new Map<string, number>());
+  useEffect(() => {
+    const pending = pendingRefreshes.current;
+    return () => {
+      for (const timer of pending.values()) window.clearTimeout(timer);
+      pending.clear();
+    };
+  }, []);
   const {
     resource: classNames,
     retry: retryNames,
@@ -94,6 +111,23 @@ export function CatalogProvider({
     };
   });
 
+  function reloadLabs(id: string) {
+    setAttempts((current) => ({ ...current, [id]: (current[id] ?? 0) + 1 }));
+  }
+
+  function invalidateLabs(id: string) {
+    const pending = pendingRefreshes.current;
+    if (role === 'admin' || !ids.includes(id) || pending.has(id)) return;
+    // Batch nearby events by class and keep the last list visible while loading.
+    pending.set(
+      id,
+      window.setTimeout(() => {
+        pending.delete(id);
+        reloadLabs(id);
+      }, 150),
+    );
+  }
+
   return (
     <CatalogContext.Provider
       value={{
@@ -102,7 +136,13 @@ export function CatalogProvider({
         ...(namesError && { namesError }),
         retryNames,
         retryingNames,
+        invalidateLabs,
         retryLabs: (id) => {
+          const timer = pendingRefreshes.current.get(id);
+          if (timer !== undefined) {
+            window.clearTimeout(timer);
+            pendingRefreshes.current.delete(id);
+          }
           setLists((current) => {
             const previous = current[id];
             return {
@@ -113,10 +153,7 @@ export function CatalogProvider({
                   : { state: 'loading' },
             };
           });
-          setRetries((current) => ({
-            ...current,
-            [id]: (current[id] ?? 0) + 1,
-          }));
+          reloadLabs(id);
         },
       }}
     >
@@ -125,7 +162,7 @@ export function CatalogProvider({
           <ClassLabs
             key={id}
             id={id}
-            attempt={retries[id] ?? 0}
+            attempt={attempts[id] ?? 0}
             setLists={setLists}
           />
         ))}

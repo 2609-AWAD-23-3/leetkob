@@ -46,6 +46,33 @@ const lab: Lab = {
   constraints: [{ id: 'C1', text: 'Không dùng std::map.', deduction: 3 }],
 };
 const notFound = () => new Response(null, { status: 404 });
+function catalogLab(
+  mine: Partial<StudentLabStatus> = {},
+  publishedAt: string | null = null,
+): LabSummary {
+  const { id, classId, title, opensAt } = lab;
+  return {
+    id,
+    classId,
+    title,
+    opensAt,
+    createdAt: opensAt,
+    deadline: new Date(Date.now() + 86_400_000).toISOString(),
+    phase: publishedAt ? 'closed' : 'open',
+    publishedAt,
+    mine: {
+      submitted: false,
+      lastStatus: null,
+      lastVerdict: null,
+      counted: null,
+      published: publishedAt !== null,
+      score: null,
+      pendingAppeals: 0,
+      ...mine,
+    },
+  };
+}
+
 function eventFixture(
   submissions: SubmissionSummary[] = [],
   counted: CountedSubmission | null = null,
@@ -1018,6 +1045,17 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   let submissions: SubmissionSummary[] = [];
   const selected = { submissionId: row.id, final: false };
   const fetch = signedIn({
+    labsResponse: () =>
+      Response.json({
+        labs: [
+          catalogLab({
+            submitted: submissions.length > 0,
+            lastStatus: submissions[0]?.status ?? null,
+            lastVerdict: submissions[0]?.verdict ?? null,
+            counted: submissions.length ? selected : null,
+          }),
+        ],
+      }),
     labResponse: () =>
       Response.json({
         lab: {
@@ -1053,7 +1091,14 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   });
   const user = userEvent.setup();
   at('/labs/dem-tu');
-  expect(await screen.findByText('Trực tiếp')).toBeVisible();
+  expect(
+    await screen.findByText('Trực tiếp', {}, { timeout: 3000 }),
+  ).toBeVisible();
+  const sidebar = within(
+    screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  const labLink = await sidebar.findByRole('link', { name: lab.title });
+  expect(labLink).toHaveTextContent('Chưa nộp');
   await user.click(screen.getByRole('button', { name: 'Nộp bài' }));
   const dialog = screen.getByRole('dialog');
   expect(
@@ -1084,14 +1129,23 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   expect(new Headers(post?.[1]?.headers).get('Idempotency-Key')).toMatch(
     /^[a-f\d-]{36}$/,
   );
+  const finalRow = { ...row, status: 'judged', verdict: 'AC' } as const;
+  submissions = [finalRow];
   await act(() =>
     stream.send({
       type: 'submission',
-      data: { ...row, status: 'judged', verdict: 'AC', counted: selected },
+      data: { ...finalRow, counted: selected },
     }),
   );
   // Judged rows show one merged verdict badge instead of `judged` plus a verdict.
-  expect(await screen.findByText('AC')).toBeVisible();
+  expect(
+    await within(screen.getByLabelText('Bài nộp')).findByText('AC'),
+  ).toBeVisible();
+  expect(await within(labLink).findByText('AC')).toBeVisible();
+  expect(labLink).not.toHaveTextContent('Chưa nộp');
+  expect(
+    fetch.mock.calls.filter(([url]) => url === '/labs/dem-tu'),
+  ).toHaveLength(1);
   expect(screen.queryByText('queued · chờ chấm')).not.toBeInTheDocument();
   expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Xem bài' }));
@@ -1108,6 +1162,99 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   expect(source).not.toContainElement(verdict);
   expect(source.previousElementSibling).toContainElement(verdict);
   expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+});
+
+it('gom SSE dồn dập và chỉ tải lại danh sách lab của lớp đang xem', async () => {
+  const stream = eventFixture();
+  const row: SubmissionSummary = {
+    id: 'submission-1',
+    labId: lab.id,
+    studentId: 'u1',
+    submittedAt: '2026-12-04T10:00:00.000Z',
+    status: 'queued',
+    verdict: null,
+  };
+  const counted = { submissionId: row.id, final: false };
+  let latest: SubmissionSummary | undefined;
+  const fetch = signedIn({
+    memberships: ['lop-1', 'lop-2'],
+    labsResponse: () =>
+      Response.json({
+        labs: [
+          catalogLab({
+            submitted: latest !== undefined,
+            lastStatus: latest?.status ?? null,
+            lastVerdict: latest?.verdict ?? null,
+            counted: latest ? counted : null,
+          }),
+        ],
+      }),
+    fallback: (path) => {
+      if (path === '/classes/lop-2/labs') return Response.json({ labs: [] });
+      if (path.endsWith('/mine/events')) return stream.response;
+      if (path.endsWith('/submissions/mine'))
+        return Response.json({
+          submissions: latest ? [latest] : [],
+          nextCursor: null,
+          counted: latest ? counted : null,
+        });
+      if (path.endsWith('/marks/mine'))
+        return Response.json({ labId: lab.id, published: false });
+      return notFound();
+    },
+  });
+  const listRequests = () =>
+    fetch.mock.calls
+      .map(([url]) => url)
+      .filter((url) => url.startsWith('/classes/'));
+  at('/labs/dem-tu');
+  await screen.findByText('Trực tiếp');
+  const sidebar = within(
+    screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  const labLink = await sidebar.findByRole('link', { name: lab.title });
+  expect(labLink).toHaveTextContent('Chưa nộp');
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  });
+  expect(listRequests()).toEqual([
+    '/classes/lop-1/labs',
+    '/classes/lop-2/labs',
+  ]);
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    for (const status of ['queued', 'judging', 'judged'] as const) {
+      const data = {
+        ...row,
+        status,
+        verdict: status === 'judged' ? 'AC' : null,
+        counted,
+      } as const;
+      latest = data;
+      await act(async () => {
+        stream.send({ type: 'submission', data });
+        await vi.advanceTimersByTimeAsync(30);
+      });
+    }
+    expect(listRequests()).toHaveLength(2);
+    expect(labLink).toBeVisible();
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(listRequests()).toEqual([
+      '/classes/lop-1/labs',
+      '/classes/lop-2/labs',
+      '/classes/lop-1/labs',
+    ]);
+    expect(labLink).toHaveTextContent('AC');
+  } finally {
+    vi.useRealTimers();
+  }
+  fireEvent.click(screen.getByRole('link', { name: 'LeeTKOB' }));
+  const nearest = await screen.findByRole('region', { name: 'Hạn gần nhất' });
+  expect(
+    within(nearest).getByRole('link', { name: lab.title }),
+  ).toHaveTextContent('AC');
+  expect(listRequests()).toHaveLength(3);
 });
 
 it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã tải', async () => {
@@ -1178,6 +1325,7 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   const stream = eventFixture();
   let marks: MyMark = { labId: 'dem-tu', published: false };
   let refused = 0;
+  let pendingAppeals = 0;
   const appeal = {
     id: 'appeal-1',
     labId: 'dem-tu',
@@ -1191,6 +1339,15 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
     decisionReason: null,
   };
   signedIn({
+    labsResponse: () =>
+      Response.json({
+        labs: [
+          catalogLab(
+            marks.published ? { score: marks.mark.score, pendingAppeals } : {},
+            marks.published ? marks.publishedAt : null,
+          ),
+        ],
+      }),
     fallback: (path) => {
       if (path.endsWith('/mine/events')) return stream.response;
       if (path.endsWith('/submissions/mine'))
@@ -1203,18 +1360,19 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
       if (path.endsWith('/appeals')) {
         const slugs = ['appeal-before-publish', 'submission-not-found'];
         const slug = slugs[refused++];
-        return slug
-          ? Response.json(
-              {
-                title: 'Fixture refused',
-                type: `https://leetkob.example/problems/${slug}`,
-              },
-              {
-                status: slug === 'appeal-before-publish' ? 409 : 404,
-                headers: { 'content-type': 'application/problem+json' },
-              },
-            )
-          : Response.json({ appeal }, { status: 201 });
+        if (slug)
+          return Response.json(
+            {
+              title: 'Fixture refused',
+              type: `https://leetkob.example/problems/${slug}`,
+            },
+            {
+              status: slug === 'appeal-before-publish' ? 409 : 404,
+              headers: { 'content-type': 'application/problem+json' },
+            },
+          );
+        pendingAppeals = 1;
+        return Response.json({ appeal }, { status: 201 });
       }
       return notFound();
     },
@@ -1265,6 +1423,10 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   });
   // Khi đã công bố, điểm lên đầu cột chính để khiếu nại có đủ chỗ đọc.
   const aside = within(screen.getByRole('main'));
+  const sidebar = within(
+    screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  expect(await sidebar.findByText('7/10')).toBeVisible();
   expect(
     aside.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
   ).toEqual(['Điểm', 'Đề bài', 'Ràng buộc', 'Bài nộp của tôi']);
@@ -1301,10 +1463,16 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   );
   await user.click(action);
   expect(await screen.findByText('Chờ quyết định')).toBeVisible();
+  const sidebarAppeal = await sidebar.findByRole('img', {
+    name: '1 khiếu nại đang chờ',
+  });
+  expect(sidebarAppeal).toBeVisible();
+  pendingAppeals = 0;
   marks = {
     ...published,
     mark: {
       ...published.mark,
+      score: 8,
       deductions: [
         {
           ...deduction,
@@ -1327,6 +1495,8 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   );
   expect(await screen.findByText('Đã từ chối')).toBeVisible();
   expect(screen.getByText('Bằng chứng ở dòng 2 khớp.')).toBeVisible();
+  expect(await sidebar.findByText('8/10')).toBeVisible();
+  expect(sidebarAppeal).not.toBeInTheDocument();
 });
 
 it('lab đã đóng vẫn nhận Publish và giải thích điểm 0 khi không có bài nộp', async () => {

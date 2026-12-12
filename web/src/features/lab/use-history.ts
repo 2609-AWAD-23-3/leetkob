@@ -21,8 +21,15 @@ type Additional = {
 
 export function useHistory(
   labId: string,
-  onMarksChanged: () => void,
-  enabled: boolean,
+  {
+    enabled,
+    onMarksChanged,
+    onLabSummaryChanged,
+  }: {
+    enabled: boolean;
+    onMarksChanged: () => void;
+    onLabSummaryChanged: () => void;
+  },
 ) {
   const labPath = `/labs/${encodeURIComponent(labId)}`;
   const path = `${labPath}/submissions/mine`;
@@ -45,6 +52,7 @@ export function useHistory(
   const [moreLoading, setMoreLoading] = useState(false);
   const [moreProblem, setMoreProblem] = useState<Problem>();
   const refreshMarks = useEffectEvent(onMarksChanged);
+  const refreshLabSummary = useEffectEvent(onLabSummaryChanged);
   const refreshCursor = useEffectEvent(page.retry);
 
   useEffect(() => {
@@ -98,6 +106,7 @@ export function useHistory(
       try {
         await readSubmissionEvents(labPath, controller.signal, (event) => {
           if (controller.signal.aborted || event.data.labId !== labId) return;
+          if (event.type !== 'snapshot') refreshLabSummary();
           switch (event.type) {
             case 'snapshot':
               if (!Array.isArray(event.data.submissions))
