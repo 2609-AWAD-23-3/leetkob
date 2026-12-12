@@ -5,7 +5,6 @@ import { asProblem, localProblem, request } from '@/api';
 import type { Problem, ReviewItem, ReviewQueue } from '@/api';
 import { useResource } from '@/api/use-resource';
 import { Badge, DecisionBadge } from '@/components/badges';
-import { CodeView } from '@/components/code-view';
 import { DecisionCard } from '@/components/decision-card';
 import type { Decision } from '@/components/decision-card';
 import {
@@ -24,6 +23,7 @@ import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { labPath, useLabMarks } from './data';
 import { DetailBack } from './detail-back';
+import { EvidenceCodeView } from './evidence-code-view';
 
 type Detail = { item: ReviewItem; code: string };
 
@@ -250,6 +250,12 @@ function Decide({
             {decision === 'violation' && (
               <div>
                 <p className="mb-2 text-sm font-medium">Dòng bằng chứng</p>
+                {!locked && (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Bấm số dòng để thêm hoặc bỏ. Kéo từ số dòng hoặc giữ Shift
+                    khi bấm để chọn một khoảng.
+                  </p>
+                )}
                 <Cluster>
                   {lines.length === 0 && (
                     <span className="text-sm text-muted-foreground">
@@ -269,9 +275,6 @@ function Decide({
                     </Button>
                   ))}
                 </Cluster>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Bấm số dòng bên trái để thêm hoặc bỏ.
-                </p>
               </div>
             )}
             {item.reviewedAt && (
@@ -295,17 +298,18 @@ function Decide({
         title="Mã nguồn"
         side={
           <span className="text-xs text-muted-foreground">
-            vạch cam: evidence của pipeline · nền xanh: dòng bạn chọn
+            Vạch cam bên trái: dòng bằng chứng · Viền dưới: TA đã chọn
           </span>
         }
         flush
       >
-        <CodeView
+        <EvidenceCodeView
           source={code}
           evidence={item.evidence.map(({ line }) => line)}
           selected={decision === 'violation' ? lines : []}
           selectable={decision === 'violation' && !locked}
           onToggleLine={toggle}
+          onSelectLines={setLines}
         />
       </Panel>
     </PageColumns>
