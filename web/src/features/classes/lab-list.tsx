@@ -157,6 +157,7 @@ export function NearestDeadline({
   now: number;
   classOf?: ((lab: LabSummary) => string) | undefined;
 }) {
+  const titleId = useId();
   const urgent = labDisplayPhase(lab.phase, lab.deadline, now) === 'closing';
   const others = closing - (urgent ? 1 : 0);
   const detail = [
@@ -164,19 +165,23 @@ export function NearestDeadline({
     others > 0 ? `thêm ${others} lab đóng trong 24 giờ` : undefined,
   ].filter(Boolean);
   return (
-    <section
-      aria-label="Hạn gần nhất"
-      className={cn('tile tile-hero', urgent && 'tile-urgent')}
-    >
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+    <section aria-label="Hạn gần nhất">
+      <Link
+        to={labPath(lab.id)}
+        aria-labelledby={titleId}
+        className={cn(
+          'tile tile-hero group flex-row flex-wrap items-end justify-between gap-x-8 gap-y-3 hover:border-border-hover hover:bg-surface-hover',
+          urgent && 'tile-urgent',
+        )}
+      >
         <div className="min-w-0">
           <p className="eyebrow">Hạn gần nhất</p>
-          <Link
-            to={labPath(lab.id)}
-            className="mt-1.5 block text-xl leading-snug font-semibold wrap-anywhere hover:underline"
+          <p
+            id={titleId}
+            className="mt-1.5 text-xl leading-snug font-semibold wrap-anywhere group-hover:underline"
           >
             {lab.title}
-          </Link>
+          </p>
           {detail.length > 0 && (
             <p className="mt-0.5 text-sm text-muted-foreground">
               {detail.join(' · ')}
@@ -196,7 +201,7 @@ export function NearestDeadline({
             <Timestamp iso={lab.deadline} precision="minute" />
           </span>
         </div>
-      </div>
+      </Link>
     </section>
   );
 }

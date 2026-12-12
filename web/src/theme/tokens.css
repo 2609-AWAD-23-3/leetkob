@@ -151,7 +151,7 @@
   --c-foreground: var(--c-neutral-12);
   --c-card: var(--c-neutral-3);
   --c-card-foreground: var(--c-foreground);
-  --c-popover: #33302c;
+  --c-popover: #47433f;
   --c-popover-foreground: var(--c-foreground);
   --c-surface-raised: var(--c-popover);
   --c-surface-raised-hover: var(--c-surface-active);
@@ -162,14 +162,14 @@
   --c-secondary-foreground: var(--c-foreground);
   --c-secondary-hover: var(--c-surface-active);
   --c-muted: var(--c-neutral-4);
-  --c-muted-foreground: #bebab4;
+  --c-muted-foreground: #cecac5;
   --c-accent: var(--c-surface-hover);
   --c-accent-foreground: var(--c-foreground);
-  --c-surface-hover: #2f2c29;
+  --c-surface-hover: #403c39;
   --c-surface-active: var(--c-neutral-5);
   --c-border: var(--c-neutral-6);
   --c-border-strong: var(--c-neutral-7);
-  --c-border-hover: #a8a49f;
+  --c-border-hover: #bbb7b2;
   --c-input: var(--c-neutral-8);
   --c-ring: #4f8d86;
   --c-sidebar: var(--c-neutral-2);
@@ -180,21 +180,21 @@
   --c-sidebar-accent-foreground: var(--c-foreground);
   --c-sidebar-border: var(--c-border-strong);
   --c-sidebar-ring: var(--c-ring);
-  --c-sidebar-group: #211f1c;
+  --c-sidebar-group: #2f2c28;
   --c-selected-bg: #172f2c;
   --c-selected-border: var(--c-accent-8);
   --c-glow: #c58b47;
   --c-glow-2: #59a9a0;
   --c-evidence-bg: #382612;
   --c-evidence: #c58b47;
-  --c-ok: #87ba88;
+  --c-ok: #99ce9a;
   --c-err: #df9082;
   --c-destructive: #df9082;
   --c-warn: #d3a46e;
   --c-info: #719ccc;
   --c-rose: #d27e74;
   --c-gray: var(--c-muted-foreground);
-  --c-deduction: #df9082;
+  --c-deduction: #f19f91;
   --c-danger-button: #b9564d;
   --c-danger-hover: #b9564d;
   --c-success-solid: #68ab6b;
@@ -206,18 +206,18 @@
   --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04);
   --shadow-overlay:
     inset 0 1px 0 rgb(255 255 255 / 0.06), 0 16px 40px -8px rgb(0 0 0 / 0.6);
-  --c-neutral-1: #151311;
-  --c-neutral-2: #1d1b17;
-  --c-neutral-3: #25221f;
-  --c-neutral-4: #2d2b28;
-  --c-neutral-5: #3d3a36;
-  --c-neutral-6: #3a3733;
-  --c-neutral-7: #504c48;
-  --c-neutral-8: #83807b;
-  --c-neutral-9: #9b9893;
-  --c-neutral-10: #aeaaa5;
+  --c-neutral-1: #211d1a;
+  --c-neutral-2: #2a2723;
+  --c-neutral-3: #373330;
+  --c-neutral-4: #413e3a;
+  --c-neutral-5: #504c48;
+  --c-neutral-6: #494642;
+  --c-neutral-7: #63605c;
+  --c-neutral-8: #8f8b87;
+  --c-neutral-9: #a29e99;
+  --c-neutral-10: #b4b0ac;
   --c-neutral-11: var(--c-muted-foreground);
-  --c-neutral-12: #efece8;
+  --c-neutral-12: #f4efea;
   --c-accent-1: #0f1716;
   --c-accent-2: #121d1b;
   --c-accent-3: #142624;
@@ -225,10 +225,10 @@
   --c-accent-5: #193834;
   --c-accent-6: #1d423e;
   --c-accent-7: #24524d;
-  --c-accent-8: #41857d;
+  --c-accent-8: #45968d;
   --c-accent-9: #59a9a0;
   --c-accent-10: #69b8af;
-  --c-accent-11: #67a69e;
+  --c-accent-11: #7cc0b8;
   --c-accent-12: #d4ece9;
   --c-success-1: #101710;
   --c-success-2: #131d14;
@@ -237,7 +237,7 @@
   --c-success-5: #1f3920;
   --c-success-6: #244326;
   --c-success-7: #2e532f;
-  --c-success-8: #5b835c;
+  --c-success-8: #6c926c;
   --c-success-9: #68ab6b;
   --c-success-10: #78bb7a;
   --c-success-11: #73a874;
@@ -249,7 +249,7 @@
   --c-danger-5: #4c2521;
   --c-danger-6: #5a2b26;
   --c-danger-7: #6f3530;
-  --c-danger-8: #a6625a;
+  --c-danger-8: #b36e66;
   --c-danger-9: #b9564d;
   --c-danger-10: #b9564d;
   --c-danger-11: #d27e74;
@@ -261,7 +261,7 @@
   --c-warning-5: #422c13;
   --c-warning-6: #4f3415;
   --c-warning-7: #62411a;
-  --c-warning-8: #976e41;
+  --c-warning-8: #a37a4d;
   --c-warning-9: #c58b47;
   --c-warning-10: #d59a57;
   --c-warning-11: #bd8e59;
@@ -273,7 +273,7 @@
   --c-info-5: #1f3349;
   --c-info-6: #243c57;
   --c-info-7: #2d4b6c;
-  --c-info-8: #597aa0;
+  --c-info-8: #6586ad;
   --c-info-9: #679cd7;
   --c-info-10: #76ace8;
   --c-info-11: #719ccc;
@@ -282,11 +282,92 @@
   --c-phase-open-foreground: #a0dcac;
   --c-phase-closing: #492f14;
   --c-phase-closing-foreground: #f1c189;
-  --c-phase-closed: #32302c;
+  --c-phase-closed: var(--c-neutral-5);
   --c-phase-closed-foreground: var(--c-muted-foreground);
   --c-phase-draft: #442741;
   --c-phase-draft-foreground: #e6b5e0;
   color-scheme: dark;
+}
+
+/* Đêm xanh: nền navy, chữ sáng. Dựa trên theme tối, chỉ đổi thang trung tính. */
+:root.dark[data-theme='navy'] {
+  --c-neutral-1: #0f1e34;
+  --c-neutral-2: #17273e;
+  --c-neutral-3: #24354e;
+  --c-neutral-4: #2c3e57;
+  --c-neutral-5: #3b4d67;
+  --c-neutral-6: #36465d;
+  --c-neutral-7: #51617a;
+  --c-neutral-8: #8993a2;
+  --c-neutral-9: #9ba5b5;
+  --c-neutral-10: #aeb8c8;
+  --c-neutral-12: #e8f3ff;
+  --c-popover: #32435d;
+  --c-surface-hover: #2c3e57;
+  --c-sidebar-group: #1c2c43;
+  --c-muted-foreground: #c4cfde;
+  --c-border-hover: #b1bbcb;
+  --c-info: #a2c8f0;
+  --c-info-4: #113a5f;
+  --c-info-3: #113a5f;
+  --c-phase-open: #0e3c47;
+  --c-phase-open-foreground: #83deee;
+}
+
+/* Giấy: kem ấm, dịu mắt khi đọc lâu. Dựa trên theme sáng. */
+:root[data-theme='paper'] {
+  --c-neutral-1: #fefaf1;
+  --c-neutral-2: #f0e9d9;
+  --c-neutral-3: #f4ecdd;
+  --c-neutral-4: #e6dfd0;
+  --c-neutral-5: #e9e1d2;
+  --c-neutral-6: #dcd5c6;
+  --c-neutral-7: #b7b0a2;
+  --c-neutral-8: #867f72;
+  --c-neutral-9: #6b6251;
+  --c-neutral-10: #655d4c;
+  --c-neutral-12: #282112;
+  --c-popover: #fffbf3;
+  --c-surface-hover: #ede5d6;
+  --c-surface-active: #e3dccc;
+  --c-muted-foreground: #625a49;
+  --c-sidebar-group: #ede5d6;
+}
+
+/* Tương phản cao: chữ đen trên trắng, viền đậm, nút chính đậm hơn. */
+:root[data-theme='contrast'] {
+  --c-neutral-1: #ffffff;
+  --c-neutral-2: #ebebeb;
+  --c-neutral-3: #f0f0f0;
+  --c-neutral-4: #e1e1e1;
+  --c-neutral-5: #dcdcdc;
+  --c-neutral-6: #717171;
+  --c-neutral-7: #484848;
+  --c-neutral-8: #3a3a3a;
+  --c-neutral-9: #2e2e2e;
+  --c-neutral-10: #292929;
+  --c-neutral-12: #000000;
+  --c-popover: #ffffff;
+  --c-surface-hover: #e8e8e8;
+  --c-surface-active: #d7d7d7;
+  --c-muted-foreground: #1f1f1f;
+  --c-sidebar-group: #e8e8e8;
+  --c-primary: #0b4f48;
+  --c-primary-hover: #083d38;
+  --c-sidebar-primary: #0b4f48;
+  --c-ring: #0b4f48;
+  --c-border-hover: var(--c-neutral-9);
+  --c-ok: #0a4d16;
+  --c-err: #8f1d14;
+  --c-destructive: #8f1d14;
+  --c-deduction: #8f1d14;
+  --c-warn: #6b3d00;
+  --c-info: #0d3d73;
+  --c-accent-11: #0b4f48;
+  --c-phase-open-foreground: #0a4d16;
+  --c-phase-closing-foreground: #6b3d00;
+  --c-phase-draft-foreground: #5c1f57;
+  --c-phase-closed-foreground: #1f1f1f;
 }
 
 /* Vai trò ngữ nghĩa. Các variant chỉ tham chiếu nhóm này. */
@@ -438,6 +519,9 @@
   }
 }
 
+:root[data-text-size='small'] {
+  --text-size: 93.75%;
+}
 :root[data-text-size='large'] {
   --text-size: 112.5%;
 }

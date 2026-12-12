@@ -134,3 +134,18 @@ Chrome headless chụp `feat/pa05-t13-visual-redesign` trên fixture giàu dữ 
 | Lỗi mạng, tối 1366 | [ảnh](redesign-before-toi-1366-loi-mang.png) | [ảnh](redesign-after-toi-1366-loi-mang.png) |
 
 Repo chỉ giữ 7 cặp ảnh tiêu biểu. Mỗi vòng review chụp đủ 92 ảnh (20 màn × 2 theme × 2 độ rộng, cộng ảnh cả trang); bộ đầy đủ không commit để repo không phình, điểm từng màn vẫn ghi trong `redesign-review-round-1.md` đến `round-8.md`.
+## Vòng 9: thẻ điểm, trang lỗi, bảng Giao diện và theme mới
+
+Chrome headless chụp bản cuối vòng 9 (sau reviewer vòng 12) trên fixture loopback ở 1366×768. Đây là phần việc mục 3–5 theo góp ý của Vỹ. Hai ảnh `r9-han-gan-nhat-sau-sang.png` và `r9-hop-code-sau-toi.png` là của Codex (mục 1–2). Bộ ảnh review đầy đủ của các vòng 9–12 để ngoài repo. Điểm từng màn ghi trong `../redesign-review-round-9.md` đến `round-12.md`.
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Điểm và khiếu nại, Tối | [ảnh](r9-diem-khieu-nai-toi.png) | Mã `C1` dạng chip, số điểm 18 px, khoản đã gỡ kèm chip “đã gỡ”, luồng khiếu nại thụt lề. |
+| 404, Sáng | [ảnh](r9-loi-404-sang.png) | `ErrorScreen` canh giữa, logo buồn thay chữ số 0, nút Về Lớp học và Quay lại. |
+| Lỗi máy chủ, Tối | [ảnh](r9-loi-mang-toi.png) | Cùng khung, nút Thử lại có icon. |
+| Bảng Giao diện, Sáng | [ảnh](r9-bang-giao-dien-sang.png) | Chủ đề, phông chữ có mẫu tiếng Việt, cỡ chữ, khoảng cách chữ, nền động. |
+| Bảng Giao diện, Đêm xanh | [ảnh](r9-bang-giao-dien-dem-xanh.png) | Mục đang chọn có viền màu nhấn và dấu tích. |
+| Lớp học, Giấy | [ảnh](r9-lop-hoc-giay.png) | Theme kem ấm. |
+| Lab đang mở, Đêm xanh | [ảnh](r9-lab-dem-xanh.png) | Theme navy. |
+| Lab đang mở, Tương phản cao | [ảnh](r9-lab-tuong-phan-cao.png) | Chữ phụ gần đen, chip viền đặc, mục sidebar đang chọn viền 2 px. |
+| Lab đang mở, Tối | [ảnh](r9-lab-toi.png) | Theme tối làm lại: nền bớt đen, card sáng hơn một bậc, chip trạng thái dịu hơn. |

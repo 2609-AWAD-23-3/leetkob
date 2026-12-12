@@ -18,6 +18,7 @@ import type {
 } from '@/api';
 import { App } from '@/app/app';
 import { CommandPalette, usePaletteItems } from '@/app/command-palette';
+import { NearestDeadline } from '@/features/classes/lab-list';
 
 vi.mock('@/app/route-config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/app/route-config')>();
@@ -244,30 +245,47 @@ it('footer hiện phiên bản và tag khi API sẵn sàng', async () => {
   expect(screen.getByText('pa5')).toBeVisible();
 });
 
-it('theme và Aa giữ lựa chọn sau khi dựng lại app', async () => {
+// Bảng Giao diện thay ba nút rời ở chân sidebar (góp ý của Vỹ, vòng 9).
+it('bảng Giao diện đổi theme và phông, giữ lựa chọn sau khi dựng lại app', async () => {
+  const user = userEvent.setup();
   signedIn();
   const first = at('/');
-  const theme = await screen.findByRole('button', {
-    name: 'Bật giao diện tối',
-  });
-  const aa = (font: string) =>
-    screen.getByRole('button', { name: 'Đổi font (hiện tại: ' + font + ')' });
-  expect(document.documentElement.dataset.font).toBe('sans');
-  fireEvent.click(theme);
-  fireEvent.click(aa('Plus Jakarta Sans'));
-  expect(document.documentElement.dataset.font).toBe('serif');
+  const root = document.documentElement;
+  await user.click(await screen.findByRole('button', { name: 'Giao diện' }));
+  const panel = await screen.findByRole('dialog', { name: 'Giao diện' });
+  expect(root.dataset.font).toBe('sans');
+  await user.click(within(panel).getByRole('radio', { name: 'Chủ đề: Tối' }));
+  await user.click(
+    within(panel).getByRole('radio', { name: 'Phông chữ: Serif' }),
+  );
+  expect(root).toHaveClass('dark');
+  expect(root.dataset.font).toBe('serif');
   expect(localStorage.getItem('leetkob.theme')).toBe('dark');
   expect(localStorage.getItem('leetkob.font')).toBe('serif');
   first.unmount();
   at('/labs/dem-tu');
   expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
-  expect(document.documentElement).toHaveClass('dark');
-  expect(document.documentElement.dataset.font).toBe('serif');
-  fireEvent.click(aa('Source Serif 4'));
-  expect(document.documentElement.dataset.font).toBe('mono');
-  fireEvent.click(aa('IBM Plex Mono'));
-  expect(document.documentElement.dataset.font).toBe('sans');
-  expect(localStorage.getItem('leetkob.font')).toBe('sans');
+  expect(root).toHaveClass('dark');
+  expect(root.dataset.font).toBe('serif');
+  await user.click(screen.getByRole('button', { name: 'Giao diện' }));
+  const again = await screen.findByRole('dialog', { name: 'Giao diện' });
+  // Đêm xanh dựng trên thang tối; Giấy và Tương phản cao dựng trên thang sáng.
+  await user.click(
+    within(again).getByRole('radio', { name: 'Chủ đề: Đêm xanh' }),
+  );
+  expect(root).toHaveClass('dark');
+  expect(root.dataset.theme).toBe('navy');
+  await user.click(within(again).getByRole('radio', { name: 'Chủ đề: Giấy' }));
+  expect(root).not.toHaveClass('dark');
+  expect(root.dataset.theme).toBe('paper');
+  expect(localStorage.getItem('leetkob.theme')).toBe('paper');
+  await user.click(
+    within(again).getByRole('radio', { name: 'Phông chữ: Sans' }),
+  );
+  expect(root.dataset.font).toBe('sans');
+  await user.click(within(again).getByRole('switch', { name: 'Nền động' }));
+  expect(root.dataset.motion).toBe('off');
+  expect(localStorage.getItem('leetkob.motion')).toBe('off');
 });
 
 it.each([
@@ -298,8 +316,8 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
   const toggle = screen.getByRole('button', {
     name: 'Thu gọn hoặc mở sidebar',
   });
-  const display = screen.getByRole('button', { name: 'Hiển thị' });
-  expect(display).toHaveTextContent('Hiển thị');
+  const display = screen.getByRole('button', { name: 'Giao diện' });
+  expect(display).toHaveTextContent('Giao diện');
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(
     await within(sidebar).findByRole('link', { name: 'Đếm từ' }),
@@ -312,14 +330,14 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
   ).not.toBeInTheDocument();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(display).toHaveAccessibleName('Hiển thị');
+  expect(display).toHaveAccessibleName('Giao diện');
   expect(display).toHaveTextContent(/^$/);
   expect(
     within(sidebar).queryByRole('link', { name: 'Đếm từ' }),
   ).not.toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  expect(display).toHaveTextContent('Hiển thị');
+  expect(display).toHaveTextContent('Giao diện');
   const classButton = within(sidebar).getByRole('button', {
     name: 'Thu gọn hoặc mở lab của lop-1',
   });
@@ -486,16 +504,18 @@ it('trang đầu gom lab theo pha, xem trước ba lab đã đóng và trang l�
   const open = await main.findByRole('region', { name: 'Đang mở' });
   // Lab có hạn gần nhất đứng đầu nhóm Đang mở, không lặp lại thành một dòng nữa.
   const summary0 = () => main.getByRole('region', { name: 'Hạn gần nhất' });
-  const titles = (group: HTMLElement) =>
-    within(group)
-      .getAllByRole('link')
-      .map((link) => link.textContent);
-  expect(titles(open)).toEqual(['Hạn gần', 'Lab lớp 2', 'Hạn còn xa']);
+  const expectLabLinks = (group: HTMLElement, names: string[]) => {
+    const list = within(group);
+    expect(list.getAllByRole('link')).toEqual(
+      names.map((name) => list.getByRole('link', { name })),
+    );
+  };
+  expectLabLinks(open, ['Hạn gần', 'Lab lớp 2', 'Hạn còn xa']);
   expect(
     within(summary0()).getByText(/thêm 1 lab đóng trong 24 giờ/),
   ).toBeVisible();
   expect(within(open).getByText('Lớp 2')).toBeVisible();
-  expect(titles(main.getByRole('region', { name: 'Đã đóng' }))).toEqual([
+  expectLabLinks(main.getByRole('region', { name: 'Đã đóng' }), [
     'Vừa đóng',
     'Đóng thứ hai',
     'Đóng thứ ba',
@@ -522,10 +542,13 @@ it('trang đầu gom lab theo pha, xem trước ba lab đã đóng và trang l�
   expect(
     classMain.queryByRole('heading', { name: 'Lớp 1', level: 2 }),
   ).not.toBeInTheDocument();
-  expect(
-    titles(await classMain.findByRole('region', { name: 'Đã đóng' })),
-  ).toEqual(['Vừa đóng', 'Đóng thứ hai', 'Đóng thứ ba', 'Lab cũ nhất']);
-  expect(titles(classMain.getByRole('region', { name: 'Đang mở' }))).toEqual([
+  expectLabLinks(await classMain.findByRole('region', { name: 'Đã đóng' }), [
+    'Vừa đóng',
+    'Đóng thứ hai',
+    'Đóng thứ ba',
+    'Lab cũ nhất',
+  ]);
+  expectLabLinks(classMain.getByRole('region', { name: 'Đang mở' }), [
     'Hạn gần',
     'Hạn còn xa',
   ]);
@@ -533,6 +556,30 @@ it('trang đầu gom lab theo pha, xem trước ba lab đã đóng và trang l�
   expect(
     classMain.queryByRole('link', { name: 'Xem tất cả (6)' }),
   ).not.toBeInTheDocument();
+});
+
+it('bấm giờ hạn ở thẻ Hạn gần nhất mở lab qua một link mang tên lab', async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <NearestDeadline
+        lab={{ ...lab, createdAt: lab.opensAt }}
+        closing={1}
+        now={Date.parse(deadline) - 3_600_000}
+        classOf={() => 'Lớp 1'}
+      />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+  const card = within(screen.getByRole('region', { name: 'Hạn gần nhất' }));
+  const link = card.getByRole('link', { name: lab.title });
+  expect(card.getAllByRole('link')).toEqual([link]);
+  expect(within(link).getByText('Lớp 1')).toBeVisible();
+  const time = within(link).getByText('15/12/2026 23:59');
+  await user.tab();
+  expect(link).toHaveFocus();
+  await user.click(time);
+  expect(screen.getByTestId('route')).toHaveTextContent('/labs/dem-tu');
 });
 
 it('sidebar thu gọn phân biệt các lớp bằng chữ viết tắt và giữ tên đầy đủ', async () => {
@@ -567,17 +614,17 @@ it('đổi cỡ và khoảng cách chữ bằng bàn phím rồi khôi phục sa
   const user = userEvent.setup();
   signedIn();
   const first = at('/');
-  const display = await screen.findByRole('button', { name: 'Hiển thị' });
   const root = document.documentElement;
   expect(root.dataset.textSize).toBe('normal');
   expect(root.dataset.textSpacing).toBe('normal');
 
+  // Mở bảng Giao diện bằng bàn phím, chọn bằng Space trên radio.
+  (await screen.findByRole('button', { name: 'Giao diện' })).focus();
+  await user.keyboard('{Enter}');
+  const panel = await screen.findByRole('dialog', { name: 'Giao diện' });
   for (const name of ['Cỡ chữ: Rất lớn', 'Khoảng cách chữ: Rất rộng']) {
-    display.focus();
-    await user.keyboard('{Enter}');
-    const item = await screen.findByRole('menuitemradio', { name });
-    item.focus();
-    await user.keyboard('{Enter}');
+    within(panel).getByRole('radio', { name }).focus();
+    await user.keyboard(' ');
   }
   expect(root.dataset.textSize).toBe('largest');
   expect(root.dataset.textSpacing).toBe('widest');
@@ -663,6 +710,12 @@ it('palette dùng mục do trang đăng ký và gỡ mục khi rời trang', asy
           font: 'mono',
           textSize: 'normal',
           textSpacing: 'normal',
+          motion: true,
+          dark: false,
+          changeTheme() {},
+          changeFont() {},
+          changeMotion() {},
+          reset() {},
           toggleTheme() {},
           cycleFont() {},
           changeTextSize() {},
@@ -837,10 +890,10 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
     name: 'Kết quả từng test',
   });
   expect(verdict).toHaveTextContent('t1 AC');
-  expect(verdict.closest('.sticky')).toHaveClass('top-0');
-  expect(
-    within(detail).getByRole('region', { name: 'Mã nguồn' }),
-  ).toHaveTextContent(code);
+  const source = within(detail).getByRole('region', { name: 'Mã nguồn' });
+  expect(source).toHaveTextContent(code);
+  expect(source).not.toContainElement(verdict);
+  expect(source.previousElementSibling).toContainElement(verdict);
   expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
 });
 

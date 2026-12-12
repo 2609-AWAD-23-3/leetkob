@@ -72,11 +72,45 @@ Không chép asset, logo hay chữ của các nguồn trên.
 - Mã trạng thái kèm nghĩa tiếng Việt, GMT+7 cạnh mốc giờ, slug lỗi và dòng phiên bản (mục 2a).
 - Lỗi vào lớp vẫn báo bằng toast, vì đó là hành vi của luồng T04.
 - Nền hạt và viền chuyển màu ở đăng nhập (Vỹ đã duyệt). Nền hạt trong vùng trống của app bị bỏ theo yêu cầu của lead vòng 5.
-- Khoản trừ đã gỡ hiện giá trị mới thay vì gạch ngang dấu trừ.
+- Khoản trừ đã gỡ hiện số trừ gạch ngang, màu nhạt, kèm chip “đã gỡ”. Số dùng font chữ với số cùng độ rộng, không dùng font mono, để dấu trừ không thành gạch dài.
 - Nút Nộp bài mờ kèm lý do trên lab đã đóng. Danh sách bài nộp vẫn phân trang theo API.
 - Trang lớp không có trạng thái công bố từng lab, vì API chưa có (#69).
 
-[Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md)
+### Vòng 9: góp ý của Vỹ sau khi bấm thử
+
+- **Thẻ điểm:**
+  - Mã ràng buộc `C1`, `C2` thành nhãn khung đậm (`.constraint-code`) đứng trước tiêu đề ràng buộc, dùng cả ở thẻ Ràng buộc.
+  - Điểm gốc và khoản trừ cỡ 18 px. Khoản trừ màu lỗi. Khoản đã gỡ gạch cả “−3” bằng vạch mảnh, chip “đã gỡ” đứng trước để số thẳng cột.
+  - Thẻ Ràng buộc của sinh viên ghi mức trừ tối đa bằng chip trung tính có viền; màu đỏ chỉ dùng cho khoản đã trừ thật.
+  - `DeductionBadge` dùng chung với màn TA (khiếu nại, tab đề) đổi nền xám thành nền lỗi nhạt, chữ vẫn màu điểm trừ. Chỉ đổi màu, không đổi bố cục TA.
+  - Khiếu nại thụt lề với vạch trái, ghi “Khiếu nại của bạn” và “Phản hồi của …”; phản hồi nằm trong ô nền nhạt.
+  - “Lịch sử điểm” là tiêu đề mục 17 px, dạng dòng thời gian có chấm. Mỗi mục ghi “Điểm” với điểm cũ nhạt → điểm mới đậm, người và giờ ở dòng riêng.
+  - Liên kết bằng chứng đổi thành “Xem trong bài nộp”.
+  - `ScoreReceipt` dùng chung với màn TA chấm điểm, nên màn TA thấy cùng nhãn mã và cỡ số. Cấu trúc dữ liệu và hành vi không đổi.
+- **Trang lỗi toàn trang** (404, 403, lỗi tải lab, lỗi mạng, lỗi phiên) dùng `ErrorScreen`:
+  - căn giữa hai chiều;
+  - nền trung tính;
+  - minh hoạ SVG tự vẽ: chữ số đầu và cuối của mã lỗi tô bằng màu viền (1,6–1,9:1 ở mọi theme), logo LeeTKOB “buồn” thay chữ số 0 ở giữa (giữ hai ngoặc nhọn, dấu tích thành miệng trễ). Mã không có 0 ở giữa chỉ hiện logo, kèm dòng “Lỗi …”;
+  - điểm nhấn duy nhất là miệng màu mòng két;
+  - một câu giải thích kèm slug của server, cùng định dạng “câu (slug)” với `ProblemAlert`;
+  - nút chính (Thử lại có icon, hoặc Về Lớp học) và nút phụ (Về Lớp học hoặc Quay lại).
+  - Lỗi trong khối nhỏ (danh sách lab của một lớp, bảng của TA) vẫn dùng `ProblemAlert`.
+- **Bảng Giao diện** thay ba nút rời ở chân sidebar:
+  - **Chủ đề:** danh sách Sáng, Tối, Giấy (kem ấm), Đêm xanh (navy), Tương phản cao, mỗi dòng có ô xem trước. Tương phản cao có chữ phụ gần đen, chip viền đặc, mục sidebar đang chọn viền 2 px và focus 3 px.
+  - Mục đang chọn chỉ có viền màu nhấn, không tô nền, để hợp mọi theme.
+  - Đầu bảng có nút Đặt lại và nút đóng.
+  - **Phông chữ:** kèm mẫu “Aa ượ ữ ặ”.
+  - **Cỡ chữ:** thêm Nhỏ, giữ Rất lớn đã có.
+  - **Khoảng cách chữ.**
+  - **Nền động:** lưu ở `leetkob.motion`. Khi hệ điều hành bật giảm chuyển động, công tắc khoá và ghi lý do.
+- **Theme tối làm lại:**
+  - nền từ `#151311` lên `#211d1a`;
+  - tầng nền < sidebar < card < ô nhập cách nhau tối thiểu ΔL 0,03;
+  - chữ phụ `#cecac5`;
+  - viền badge trạng thái sáng thêm một bậc cho đủ 3:1 trên card mới.
+- **Kiểm tương phản:** `contrast-check.mjs` đọc mọi khối `[data-theme='…']` và kiểm cả năm theme.
+
+[Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md), [vòng 9](../../evidence/PA05/T13/redesign-review-round-9.md), [vòng 10](../../evidence/PA05/T13/redesign-review-round-10.md), [vòng 11](../../evidence/PA05/T13/redesign-review-round-11.md), [vòng 12](../../evidence/PA05/T13/redesign-review-round-12.md)
 
 ## Quyết định đã chốt
 

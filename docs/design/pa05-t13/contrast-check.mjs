@@ -12,18 +12,30 @@ function declarations(block) {
   );
 }
 
-const roots = [...css.matchAll(/^:root(\.dark)? \{([^}]+)\}/gm)];
-const light = Object.assign(
-  {},
-  ...roots
-    .filter(([, dark]) => !dark)
-    .map(([, , block]) => declarations(block)),
-);
-const dark = Object.assign(
-  {},
-  light,
-  ...roots.filter(([, dark]) => dark).map(([, , block]) => declarations(block)),
-);
+// Khối `:root`, `:root.dark` và các theme thêm bằng `[data-theme='…']`.
+const roots = [
+  ...css.matchAll(/^:root(\.dark)?(?:\[data-theme='([\w-]+)'\])? \{([^}]+)\}/gm),
+];
+const base = (isDark) =>
+  Object.assign(
+    {},
+    ...roots
+      .filter(([, dark, theme]) => !theme && (!dark || isDark))
+      .map(([, , , block]) => declarations(block)),
+  );
+const light = base(false);
+const dark = base(true);
+const palettes = { light, dark };
+const darkModes = new Set(['dark']);
+for (const [, isDark, theme, block] of roots) {
+  if (!theme) continue;
+  palettes[theme] = Object.assign(
+    {},
+    isDark ? dark : light,
+    declarations(block),
+  );
+  if (isDark) darkModes.add(theme);
+}
 
 function rgb(hex) {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error('Màu không hợp lệ: ' + hex);
@@ -66,7 +78,7 @@ function hue([r, g, b]) {
 }
 
 let fail = 0;
-for (const [mode, palette] of Object.entries({ light, dark })) {
+for (const [mode, palette] of Object.entries(palettes)) {
   function color(name) {
     const value = palette[name];
     if (!value) throw new Error('Thiếu token ' + name);
@@ -97,7 +109,7 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
 
   // Enforce the order as well as the difference. The light sidebar is a
   // slightly darker neutral than the page. The dark sidebar sits above it.
-  if (mode === 'dark') {
+  if (darkModes.has(mode)) {
     checkLayer('background', 'sidebar');
     checkLayer('sidebar', 'card');
     checkLayer('card', 'muted');
@@ -167,7 +179,7 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
     );
   }
   check('chữ điểm trừ / card', 'deduction', 'card');
-  check('chữ điểm trừ / chip', 'deduction', 'muted');
+  check('chữ điểm trừ / chip', 'deduction', 'danger-soft');
   check('chữ ở chip trung tính', 'status-neutral', 'neutral-count-bg');
   // Bậc 7 là viền trang trí cho nhãn có chữ, còn trạng thái màu dùng bậc 8.
   check('viền chip trung tính / card', 'neutral-count-border', 'card', 1.6);
@@ -186,7 +198,7 @@ for (const [mode, palette] of Object.entries({ light, dark })) {
   // The approved Stone green and teal are at least 40 degrees apart.
   if (Math.min(distance, 360 - distance) < 40) fail++;
   if (
-    mode === 'dark' &&
+    darkModes.has(mode) &&
     ['sidebar', 'background', 'card', 'surface-raised'].some(
       (surface) => luminance(color(surface)) < 0.006,
     )

@@ -89,6 +89,79 @@
   .skeleton-line {
     background: var(--border);
   }
+  /* Số điểm dùng font chữ với số cùng độ rộng; `tabular-nums` ở app là font mono. */
+  .score-number {
+    @apply font-sans font-semibold;
+    font-variant-numeric: tabular-nums;
+  }
+  .constraint-code {
+    @apply inline-flex h-6 shrink-0 items-center rounded-md border border-border-strong bg-muted px-1.5 font-mono text-xs font-semibold text-foreground;
+  }
+  /* Trang lỗi toàn trang: căn giữa hai chiều trong vùng nội dung. */
+  .error-screen {
+    @apply mx-auto flex w-full max-w-[40rem] flex-1 flex-col items-center justify-center gap-3 py-10 text-center;
+    min-height: calc(100dvh - 12rem);
+  }
+  .error-art-code {
+    @apply font-sans font-extrabold;
+    font-size: 150px;
+    /* Viền thường đạt 1,6–1,9:1 với nền ở mọi theme: chữ số đọc được, vẫn là trang trí. */
+    fill: var(--border);
+  }
+  .error-art-badge {
+    fill: var(--card);
+    stroke: var(--border-strong);
+    stroke-width: 2;
+  }
+  .error-art-ink {
+    stroke: var(--foreground);
+  }
+  .error-art-eye {
+    fill: var(--foreground);
+  }
+  .error-art-mouth {
+    stroke: var(--primary-text);
+  }
+  .appearance-panel {
+    @apply border-border-strong;
+    box-shadow:
+      0 0 0 1px var(--border-strong),
+      var(--shadow-overlay);
+  }
+  .score-history {
+    @apply border-l-2 border-border-strong pl-4;
+  }
+  .score-history:has(> li:only-child) {
+    @apply border-l-transparent;
+  }
+  .score-history > li {
+    @apply relative;
+  }
+  .score-history > li::before {
+    content: '';
+    @apply absolute top-2 -left-[1.3rem] size-2.5 rounded-full border-2 border-card bg-primary;
+  }
+  .appeal-thread {
+    @apply border-l-2 border-border-strong pl-3;
+  }
+  .appeal-reply {
+    @apply rounded-md bg-muted px-3 py-2;
+  }
+  /* Tương phản cao: chữ phụ gần đen, chip có viền đặc, mục đang chọn và focus đậm. */
+  /* Nằm trong lớp components nên cần !important để thắng tiện ích bg-* của badge. */
+  :root[data-theme='contrast'] .badge {
+    border-color: currentColor !important;
+    border-style: solid !important;
+    background: var(--card) !important;
+  }
+  :root[data-theme='contrast']
+    .sidebar-button:is([aria-current='page'], :has(> [aria-current='page'])) {
+    outline: 2px solid var(--foreground);
+    outline-offset: -2px;
+  }
+  :root[data-theme='contrast'] :focus-visible {
+    outline-width: 3px;
+  }
   .error-panel {
     @apply flex w-full max-w-[640px] flex-col items-start gap-3;
   }
@@ -186,17 +259,123 @@
     @apply grid min-w-0 rounded-lg border border-border-strong bg-sidebar-group p-[3px];
     box-shadow: var(--shadow-card);
   }
-  .sidebar-tools[data-open='true'] {
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
+  .sidebar-tools[data-open='false'] {
+    @apply justify-items-center;
   }
-  .sidebar-tools[data-open='true'] > * + * {
-    @apply border-l border-border;
+  /* Bảng Giao diện: lựa chọn dạng thẻ, radio gốc ẩn bên trong. */
+  .appearance-choice {
+    @apply flex cursor-pointer items-center rounded-lg border border-border bg-card text-card-foreground transition-colors;
   }
-  .sidebar-tools[data-open='false'] > * + * {
-    @apply border-t border-border;
+  .appearance-choice:hover {
+    @apply border-border-hover;
   }
-  .sidebar-tools > div {
-    @apply flex min-w-0 justify-center;
+  /* Dấu tích luôn nằm ở mép phải; ô xem trước chữ (ml-auto) đứng ngay trước nó. */
+  .appearance-choice:not(:has(.font-sample)) .appearance-check {
+    @apply ml-auto;
+  }
+  .font-sample + .appearance-check {
+    @apply ml-2;
+  }
+  .appearance-check {
+    @apply hidden size-4 shrink-0 text-primary-text;
+  }
+  .appearance-choice:has(input:checked) .appearance-check {
+    @apply block;
+  }
+  .appearance-choice:has(input:checked) {
+    @apply border-primary;
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+  .appearance-choice:has(input:focus-visible) {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+  .segmented {
+    @apply grid auto-cols-fr grid-flow-col gap-1 rounded-lg border border-border bg-muted p-1;
+  }
+  .segmented .appearance-choice {
+    @apply border-transparent bg-transparent text-sm;
+  }
+  .segmented .appearance-choice:has(input:checked) {
+    @apply border-border-strong bg-card font-semibold;
+    box-shadow: var(--shadow-card);
+  }
+  /* Ô xem trước theme: nền trang, một thẻ và vạch màu nhấn, màu cố định theo theme. */
+  .theme-swatch {
+    @apply relative block h-7 w-14 shrink-0 overflow-hidden rounded-md border border-border-strong;
+    background: var(--swatch-bg);
+    border-color: var(--swatch-border);
+  }
+  .theme-swatch > span:first-child {
+    @apply absolute top-1.5 right-0 bottom-0 left-2.5 rounded-tl-md border-t border-l;
+    background: var(--swatch-card);
+    border-color: var(--swatch-border);
+  }
+  .theme-swatch > span:last-child {
+    @apply absolute top-2.5 left-4 h-1 w-5 rounded-full;
+    background: var(--swatch-accent);
+    box-shadow: 0 4px 0 0 var(--swatch-text);
+  }
+  .theme-swatch[data-swatch='light'] {
+    --swatch-bg: #f4f2f0;
+    --swatch-card: #fefdfc;
+    --swatch-border: #b9b5b0;
+    --swatch-accent: #256e66;
+    --swatch-text: #1d1a17;
+  }
+  .theme-swatch[data-swatch='dark'] {
+    --swatch-bg: #211d1a;
+    --swatch-card: #33302c;
+    --swatch-border: #5e5a56;
+    --swatch-accent: #59a9a0;
+    --swatch-text: #f4efea;
+  }
+  .theme-swatch[data-swatch='paper'] {
+    --swatch-bg: #f4ecdd;
+    --swatch-card: #fefaf1;
+    --swatch-border: #b7b0a2;
+    --swatch-accent: #256e66;
+    --swatch-text: #282110;
+  }
+  .theme-swatch[data-swatch='navy'] {
+    --swatch-bg: #0f1e34;
+    --swatch-card: #203047;
+    --swatch-border: #4a5c76;
+    --swatch-accent: #59a9a0;
+    --swatch-text: #e8f3ff;
+  }
+  .theme-swatch[data-swatch='contrast'] {
+    border-width: 2px;
+    --swatch-bg: #f0f0f0;
+    --swatch-card: #ffffff;
+    --swatch-border: #000000;
+    --swatch-accent: #0b4f48;
+    --swatch-text: #000000;
+  }
+  .font-sample[data-font-sample='sans'] {
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  }
+  .font-sample[data-font-sample='serif'] {
+    font-family: 'Source Serif 4 Variable', serif;
+  }
+  .font-sample[data-font-sample='mono'] {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    letter-spacing: -0.04em;
+    word-spacing: -0.2em;
+  }
+  .switch {
+    @apply relative inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-full border border-input bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .switch > span {
+    @apply ml-0.5 size-4 rounded-full bg-muted-foreground transition-transform;
+  }
+  .switch[aria-checked='true'] {
+    @apply border-primary bg-primary;
+  }
+  .switch[aria-checked='true'] > span {
+    @apply translate-x-4 bg-white;
+  }
+  .switch:focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
   }
   .menu-option {
     @apply rounded-md border border-transparent outline-none;

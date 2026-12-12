@@ -73,11 +73,9 @@ export function ScoreReceipt({
   return (
     <div>
       {summaryFirst && summary}
-      <div className="flex justify-between px-5 py-3 text-sm">
-        <span>Điểm gốc · bài được tính</span>
-        <span className="font-semibold tabular-nums">
-          {formatNumber(baseScore)}
-        </span>
+      <div className="flex items-baseline justify-between px-5 py-3.5">
+        <span className="text-sm font-medium">Điểm gốc · bài được tính</span>
+        <span className="score-number text-lg">{formatNumber(baseScore)}</span>
       </div>
       <ul className="border-t border-dashed">
         {deductions.map(
@@ -96,22 +94,22 @@ export function ScoreReceipt({
               className="flex flex-col gap-1.5 border-b border-dashed px-5 py-3"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <code className="text-xs text-muted-foreground">{id}</code>
-                  <p className="text-sm font-medium wrap-anywhere">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <code className="constraint-code">{id}</code>
+                  <p className="pt-0.5 text-sm font-semibold wrap-anywhere">
                     {description}
                   </p>
                 </div>
                 {removed ? (
-                  // A struck minus reads as another glyph, so show the new value.
-                  <span className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap text-muted-foreground">
-                    <span className="font-semibold tabular-nums line-through decoration-2">
-                      {formatNumber(amount)}
-                    </span>
+                  // Chip “đã gỡ” đứng trước để số vẫn thẳng cột với các khoản khác.
+                  <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-muted-foreground">
                     <Badge kind="neutral" value="đã gỡ" />
+                    <s className="score-number text-lg whitespace-nowrap decoration-[1.5px]">
+                      −{formatNumber(amount)}
+                    </s>
                   </span>
                 ) : (
-                  <span className="font-semibold text-deduction tabular-nums">
+                  <span className="score-number text-lg whitespace-nowrap text-deduction">
                     −{formatNumber(amount)}
                   </span>
                 )}

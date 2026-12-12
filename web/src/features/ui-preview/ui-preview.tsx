@@ -332,9 +332,7 @@ export default function UIPreview() {
               Aa
             </Button>
             <Button variant="outline" onClick={appearance.toggleTheme}>
-              {appearance.theme === 'dark'
-                ? 'Bật giao diện sáng'
-                : 'Bật giao diện tối'}
+              {appearance.dark ? 'Bật giao diện sáng' : 'Bật giao diện tối'}
             </Button>
             <DisplayMenu />
           </Cluster>

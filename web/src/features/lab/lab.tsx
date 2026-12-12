@@ -1,20 +1,19 @@
-import { ChevronLeft } from 'lucide-react';
+import { ChevronDown, House, RotateCw } from 'lucide-react';
 import { Collapsible } from 'radix-ui';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Lab, MyMark, Role } from '@/api';
 import { useCatalog } from '@/api/catalog';
 import { useResource } from '@/api/use-resource';
-import { DeductionBadge, PhaseBadge } from '@/components/badges';
+import { PhaseBadge } from '@/components/badges';
 import {
   EmptyState,
-  ErrorPanel,
   PageColumns,
   PageHeader,
   Panel,
   Reading,
 } from '@/components/layout';
-import { ProblemAlert } from '@/components/problem-alert';
+import { ErrorScreen } from '@/components/error-screen';
 import { Timestamp } from '@/components/status';
 import { formatDeadlineHint, formatNumber } from '@/lib/format';
 import { labDisplayPhase } from '@/lib/lab-phase';
@@ -45,7 +44,20 @@ function Constraints({
         side={
           collapsible ? (
             <Collapsible.Trigger asChild>
-              <Button variant="ghost" size="sm">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-mr-3"
+                icon={
+                  <ChevronDown
+                    className={cn(
+                      'icon transition-transform',
+                      expanded && 'rotate-180',
+                    )}
+                    aria-hidden
+                  />
+                }
+              >
                 {expanded ? 'Thu gọn ràng buộc' : 'Hiện ràng buộc'}
               </Button>
             </Collapsible.Trigger>
@@ -65,15 +77,16 @@ function Constraints({
               {constraints.map(({ id, text, deduction }) => (
                 <li
                   key={id}
-                  className="flex items-start gap-4 border-b px-5 py-3.5 last:border-b-0"
+                  className="flex items-start gap-3 border-b px-5 py-3.5 last:border-b-0"
                 >
-                  <code className="mt-0.5 text-xs text-muted-foreground">
-                    {id}
-                  </code>
-                  <p className="flex-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                  <code className="constraint-code">{id}</code>
+                  <p className="flex-1 pt-0.5 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
                     {text}
                   </p>
-                  <DeductionBadge amount={deduction} />
+                  {/* Mức trừ tối đa, chưa phải điểm đã trừ: chip trung tính, đỏ chỉ dùng ở thẻ Điểm. */}
+                  <span className="badge inline-flex h-6 shrink-0 items-center rounded-md border border-border-strong px-2 text-xs font-semibold tabular-nums">
+                    −{formatNumber(deduction)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -128,28 +141,37 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
     if (forbidden) title = 'Không có quyền xem lab này';
     if (notFound) title = 'Không tìm thấy lab';
     body = (
-      <ErrorPanel>
-        <ProblemAlert
-          problem={problem}
-          action={
-            <div className="flex flex-wrap gap-2">
-              {!forbidden && !notFound && (
-                <Button size="sm" onClick={retry} loading={retrying}>
-                  {retrying ? 'Đang tải…' : 'Thử lại'}
-                </Button>
-              )}
-              <Button
-                asChild
-                variant="ghost"
-                size="sm"
-                icon={<ChevronLeft className="icon" aria-hidden />}
-              >
-                <Link to="/">Về Lớp học</Link>
-              </Button>
-            </div>
-          }
-        />
-      </ErrorPanel>
+      <ErrorScreen
+        code={problem.status ? String(problem.status) : '!'}
+        title={title}
+        problem={problem}
+        primary={
+          forbidden || notFound ? (
+            <Button asChild icon={<House className="icon" aria-hidden />}>
+              <Link to="/">Về Lớp học</Link>
+            </Button>
+          ) : (
+            <Button
+              onClick={retry}
+              loading={retrying}
+              icon={<RotateCw className="icon" aria-hidden />}
+            >
+              {retrying ? 'Đang tải…' : 'Thử lại'}
+            </Button>
+          )
+        }
+        secondary={
+          forbidden || notFound ? undefined : (
+            <Button
+              asChild
+              variant="ghost"
+              icon={<House className="icon" aria-hidden />}
+            >
+              <Link to="/">Về Lớp học</Link>
+            </Button>
+          )
+        }
+      />
     );
   }
   if (resource.state === 'ready') {
@@ -192,11 +214,12 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
     }
   }
   usePageTitle(title);
+  if (resource.state === 'error') return body;
   return (
     <>
       <PageHeader
         title={title}
-        reserveMeta={resource.state !== 'error'}
+        reserveMeta
         meta={
           visibleLab ? (
             <LabMeta lab={visibleLab} />
@@ -287,7 +310,7 @@ function LabMeta({ lab }: { lab: Lab }) {
       </div>
       <div>
         <dt>CPU</dt>
-        <dd className="text-muted-foreground">
+        <dd>
           <span className="tabular-nums">
             {formatNumber(lab.limits.cpuTimeMs / 1000)}
           </span>{' '}
@@ -296,7 +319,7 @@ function LabMeta({ lab }: { lab: Lab }) {
       </div>
       <div>
         <dt>Bộ nhớ</dt>
-        <dd className="text-muted-foreground">
+        <dd>
           <span className="tabular-nums">{lab.limits.memoryMb}</span> MB
         </dd>
       </div>

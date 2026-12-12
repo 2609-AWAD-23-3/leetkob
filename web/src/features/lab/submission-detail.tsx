@@ -3,12 +3,12 @@ import type { Submission, SubmissionStatus } from '@/api';
 import { useResource } from '@/api/use-resource';
 import { StatusBadge, VerdictBadge } from '@/components/badges';
 import { CodeView } from '@/components/code-view';
-import { Modal, ModalClose, ModalMeta } from '@/components/modal';
+import { Modal, ModalClose } from '@/components/modal';
 import { ProblemAlert } from '@/components/problem-alert';
 import { IdChip, Loading, Timestamp } from '@/components/status';
 import { Button } from '@/ui/button';
 import { cn } from '@/lib/utils';
-import { Cluster, Stack } from '@/ui/layout';
+import { Cluster } from '@/ui/layout';
 
 export function SubmissionDetail({
   id,
@@ -37,6 +37,7 @@ export function SubmissionDetail({
       open={open}
       onOpenChange={setOpen}
       wide
+      bodyClassName="flex flex-col"
       footer={<ModalClose />}
     >
       {open && (
@@ -70,8 +71,10 @@ function DetailBody({ id, lines }: { id: string; lines?: readonly number[] }) {
   const { submission } = resource.data;
   const result = submission.judgeResult;
   return (
-    <Stack>
-      <ModalMeta>
+    <CodeView
+      source={submission.code}
+      {...(lines && { evidence: lines, scrollToEvidence: true })}
+      header={
         <Cluster>
           <IdChip id={submission.id} />
           <Timestamp iso={submission.submittedAt} />
@@ -86,11 +89,7 @@ function DetailBody({ id, lines }: { id: string; lines?: readonly number[] }) {
             />
           )}
         </Cluster>
-      </ModalMeta>
-      <CodeView
-        source={submission.code}
-        {...(lines && { evidence: lines, scrollToEvidence: true })}
-      />
-    </Stack>
+      }
+    />
   );
 }

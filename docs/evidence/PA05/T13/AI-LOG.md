@@ -361,3 +361,89 @@ Test đổi kỳ vọng, đều do cấu trúc hoặc chữ đổi có chủ đ�
 - còn 2 ở mục rộng 2560 của form một thẻ, lỗi, đang tải và lab công bố không nộp;
 - còn 2 ở màu và nhất quán của 404 và lỗi mạng.
 Checks: Web `npm run lint`, `npm run typecheck`, `npm run build` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. `npx vitest run --testTimeout=15000` đạt 103/103. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Ảnh chụp bằng Chrome headless trên fixture loopback 4321/4325, không dùng tài khoản thật. Xem [ảnh trước/sau](screens/README.md#redesign-122026).
+
+## 2026-12-12 — Vòng 9, thẻ hạn gần nhất và hộp bài nộp
+
+Tool: OpenAI Codex CLI làm worker qua Orca theo góp ý của Vỹ khi thử bản local.
+Rejected: TypeScript bắt lỗi vì truy vấn theo role có thêm tùy chọn `exact`, trong khi tên dạng chuỗi đã khớp chính xác. Vitest cũng phát hiện lần đầu tôi đổi cấu trúc cuộn của mọi `CodeView` và hai test danh sách vẫn đọc toàn bộ chữ trong link. Tôi giữ cấu trúc cuộn cũ cho `CodeView` không có header và kiểm thứ tự link bằng tên trợ năng.
+By hand: Codex bấm góc thẻ, dùng Tab để hiện viền focus, rồi cuộn giữa bài nộp dài ở 1366×768 trên fixture sáng và tối. Header và vùng mã có cùng mép trái/phải, sát nhau ở viền dưới 1 px, với hai thanh cuộn trong khung. [Thẻ khi nhận focus](screens/r9-han-gan-nhat-sau-sang.png) · [Hộp đã cuộn ở theme tối](screens/r9-hop-code-sau-toi.png).
+
+## 2026-12-12 — Vòng 9, thẻ điểm, trang lỗi, bảng Giao diện và theme tối
+
+Tool: Claude Code (Opus) làm worker qua Orca, mục 3–5 của task vòng 9. Mỗi vòng dùng một subagent reviewer mới, chỉ nhận ảnh và rubric.
+Asked for: sửa theo góp ý của Vỹ sau khi bấm thử bản local.
+- Thẻ điểm và khiếu nại đọc khó.
+- Trang lỗi có khối đỏ, lệch trái.
+- Sidebar có ba nút hiển thị rời nhau.
+- Theme tối quá đen, lớp không rõ.
+Mục 1–2 là của Codex, ghi ở entry riêng.
+Kept:
+- **`ScoreReceipt`:**
+  - mã `C1`/`C2` dạng chip;
+  - điểm gốc và khoản trừ 18 px, khoản trừ màu lỗi;
+  - khoản đã gỡ gạch cả “−3”, chip “đã gỡ” đứng trước.
+- **Thẻ Điểm (`marks-panel`):**
+  - luồng khiếu nại thụt lề, ghi “Khiếu nại của bạn” / “Phản hồi của …”;
+  - “Lịch sử điểm” là tiêu đề mục, dạng dòng thời gian;
+  - liên kết “Xem trong bài nộp”.
+- **`ErrorScreen` mới:**
+  - minh hoạ SVG tự vẽ, logo buồn thay chữ số 0;
+  - một câu kèm slug, nút chính và nút phụ;
+  - dùng ở 404, 403, lỗi mạng và máy chủ, lỗi lab, lớp không tồn tại.
+  - `ProblemAlert` của bảng TA giữ nguyên, chỉ thêm `problemHint`.
+- **Bảng Giao diện thay ba nút ở sidebar:**
+  - năm chủ đề;
+  - phông Sans/Serif/Mono có mẫu tiếng Việt;
+  - cỡ Nhỏ/Vừa/Lớn/Rất lớn, khoảng cách chữ;
+  - công tắc nền động;
+  - Đặt lại.
+  - Lưu ở localStorage. Lần đầu theo `prefers-color-scheme` và `prefers-reduced-motion`.
+- **Theme:**
+  - theme tối làm lại;
+  - thêm Giấy, Đêm xanh, Tương phản cao;
+  - `contrast-check.mjs` kiểm cả năm theme.
+Changed:
+- **`ScoreReceipt` dùng chung với màn chấm của TA:** màn TA cũng nhận chip mã ràng buộc, cỡ số 18 px và cách hiện khoản đã gỡ.
+- **`DeductionBadge` (khiếu nại TA, tab đề TA):** đổi từ nền xám sang nền lỗi nhạt.
+- Chỉ đổi kiểu chữ, màu và nhãn; không đổi bố cục TA.
+Rejected:
+- Vòng 9, 10, 11 và 12 chấm lần lượt (xem `redesign-review-round-9.md` đến `round-12.md`).
+- Thẻ Ràng buộc dùng chip đỏ ở vòng 10: vòng 11 đọc thành điểm đã bị trừ, nên đổi sang chip trung tính. `DeductionBadge` giữ màu đỏ vì test thiết kế và màn TA dùng nó cho khoản trừ thật.
+- Lưới 3+2 rồi lưới 5 cột cho chủ đề: chữ “Tương phản cao” xuống dòng và ô quá chật, nên đổi sang danh sách.
+- Thay số trong minh hoạ bằng chữ viền: viền glyph tự chồng tạo nét thừa bên trong.
+- Các góp ý ngoài phạm vi mục 3–5 không làm:
+  - hộp code (của Codex);
+  - thẻ hạn gần nhất;
+  - hàng bài nộp;
+  - sidebar cuộn;
+  - breadcrumb “Lab” khi lỗi.
+By hand:
+- **Màu theme:** tự sinh bằng OKLCH rồi chỉnh tới khi contrast-check `fail=0`. Các mức chỉnh:
+  - card tối và Đêm xanh lên một bậc;
+  - viền nhấn và success của theme tối lên một bậc;
+  - màu chip “Chưa công bố” của theme tối lên neutral-5.
+- **Lỗi của chính công cụ chụp:** ảnh bảng Giao diện cho thấy trang bị cuộn. Nguyên nhân là `scrollIntoView({block:'center'})` trong script chụp, không phải app. Đã sửa script; vẫn chặn focus tự cuộn khi mở bảng.
+- **Số trong điểm:** `tabular-nums` của app ánh xạ sang font mono nên “−3” thành “—3”. Đã thêm lớp `.score-number` dùng sans với số đều cột.
+- **Lệnh thay chuỗi không khớp sau Prettier:** cỡ tên người khiếu nại ở vòng 11 không đổi. Reviewer vòng 12 chỉ ra; đã sửa sau vòng 12.
+Test đổi kỳ vọng, đều do cấu trúc hoặc chữ đổi có chủ đích (`web/tests/app.test.tsx`):
+- ca “theme và Aa” thay bằng ca bảng Giao diện: chọn Tối/Serif, dựng lại app, rồi Đêm xanh, Giấy, Sans và tắt nền động;
+- sidebar có nút “Giao diện” thay “Hiển thị”;
+- ca cỡ chữ mở bảng bằng Enter, chọn bằng Space;
+- appearance giả của Ctrl K thêm trường mới.
+Điểm vòng 12, vòng cuối:
+- **Đạt ≥3,5 ở mọi tiêu chí:**
+  - trang chủ;
+  - lab đang mở;
+  - theme Sáng, Tối, Đêm xanh.
+- **Trang lỗi:** 4 ở mọi tiêu chí, trừ Nhất quán 3 (icon nút; đã sửa sau vòng 12).
+- **Thẻ điểm:** Cỡ chữ 3 và Nhất quán 3, vì ngày mono nằm trong câu và tên người khiếu nại khác cỡ (đã sửa phần tên).
+- **Bảng Giao diện:** 3,5.
+- **Theme Giấy và Tương phản cao:** Cá tính 3, Màu 3,5.
+Checks:
+- Trong `web/`, exit 0:
+  - `npm run lint`;
+  - `npm run typecheck`;
+  - `npm run build`;
+  - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0` cho light, dark, paper, navy, contrast).
+- `npx vitest run --testTimeout=15000` đạt 104/104.
+- Ảnh chụp bằng Chrome headless trên fixture loopback 4321/4325, không dùng tài khoản thật. [Ảnh vòng 9](screens/README.md#vòng-9-thẻ-điểm-trang-lỗi-bảng-giao-diện-và-theme-mới).

@@ -20,7 +20,7 @@ import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
 
 const styles = cva(
-  'inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 text-xs leading-none font-semibold [&_svg]:size-3.5',
+  'badge inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 text-xs leading-none font-semibold [&_svg]:size-3.5',
   {
     variants: {
       tone: {
@@ -152,7 +152,7 @@ export function Badge(
 
 export function DeductionBadge({ amount }: { amount: number }) {
   return (
-    <span className="inline-flex h-6 items-center rounded-md bg-muted px-2 text-xs font-semibold text-deduction tabular-nums">
+    <span className="badge inline-flex h-6 items-center rounded-md border border-transparent bg-danger-soft px-2 text-xs font-semibold text-deduction tabular-nums">
       −{formatNumber(amount)}
     </span>
   );

@@ -95,7 +95,25 @@ Giữ import một chiều. Feature gọi `api/` và ghép `components/`, `ui/`.
 
 ## Theme, font và CSP
 
-Theme theo hệ thống ở lần đầu. Tuỳ chọn lưu tại `leetkob.theme` và `leetkob.font`. **Aa** chuyển Plus Jakarta Sans (mặc định) → Source Serif 4 (tiêu đề Fraunces) → IBM Plex Mono → Plus Jakarta Sans. File tĩnh `public/appearance.js` đặt `class="dark"` và `data-font` trên `<html>` trước React. Code, ô dán mã, định danh, mốc giờ và số dùng `tabular-nums` luôn dùng JetBrains Mono. Font được tự host qua Fontsource, có subset tiếng Việt và giấy phép OFL-1.1 tại `public/licenses/`. Thiết lập giảm chuyển động của hệ thống tắt hiệu ứng nền và micro-interaction.
+Nút **Giao diện** ở chân sidebar mở một bảng gồm:
+
+- **Theme:** Sáng, Tối, Giấy, Đêm xanh hoặc Tương phản cao, mỗi lựa chọn có ô xem trước.
+- **Phông chữ:** Sans, Serif hoặc Mono, kèm mẫu chữ có dấu.
+- **Cỡ chữ:** Nhỏ, Vừa, Lớn hoặc Rất lớn.
+- **Khoảng cách chữ.**
+- **Nền động:** bật hoặc tắt.
+
+Theme theo `prefers-color-scheme` ở lần đầu. Nền động mặc định tắt khi hệ thống bật `prefers-reduced-motion`.
+
+Tuỳ chọn lưu ở `leetkob.theme`, `leetkob.font`, `leetkob.textSize`, `leetkob.textSpacing` và `leetkob.motion`.
+
+Theme gắn trên `<html>` bằng `data-theme`:
+
+- Tối và Đêm xanh bật thêm lớp `dark`, dựng trên thang tối.
+- Giấy và Tương phản cao dựng trên thang sáng.
+- Mỗi theme chỉ đổi thang trung tính `--c-neutral-*` và vài token nền trong `src/theme/tokens.css`, nên màn TA cũng đổi theo token.
+
+File tĩnh `public/appearance.js` đặt các thuộc tính này trước React. Ctrl K vẫn đổi nhanh giữa sáng và tối, và xoay vòng phông chữ. Code, ô dán mã, định danh, mốc giờ và số dùng `tabular-nums` luôn dùng JetBrains Mono. Font được tự host qua Fontsource, có subset tiếng Việt và giấy phép OFL-1.1 tại `public/licenses/`. Thiết lập giảm chuyển động của hệ thống tắt hiệu ứng nền và micro-interaction.
 
 Mở **Hiển thị** cạnh nút sáng/tối và Aa ở chân sidebar, hoặc tìm “Cỡ chữ” và “Khoảng cách chữ” qua Ctrl K. Dùng phím mũi tên và Enter để chọn. Hai tuỳ chọn lưu tại `leetkob.textSize` và `leetkob.textSpacing`. `public/appearance.js` đặt `data-text-size` và `data-text-spacing` trên `<html>` trước React. [Ảnh ba mức](../docs/evidence/PA05/T13/screens/README.md#tuỳ-chọn-cỡ-và-khoảng-cách-chữ)
 

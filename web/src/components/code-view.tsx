@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 
 export function CodeView({
   source,
+  header,
   start = 1,
   evidence = [],
   selected = [],
@@ -14,6 +15,7 @@ export function CodeView({
   scrollToEvidence,
 }: {
   source: string;
+  header?: ReactNode;
   start?: number | undefined;
   evidence?: readonly number[] | undefined;
   selected?: readonly number[] | undefined;
@@ -33,13 +35,18 @@ export function CodeView({
       ?.scrollIntoView({ block: 'center', inline: 'nearest' });
   }, [evidence, scrollToEvidence, source, start]);
 
-  return (
+  const code = (
     <div
       ref={viewport}
       role="region"
       aria-label="Mã nguồn"
       tabIndex={0}
-      className="code-text input-surface min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg font-mono text-code leading-(--leading-code)"
+      className={cn(
+        'code-text font-mono text-code leading-(--leading-code)',
+        header
+          ? 'min-h-0 overflow-auto overscroll-contain focus-visible:outline-hidden'
+          : 'input-surface min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg',
+      )}
     >
       <div className="w-max min-w-full">
         {skipBefore && (
@@ -105,6 +112,16 @@ export function CodeView({
           );
         })}
       </div>
+    </div>
+  );
+
+  if (!header) return code;
+  return (
+    <div className="input-surface flex min-h-0 min-w-0 max-w-full flex-col overflow-hidden rounded-lg">
+      <div className="shrink-0 border-b border-border-strong bg-surface-raised px-3 py-2">
+        {header}
+      </div>
+      {code}
     </div>
   );
 }

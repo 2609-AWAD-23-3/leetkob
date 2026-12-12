@@ -95,7 +95,7 @@ export function MarksPanel({
                       <SubmissionDetail
                         id={submissionId}
                         lines={lines}
-                        label="Xem bằng chứng"
+                        label="Xem trong bài nộp"
                       />
                     )}
                     {removed && !appeal && (
@@ -124,19 +124,25 @@ export function MarksPanel({
           />
         )}
         {mark.history.length > 0 && (
-          <section aria-label="Lịch sử điểm" className="border-t px-5 py-3">
-            <h3 className="text-sm font-semibold">Lịch sử điểm</h3>
-            <ol className="space-y-3 pt-2">
+          <section aria-label="Lịch sử điểm" className="border-t px-5 py-4">
+            <h3 className="text-panel-title font-semibold">Lịch sử điểm</h3>
+            <ol className="score-history mt-3 space-y-4">
               {mark.history.map((change, index) => (
                 <li key={`${change.at}-${index}`} className="text-sm">
-                  <p className="font-medium">
-                    {formatNumber(change.scoreBefore)} →{' '}
-                    {formatNumber(change.scoreAfter)} · {change.by.displayName}
+                  <p>
+                    <span className="mr-2 text-sm font-medium">Điểm</span>
+                    <span className="score-number text-lg">
+                      <span className="text-muted-foreground">
+                        {formatNumber(change.scoreBefore)}
+                      </span>{' '}
+                      → {formatNumber(change.scoreAfter)}
+                    </span>
                   </p>
-                  <p className="text-muted-foreground">
-                    <Timestamp iso={change.at} />
+                  <p className="text-xs text-muted-foreground">
+                    {change.by.displayName} ·{' '}
+                    <Timestamp iso={change.at} precision="minute" />
                   </p>
-                  <p className="wrap-anywhere whitespace-pre-wrap">
+                  <p className="mt-1 wrap-anywhere whitespace-pre-wrap">
                     {change.reason}
                   </p>
                 </li>
@@ -176,30 +182,38 @@ function AppealResult({
   removed: boolean;
 }) {
   return (
-    <Stack
-      gap={1}
-      className="w-full border-t border-dashed pt-2 text-sm leading-relaxed"
-    >
+    <Stack gap={2} className="appeal-thread w-full text-sm leading-relaxed">
       <div className="flex flex-wrap items-center gap-1.5">
         <AppealBadge state={appeal.status} />
         {removed && appeal.status !== 'accepted' && (
           <Badge kind="neutral" value="Đã gỡ khoản trừ" />
         )}
       </div>
-      <p className="text-muted-foreground">
-        Đã gửi <Timestamp iso={appeal.createdAt} precision="minute" />
-      </p>
-      <p className="wrap-anywhere whitespace-pre-wrap">{appeal.explanation}</p>
-      {appeal.decidedBy && appeal.decidedAt && (
+      <div>
         <p className="text-muted-foreground">
-          {appeal.decidedBy.displayName} ·{' '}
-          <Timestamp iso={appeal.decidedAt} precision="minute" />
+          <span className="font-semibold text-foreground">
+            Khiếu nại của bạn
+          </span>{' '}
+          · <Timestamp iso={appeal.createdAt} precision="minute" />
         </p>
-      )}
-      {appeal.decisionReason && (
         <p className="wrap-anywhere whitespace-pre-wrap">
-          {appeal.decisionReason}
+          {appeal.explanation}
         </p>
+      </div>
+      {appeal.decidedBy && appeal.decidedAt && (
+        <div className="appeal-reply">
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              Phản hồi của {appeal.decidedBy.displayName}
+            </span>{' '}
+            · <Timestamp iso={appeal.decidedAt} precision="minute" />
+          </p>
+          {appeal.decisionReason && (
+            <p className="wrap-anywhere whitespace-pre-wrap">
+              {appeal.decisionReason}
+            </p>
+          )}
+        </div>
       )}
     </Stack>
   );

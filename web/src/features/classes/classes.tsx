@@ -4,6 +4,7 @@ import type { LabSummary, Role } from '@/api';
 import { classLabel, useCatalog } from '@/api/catalog';
 import type { ClassEntry } from '@/api/catalog';
 import { EmptyState, ErrorPanel, PageHeader } from '@/components/layout';
+import { ErrorScreen } from '@/components/error-screen';
 import { ProblemAlert } from '@/components/problem-alert';
 import { Loading } from '@/components/status';
 import { groupLabs } from '@/lib/lab-phase';
@@ -284,19 +285,16 @@ export function ClassPage({ role }: { role: Role }) {
     );
   if (!entry || !title)
     return (
-      <>
-        <PageHeader title="Không tìm thấy" />
-        <ErrorPanel>
-          <ProblemAlert
-            slug="not-found"
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link to="/">Về trang đầu</Link>
-              </Button>
-            }
-          />
-        </ErrorPanel>
-      </>
+      <ErrorScreen
+        code="404"
+        title="Không tìm thấy"
+        slug="not-found"
+        primary={
+          <Button asChild>
+            <Link to="/">Về Lớp học</Link>
+          </Button>
+        }
+      />
     );
 
   const visible =
