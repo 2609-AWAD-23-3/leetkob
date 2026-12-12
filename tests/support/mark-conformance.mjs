@@ -143,6 +143,44 @@ export function defineMarkConformance(label, makeFixture) {
     assert.equal(await store.getSubmissionPlace('missing'), undefined);
   });
 
+  test(`${label}: class lab summaries keep the latest attempt scoped to the student`, async () => {
+    const { store, time, judge } = await setup();
+    const first = await judge('student-1', AC, { c1: 'pass', c2: 'pass' });
+    time.advance(1000);
+    const later = await store.submit({
+      labId: LAB,
+      studentId: 'student-2',
+      code: CODE,
+    });
+
+    const [firstLab] = await store.listLabSummariesForClass(
+      'class-1',
+      'student-1',
+    );
+    const [secondLab] = await store.listLabSummariesForClass(
+      'class-1',
+      'student-2',
+    );
+    assert.deepEqual(firstLab.mine, {
+      submitted: true,
+      lastStatus: 'judged',
+      lastVerdict: 'AC',
+      counted: { submissionId: first.id, final: false },
+      published: false,
+      score: null,
+      pendingAppeals: 0,
+    });
+    assert.deepEqual(secondLab.mine, {
+      submitted: true,
+      lastStatus: 'queued',
+      lastVerdict: null,
+      counted: { submissionId: later.id, final: false },
+      published: false,
+      score: null,
+      pendingAppeals: 0,
+    });
+  });
+
   test(`${label}: class lab summaries match the counted attempt and published mark through appeals and adjustments`, async () => {
     const { store, standard, time, publish } = await setup();
     const { two } = await standard();

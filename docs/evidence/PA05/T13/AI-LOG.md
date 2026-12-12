@@ -325,3 +325,11 @@ Checks: Web `npm run lint`, `npm run typecheck`, `npm run build -- --outDir node
 - `npm test` exit 0 với 739 test đạt, 4 suite PostgreSQL chạy riêng. Web có 81 test đạt. Lint, type-check, format-check và `git diff --check` đều exit 0. Các test dùng fixture local và kết quả chấm giả lập.
 - `node scripts/test-db.mjs` exit 0 với 169 test trên PostgreSQL 17 local, gồm đối chiếu bài được tính và điểm trước Publish, sau Publish, sau khiếu nại và sau chỉnh điểm.
 - Ngày 12/12, cập nhật nhánh theo `develop` tại `80d3f6541d56cc86549e6cbba161aa1d97389e05` sau khi merge PR #147. Giải conflict để API tổng hợp của T13 dùng cùng cách tính điểm với T05 và giữ các thao tác gia hạn. `npm test` exit 0 với 744 test đạt và 4 suite PostgreSQL được bỏ qua mặc định. Sáu test PostgreSQL tập trung đạt. Web lint, build và 108 test web, root lint, type-check, format-check và `git diff --check` đều exit 0.
+
+## 2026-12-12 — Kiểm thử bộ lọc bài nộp theo sinh viên
+
+OpenAI Codex bổ sung ca hồi quy theo [review của Vỹ](https://github.com/2609-AWAD-23-3/leetkob/pull/148#pullrequestreview-6303697177) trên nền `b10224aeda5d13174511d1606e59709a180bd5da`. Fixture đầu bị hai store từ chối vì bài AC thiếu verdict cho các ràng buộc. Đã bổ sung hai verdict `pass` và dùng clock cố định để sinh viên thứ hai nộp sau và vẫn ở trạng thái chờ chấm.
+
+Sau khi build, chạy `node --test --test-name-pattern='class lab summaries keep the latest attempt scoped' tests/unit/mark-store.test.mjs tests/integration/postgres-store.test.mjs` với PostgreSQL 17 local. Hai store đều pass. Bỏ tạm riêng `s.student_id = $2` ở truy vấn `latest` trong bản build PostgreSQL làm test exit 1. Sinh viên thứ nhất nhận nhầm `queued` và verdict `null` thay cho `judged` và `AC`. Khôi phục bản build và chạy lại đạt 2/2.
+
+Lint, type-check, format-check và `git diff --check` exit 0. `npm test` đạt 745 test và bỏ qua 4 suite PostgreSQL theo mặc định. Chạy riêng nhóm `postgres marks` đạt 14/14.
