@@ -22,6 +22,36 @@ Mistakes caught:
 - `Caddyfile` dùng `try_files` chung khiến request `/app/assets/<hash-cũ>.js` trả `200 text/html` thay vì `404` (Vượng góp ý, đã tách riêng và kiểm tra lại bằng `caddy validate` với `caddy:2.10-alpine`).
 By hand: Rà lại các điểm Vỹ và Vượng chỉ ra trên PR #125, cập nhật `docs/plans/PA05.md` và chạy lại kiểm tra trước khi merge.
 
-## Việc còn lại cho T07 (làm trên VPS)
+## 2026-12-11 — Deploy thật lên VPS, diễn tập migration và rollback (Issue #71)
 
-Phần deploy thật lên VPS, tạo `ACCESS.md` và diễn tập rollback thật với Vượng sẽ ghi bổ sung sau khi chạy trên server.
+Tool: Antigravity assistant (Gemini 4).
+Asked for: Lập kế hoạch rồi chạy deploy bản `develop` (`13dd03d`) lên VPS (`70.153.86.114`), diễn tập migration `0009`–`0010` trên DB tạm, seed tài khoản deploy và 80 tài khoản load test, kiểm chứng public/SSE/sandbox, diễn tập rollback thật và tạo `ACCESS.md` cục bộ.
+Kept: Giữ nguyên toàn bộ script `deploy/deploy.sh`, `deploy/rollback.sh`, `deploy/compose.yml` và `deploy/Caddyfile` từ PR #125 (không phải sửa code hay script khi chạy trên VPS).
+Changed:
+- Sửa `docs/deploy/pa05-runbook.md` Bước 2: build trước image `api` mới rồi mới tạo DB tạm `leetkob_verify`, tách hai lệnh `DROP DATABASE` / `CREATE DATABASE` thành hai cờ `-c` riêng và lấy `DATABASE_URL` ngay trong container.
+- Sửa `docs/deploy/pa05-runbook.md` Bước 4: pipe các biến mật khẩu từ `deploy/.env` qua stdin và truyền đủ `--confirm-deploy-seed` / `--confirm-load-seed` theo đúng `scripts/seed-*.mjs`.
+Rejected: Chưa cấu hình `OTEL_EXPORTER_OTLP_*` trong đợt deploy này để tách riêng sang bước cài Grafana Cloud ở T06; không commit `ACCESS.md` hay đưa bất kỳ mật khẩu/token nào vào log hoặc evidence.
+Mistakes caught:
+- Lần chạy Bước 2 đầu tiên theo runbook gộp `DROP DATABASE; CREATE DATABASE` trong cùng một `psql -c` nên bị Postgres chặn (`DROP DATABASE cannot run inside a transaction block`); tách thành hai `-c` thì chạy qua và `Migration verify OK`.
+- Runbook cũ thiếu cờ `--confirm-*-seed` và chưa pipe biến từ `deploy/.env` vào container `api` (Vỹ đã góp ý ở `#72`); đối chiếu lại script rồi sửa thì seed chạy đạt (`5 unchanged` cho deploy, `81 added` cho load test).
+- Lượt kiểm tra SSE đầu tiên đọc nhầm `data.token` thay vì `data.accessToken` từ `/auth/login` nên bị `401`; sửa lại đúng field thì `GET /classes/pa3-class-1/labs` trả `200` và stream SSE nhận ngay `event: snapshot` không bị nén.
+By hand: Đọc và duyệt kế hoạch từng bước trước khi chạy SSH lên VPS, đối chiếu kết quả rollback `13dd03d` → `4332077` → `13dd03d` trên `/version` công khai, kiểm tra `ACCESS.md` không hiện trong `git status` và lưu bằng chứng đã lọc sạch secret.
+
+## 2026-12-12 — Sửa review PR #137 và chạy lại checksum migration trên `leetkob_verify`
+
+Tool: Antigravity assistant (Gemini 4).
+Asked for: Kiểm tra PR #137, sửa 3 góp ý review của Vượng (`@vinny2707`) và chạy lại đối chiếu checksum toàn bộ bảng PA04 trên bản dump `pre-pa05-20261211T073153Z.sql`.
+Kept: Giữ nguyên các phần evidence deploy/rollback trước đó và checklist `[x]` mục diễn tập migration T14 sau khi có đủ checksum.
+Changed:
+- Sửa `docs/deploy/pa05-runbook.md` Bước 2: bỏ wildcard `pre-pa05-*.sql` sau `<`, thay bằng biến `BACKUP_FILE` chỉ định rõ một file, rồi bọc toàn bộ khối `test -r "$BACKUP_FILE"`, `test -s "$BACKUP_FILE"`, build, tạo DB tạm, restore, migrate và dọn `leetkob_verify` trong subshell `( set -euo pipefail; ... )` để dừng ngay nếu kiểm tra file hoặc restore lỗi.
+- Bổ sung bảng kết quả SHA-256 trước/sau migration cho cả 17 bảng PA04 (chỉ ghi số dòng và hash, không in dữ liệu thật) vào `docs/evidence/PA05/T07/README.md` và cập nhật `docs/plans/PA05.md`; sửa lỗi chính tả `leetskob_verify` thành `leetkob_verify`.
+Rejected: Không dùng phương án bỏ tick `[ ]` mục T14 để đi nhanh, mà chạy lại đối chiếu hash đầy đủ trên VPS; cũng không in dữ liệu thật của DB vào terminal hay evidence.
+Mistakes caught:
+- Góp ý của Vượng chỉ ra đúng chỗ runbook dùng `< ~/backups/pre-pa05-*.sql` sẽ bị `ambiguous redirect` khi có 2 file backup cùng mẫu, và lần chạy đầu mới kiểm 5 bảng theo số dòng chứ chưa kiểm hash cột cũ.
+- Ở lượt sửa `80d7a29`, Vượng phát hiện thêm `test -r "$BACKUP_FILE"` và lệnh `psql` restore đứng rời nhau nên nếu paste vào Bash mặc định không có `set -e` thì migrate vẫn chạy trên DB rỗng hoặc restore lỗi; bọc lại vào subshell `( set -euo pipefail; ... )` kèm `test -s` để chặn lỗi ngay từ đầu mà không làm văng phiên SSH.
+- Lần chạy script SSH đầu tiên dùng `docker compose exec -T` trong `bash -s` bị nuốt mất stdin nên ngắt giữa chừng; đổi sang ghi script tạm rồi xóa ngay sau khi chạy thì lấy đủ SHA-256 cả 17 bảng khớp 100%.
+By hand: Đọc kỹ comment của Vượng trên PR #137, chọn hướng kiểm tra đủ checksum và rà lại diff trước khi push lại nhánh.
+
+## Việc còn lại cho T07
+
+Còn bổ sung URL + tài khoản Viewer Grafana Cloud vào `ACCESS.md` sau khi làm T06, kiểm tra credit Azure VM trên portal bảo đảm chạy tới `31/12/2026`, nhờ Vượng (`@vinny2707`) kiểm tra chéo rollback + đăng nhập `ACCESS.md`, và redeploy đúng tag `pa5` vào `16/12`.

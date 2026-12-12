@@ -36,18 +36,26 @@ docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
   > ~/backups/pre-pa05-$(date -u +%Y%m%dT%H%M%SZ).sql
 ```
 
-### Bước 2 — Diễn tập migration `0010` trên bản sao dữ liệu thật (hoàn tất checklist T14)
-Trước khi chạy trực tiếp trên DB production, nạp bản dump vào một database tạm (ví dụ `leetkob_verify`) và chạy thử migrate để xác nhận dữ liệu PA04 cũ (`classes`, `submissions`, `verdicts`) giữ nguyên vẹn và bảng mới (`invite_code`, `appeals`, `mark_events`) lên chuẩn:
+### Bước 2 — Diễn tập migration `0009`–`0010` trên bản sao dữ liệu thật (hoàn tất checklist T14)
+Build trước image `api` mới (trong khi stack cũ vẫn đang phục vụ bình thường) để có mã nguồn migration mới nhất. Sau đó **chỉ định rõ một file backup cụ thể** và kiểm tra file đọc được, khác rỗng (tránh dùng wildcard `pre-pa05-*.sql` trực tiếp sau `<` vì Bash báo `ambiguous redirect` khi `~/backups/` có từ 2 file trở lên). Toàn bộ khối từ kiểm tra file, tạo DB tạm `leetkob_verify`, restore dump tới chạy thử migrate được bọc trong subshell `( set -euo pipefail; ... )` để dừng ngay nếu kiểm tra file hoặc `psql` restore thất bại (chỉ chạy migrate sau khi restore thành công mà không làm văng phiên SSH tương tác):
 ```bash
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-  psql -U leetkob -d postgres -c "DROP DATABASE IF EXISTS leetkob_verify; CREATE DATABASE leetkob_verify;"
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-  psql -U leetkob -d leetkob_verify -f - < ~/backups/pre-pa05-*.sql
-docker compose --env-file deploy/.env -f deploy/compose.yml run --rm --no-deps \
-  -e DATABASE_URL="postgres://leetkob:<POSTGRES_PASSWORD>@postgres:5432/leetkob_verify" \
-  api node -e "import('./dist/db/postgres/index.js').then(async ({ createPostgresStore }) => { const f = createPostgresStore({ connectionString: process.env.DATABASE_URL }); await f.ready; await f.store.close(); console.log('Migration verify OK'); })"
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-  psql -U leetkob -d postgres -c "DROP DATABASE IF EXISTS leetkob_verify;"
+ls -l ~/backups/pre-pa05-*.sql
+BACKUP_FILE="$HOME/backups/pre-pa05-<TIMESTAMP>.sql"
+
+(
+  set -euo pipefail
+  test -r "$BACKUP_FILE"
+  test -s "$BACKUP_FILE"
+  docker compose --env-file deploy/.env -f deploy/compose.yml build api
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;" -c "CREATE DATABASE leetkob_verify;"'
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d leetkob_verify -v ON_ERROR_STOP=1 -q' < "$BACKUP_FILE"
+  docker compose --env-file deploy/.env -f deploy/compose.yml run --rm --no-deps api \
+    sh -c 'DATABASE_URL="${DATABASE_URL%/*}/leetkob_verify" node -e "import(\"./dist/db/postgres/index.js\").then(async ({ createPostgresStore }) => { const f = createPostgresStore({ connectionString: process.env.DATABASE_URL }); await f.ready; await f.store.close(); console.log(\"Migration verify OK\"); })"'
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
+    sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;"'
+)
 ```
 
 ### Bước 3 — Deploy một lệnh (zero-build-downtime, backup, inject `BUILD_*`, verify `/version`)
@@ -63,11 +71,16 @@ Script `./deploy/deploy.sh` sẽ:
 5. Kiểm tra `/health` và `/version` trả đúng `BUILD_COMMIT` (thất bại ngay nếu `commit: "unknown"`).
 
 ### Bước 4 — Chạy seed tài khoản thật (nếu chưa có trên VPS)
+`deploy/compose.yml` chủ đích không truyền sẵn các mật khẩu seed vào container `api`, và cả hai script seed đều yêu cầu cờ xác nhận (`--confirm-deploy-seed` / `--confirm-load-seed`). Vì vậy cần lọc biến từ `deploy/.env` và đẩy qua stdin như sau:
 ```bash
 # 5 tài khoản deploy (admin, 2 TA khác lớp, 2 student cùng lớp TA1):
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T api node scripts/seed-deploy.mjs
+grep -E '^DEPLOY_(ADMIN|TA1|TA2|STUDENT1|STUDENT2)_PASSWORD=' deploy/.env | \
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T api \
+  sh -c 'set -a; . /dev/stdin; set +a; exec node scripts/seed-deploy.mjs --confirm-deploy-seed'
 # Lớp & 80 tài khoản load test (chỉ chạy khi DEPLOY_LOAD_PASSWORD đã đặt trong deploy/.env):
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T api node scripts/seed-load.mjs
+grep '^DEPLOY_LOAD_PASSWORD=' deploy/.env | \
+  docker compose --env-file deploy/.env -f deploy/compose.yml exec -T api \
+  sh -c 'set -a; . /dev/stdin; set +a; exec node scripts/seed-load.mjs --confirm-load-seed'
 ```
 
 ---

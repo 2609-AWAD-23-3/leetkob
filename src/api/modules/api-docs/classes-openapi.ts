@@ -26,6 +26,7 @@ const classExample = {
   taCount: 1,
   studentCount: 2,
   createdAt: '2026-12-05T08:00:00.000Z',
+  tas: [{ id: 'ta-1', displayName: 'TA One' }],
 };
 const userExample = {
   id: 'ta-1',
@@ -113,6 +114,7 @@ export function addClassesOpenApi(document: Document): void {
   const security = [{ bearerAuth: [] }];
   const classes = { type: 'array' as const, items: ref('ClassDetails') };
   const users = { type: 'array' as const, items: ref('User') };
+  const tas = { type: 'array' as const, items: ref('ClassTaContact') };
 
   document.tags!.push(
     {
@@ -127,6 +129,12 @@ export function addClassesOpenApi(document: Document): void {
     },
   );
   Object.assign(document.components!.schemas!, {
+    ClassTaContact: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', 'displayName'],
+      properties: { id: { type: 'string' }, displayName: { type: 'string' } },
+    },
     ClassDetails: {
       type: 'object',
       additionalProperties: false,
@@ -138,6 +146,7 @@ export function addClassesOpenApi(document: Document): void {
         'taCount',
         'studentCount',
         'createdAt',
+        'tas',
       ],
       properties: {
         id: { type: 'string' },
@@ -149,6 +158,7 @@ export function addClassesOpenApi(document: Document): void {
         taCount: { type: 'integer', minimum: 0 },
         studentCount: { type: 'integer', minimum: 0 },
         createdAt: { type: 'string', format: 'date-time' },
+        tas,
       },
       example: classExample,
     },
@@ -156,11 +166,12 @@ export function addClassesOpenApi(document: Document): void {
       type: 'object',
       additionalProperties: false,
       description: 'Sinh viên không thấy mã mời và số thành viên.',
-      required: ['id', 'name', 'createdAt'],
+      required: ['id', 'name', 'createdAt', 'tas'],
       properties: {
         id: { type: 'string' },
         name: { type: 'string' },
         createdAt: { type: 'string', format: 'date-time' },
+        tas,
       },
     },
     CreateUserInput: {

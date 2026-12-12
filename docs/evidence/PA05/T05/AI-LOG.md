@@ -86,3 +86,23 @@ Checks: xem [README.md](README.md).
 - **Changed:** Chụp lại ảnh 08–09 ở `7f9a5d8`. Ảnh 08 ghi cảnh báo thiếu dòng, ảnh 09 ghi quyết định đã lưu với dòng 5. README được cập nhật theo bố cục mới và ghi rõ hai ảnh dùng verdict demo.
 - **Rejected:** Giữ ảnh giao diện cũ cho bước review. Giao diện hiện tại có bộ chọn ràng buộc và nút Quay lại trên chi tiết từng bài.
 - **Checks:** Cài dependency root và web bằng `npm ci --ignore-scripts`. Root build, lint, format-check, type-check và test (736 pass, 4 skip), web lint, typecheck, build và test (81/81), cùng `git diff --check` đều exit 0. Qua trình duyệt, lưu quyết định xong quay về thấy hàng chờ giảm từ 5 xuống 4. Demo dùng dữ liệu trong bộ nhớ, không gọi model.
+
+## 2026-12-11 — Gia hạn và bảng điểm theo review của Vỹ
+
+- OpenAI Codex triển khai trên checkout từ `a2d325f43cf197b536f4658470ee15eee52857f5`. TA có thể xác nhận gia hạn và xem lịch sử ở tab Đề bài. Bảng điểm lấy tổng điểm trừ còn hiệu lực và số khiếu nại theo trạng thái từ API bảng điểm.
+- Đề xuất chấm lại khi sửa bộ test hoặc ràng buộc được tách khỏi phạm vi này theo quyết định của Vượng.
+- Lần chạy PostgreSQL đầu bắt lỗi thiếu bảng mới trong danh sách reset có khoá ngoại. Đã thêm bảng vào reset và kiểm tra lịch sử được xoá trong fixture. Web typecheck cũng bắt callback dọn đồng hồ trong test trả sai kiểu. Đã sửa callback và chạy lại build cùng test web.
+- `npm test` exit 0 với 741 pass và 4 suite PostgreSQL được chạy riêng. Web lint và build gồm typecheck exit 0. `npm --prefix web test` exit 0 với 84 pass. Test giao diện dùng API giả lập. Test backend dùng clock cố định và chạy PostgreSQL local riêng với model giả trong các test cần model.
+- `npm run test:db` exit 0 với 171 pass trên PostgreSQL 17 local. Test bao phủ cả hai store, yêu cầu gia hạn đồng thời với Publish, gửi trùng hạn, rollback khi ghi lịch sử thất bại và reset fixture. Lint, type-check, format-check của root và `git diff --check` đều exit 0.
+
+- OpenAI Codex bổ sung nút Quay lại trên chi tiết điểm, khiếu nại và review trên cùng checkout. Lượt typecheck đầu bắt tuỳ chọn `exact` dùng sai trong test Testing Library. Đã sửa bằng biểu thức chính quy và chạy lại. Web lint, build gồm typecheck, 86 test web, root format-check và `git diff --check` đều exit 0. Trình duyệt local xác nhận quay từ khiếu nại về chi tiết điểm rồi về bảng điểm, và quay từ khiếu nại về danh sách với bộ lọc Tất cả. Phiên kiểm tra dùng dữ liệu demo trong bộ nhớ.
+
+
+## 2026-12-11 — Bổ sung test khóa gia hạn sau Publish
+
+OpenAI Codex bổ sung test tuần tự theo review của Vỹ trên `981305f72f06c648cc65ade162da5df804484c6e`. Test Publish thành công rồi thử gia hạn, kiểm kết quả `published`, hạn cũ và lịch sử trống. Build và 7 test tập trung trên InMemory và PostgreSQL 17 local exit 0. Khi bỏ điều kiện khóa sau Publish chỉ trong bản build PostgreSQL để kiểm mutation, test mới exit 1 vì nhận `extended`. Bản build đã được khôi phục và chạy xanh. Fixture dùng clock cố định.
+
+
+## 2026-12-12 — Gỡ conflict với develop
+
+OpenAI Codex merge `develop` tại `7693d86d6f7ef183d9a7aef1d69681f08842c7a0` vào PR #147. Phần hiển thị thời gian còn lại của T13 được đặt trong khung Hạn nộp cùng nút gia hạn và lịch sử. Test web kiểm hạn mới, thời gian còn lại và dấu thời gian trong lịch sử. Lượt chạy web song song với backend có hai lỗi chờ UI. Chạy riêng hai test đạt và lượt web độc lập đạt 108/108. Root test có 742 pass và 4 suite PostgreSQL được bỏ qua theo cấu hình mặc định. Bốn test PostgreSQL tập trung vào gia hạn, Publish và rollback đều pass. Lint, type-check, format-check, build và kiểm tra diff đều exit 0.

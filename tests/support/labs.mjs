@@ -52,6 +52,7 @@ export async function labsHarness(t, withSubmissions = false) {
     'ta-1',
     'ta-2',
     'student-1',
+    'student-2',
     'student-3',
     'admin-1',
   ].entries()) {

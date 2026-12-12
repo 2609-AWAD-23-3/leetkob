@@ -317,6 +317,23 @@ Changed: Breadcrumb của route bị chặn dùng tiêu đề 403. Tab trình du
 By hand: Codex chụp 16 PNG 1366×768 trước và sau ở hai theme trên cùng fixture audit, base `4eacb0a`. Bấm “Thử lại” trong cả hai theme và kiểm trình duyệt gửi thêm yêu cầu chi tiết lab. CSP ghi 0 vi phạm trên 403, 404, 503 và đang tải. Đóng Chrome, fixture và preview cổng 4330–4332.
 Checks: Web `npm run lint`, `npm run typecheck`, `npm run build -- --outDir node_modules/.cache/leetkob-t13-ui` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. Chunk chính 494,69 kB. `npm test` exit 1 với 102/103 test đạt do timeout 5 giây của ca “TA tạo lab: đổi giờ Việt Nam sang UTC…” trong `tests/ta-admin.test.tsx`. `npm test -- --testTimeout=15000` exit 0, đạt 103/103. Root `npx prettier --check` trên các file văn bản đổi và `git diff --check` exit 0. Xem [ảnh trước/sau](README.md#11122026--batch-8-lỗi-và-đang-tải).
 
+## 2026-12-11 — API cho sidebar và trang chủ sinh viên
+
+- OpenAI Codex triển khai phần API của T02/T03 trên nền `a2d325f43cf197b536f4658470ee15eee52857f5`, theo [phản hồi của Vỹ](https://github.com/2609-AWAD-23-3/leetkob/issues/69#issuecomment-7616263211).
+- Dùng `GET /classes/{classId}/labs` để trả `publishedAt` và `mine` của chính sinh viên. Mỗi lớp dùng một truy vấn PostgreSQL cho danh sách lab và phần tóm tắt. Dữ liệu lớp trả danh sách TA gồm ID và tên hiển thị. Contract và OpenAPI cập nhật cùng mã nguồn.
+- Lượt test đầu bắt assertion tích hợp web cũ thiếu trường `tas`. Đã cập nhật assertion theo contract và kiểm tra thêm thời điểm Publish, bài được tính, điểm và số khiếu nại qua API thật.
+- `npm test` exit 0 với 739 test đạt, 4 suite PostgreSQL chạy riêng. Web có 81 test đạt. Lint, type-check, format-check và `git diff --check` đều exit 0. Các test dùng fixture local và kết quả chấm giả lập.
+- `node scripts/test-db.mjs` exit 0 với 169 test trên PostgreSQL 17 local, gồm đối chiếu bài được tính và điểm trước Publish, sau Publish, sau khiếu nại và sau chỉnh điểm.
+- Ngày 12/12, cập nhật nhánh theo `develop` tại `80d3f6541d56cc86549e6cbba161aa1d97389e05` sau khi merge PR #147. Giải conflict để API tổng hợp của T13 dùng cùng cách tính điểm với T05 và giữ các thao tác gia hạn. `npm test` exit 0 với 744 test đạt và 4 suite PostgreSQL được bỏ qua mặc định. Sáu test PostgreSQL tập trung đạt. Web lint, build và 108 test web, root lint, type-check, format-check và `git diff --check` đều exit 0.
+
+## 2026-12-12 — Kiểm thử bộ lọc bài nộp theo sinh viên
+
+OpenAI Codex bổ sung ca hồi quy theo [review của Vỹ](https://github.com/2609-AWAD-23-3/leetkob/pull/148#pullrequestreview-6303697177) trên nền `b10224aeda5d13174511d1606e59709a180bd5da`. Fixture đầu bị hai store từ chối vì bài AC thiếu verdict cho các ràng buộc. Đã bổ sung hai verdict `pass` và dùng clock cố định để sinh viên thứ hai nộp sau và vẫn ở trạng thái chờ chấm.
+
+Sau khi build, chạy `node --test --test-name-pattern='class lab summaries keep the latest attempt scoped' tests/unit/mark-store.test.mjs tests/integration/postgres-store.test.mjs` với PostgreSQL 17 local. Hai store đều pass. Bỏ tạm riêng `s.student_id = $2` ở truy vấn `latest` trong bản build PostgreSQL làm test exit 1. Sinh viên thứ nhất nhận nhầm `queued` và verdict `null` thay cho `judged` và `AC`. Khôi phục bản build và chạy lại đạt 2/2.
+
+Lint, type-check, format-check và `git diff --check` exit 0. `npm test` đạt 745 test và bỏ qua 4 suite PostgreSQL theo mặc định. Chạy riêng nhóm `postgres marks` đạt 14/14.
+
 ## 2026-12-12 — Redesign 12/2026, tám vòng reviewer chỉ xem ảnh
 
 Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), làm worker qua Orca. Mỗi vòng một subagent reviewer mới, chỉ nhận 92 ảnh và rubric, không nhận code, ý định hay review trước. Lead điều phối qua Orca.

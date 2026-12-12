@@ -1,6 +1,6 @@
 # Labs — PA03-T04 phase 2
 
-Create/read only. No update/delete, hidden/paused switches, admin provisioning, submissions or judging endpoints. The clock determines draft/open/closed; publication remains a separate T09 concern. Auth and Publish v1 contracts remain unchanged.
+The lab API supports creation, reads and audited deadline extensions. The clock determines draft/open/closed. Publication and grading use their own contracts.
 
 ## Endpoints and authorization
 
@@ -11,10 +11,20 @@ All lab routes use server session Bearer auth and `Cache-Control: no-store`.
 | POST /classes/:classId/labs | 201 `{ lab }`; Location: /labs/:id |
 | GET /classes/:classId/labs | 200 `{ labs: [...] }`, no pagination |
 | GET /labs/:labId | 200 `{ lab }`, role-specific detail |
+| GET /labs/:labId/deadline | 200 `{ history }`, most recent extension first, assigned TA only |
+| PATCH /labs/:labId/deadline | 200 `{ change }`, assigned TA only before Publish |
 
 Validate authentication, path ID, role and class membership before reading upload bodies. IDs match `[a-zA-Z0-9_-]{1,64}`. Only class TAs create labs. Student/admin creation and all admin lab access return 403. Missing/invalid/expired session returns 401 with WWW-Authenticate: Bearer. Unknown or inaccessible resources and student requests for draft labs return 404. A valid class with no visible labs returns an empty array.
 
 TA/student reads require both their principal role and matching membership role. Students can see labs of multiple classes if enrolled in them, but never other students' test/review data. Authorization is checked again on replay. Body identity fields, role and phase are rejected: classId comes from the path, createdBy from the session.
+
+## Deadline extensions (PA05-T05)
+
+`PATCH /labs/:labId/deadline` accepts JSON with exactly `deadline` (canonical UTC ISO with milliseconds) and `reason` (1–2,000 Unicode code points, nonblank, stored trimmed). The new deadline must be strictly later than both the current deadline and the server time under the lab lock. A second request for the same deadline returns 400 and retains the first history entry. A published lab returns 409 `conflict`. Students and admins receive 403 on both deadline endpoints, and TAs outside the class receive 404.
+
+An extension can reopen a closed, unpublished lab. Students read the new deadline through the existing list/detail endpoints and can submit before it. The counted submission is the latest eligible attempt. Recorded TA decisions still apply to unchanged verdict inputs. The saved pass sample is invalidated and recomputed after the extended deadline when the counted population is ready. Postgres updates the deadline, clears the old sample, and records the event in a single transaction under the same lab row lock as Publish and submission intake.
+
+Each `change` or history entry contains `previousDeadline`, `deadline`, `changedAt`, `changedBy: { id, displayName }`, and `reason`. History is empty for labs with no extensions and remains readable by assigned TAs after Publish.
 
 ## Creation and import
 
@@ -61,6 +71,15 @@ PostgreSQL serializes a scope with a transaction-level advisory lock. Lab, tests
 
 ## Read DTOs and errors
 
-List items contain only id, classId, title, opensAt, deadline, createdAt, phase; ordered by createdAt descending, then ID ascending (C/ASCII order). PostgreSQL reads only labs metadata, not all tests/constraints. Student lists exclude draft. TA details contain the full Lab (including `modelCostCapUsd`) plus phase. Student details contain exactly id, classId, title, statement, opensAt, deadline, limits, constraints, phase; no tests, createdBy, `modelCostCapUsd` or review data. Students retain access to closed labs of their classes. Timestamps determine phase at the boundaries: opensAt inclusive, deadline exclusive for open.
+List items contain `id`, `classId`, `title`, `opensAt`, `deadline`, `createdAt`, `phase` and `publishedAt` (UTC timestamp or `null`). Items are ordered by creation time descending and ID ascending (C/ASCII order). TA details contain the full Lab (including `modelCostCapUsd`) plus phase. Student details contain exactly id, classId, title, statement, opensAt, deadline, limits, constraints, phase. Students retain access to closed labs of their classes. Timestamps determine phase at the boundaries. The lab opens at `opensAt` and closes at `deadline`.
+
+For a student caller, each visible list item includes `mine` for the authenticated student. Draft labs are omitted from the list and return 404 on direct reads. TA list items omit `mine`.
+
+| Field | Meaning |
+| --- | --- |
+| `submitted`, `lastStatus`, `lastVerdict` | Whether the student has submitted. The latest attempt is ordered by server receipt time, then insertion order. Status and verdict are nullable. |
+| `counted` | `{ submissionId, final }` for the latest eligible attempt under FAQ-02, or `null`. `final` is true after Publish. |
+| `published`, `score` | Whether the lab is published and the same score returned by `marks/mine`. Before Publish the score is `null`. A published lab with no eligible submission has score 0. |
+| `pendingAppeals` | The number of pending appeals for the counted attempt. Before Publish the count is 0. |
 
 Errors use the existing RFC 9457 namespace and application/problem+json: 400 validation/parsing/time; 401 unauthenticated; 403 wrong role; 404 inaccessible/unknown; 409 key conflict; 413 byte limit; 415 media type; 503 temporary database outage; 500 sanitized internal failures. Never map every Store TypeError to client validation: only the parsing/validation boundary does that. Responses/logs do not include raw database errors or uploaded payloads.

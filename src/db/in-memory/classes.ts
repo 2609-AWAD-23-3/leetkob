@@ -32,14 +32,17 @@ function byUsername(a: User, b: User): number {
 
 export function createClassStore(ctx: Context): ClassStore {
   const details = (stored: StoredClass): ClassDetails => {
-    let taCount = 0;
+    const tas: ClassDetails['tas'] = [];
     let studentCount = 0;
     for (const membership of ctx.state.memberships.values())
       if (membership.classId === stored.id) {
-        if (membership.role === 'TA') taCount++;
-        else studentCount++;
+        if (membership.role === 'TA') {
+          const { id, displayName } = ctx.state.users.get(membership.userId)!;
+          tas.push({ id, displayName });
+        } else studentCount++;
       }
-    return { ...stored, taCount, studentCount };
+    tas.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return { ...stored, taCount: tas.length, studentCount, tas };
   };
   const members = (classId: string, role: 'TA' | 'student'): User[] =>
     [...ctx.state.memberships.values()]

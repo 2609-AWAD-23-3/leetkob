@@ -51,16 +51,18 @@ test('web API client joins a class, reads a published mark and follows its appea
     'createdAt',
     'id',
     'name',
+    'tas',
   ]);
+  assert.deepEqual(joined.class.tas, [{ id: 'ta-1', displayName: 'TA One' }]);
   assert.deepEqual(await join(api.inviteCode), joined);
   assert.equal(
     (await request('/auth/me')).memberships[0].classId,
     joined.class.id,
   );
-  assert.equal(
-    (await request(`/classes/${joined.class.id}/labs`)).labs[0].id,
-    'lab-sort',
-  );
+  const labSummary = async () =>
+    (await request(`/classes/${joined.class.id}/labs`)).labs[0];
+  assert.equal((await labSummary()).id, 'lab-sort');
+  assert.equal((await labSummary()).mine.submitted, false);
   assert.deepEqual(await request(`${base}/marks/mine`), {
     labId: 'lab-sort',
     published: false,
@@ -87,6 +89,13 @@ test('web API client joins a class, reads a published mark and follows its appea
   await api.publish();
 
   const published = await request(`${base}/marks/mine`);
+  const summary = await labSummary();
+  assert.equal(summary.publishedAt, published.publishedAt);
+  assert.equal(summary.mine.score, published.mark.score);
+  assert.deepEqual(summary.mine.counted, {
+    submissionId: submission.id,
+    final: true,
+  });
   assert.equal(published.mark.submissionId, submission.id);
   assert.equal(published.mark.score, 3);
   assert.deepEqual(
@@ -97,6 +106,7 @@ test('web API client joins a class, reads a published mark and follows its appea
   assert.equal(appeal.status, 'pending');
   assert.equal(appeal.explanation, explanation);
   assert.equal(appeal.decidedBy, null);
+  assert.equal((await labSummary()).mine.pendingAppeals, 1);
   await assert.rejects(appealRequest('c1'), {
     status: 409,
     slug: 'appeal-already-exists',
@@ -105,6 +115,8 @@ test('web API client joins a class, reads a published mark and follows its appea
   await api.decide(appeal.id);
   const updated = await request(`${base}/marks/mine`);
   assert.equal(updated.mark.score, 6);
+  assert.equal((await labSummary()).mine.score, updated.mark.score);
+  assert.equal((await labSummary()).mine.pendingAppeals, 0);
   assert.equal(updated.mark.deductions[0].appeal.status, 'accepted');
   assert.equal(updated.mark.deductions[0].status, 'removed');
   assert.equal(updated.mark.history[0].appealId, appeal.id);

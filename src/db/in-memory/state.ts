@@ -19,6 +19,7 @@ import type { Publication } from '../types.js';
 import type { ReviewSample } from '../review-sampling.js';
 import type { RealtimeNotice } from '../realtime-store.js';
 import type { Appeal, MarkEvent } from '../mark-store.js';
+import type { LabDeadlineChange } from '../lab-store.js';
 import {
   copyNewLab,
   requireId,
@@ -92,6 +93,7 @@ export interface State {
   memberships: Map<string, ClassMembership>;
   sessions: Map<string, { userId: string; expiresAt: string }>;
   labs: Map<string, Lab>;
+  labDeadlineChanges: Map<string, LabDeadlineChange[]>;
   labCreationRequests: Map<
     string,
     { fingerprint: string; labId: string; expiresAt: number }
@@ -166,6 +168,7 @@ export function emptyState(): State {
     memberships: new Map(),
     sessions: new Map(),
     labs: new Map(),
+    labDeadlineChanges: new Map(),
     labCreationRequests: new Map(),
     submissions: new Map(),
     submissionRequests: new Map(),

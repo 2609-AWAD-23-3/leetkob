@@ -1,11 +1,20 @@
 import type { TaLab } from '@/api';
 import { DeductionBadge } from '@/components/badges';
 import { EmptyState, PageColumns, Panel, Reading } from '@/components/layout';
-import { DeadlineHint, Timestamp } from '@/components/status';
+import { Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import { formatNumber } from '@/lib/format';
+import { DeadlinePanel } from './deadline';
 
-export function StatementTab({ lab }: { lab: TaLab }) {
+export function StatementTab({
+  lab,
+  published,
+  changed,
+}: {
+  lab: TaLab;
+  published: boolean | undefined;
+  changed: () => void;
+}) {
   return (
     <PageColumns
       asideLabel="Giới hạn và tests"
@@ -16,10 +25,6 @@ export function StatementTab({ lab }: { lab: TaLab }) {
               <dt className="text-muted-foreground">Mở nhận bài</dt>
               <dd>
                 <Timestamp iso={lab.opensAt} />
-              </dd>
-              <dt className="text-muted-foreground">Hạn nộp</dt>
-              <dd>
-                <DeadlineHint deadline={lab.deadline} phase={lab.phase} />
               </dd>
               <dt className="text-muted-foreground">CPU</dt>
               <dd>
@@ -80,6 +85,7 @@ export function StatementTab({ lab }: { lab: TaLab }) {
       <Panel title="Đề bài">
         <Reading>{lab.statement}</Reading>
       </Panel>
+      <DeadlinePanel lab={lab} published={published} changed={changed} />
       <Panel
         title="Ràng buộc"
         side={

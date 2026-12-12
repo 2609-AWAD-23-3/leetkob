@@ -48,12 +48,50 @@ export function addLabsOpenApi(document: Document): void {
     example,
   });
   const security = [{ bearerAuth: [] }];
+  const deadlineInput: Schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['deadline', 'reason'],
+    properties: {
+      deadline: {
+        type: 'string',
+        format: 'date-time',
+        description:
+          'Canonical UTC ISO with milliseconds, later than the current deadline and server time.',
+      },
+      reason: { type: 'string', minLength: 1, maxLength: 2000 },
+    },
+  };
   document.tags!.push({
     name: 'Labs',
     description:
       'TA creates labs; students see only their own classes, without judge test data.',
   });
   Object.assign(document.components!.schemas!, {
+    LabDeadlineChange: {
+      type: 'object',
+      required: [
+        'previousDeadline',
+        'deadline',
+        'changedAt',
+        'changedBy',
+        'reason',
+      ],
+      properties: {
+        previousDeadline: { type: 'string', format: 'date-time' },
+        deadline: { type: 'string', format: 'date-time' },
+        changedAt: { type: 'string', format: 'date-time' },
+        changedBy: {
+          type: 'object',
+          required: ['id', 'displayName'],
+          properties: {
+            id: { type: 'string' },
+            displayName: { type: 'string' },
+          },
+        },
+        reason: { type: 'string' },
+      },
+    },
     LabTest: {
       type: 'object',
       additionalProperties: false,
@@ -150,6 +188,51 @@ export function addLabsOpenApi(document: Document): void {
       },
       example: labExample,
     },
+    StudentLabStatus: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'submitted',
+        'lastStatus',
+        'lastVerdict',
+        'counted',
+        'published',
+        'score',
+        'pendingAppeals',
+      ],
+      properties: {
+        submitted: { type: 'boolean' },
+        lastStatus: {
+          type: 'string',
+          nullable: true,
+          enum: ['queued', 'judging', 'judged', 'failed', null],
+        },
+        lastVerdict: {
+          type: 'string',
+          nullable: true,
+          enum: ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', null],
+        },
+        counted: {
+          type: 'object',
+          nullable: true,
+          additionalProperties: false,
+          required: ['submissionId', 'final'],
+          properties: {
+            submissionId: { type: 'string' },
+            final: { type: 'boolean' },
+          },
+        },
+        published: { type: 'boolean' },
+        score: {
+          type: 'number',
+          nullable: true,
+          minimum: 0,
+          maximum: 10,
+          description: 'Chỉ hiện điểm sau Publish.',
+        },
+        pendingAppeals: { type: 'integer', minimum: 0 },
+      },
+    },
     LabSummary: {
       type: 'object',
       additionalProperties: false,
@@ -160,6 +243,7 @@ export function addLabsOpenApi(document: Document): void {
         'opensAt',
         'deadline',
         'createdAt',
+        'publishedAt',
         'phase',
       ],
       properties: {
@@ -169,7 +253,9 @@ export function addLabsOpenApi(document: Document): void {
         opensAt: { type: 'string', format: 'date-time' },
         deadline: { type: 'string', format: 'date-time' },
         createdAt: { type: 'string', format: 'date-time' },
+        publishedAt: { type: 'string', format: 'date-time', nullable: true },
         phase: { type: 'string', enum: ['draft', 'open', 'closed'] },
+        mine: ref('StudentLabStatus'),
       },
     },
     StudentLab: {
@@ -341,7 +427,7 @@ export function addLabsOpenApi(document: Document): void {
       security,
       parameters: [parameter('classId', 'demo-class-1')],
       description:
-        'Không phân trang. Mới nhất trước, tie-break ID tăng dần. Student không thấy draft. Chỉ metadata, không tải đề/test/constraints.',
+        'Không phân trang. Mới nhất trước, tie-break ID tăng dần. Student xem các lab đã mở và nhận mine của chính mình. TA nhận metadata và thời điểm công bố.',
       responses: {
         ...errors,
         200: response('Accessible lab summaries.', {
@@ -368,6 +454,50 @@ export function addLabsOpenApi(document: Document): void {
           required: ['lab'],
           properties: { lab: { oneOf: [ref('TaLab'), ref('StudentLab')] } },
         }),
+      },
+    },
+  };
+  document.paths['/labs/{labId}/deadline'] = {
+    get: {
+      tags: ['Labs'],
+      operationId: 'listLabDeadlineChanges',
+      summary: 'Lịch sử gia hạn của lab',
+      description: 'Chỉ TA được gán vào lớp. Lần gia hạn mới nhất đứng đầu.',
+      security,
+      parameters: [parameter('labId', 'replace-with-created-lab-id')],
+      responses: {
+        ...errors,
+        200: response('Lab deadline history.', {
+          type: 'object',
+          required: ['history'],
+          properties: {
+            history: { type: 'array', items: ref('LabDeadlineChange') },
+          },
+        }),
+      },
+    },
+    patch: {
+      tags: ['Labs'],
+      operationId: 'extendLabDeadline',
+      summary: 'Gia hạn lab trước Publish',
+      description:
+        'Chỉ TA được gán vào lớp. Lab đã hết hạn có thể mở lại đến hạn mới.',
+      security,
+      parameters: [parameter('labId', 'replace-with-created-lab-id')],
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: deadlineInput } },
+      },
+      responses: {
+        ...errors,
+        200: response('Deadline extended and recorded.', {
+          type: 'object',
+          required: ['change'],
+          properties: { change: ref('LabDeadlineChange') },
+        }),
+        409: error(409, 'A published lab cannot be extended.'),
+        413: error(413, 'Request body is too large.'),
+        415: error(415, 'Content-Type must be application/json.'),
       },
     },
   };

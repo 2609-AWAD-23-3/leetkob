@@ -20,7 +20,8 @@ import { formatNumber } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { Field, Input, Textarea } from '@/ui/field';
-import { enc, labPath, useLabMarks } from './data';
+import { detailNavigation, enc, labPath, useLabMarks } from './data';
+import { DetailBack } from './detail-back';
 import { reasonValid, useSubmissionMark } from './submission-data';
 
 const kinds: Record<Mark['history'][number]['kind'], string> = {
@@ -56,11 +57,12 @@ function MarkView({
   const [errors, setErrors] = useState<{ score?: string; reason?: string }>({});
   const mark = submission.mark;
   const published = marks.sheet?.published ?? false;
+  const back = <DetailBack fallback={labPath(labId, 'marks')} />;
 
   if (!mark)
     return (
       <>
-        <PageHeader title="Điểm" />
+        <PageHeader title="Điểm" action={back} />
         {submission.problem ? (
           <ProblemAlert problem={submission.problem} />
         ) : (
@@ -99,47 +101,47 @@ function MarkView({
             <span className="inline-flex items-center gap-1">
               Bài <IdChip id={submissionId} />
             </span>
-            <Link className="hover:underline" to={labPath(labId, 'marks')}>
-              Bảng điểm
-            </Link>
           </>
         }
         action={
-          published && (
-            <ConfirmDialog
-              title={`Chỉnh điểm ${name}`}
-              confirmLabel={`Lưu điểm ${formatNumber(mark.score)} → ${formatNumber(next)}`}
-              success="Đã chỉnh điểm"
-              getProblem={asProblem}
-              onConfirm={async () => {
-                await request(
-                  `/submissions/${enc(submissionId)}/mark-adjustments`,
-                  {
-                    method: 'POST',
-                    json: { score: next, reason },
-                  },
-                );
-                setScore('');
-                setReason('');
-                submission.retry();
-                marks.retry();
-              }}
-              trigger={
-                <Button
-                  icon={<PencilLine className="icon" aria-hidden />}
-                  onClick={(event) => {
-                    if (!check()) event.preventDefault();
-                  }}
-                >
-                  Chỉnh điểm
-                </Button>
-              }
-            >
-              <p className="text-sm">
-                Lịch sử giữ điểm cũ và lý do. Sinh viên thấy điểm mới ngay.
-              </p>
-            </ConfirmDialog>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {back}
+            {published && (
+              <ConfirmDialog
+                title={`Chỉnh điểm ${name}`}
+                confirmLabel={`Lưu điểm ${formatNumber(mark.score)} → ${formatNumber(next)}`}
+                success="Đã chỉnh điểm"
+                getProblem={asProblem}
+                onConfirm={async () => {
+                  await request(
+                    `/submissions/${enc(submissionId)}/mark-adjustments`,
+                    {
+                      method: 'POST',
+                      json: { score: next, reason },
+                    },
+                  );
+                  setScore('');
+                  setReason('');
+                  submission.retry();
+                  marks.retry();
+                }}
+                trigger={
+                  <Button
+                    icon={<PencilLine className="icon" aria-hidden />}
+                    onClick={(event) => {
+                      if (!check()) event.preventDefault();
+                    }}
+                  >
+                    Chỉnh điểm
+                  </Button>
+                }
+              >
+                <p className="text-sm">
+                  Lịch sử giữ điểm cũ và lý do. Sinh viên thấy điểm mới ngay.
+                </p>
+              </ConfirmDialog>
+            )}
+          </div>
         }
       />
       <PageColumns
@@ -158,7 +160,10 @@ function MarkView({
                   lines: item.evidence.map(({ line }) => line),
                   removed: item.status === 'removed',
                   action: item.appeal && (
-                    <Link to={`/appeals/${enc(item.appeal.id)}`}>
+                    <Link
+                      to={`/appeals/${enc(item.appeal.id)}`}
+                      state={detailNavigation}
+                    >
                       <AppealBadge state={item.appeal.status} />
                     </Link>
                   ),

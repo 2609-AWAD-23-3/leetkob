@@ -1,8 +1,11 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { AuthStore } from '../../../db/auth-store.js';
-import type { LabStore } from '../../../db/lab-store.js';
+import {
+  validateDeadlineExtension,
+  type LabStore,
+} from '../../../db/lab-store.js';
 import { normalizeLabKey } from '../../../db/lab-creation.js';
-import { requireId } from '../../../db/validation.js';
+import { requireExactKeys, requireId } from '../../../db/validation.js';
 import { labPhase, type Lab, type User } from '../../../shared/domain/index.js';
 import { LAB_INPUT_LIMITS, LabSizeError } from '../../../shared/lab-input.js';
 import {
@@ -12,7 +15,7 @@ import {
 import { registerApiErrorHandling } from '../../auth/http-errors.js';
 import { ProblemError } from '../../auth/problem-details.js';
 import type { ProblemDetails, ProblemSlug } from '../../auth/types.js';
-import { normalizeLabPayload, readLabPayload } from './input.js';
+import { normalizeLabPayload, object, readLabPayload } from './input.js';
 import { registerUploadParsing } from '../../upload-parsing.js';
 
 export interface LabsOptions {
@@ -106,6 +109,8 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
           'Authentication credentials are invalid or missing.',
         );
       const params = request.params as { classId?: string; labId?: string };
+      const deadlineRoute =
+        request.routeOptions.url === '/labs/:labId/deadline';
       try {
         requireId(params.classId ?? params.labId, 'path ID');
       } catch (error) {
@@ -113,7 +118,7 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
       }
       if (
         user.role === 'admin' ||
-        (request.method === 'POST' && user.role !== 'TA')
+        ((request.method === 'POST' || deadlineRoute) && user.role !== 'TA')
       )
         fail(403, 'forbidden', 'This role cannot access this lab operation.');
       if (
@@ -126,6 +131,26 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
         ))
       )
         fail(404, 'not-found', 'Class or lab not found.');
+      if (deadlineRoute) {
+        const lab = await options.store.getLabSummary(params.labId!);
+        if (
+          !lab ||
+          !(await hasClassRole(options.store, user, lab.classId, 'TA'))
+        )
+          fail(404, 'not-found', 'Class or lab not found.');
+        if (
+          request.method === 'PATCH' &&
+          request.headers['content-type']
+            ?.split(';', 1)[0]
+            ?.trim()
+            .toLowerCase() !== 'application/json'
+        )
+          fail(
+            415,
+            'unsupported-media-type',
+            'Content-Type must be application/json.',
+          );
+      }
       if (request.method === 'POST') {
         try {
           keys.set(
@@ -147,7 +172,8 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
           );
       }
       principals.set(request, user);
-      if (request.method !== 'POST') times.set(request, clock());
+      if (request.method !== 'POST' && !deadlineRoute)
+        times.set(request, clock());
     });
     scope.post<{ Params: { classId: string } }>(
       '/classes/:classId/labs',
@@ -196,6 +222,7 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
         const now = times.get(request)!;
         const labs = await options.store.listLabSummariesForClass(
           request.params.classId,
+          user.role === 'student' ? user.id : undefined,
         );
         return {
           labs: labs
@@ -224,6 +251,46 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
         )
           fail(404, 'not-found', 'Class or lab not found.');
         return { lab: detail(lab, user.role, now) };
+      },
+    );
+    scope.get<{ Params: { labId: string } }>(
+      '/labs/:labId/deadline',
+      async ({ params }) => ({
+        history: await options.store.listLabDeadlineChanges(params.labId),
+      }),
+    );
+    scope.patch<{ Params: { labId: string } }>(
+      '/labs/:labId/deadline',
+      { bodyLimit: 32 * 1024 },
+      async (request) => {
+        let input;
+        try {
+          const body = object(request.body, 'body');
+          requireExactKeys(body, ['deadline', 'reason'], 'body');
+          input = validateDeadlineExtension(body.deadline, body.reason);
+        } catch (error) {
+          invalidInput(error);
+        }
+        const result = await options.store.extendLabDeadline(
+          request.params.labId,
+          principals.get(request)!.id,
+          input.deadline,
+          input.reason,
+        );
+        switch (result.kind) {
+          case 'not-found':
+            fail(404, 'not-found', 'Class or lab not found.');
+          case 'published':
+            fail(409, 'conflict', 'A published lab cannot be extended.');
+          case 'invalid-time':
+            fail(
+              400,
+              'validation',
+              'The new deadline must be later than the current deadline and in the future.',
+            );
+          case 'extended':
+            return { change: result.change };
+        }
       },
     );
   };
