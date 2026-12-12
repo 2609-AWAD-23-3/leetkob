@@ -1,9 +1,8 @@
 import { Check, Copy, LoaderCircle } from 'lucide-react';
-import { Tooltip as RadixTooltip } from 'radix-ui';
 import { useEffect, useState } from 'react';
-import type { ReactElement } from 'react';
 import type { Phase } from '@/api';
 import { Button } from '@/ui/button';
+import { Tooltip } from '@/ui/tooltip';
 import { formatDeadlineHint, formatTimestamp } from '@/lib/format';
 import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
@@ -126,33 +125,6 @@ export function DeadlineHint({
       <Timestamp iso={deadline} precision="minute" />
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </span>
-  );
-}
-
-export function Tooltip({
-  children,
-  text,
-  side,
-}: {
-  children: ReactElement;
-  text: string;
-  side?: 'top' | 'right' | 'bottom' | 'left';
-}) {
-  return (
-    <RadixTooltip.Provider>
-      <RadixTooltip.Root>
-        <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-        <RadixTooltip.Portal>
-          <RadixTooltip.Content
-            sideOffset={6}
-            side={side}
-            className="z-60 max-w-[320px] rounded-md bg-foreground px-2.5 py-1.5 text-sm wrap-anywhere text-background shadow-sm"
-          >
-            {text}
-          </RadixTooltip.Content>
-        </RadixTooltip.Portal>
-      </RadixTooltip.Root>
-    </RadixTooltip.Provider>
   );
 }
 

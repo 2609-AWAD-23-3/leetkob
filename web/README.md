@@ -97,13 +97,22 @@ Giữ import một chiều. Feature gọi `api/` và ghép `components/`, `ui/`.
 
 Nút **Giao diện** ở chân sidebar mở một bảng gồm:
 
-- **Theme:** Sáng, Tối, Giấy, Đêm xanh hoặc Tương phản cao, mỗi lựa chọn có ô xem trước.
+- **Chủ đề:** Giấy (mặc định), Sáng, Tối, Đêm xanh hoặc Tương phản cao, mỗi lựa chọn có ô xem trước.
 - **Phông chữ:** Sans, Serif hoặc Mono, kèm mẫu chữ có dấu.
 - **Cỡ chữ:** Nhỏ, Vừa, Lớn hoặc Rất lớn.
 - **Khoảng cách chữ.**
-- **Nền động:** bật hoặc tắt.
+- **Nền động:** bật hoặc tắt lớp hạt mờ sau nền mọi trang của app và trang đăng nhập.
 
-Theme theo `prefers-color-scheme` ở lần đầu. Nền động mặc định tắt khi hệ thống bật `prefers-reduced-motion`.
+Lần đầu mở app, máy sáng dùng Giấy, máy đặt `prefers-color-scheme: dark` dùng Tối. Nền động mặc định tắt khi hệ thống bật `prefers-reduced-motion`.
+
+Nền động của app (`AppBackground` trong `src/components/backgrounds.tsx`) là lớp `fixed` ở z âm sau app shell:
+
+- card, sidebar và header nền đặc che lên, nên hạt chỉ hiện ở khe nền trang;
+- màu, độ mờ, mật độ, cỡ và bộ lọc hạt là token `--particle`, `--particle-opacity`, `--particle-density`, `--particle-size`, `--particle-filter` trong `src/theme/tokens.css`;
+- trang lab dùng 60% độ mờ của theme vì là trang đọc dài;
+- số hạt theo diện tích cửa sổ, từ 12 đến 90 hạt;
+- ẩn khi in, dừng vòng lặp khi tab ẩn;
+- khi tắt không render canvas và không có vòng lặp.
 
 Tuỳ chọn lưu ở `leetkob.theme`, `leetkob.font`, `leetkob.textSize`, `leetkob.textSpacing` và `leetkob.motion`.
 

@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -306,6 +313,70 @@ it.each([
     expect(localStorage.getItem('leetkob.font')).toBe(saved);
   },
 );
+
+// Giấy là theme mặc định; máy đặt chế độ tối vẫn mở bằng Tối (góp ý của Vỹ, vòng 10).
+it.each([
+  [false, 'paper', false],
+  [true, 'dark', true],
+])(
+  'lần đầu mở app theo hệ thống tối=%s dùng theme %s trước và sau khi React chạy',
+  (systemDark, theme, dark) => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((media: string) => ({
+        matches:
+          media === '(min-width: 768px)' ||
+          (systemDark && media === '(prefers-color-scheme: dark)'),
+        media,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const root = document.documentElement;
+    const script = readFileSync(resolve('public/appearance.js'), 'utf8');
+    runInNewContext(script, { document, localStorage, matchMedia });
+    expect(root.dataset.theme).toBe(theme);
+    expect(root.classList.contains('dark')).toBe(dark);
+    at('/login');
+    expect(root.dataset.theme).toBe(theme);
+    expect(root.classList.contains('dark')).toBe(dark);
+    expect(localStorage.getItem('leetkob.theme')).toBeNull();
+    delete root.dataset.theme;
+  },
+);
+
+// Nền động chạy sau mọi trang của app; tắt thì không có canvas và không có vòng lặp.
+it('nền động của app shell: bật có canvas và vòng lặp, tắt không render canvas và không lặp khung hình', async () => {
+  const root = document.documentElement;
+  root.style.setProperty('--particle', '#8e755a');
+  const frame = vi.spyOn(window, 'requestAnimationFrame');
+  const pause = () => new Promise((done) => setTimeout(done, 150));
+  localStorage.setItem('leetkob.motion', 'off');
+  signedIn();
+  const off = at('/');
+  expect(
+    (await screen.findByTestId('app-background')).querySelector('canvas'),
+  ).toBeNull();
+  // Thư viện UI có thể xin một khung hình lẻ; vòng lặp thì xin liên tục.
+  await pause();
+  const idle = frame.mock.calls.length;
+  await pause();
+  expect(frame.mock.calls.length).toBe(idle);
+  off.unmount();
+  localStorage.setItem('leetkob.motion', 'on');
+  at('/');
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('app-background').querySelector('canvas'),
+    ).not.toBeNull(),
+  );
+  const start = frame.mock.calls.length;
+  await pause();
+  expect(frame.mock.calls.length).toBeGreaterThan(start);
+  root.style.removeProperty('--particle');
+  delete root.dataset.motion;
+  frame.mockRestore();
+});
 
 it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role', async () => {
   signedIn({ role: 'TA' });
@@ -890,6 +961,9 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
     name: 'Kết quả từng test',
   });
   expect(verdict).toHaveTextContent('t1 AC');
+  expect(
+    within(detail).getByText(/t1 là test 1 và t2 là test 2/),
+  ).toBeVisible();
   const source = within(detail).getByRole('region', { name: 'Mã nguồn' });
   expect(source).toHaveTextContent(code);
   expect(source).not.toContainElement(verdict);

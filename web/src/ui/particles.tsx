@@ -122,7 +122,18 @@ export const Particles: React.FC<ParticlesProps> = ({
 
     window.addEventListener('resize', handleResize);
 
+    // Dừng vòng lặp khi tab ẩn, chạy lại khi tab hiện.
+    const handleVisibility = () => {
+      if (rafID.current != null) {
+        window.cancelAnimationFrame(rafID.current);
+        rafID.current = null;
+      }
+      if (document.visibilityState === 'visible') animateRef.current();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
       if (rafID.current != null) {
         window.cancelAnimationFrame(rafID.current);
       }

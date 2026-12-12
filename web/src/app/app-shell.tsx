@@ -14,6 +14,7 @@ import { Loading } from '@/components/status';
 import { errorPageTitle } from '@/features/errors/error-page';
 import { useAppearance } from '@/theme/appearance';
 import { Button } from '@/ui/button';
+import { AppBackground } from '@/components/backgrounds';
 import { AppSidebar } from './app-sidebar';
 import { classLabel, useCatalog } from '@/api/catalog';
 import { CommandPalette } from './command-palette';
@@ -134,6 +135,7 @@ export function AppShell({
     >
       {(search) => (
         <div className="flex min-h-dvh gap-2 pl-2">
+          <AppBackground />
           <a className="skip-link" href="#main-content">
             Bỏ qua tới nội dung
           </a>

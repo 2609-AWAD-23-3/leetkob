@@ -287,6 +287,9 @@
   --c-phase-draft: #442741;
   --c-phase-draft-foreground: #e6b5e0;
   color-scheme: dark;
+  /* Tối: hạt sáng hơn một bậc để còn thấy trên nền nâu đen. */
+  --particle: var(--c-neutral-10);
+  --particle-opacity: 0.75;
 }
 
 /* Đêm xanh: nền navy, chữ sáng. Dựa trên theme tối, chỉ đổi thang trung tính. */
@@ -312,26 +315,43 @@
   --c-info-3: #113a5f;
   --c-phase-open: #0e3c47;
   --c-phase-open-foreground: #83deee;
+  /* Đêm xanh: hạt như sao mờ. */
+  --particle: var(--c-neutral-8);
+  --particle-opacity: 0.6;
 }
 
 /* Giấy: kem ấm, dịu mắt khi đọc lâu. Dựa trên theme sáng. */
 :root[data-theme='paper'] {
-  --c-neutral-1: #fefaf1;
-  --c-neutral-2: #f0e9d9;
-  --c-neutral-3: #f4ecdd;
-  --c-neutral-4: #e6dfd0;
-  --c-neutral-5: #e9e1d2;
-  --c-neutral-6: #dcd5c6;
-  --c-neutral-7: #b7b0a2;
-  --c-neutral-8: #867f72;
-  --c-neutral-9: #6b6251;
-  --c-neutral-10: #655d4c;
-  --c-neutral-12: #282112;
+  /* Giấy là theme mặc định (vòng 10): nền kem ấm, mực nâu đen, sidebar màu giấy kraft, viền ấm. */
+  --c-neutral-1: #fffaee;
+  --c-neutral-2: #f9efdd;
+  --c-neutral-3: #f6e7cf;
+  --c-neutral-4: #f0e1c7;
+  --c-neutral-5: #e9d4b5;
+  --c-neutral-6: #e2ceb1;
+  --c-neutral-7: #b7a182;
+  --c-neutral-8: #8e755a;
+  --c-neutral-9: #775e44;
+  --c-neutral-10: #6e553c;
+  --c-neutral-12: #28190f;
   --c-popover: #fffbf3;
-  --c-surface-hover: #ede5d6;
-  --c-surface-active: #e3dccc;
-  --c-muted-foreground: #625a49;
-  --c-sidebar-group: #ede5d6;
+  --c-surface-hover: #f2e2c9;
+  --c-surface-active: #e9d6bb;
+  --c-muted-foreground: #5c4532;
+  --c-sidebar-group: #f2e2c9;
+  /* Mép dưới như giấy bìa: một vạch nâu mảnh và bóng ấm. */
+  --shadow-card: 0 1px 0 rgb(74 48 20 / 0.1), 0 2px 6px rgb(74 48 20 / 0.06);
+  --c-info-3: #dfe3ea;
+  --c-danger-3: #f6d9cc;
+  --c-success-3: #dfe9cf;
+  /* Giấy: ít hạt, to và mềm như bụi sáng, không thành chấm bẩn trên giấy. */
+  --particle: var(--c-neutral-7);
+  --particle-opacity: 0.45;
+  --particle-density: 110000;
+  --particle-size: 1.6;
+  --particle-filter: blur(1.5px);
+  /* Sidebar Giấy đậm hơn nên vòng focus đậm theo để giữ 3:1. */
+  --c-ring: #2f6d66;
 }
 
 /* Tương phản cao: chữ đen trên trắng, viền đậm, nút chính đậm hơn. */
@@ -368,6 +388,7 @@
   --c-phase-closing-foreground: #6b3d00;
   --c-phase-draft-foreground: #5c1f57;
   --c-phase-closed-foreground: #1f1f1f;
+  --particle-opacity: 0.35;
 }
 
 /* Vai trò ngữ nghĩa. Các variant chỉ tham chiếu nhóm này. */
@@ -409,6 +430,12 @@
   --selected-bg: var(--c-selected-bg);
   --selected-border: var(--c-selected-border);
   --glow: var(--c-glow);
+  /* Nền động: màu, độ mờ, diện tích cho mỗi hạt (px²), cỡ và bộ lọc theo theme. */
+  --particle: var(--c-neutral-8);
+  --particle-opacity: 0.6;
+  --particle-density: 45000;
+  --particle-size: 0.5;
+  --particle-filter: none;
   --glow-2: var(--c-glow-2);
   --evidence-bg: var(--c-evidence-bg);
   --status-judging: var(--info-text);
@@ -535,6 +562,14 @@
 :root[data-text-spacing='widest'] {
   --text-letter-spacing: 0.07em;
   --text-word-spacing: 0.08em;
+}
+
+/* Giấy với phông Sans: tiêu đề trang dùng Fraunces để Giấy có bản sắc riêng; thân chữ giữ Sans. */
+:root[data-theme='paper'][data-font='sans'] h1 {
+  font-family: 'Fraunces Variable', 'Source Serif 4 Variable', serif;
+  font-variation-settings:
+    'opsz' 48,
+    'SOFT' 30;
 }
 
 :root[data-font='serif'] {

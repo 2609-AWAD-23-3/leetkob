@@ -447,3 +447,71 @@ Checks:
   - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0` cho light, dark, paper, navy, contrast).
 - `npx vitest run --testTimeout=15000` đạt 104/104.
 - Ảnh chụp bằng Chrome headless trên fixture loopback 4321/4325, không dùng tài khoản thật. [Ảnh vòng 9](screens/README.md#vòng-9-thẻ-điểm-trang-lỗi-bảng-giao-diện-và-theme-mới).
+
+## 2026-12-12 — Vòng 10, tooltip verdict và thanh cuộn
+
+Tool: OpenAI Codex CLI làm worker qua Orca theo góp ý của Vỹ khi thử bản local.
+Rejected: Lượt Vitest đầu kỳ vọng Tooltip biến mất tức thì khi rời chuột, dù Radix giữ vùng di chuyển sang tooltip. Tôi chuyển ca đó sang kiểm đóng bằng Escape, vẫn kiểm mở bằng hover và Tab. Lượt chụp đầu đo trang dài trước khi danh sách lab hiện. Tôi chờ danh sách rồi mới so kích thước.
+By hand: Codex kiểm sáu verdict trong contract, thử rê AC và Tab tới t1 trong hộp bài nộp. Đo ở 1366×768 trên cả năm theme với fixture loopback. Mép trang và vùng trong sidebar giữ nguyên khi trang đổi độ dài, nhóm “Đã đóng” đóng mở và hộp bài nộp mở. Con trượt của theme Tương phản cao đạt tối thiểu 9,90:1 trên các nền đã đo. Chrome dùng con trượt 8 px; nhánh CSS Firefox chưa kiểm trên trình duyệt thật. [Ảnh vòng 10](screens/README.md#vòng-10--tooltip-verdict-và-thanh-cuộn).
+
+## 2026-12-12 — Vòng 10, Giấy mặc định và nền động toàn app
+
+Tool: Claude Code (Opus) làm worker qua Orca theo góp ý của Vỹ sau khi bấm thử vòng 9:
+
+- Giấy là theme mặc định và cần bản sắc riêng;
+- nút “Nền động” phải có tác dụng ở mọi trang.
+
+Mỗi vòng dùng một subagent reviewer mới, chỉ nhận ảnh và rubric. Phần tooltip verdict và thanh cuộn của Codex ghi ở entry riêng.
+
+Kept:
+
+- **Lần đầu mở app:** máy sáng dùng Giấy, máy tối dùng Tối, ở cả `getTheme()` và `public/appearance.js`. Ctrl K đổi giữa Giấy và Tối.
+- **Token Giấy:** kem, mực nâu đen, sidebar kraft, viền ấm, mép card như giấy bìa, chip ấm. Tiêu đề trang Fraunces khi chọn Sans.
+- **`AppBackground`:**
+  - lớp hạt `fixed` ở z âm sau app shell, dùng lại `Particles` của trang đăng nhập;
+  - thông số theo token `--particle*` của từng theme;
+  - trang lab mờ hơn, ẩn khi in;
+  - `Particles` dừng vòng lặp khi tab ẩn;
+  - tắt thì không mount canvas.
+- **Bảng Giao diện:** mô tả công tắc thành “Hạt chuyển động mờ sau nền mọi trang.”
+
+Rejected:
+
+- **Luôn dùng Giấy, kể cả máy tối:** người đặt chế độ tối thường dùng app ban đêm, trang kem sáng sẽ chói. Giữ nhánh Tối.
+- **Hạt nâu 1–2 px ở Giấy (vòng 13):** reviewer đọc thành chấm bụi trên giấy, Màu và Nhất quán 2. Vòng 14 đổi sang ít hạt, to và mềm hơn.
+- **Đặt kiểu nền hạt trong `index.css`:** file đang do Codex sửa. Kiểu được viết bằng class Tailwind trong component và token trong `tokens.css`.
+- **Đổi kỳ vọng màu của `DeductionBadge` cho khớp góp ý:** không làm, badge vẫn đỏ cho khoản trừ thật.
+
+By hand:
+
+- **Đo khung hình** bằng Chrome headless ở 2560×1440, theme Giấy có blur:
+  - khung chậm nhất 15 ms ở trang chủ, 10 ms ở trang lab;
+  - tắt nền động thì 0 canvas.
+- **Vòng focus của Giấy:** contrast-check bắt vòng focus Giấy trượt 3:1 (2,82) sau khi sidebar đậm hơn. Đã đổi `--c-ring` của Giấy.
+- **Test nền động:** test đầu tiên kiểm `requestAnimationFrame` không được gọi lần nào nhưng thư viện UI xin một khung hình lẻ. Đã đổi sang kiểm số lần gọi không tăng khi tắt và tăng khi bật.
+- **Kiểm test có bắt lỗi thật:** đã thử xoá điều kiện `!reduced`; test trượt.
+
+Test thêm (`web/tests/app.test.tsx`), không đổi kỳ vọng cũ:
+
+- lần đầu mở app chọn Giấy (máy sáng) hoặc Tối (máy tối), trước và sau khi React chạy;
+- nền động: bật có canvas và vòng lặp; tắt không có canvas và không lặp khung hình.
+
+Điểm vòng 14, vòng cuối:
+
+- **Theme Giấy:** 4 ở mọi tiêu chí, trừ Nhất quán 3.
+- **Trang chủ:** 4, Hoàn thiện 3.
+- **404:** 4–5.
+- **Đêm xanh có hạt:** 4, Cá tính 3.
+- **Tối có hạt:** 3–4.
+- **Nền hạt:** Hoàn thiện 2, Cá tính 2. Ảnh tĩnh vẫn đọc thành chấm. Reviewer đề xuất vân giấy tĩnh hoặc tắt mặc định ở Giấy; cần Vỹ chọn.
+- **Lab và thẻ điểm:** 3–4, phần lớn do hàng bài nộp, chip verdict và khoản trừ, nằm ngoài phần này.
+
+Checks:
+
+- Trong `web/`, exit 0:
+  - `npm run lint`;
+  - `npm run typecheck`;
+  - `npm run build`;
+  - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`).
+- `npx vitest run --testTimeout=15000` đạt 108/108.
+- Ảnh chụp trên fixture loopback 4321/4325. [Ảnh vòng 10](screens/README.md#vòng-10-giấy-mặc-định-và-nền-động-toàn-app).

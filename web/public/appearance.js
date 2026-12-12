@@ -9,7 +9,7 @@ const theme = ['light', 'dark', 'paper', 'navy', 'contrast'].includes(
   ? savedTheme
   : matchMedia('(prefers-color-scheme: dark)').matches
     ? 'dark'
-    : 'light';
+    : 'paper';
 document.documentElement.classList.toggle(
   'dark',
   theme === 'dark' || theme === 'navy',

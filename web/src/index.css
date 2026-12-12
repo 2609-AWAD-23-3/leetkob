@@ -4,6 +4,44 @@
 @custom-variant dark (&:is(.dark *));
 
 @layer base {
+  :root {
+    --scrollbar-thumb: var(--border-hover);
+    --scrollbar-thumb-hover: var(--muted-foreground);
+  }
+  :where(
+    html,
+    #sidebar > nav,
+    [cmdk-list],
+    .appearance-panel,
+    .confirmation:not(.overflow-hidden),
+    [data-slot='modal-body']:not(.overflow-hidden),
+    textarea
+  ) {
+    scrollbar-gutter: stable;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: var(--scrollbar-thumb);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--scrollbar-thumb-hover);
+    }
+  }
   * {
     @apply border-border;
   }
@@ -212,7 +250,7 @@
   @media (min-width: 1051px) {
     .page-aside {
       @apply sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto;
-      scrollbar-width: thin;
+      scrollbar-gutter: stable;
     }
   }
   @media (min-width: 1800px) {

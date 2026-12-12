@@ -149,3 +149,24 @@ Chrome headless chụp bản cuối vòng 9 (sau reviewer vòng 12) trên fixtur
 | Lab đang mở, Đêm xanh | [ảnh](r9-lab-dem-xanh.png) | Theme navy. |
 | Lab đang mở, Tương phản cao | [ảnh](r9-lab-tuong-phan-cao.png) | Chữ phụ gần đen, chip viền đặc, mục sidebar đang chọn viền 2 px. |
 | Lab đang mở, Tối | [ảnh](r9-lab-toi.png) | Theme tối làm lại: nền bớt đen, card sáng hơn một bậc, chip trạng thái dịu hơn. |
+
+## Vòng 10 — Tooltip verdict và thanh cuộn
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Verdict AC, Sáng | [Ảnh](r10-verdict-ac-light.png) | Rê chuột vào AC để đọc nghĩa của verdict tổng. |
+| Kết quả t1, Tối | [Ảnh](r10-test-t1-dark.png) | Tab tới t1, xem nghĩa của test và thanh cuộn trong khung mã. |
+| Chi tiết bài nộp, Giấy | [Ảnh](r10-thanh-cuon-paper.png) | Hai thanh cuộn cùng tông với theme khi đã cuộn giữa đoạn mã. |
+
+Ảnh Chrome trên fixture local ở 1366×768. Kiểm cả năm theme khi chuyển trang ngắn–dài, đóng mở nhóm “Đã đóng” và mở hộp bài nộp. Mép phải phần nội dung giữ ở 1358 px, vùng trong sidebar rộng 246 px. Trong theme Tương phản cao, con trượt đạt tối thiểu 9,90:1 so với nền trang, sidebar, hộp thoại và khung mã đã đo.
+
+## Vòng 10: Giấy mặc định và nền động toàn app
+
+Chrome headless chụp bản sau reviewer vòng 14 trên fixture loopback ở 1366×768. Nền động là ảnh tĩnh của lớp hạt đang chạy. Biên bản ở `../redesign-review-round-13.md` và `round-14.md`.
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Lớp học, Giấy | [ảnh](r10-lop-hoc-giay.png) | Theme mặc định: nền kem, mực nâu đen, sidebar giấy kraft, tiêu đề trang Fraunces, hạt mềm thưa. |
+| Lab đang mở, Giấy | [ảnh](r10-lab-giay.png) | Trang đọc dài: hạt mờ còn 60% độ mờ của các trang khác. |
+| 404, Giấy | [ảnh](r10-404-giay.png) | `ErrorScreen` trên nền Giấy. |
+| Lớp học, Đêm xanh có nền động | [ảnh](r10-lop-hoc-dem-xanh-nen-dong.png) | Hạt như sao mờ trên nền navy. |

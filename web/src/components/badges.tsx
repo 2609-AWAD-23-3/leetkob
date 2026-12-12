@@ -13,11 +13,12 @@ import {
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Phase } from '@/api';
+import type { JudgeVerdict, Phase, SubmissionStatus } from '@/api';
 import { formatNumber } from '@/lib/format';
 import { labDisplayPhase } from '@/lib/lab-phase';
 import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/ui/tooltip';
 
 const styles = cva(
   'badge inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 text-xs leading-none font-semibold [&_svg]:size-3.5',
@@ -109,6 +110,22 @@ export const submissionStatusLabels: Readonly<
   failed: 'failed · lỗi chấm',
 };
 
+const submissionStatusTips = {
+  queued: 'Bài đã được nhận và đang chờ chấm.',
+  judging: 'Hệ thống đang chấm bài.',
+  judged: 'Đã chấm xong và có kết quả.',
+  failed: 'Hệ thống gặp lỗi khi chấm, chưa có kết quả.',
+} satisfies Record<SubmissionStatus, string>;
+
+const verdictTips = {
+  AC: 'Accepted: đúng mọi test.',
+  WA: 'Wrong Answer: in ra sai kết quả.',
+  TLE: 'Time Limit Exceeded: chạy quá thời gian cho phép.',
+  MLE: 'Memory Limit Exceeded: dùng quá bộ nhớ cho phép.',
+  RE: 'Runtime Error: chương trình bị lỗi khi chạy.',
+  CE: 'Compile Error: không biên dịch được.',
+} satisfies Record<JudgeVerdict, string>;
+
 const labels: Readonly<
   Partial<Record<BadgeValue<keyof typeof badgeValues>, string>>
 > = {
@@ -134,20 +151,30 @@ export function Badge(
       </span>
     );
   const status = value as BadgeValue<keyof typeof badgeValues>;
-  return (
+  const text = label ?? labels[status] ?? status;
+  const tip =
+    kind === 'job'
+      ? submissionStatusTips[value]
+      : kind === 'verdict'
+        ? verdictTips[value]
+        : undefined;
+  const badge = (
     <span
       className={cn(
         styles({
           tone: tones[status],
           dashed: status === 'unsure',
         }),
+        tip && 'cursor-help',
         className,
       )}
+      {...(tip && { tabIndex: 0, role: 'group', 'aria-label': text })}
     >
       {marks[status]}
-      {label ?? labels[status] ?? status}
+      {text}
     </span>
   );
+  return tip ? <Tooltip text={tip}>{badge}</Tooltip> : badge;
 }
 
 export function DeductionBadge({ amount }: { amount: number }) {
@@ -181,17 +208,26 @@ export function VerdictBadge({
           aria-label="Kết quả từng test"
           className="inline-flex flex-wrap items-center gap-1"
         >
-          {tests.map(({ id, verdict: result }) => (
-            <span
-              key={id}
-              className={cn(
-                styles({ tone: tones[result] }),
-                'h-5 gap-1 rounded-sm px-1.5',
-              )}
-            >
-              <span className="font-mono">{id}</span> {result}
-            </span>
-          ))}
+          {tests.map(({ id, verdict: result }) => {
+            const test = `Test ${/^t([1-9]\d*)$/.exec(id)?.[1] ?? id}`;
+            const tip =
+              result === 'AC' ? 'Accepted: kết quả đúng.' : verdictTips[result];
+            return (
+              <Tooltip key={id} text={`${test}: ${tip}`}>
+                <span
+                  role="group"
+                  aria-label={`${test}: ${result}`}
+                  tabIndex={0}
+                  className={cn(
+                    styles({ tone: tones[result] }),
+                    'h-5 cursor-help gap-1 rounded-sm px-1.5',
+                  )}
+                >
+                  <span className="font-mono">{id}</span> {result}
+                </span>
+              </Tooltip>
+            );
+          })}
         </span>
       )}
     </span>

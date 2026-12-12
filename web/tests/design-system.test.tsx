@@ -47,6 +47,33 @@ it('badge công khai giữ nhãn, tách màu ngữ nghĩa và hiện chip từng
   expect(screen.getByText('Đã chấp nhận')).toHaveClass('bg-success-soft');
 });
 
+it('giải thích verdict khi rê hoặc focus và đọc tên test theo mã', async () => {
+  const user = userEvent.setup();
+  render(<VerdictBadge verdict="AC" tests={[{ id: 't1', verdict: 'AC' }]} />);
+  const verdict = screen.getByRole('group', { name: 'AC' });
+  const test = screen.getByRole('group', { name: 'Test 1: AC' });
+
+  await user.hover(verdict);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent(
+    'Accepted: đúng mọi test.',
+  );
+  await user.keyboard('{Escape}');
+  await user.unhover(verdict);
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+  await user.tab();
+  expect(verdict).toHaveFocus();
+  expect(verdict).toHaveAccessibleDescription('Accepted: đúng mọi test.');
+  await user.tab();
+  expect(test).toHaveFocus();
+  expect(screen.getByRole('tooltip')).toHaveTextContent(
+    'Test 1: Accepted: kết quả đúng.',
+  );
+  expect(test).toHaveAccessibleDescription('Test 1: Accepted: kết quả đúng.');
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+});
+
 it('DecisionCard chọn radio qua bàn phím và lấy màu của lựa chọn', async () => {
   function Example() {
     const [choice, setChoice] = useState<Decision>();

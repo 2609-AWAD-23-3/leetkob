@@ -44,7 +44,8 @@ const reducedMotion = '(prefers-reduced-motion: reduce)';
 function getTheme(): Theme {
   const saved = localStorage.getItem(storage.theme);
   if (saved && Object.hasOwn(themes, saved)) return saved as Theme;
-  return matchMedia(media).matches ? 'dark' : 'light';
+  // Giấy là mặc định (góp ý của Vỹ, vòng 10); máy đặt chế độ tối vẫn mở bằng Tối.
+  return matchMedia(media).matches ? 'dark' : 'paper';
 }
 
 function getFont(): Font {
@@ -130,7 +131,7 @@ function usePreferences() {
 
   /** Ctrl K và trang component: đổi nhanh giữa nhóm sáng và nhóm tối. */
   function toggleTheme() {
-    changeTheme(darkThemes.has(theme) ? 'light' : 'dark');
+    changeTheme(darkThemes.has(theme) ? 'paper' : 'dark');
   }
 
   function cycleFont() {

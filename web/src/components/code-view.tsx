@@ -44,7 +44,7 @@ export function CodeView({
       className={cn(
         'code-text font-mono text-code leading-(--leading-code)',
         header
-          ? 'min-h-0 overflow-auto overscroll-contain focus-visible:outline-hidden'
+          ? 'min-h-0 overflow-auto overscroll-contain [scrollbar-gutter:stable] focus-visible:outline-hidden'
           : 'input-surface min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-lg',
       )}
     >

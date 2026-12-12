@@ -37,7 +37,7 @@ export function SubmissionDetail({
       open={open}
       onOpenChange={setOpen}
       wide
-      bodyClassName="flex flex-col"
+      bodyClassName="flex flex-col overflow-hidden"
       footer={<ModalClose />}
     >
       {open && (
@@ -75,20 +75,28 @@ function DetailBody({ id, lines }: { id: string; lines?: readonly number[] }) {
       source={submission.code}
       {...(lines && { evidence: lines, scrollToEvidence: true })}
       header={
-        <Cluster>
-          <IdChip id={submission.id} />
-          <Timestamp iso={submission.submittedAt} />
-          <StatusBadge status={submission.status} />
-          {result && (
-            <VerdictBadge
-              verdict={result.verdict}
-              tests={result.tests.map(({ testId, verdict }) => ({
-                id: testId,
-                verdict,
-              }))}
-            />
+        <>
+          <Cluster>
+            <IdChip id={submission.id} />
+            <Timestamp iso={submission.submittedAt} />
+            <StatusBadge status={submission.status} />
+            {result && (
+              <VerdictBadge
+                verdict={result.verdict}
+                tests={result.tests.map(({ testId, verdict }) => ({
+                  id: testId,
+                  verdict,
+                }))}
+              />
+            )}
+          </Cluster>
+          {!!result?.tests.length && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Kết quả từng test dùng mã của lab, chẳng hạn t1 là test 1 và t2 là
+              test 2.
+            </p>
           )}
-        </Cluster>
+        </>
       }
     />
   );

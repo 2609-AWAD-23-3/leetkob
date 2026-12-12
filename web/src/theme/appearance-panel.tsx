@@ -223,7 +223,7 @@ export function AppearancePanel({ showLabel = true }: { showLabel?: boolean }) {
               <p className="text-xs text-muted-foreground">
                 {systemReduced
                   ? 'Hệ điều hành đang bật giảm chuyển động.'
-                  : 'Hạt chuyển động ở trang đăng nhập.'}
+                  : 'Hạt chuyển động mờ sau nền mọi trang.'}
               </p>
             </div>
             <button

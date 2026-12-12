@@ -102,7 +102,7 @@ Không chép asset, logo hay chữ của các nguồn trên.
   - **Phông chữ:** kèm mẫu “Aa ượ ữ ặ”.
   - **Cỡ chữ:** thêm Nhỏ, giữ Rất lớn đã có.
   - **Khoảng cách chữ.**
-  - **Nền động:** lưu ở `leetkob.motion`. Khi hệ điều hành bật giảm chuyển động, công tắc khoá và ghi lý do.
+  - **Nền động:** lưu ở `leetkob.motion`. Khi hệ điều hành bật giảm chuyển động, công tắc khoá và ghi lý do. Từ vòng 10 có tác dụng ở mọi trang.
 - **Theme tối làm lại:**
   - nền từ `#151311` lên `#211d1a`;
   - tầng nền < sidebar < card < ô nhập cách nhau tối thiểu ΔL 0,03;
@@ -110,7 +110,34 @@ Không chép asset, logo hay chữ của các nguồn trên.
   - viền badge trạng thái sáng thêm một bậc cho đủ 3:1 trên card mới.
 - **Kiểm tương phản:** `contrast-check.mjs` đọc mọi khối `[data-theme='…']` và kiểm cả năm theme.
 
-[Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md), [vòng 9](../../evidence/PA05/T13/redesign-review-round-9.md), [vòng 10](../../evidence/PA05/T13/redesign-review-round-10.md), [vòng 11](../../evidence/PA05/T13/redesign-review-round-11.md), [vòng 12](../../evidence/PA05/T13/redesign-review-round-12.md)
+### Vòng 10: Giấy mặc định và nền động toàn app
+
+Theo góp ý của Vỹ sau khi bấm thử vòng 9.
+
+- **Giấy là theme mặc định.**
+  - Lần đầu mở app, máy sáng dùng Giấy; máy đặt `prefers-color-scheme: dark` dùng Tối. Giữ nhánh tối vì người đã chọn chế độ tối ở hệ điều hành thường dùng app ban đêm, và một trang kem sáng sẽ chói.
+  - `public/appearance.js` và `getTheme()` dùng cùng quy tắc. Ctrl K đổi giữa Giấy và Tối.
+- **Bản sắc Giấy:**
+  - nền kem `#f6e7cf`, card `#fffaee`, sidebar giấy kraft `#e9d4b5`;
+  - mực nâu đen `#28190f`, chữ phụ nâu `#5c4532`;
+  - viền ấm `#e2ceb1` / `#b7a182`, card có mép dưới như giấy bìa;
+  - nền chip info, danger, success ấm hơn;
+  - tiêu đề trang (h1) dùng Fraunces khi chọn phông Sans;
+  - vòng focus `#2f6d66`.
+  - Vẫn đạt `contrast-check.mjs`.
+- **Nền động ở mọi trang:**
+  - `AppBackground` đặt lớp hạt `fixed` ở z âm sau app shell, dùng lại hiệu ứng hạt của trang đăng nhập;
+  - màu, độ mờ, mật độ, cỡ và bộ lọc lấy từ token `--particle*` theo theme;
+  - Giấy: ít hạt, to và mềm, mờ 1,5 px, độ mờ 45%;
+  - Tối: hạt sáng một bậc, độ mờ 75%;
+  - Đêm xanh: hạt như sao, độ mờ 60%;
+  - trang lab bằng 60% độ mờ của theme;
+  - ẩn khi in, dừng khi tab ẩn;
+  - tắt (công tắc hoặc `prefers-reduced-motion`) thì không render canvas và không có vòng lặp.
+  - Đo bằng Chrome headless ở 2560×1440 với Giấy có blur: khung chậm nhất 15 ms ở trang chủ và 10 ms ở trang lab, dưới ngưỡng 20 ms của 50 fps. Khi tắt không có canvas.
+- **Còn mở:** reviewer vòng 14 vẫn chấm nền hạt Hoàn thiện 2 và Cá tính 2. Ảnh tĩnh đọc hạt thành chấm bụi; reviewer đề xuất vân giấy tĩnh, hoặc tắt hạt mặc định ở Giấy và giữ cho theme tối. Cần Vỹ chọn.
+
+[Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md), [vòng 9](../../evidence/PA05/T13/redesign-review-round-9.md), [vòng 10](../../evidence/PA05/T13/redesign-review-round-10.md), [vòng 11](../../evidence/PA05/T13/redesign-review-round-11.md), [vòng 12](../../evidence/PA05/T13/redesign-review-round-12.md), [vòng 13](../../evidence/PA05/T13/redesign-review-round-13.md), [vòng 14](../../evidence/PA05/T13/redesign-review-round-14.md)
 
 ## Quyết định đã chốt
 

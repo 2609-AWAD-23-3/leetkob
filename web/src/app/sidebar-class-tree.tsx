@@ -5,7 +5,7 @@ import { Link, NavLink } from 'react-router-dom';
 import type { LabSummary, Role } from '@/api';
 import { classLabel } from '@/api/catalog';
 import type { ClassEntry } from '@/api/catalog';
-import { Tooltip } from '@/components/status';
+import { Tooltip } from '@/ui/tooltip';
 import { formatDeadlineHint } from '@/lib/format';
 import { groupLabs, labDisplayPhase } from '@/lib/lab-phase';
 import { useMinuteClock } from '@/lib/minute-clock';
