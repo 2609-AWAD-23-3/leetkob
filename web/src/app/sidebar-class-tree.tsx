@@ -3,8 +3,9 @@ import { Collapsible } from 'radix-ui';
 import { useEffect, useId } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import type { LabSummary, Role } from '@/api';
-import { classLabel } from '@/api/catalog';
+import { classLabel, classTaLabel } from '@/api/catalog';
 import type { ClassEntry } from '@/api/catalog';
+import { LabProgress, labProgress } from '@/components/lab-progress';
 import { Tooltip } from '@/ui/tooltip';
 import { formatDeadlineHint } from '@/lib/format';
 import { groupLabs, labDisplayPhase } from '@/lib/lab-phase';
@@ -37,7 +38,18 @@ function LabLinks({ labs, now }: { labs: readonly LabSummary[]; now: number }) {
         const phase = labDisplayPhase(lab.phase, lab.deadline, now);
         const hint =
           phase === 'draft' ? null : formatDeadlineHint(lab.deadline, now);
-        const detail = [lab.title, phaseLabels[phase], hint]
+        const progress = labProgress(lab, false);
+        const detail = [
+          lab.title,
+          phaseLabels[phase],
+          hint,
+          progress?.detail,
+          phase === 'closed' &&
+            lab.mine &&
+            !lab.mine.published &&
+            'Chưa công bố điểm',
+          progress?.pending,
+        ]
           .filter(Boolean)
           .join(' · ');
         return (
@@ -62,15 +74,20 @@ function LabLinks({ labs, now }: { labs: readonly LabSummary[]; now: number }) {
                           : 'bg-border-strong',
                   )}
                 />
-                <div className="min-w-0">
+                <div className={cn('min-w-0', progress && 'flex-1')}>
                   <span className="line-clamp-2 wrap-anywhere">
                     {lab.title}
                   </span>
-                  {hint && (
+                  {progress ? (
+                    <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                      <LabProgress progress={progress} insideLink />
+                      {hint && <span className="min-w-0 truncate">{hint}</span>}
+                    </span>
+                  ) : hint ? (
                     <span className="block text-xs font-normal text-muted-foreground">
                       {hint}
                     </span>
-                  )}
+                  ) : null}
                 </div>
               </NavLink>
             </Tooltip>
@@ -154,23 +171,35 @@ export function SidebarClassTree({
     return () => window.cancelAnimationFrame(frame);
   }, [activeLab, expanded, ready]);
   const title = classLabel(entry);
+  const ta = role === 'student' ? classTaLabel(entry) : undefined;
+  const classDetail = ta ? `${title} · ${ta}` : title;
   const classPath = `/classes/${encodeURIComponent(entry.id)}`;
   if (!sidebarOpen || entry.list.state !== 'ready') {
     return (
-      <Tooltip text={title} side="right">
+      <Tooltip text={classDetail} side="right">
         <NavLink
           to={classPath}
-          title={title}
+          title={classDetail}
           aria-label={title}
           className={cn(
             'sidebar-button',
             !sidebarOpen && 'justify-center px-0',
+            sidebarOpen && ta && 'h-auto min-h-9 py-1.5',
           )}
         >
           {sidebarOpen ? (
             <>
               <BookOpen aria-hidden />
-              <span>{title}</span>
+              {ta ? (
+                <span className="min-w-0">
+                  <span className="block truncate">{title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {ta}
+                  </span>
+                </span>
+              ) : (
+                <span>{title}</span>
+              )}
             </>
           ) : (
             <span
@@ -198,10 +227,10 @@ export function SidebarClassTree({
   return (
     <Collapsible.Root open={expanded} onOpenChange={onExpand}>
       <div className="sidebar-button h-auto min-h-9 items-stretch gap-0 p-0">
-        <Tooltip text={title} side="right">
+        <Tooltip text={classDetail} side="right">
           <NavLink
             to={classPath}
-            title={title}
+            title={classDetail}
             aria-label={title}
             aria-describedby={summaryId}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pr-1 pl-2 focus-visible:-outline-offset-2"
@@ -216,6 +245,7 @@ export function SidebarClassTree({
                 className="block text-xs font-normal text-muted-foreground"
               >
                 {summary}
+                {ta && <span className="block truncate">{ta}</span>}
               </span>
             </div>
           </NavLink>

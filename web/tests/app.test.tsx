@@ -12,6 +12,7 @@ import type {
   LabSummary,
   MyMark,
   Role,
+  StudentLabStatus,
   Submission,
   SubmissionEvent,
   SubmissionSummary,
@@ -429,6 +430,7 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
     phase,
     deadline: new Date(now + offset * hour).toISOString(),
     createdAt: lab.opensAt,
+    publishedAt: null,
   });
   const urgent = makeLab('sap-het', 'Lab gần hạn', 'open', 2.5);
   const later = makeLab('con-lau', 'Lab còn lâu', 'open', 48);
@@ -632,7 +634,7 @@ it('bấm giờ hạn ở thẻ Hạn gần nhất mở lab qua một link mang 
   render(
     <MemoryRouter initialEntries={['/']}>
       <NearestDeadline
-        lab={{ ...lab, createdAt: lab.opensAt }}
+        lab={{ ...lab, createdAt: lab.opensAt, publishedAt: null }}
         closing={1}
         now={Date.parse(deadline) - 3_600_000}
         classOf={() => 'Lớp 1'}
@@ -649,6 +651,145 @@ it('bấm giờ hạn ở thẻ Hạn gần nhất mở lab qua một link mang 
   expect(link).toHaveFocus();
   await user.click(time);
   expect(screen.getByTestId('route')).toHaveTextContent('/labs/dem-tu');
+});
+
+it('danh sách lab dùng trạng thái cá nhân và tên TA mà không tải từng lab', async () => {
+  const time = Date.parse('2026-12-12T12:00:00.000Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+  try {
+    const noAttempt: StudentLabStatus = {
+      submitted: false,
+      lastStatus: null,
+      lastVerdict: null,
+      counted: null,
+      published: false,
+      score: null,
+      pendingAppeals: 0,
+    };
+    const submitted = {
+      ...noAttempt,
+      submitted: true,
+      counted: { submissionId: 'attempt-1', final: false },
+    };
+    const list = (
+      id: string,
+      title: string,
+      offset: number,
+      mine: StudentLabStatus,
+    ): LabSummary => ({
+      id,
+      title,
+      classId: lab.classId,
+      opensAt: lab.opensAt,
+      createdAt: lab.opensAt,
+      deadline: new Date(time + offset * 3_600_000).toISOString(),
+      phase: offset > 0 ? 'open' : 'closed',
+      publishedAt: mine.published ? new Date(time).toISOString() : null,
+      mine,
+    });
+    const labs = [
+      list('chua-nop', 'Lab gần hạn', 2, noAttempt),
+      list('da-nop', 'Lab đã nộp', 5, {
+        ...submitted,
+        lastStatus: 'judged',
+        lastVerdict: 'WA',
+      }),
+      list('dang-cham', 'Lab đang chấm', 6, {
+        ...submitted,
+        lastStatus: 'judging',
+      }),
+      list('cho-publish', 'Lab chờ điểm', -2, {
+        ...submitted,
+        lastStatus: 'judged',
+        lastVerdict: 'AC',
+      }),
+      list('co-diem', 'Lab đã công bố', -4, {
+        ...submitted,
+        lastStatus: 'judged',
+        lastVerdict: 'AC',
+        counted: { submissionId: 'attempt-1', final: true },
+        published: true,
+        score: 8,
+        pendingAppeals: 1,
+      }),
+      list('khong-nop', 'Lab không có bài', -6, {
+        ...noAttempt,
+        published: true,
+        score: 0,
+      }),
+    ];
+    const ta = 'TA: Trần Minh Phúc, Nguyễn Hoàng Phương';
+    const fetch = signedIn({
+      classResponse: () =>
+        Response.json({
+          classes: [
+            {
+              id: lab.classId,
+              name: 'Lớp 1',
+              createdAt: lab.opensAt,
+              tas: [
+                { id: 'ta1', displayName: 'Trần Minh Phúc' },
+                { id: 'ta2', displayName: 'Nguyễn Hoàng Phương' },
+              ],
+            },
+          ],
+        }),
+      labsResponse: () => Response.json({ labs }),
+    });
+    at('/');
+    await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
+    const main = within(screen.getByRole('main'));
+    const nearest = await main.findByRole('region', { name: 'Hạn gần nhất' });
+    expect(
+      within(nearest).getByRole('link', { name: 'Lab gần hạn' }),
+    ).toHaveTextContent('Chưa nộp');
+    const row = (name: string) =>
+      within(main.getByRole('link', { name }).closest('li')!);
+    expect(row('Lab đã nộp').getByRole('group', { name: 'WA' })).toBeVisible();
+    expect(row('Lab đang chấm').getByText('Đang chấm')).toBeVisible();
+    expect(row('Lab chờ điểm').getByText('Chưa công bố')).toBeVisible();
+    expect(row('Lab đã công bố').getByText('8/10')).toBeVisible();
+    expect(
+      row('Lab đã công bố').getByText('1 khiếu nại đang chờ'),
+    ).toBeVisible();
+    expect(row('Lab không có bài').getByText('0/10')).toBeVisible();
+
+    const sidebar = within(
+      screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+    );
+    expect(
+      sidebar.getByRole('link', { name: 'Lab gần hạn' }),
+    ).toHaveTextContent('Chưa nộp');
+    expect(sidebar.getByRole('link', { name: 'Lab đã nộp' })).toHaveTextContent(
+      'WA',
+    );
+    fireEvent.click(sidebar.getByRole('button', { name: 'Đã đóng (3)' }));
+    expect(
+      sidebar.getByRole('link', { name: 'Lab chờ điểm' }),
+    ).toHaveTextContent('AC');
+    const scored = sidebar.getByRole('link', { name: 'Lab đã công bố' });
+    expect(scored).toHaveTextContent('8/10');
+    expect(
+      within(scored).getByRole('img', { name: '1 khiếu nại đang chờ' }),
+    ).toBeVisible();
+    fireEvent.focus(scored);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      '1 khiếu nại đang chờ',
+    );
+
+    const classLink = sidebar.getByRole('link', { name: 'Lớp 1' });
+    expect(classLink).toHaveTextContent(ta);
+    fireEvent.click(classLink);
+    expect(await main.findByRole('heading', { name: 'Lớp 1' })).toBeVisible();
+    expect(main.getByText(ta)).toBeVisible();
+    const paths = fetch.mock.calls.map(([url]) => url);
+    expect(paths.filter((url) => url.startsWith('/classes/'))).toEqual([
+      '/classes/lop-1/labs',
+    ]);
+    expect(paths.filter((url) => url.startsWith('/labs/'))).toEqual([]);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 it('sidebar thu gọn phân biệt các lớp bằng chữ viết tắt và giữ tên đầy đủ', async () => {

@@ -117,7 +117,7 @@ const submissionStatusTips = {
   failed: 'Hệ thống gặp lỗi khi chấm, chưa có kết quả.',
 } satisfies Record<SubmissionStatus, string>;
 
-const verdictTips = {
+export const verdictTips = {
   AC: 'Accepted: đúng mọi test.',
   WA: 'Wrong Answer: in ra sai kết quả.',
   TLE: 'Time Limit Exceeded: chạy quá thời gian cho phép.',
@@ -141,9 +141,10 @@ export function Badge(
   props: BadgeProps & {
     className?: string | undefined;
     label?: string | undefined;
+    explain?: boolean;
   },
 ) {
-  const { kind, value, className, label } = props;
+  const { kind, value, className, label, explain = true } = props;
   if (kind === 'neutral' || kind === 'outline')
     return (
       <span className={cn(styles({ tone: 'neutral' }), className)}>
@@ -152,12 +153,13 @@ export function Badge(
     );
   const status = value as BadgeValue<keyof typeof badgeValues>;
   const text = label ?? labels[status] ?? status;
-  const tip =
-    kind === 'job'
+  const tip = explain
+    ? kind === 'job'
       ? submissionStatusTips[value]
       : kind === 'verdict'
         ? verdictTips[value]
-        : undefined;
+        : undefined
+    : undefined;
   const badge = (
     <span
       className={cn(

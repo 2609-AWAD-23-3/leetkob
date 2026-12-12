@@ -311,7 +311,42 @@ export function createStudentFixture({
   }
 
   return {
+    seed({ submissions: rows, publish, appeals: pending }) {
+      for (const row of rows) submissions.set(row.id, row);
+      for (const id of publish) publications.add(id);
+      for (const appeal of pending) appeals.set(appeal.id, appeal);
+    },
     isPublished: (labId) => publications.has(labId),
+    labSummary(lab, user) {
+      const published = publications.has(lab.id);
+      const entry = {
+        ...lab,
+        phase: published ? 'closed' : lab.phase,
+        publishedAt: published ? publishedAt : null,
+      };
+      if (user.role !== 'student') return entry;
+      const latest = selected(lab.id, user.id);
+      const selection = counted(lab.id, user.id);
+      return {
+        ...entry,
+        mine: {
+          submitted: Boolean(latest),
+          lastStatus: latest?.status ?? null,
+          lastVerdict: latest?.judgeResult?.verdict ?? null,
+          counted: selection,
+          published,
+          score: published ? resultsFor(latest).score : null,
+          pendingAppeals:
+            published && selection
+              ? [...appeals.values()].filter(
+                  ({ submissionId, status }) =>
+                    submissionId === selection.submissionId &&
+                    status === 'pending',
+                ).length
+              : 0,
+        },
+      };
+    },
     lab(req, out, search, lab, operation, user, token) {
       const { id } = lab;
       if (user.role !== 'student')

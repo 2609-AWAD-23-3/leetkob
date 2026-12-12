@@ -74,7 +74,6 @@ Không chép asset, logo hay chữ của các nguồn trên.
 - Nền hạt và viền chuyển màu ở đăng nhập (Vỹ đã duyệt). Nền hạt trong vùng trống của app bị bỏ theo yêu cầu của lead vòng 5.
 - Khoản trừ đã gỡ hiện số trừ gạch ngang, màu nhạt, kèm chip “đã gỡ”. Số dùng font chữ với số cùng độ rộng, không dùng font mono, để dấu trừ không thành gạch dài.
 - Nút Nộp bài mờ kèm lý do trên lab đã đóng. Danh sách bài nộp vẫn phân trang theo API.
-- Trang lớp không có trạng thái công bố từng lab, vì API chưa có (#69).
 
 ### Vòng 9: góp ý của Vỹ sau khi bấm thử
 
@@ -159,6 +158,12 @@ Theo góp ý của Vỹ sau khi bấm thử vòng 9.
 
 [Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md), [vòng 9](../../evidence/PA05/T13/redesign-review-round-9.md), [vòng 10](../../evidence/PA05/T13/redesign-review-round-10.md), [vòng 11](../../evidence/PA05/T13/redesign-review-round-11.md), [vòng 12](../../evidence/PA05/T13/redesign-review-round-12.md), [vòng 13](../../evidence/PA05/T13/redesign-review-round-13.md), [vòng 14](../../evidence/PA05/T13/redesign-review-round-14.md), [vòng 15](../../evidence/PA05/T13/redesign-review-round-15.md), [vòng 16](../../evidence/PA05/T13/redesign-review-round-16.md)
 
+### Vòng 12 — trạng thái cá nhân và TA phụ trách
+
+Theo API #148 cho đề xuất #69, sidebar, trang Lớp học và trang lớp sinh viên dùng `GET /classes/{classId}/labs` đã có trong catalog. Lab đang mở hiện “Chưa nộp”, trạng thái hàng chấm hoặc verdict bài gần nhất. Thẻ Hạn gần nhất ghi rõ đã nộp hay chưa. Danh sách lab đã đóng hiện “Chưa công bố” hoặc điểm trên thang 10, kể cả 0. Sidebar giữ trạng thái bài nộp cho đến khi có điểm. Chấm khiếu nại ở sidebar có số lượng trong tooltip. Danh sách chính ghi số khiếu nại đang chờ ngay cạnh điểm.
+
+Tên TA lấy từ `tas` trong danh sách lớp, giữ thứ tự API và nối bằng dấu phẩy. Sidebar rút gọn dòng tên bằng dấu ba chấm khi thiếu chỗ, tooltip giữ đủ tên. Các màn danh sách hiển thị dữ liệu của lần tải catalog. Luồng bài nộp và điểm theo thời gian thực tiếp tục chạy ở trang lab. Màn TA và admin giữ cách hiển thị hiện có.
+
 ## Quyết định đã chốt
 
 1. Tầng UI dùng React, Tailwind v4 và primitive shadcn/Radix theo ADR 0003 đang review.
@@ -179,7 +184,7 @@ Theo góp ý của Vỹ sau khi bấm thử vòng 9.
 | 2   | Tên field kết quả từng test trong `JudgeResult` chưa ghi rõ                                       | Chi tiết bài nộp                        | Thiết kế chỉ dùng mã test và verdict (không hiện input, output); T13.2 đối chiếu với code |
 | 3   | `ReviewItem`, `Appeal`, danh sách bài nộp chỉ có `studentId`; `Appeal` không có chữ của ràng buộc | Review queue, khiếu nại, bài nộp của TA | Ghép `displayName` từ `GET /labs/{labId}/marks`, chữ ràng buộc từ lab                     |
 | 4   | Danh sách lab không có số mục chờ review hay khiếu nại chờ                                        | Lớp học của TA                          | Chỉ hiện số đếm trong trang lab                                                           |
-| 5   | Danh sách lab của sinh viên không có cờ đã công bố                                                | Lớp học của sinh viên                   | Hiện trạng thái mở/đóng; điểm xem trong trang lab                                         |
+| 5   | Đã bổ sung `publishedAt` và `mine` trong #148                                                 | Lớp học của sinh viên                   | Dùng trạng thái và điểm từ danh sách lab theo thiết kế vòng 12                            |
 | 6   | Không có endpoint liệt kê TA của một lớp (chỉ `taCount`)                                          | Admin: gỡ TA                            | Thiết kế ghi `[CHƯA CÓ TRONG CONTRACT]`                                                   |
 | 7   | Ý "thêm sinh viên" trong Ctrl K của TA mâu thuẫn với contract chỉ cho vào lớp bằng mã mời         | Ctrl K                                  | Không có lệnh này; có "Sao chép mã mời"                                                   |
 | 8   | Nộp bài sau hạn và trùng `Idempotency-Key` cùng trả `409 conflict`                                | Nộp bài                                 | Chọn câu theo ngữ cảnh (đã qua hạn hay chưa)                                              |

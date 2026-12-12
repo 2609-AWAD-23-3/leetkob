@@ -1,12 +1,13 @@
 import { BookOpen, KeyRound } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import type { LabSummary, Role } from '@/api';
-import { classLabel, useCatalog } from '@/api/catalog';
+import { classLabel, classTaLabel, useCatalog } from '@/api/catalog';
 import type { ClassEntry } from '@/api/catalog';
 import { EmptyState, ErrorPanel, PageHeader } from '@/components/layout';
 import { ErrorScreen } from '@/components/error-screen';
 import { ProblemAlert } from '@/components/problem-alert';
 import { Loading } from '@/components/status';
+import { Tooltip } from '@/ui/tooltip';
 import { groupLabs } from '@/lib/lab-phase';
 import { useMinuteClock } from '@/lib/minute-clock';
 import { usePageTitle } from '@/lib/page-title';
@@ -172,7 +173,9 @@ function Overview({
               note={
                 closedRows.length < closed.length
                   ? `Hiện ${closedRows.length} lab đóng gần nhất. Mở lớp để xem đủ.`
-                  : undefined
+                  : role === 'student'
+                    ? 'Điểm hiển thị sau khi TA công bố.'
+                    : undefined
               }
             />
           )}
@@ -304,9 +307,26 @@ export function ClassPage({ role }: { role: Role }) {
         ).length
       : undefined;
   const labCount = visible === undefined ? undefined : `${visible} lab`;
+  const ta = role === 'student' ? classTaLabel(entry) : undefined;
   return (
     <>
-      <PageHeader title={title} meta={labCount} />
+      <PageHeader
+        title={title}
+        meta={
+          ta ? (
+            <>
+              {labCount && <span>{labCount}</span>}
+              <Tooltip text={ta}>
+                <span tabIndex={0} className="max-w-full truncate font-medium">
+                  {ta}
+                </span>
+              </Tooltip>
+            </>
+          ) : (
+            labCount
+          )
+        }
+      />
       {role !== 'student' ? (
         <EmptyState title="Chưa có nội dung lớp học" />
       ) : entry.list.state === 'loading' ? (

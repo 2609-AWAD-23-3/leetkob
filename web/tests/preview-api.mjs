@@ -30,8 +30,21 @@ const accounts = {
   },
 };
 const classes = [
-  { id: 'lop-1', name: 'Lớp 1', createdAt: '2026-12-01T01:00:00.000Z' },
-  { id: 'lop-2', name: 'Lớp 2', createdAt: '2026-12-01T01:00:00.000Z' },
+  {
+    id: 'lop-1',
+    name: 'Lớp 1',
+    createdAt: '2026-12-01T01:00:00.000Z',
+    tas: [
+      { id: 'ta-a', displayName: 'TA Lớp 1' },
+      { id: 'ta-b', displayName: 'Nguyễn Minh Phương' },
+    ],
+  },
+  {
+    id: 'lop-2',
+    name: 'Lớp 2',
+    createdAt: '2026-12-01T01:00:00.000Z',
+    tas: [],
+  },
 ];
 const inviteCodes = ['ABCD2345', 'EFGH6789'];
 const open = '2026-12-01T01:00:00.000Z';
@@ -64,6 +77,33 @@ const labs = [
     deadline: '2026-12-18T16:59:00.000Z',
     createdAt,
     phase: 'open',
+  },
+  {
+    id: 'tim-kiem',
+    classId: 'lop-1',
+    title: 'Tìm kiếm nhị phân',
+    opensAt: open,
+    deadline,
+    createdAt,
+    phase: 'open',
+  },
+  {
+    id: 'duyet-do-thi',
+    classId: 'lop-1',
+    title: 'Duyệt đồ thị',
+    opensAt: open,
+    deadline,
+    createdAt,
+    phase: 'open',
+  },
+  {
+    id: 'mang-cong-bo',
+    classId: 'lop-1',
+    title: 'Mảng một chiều',
+    opensAt: open,
+    deadline: '2026-12-09T16:59:00.000Z',
+    createdAt,
+    phase: 'closed',
   },
 ];
 const full = {
@@ -125,6 +165,39 @@ const student = createStudentFixture({
   readJson,
   constraints: full.constraints,
   sessionActive: (token) => sessions.has(token),
+});
+
+const sampleAttempt = (labId, status, verdict, code = 'int main() {}') => ({
+  id: `submission-${labId}`,
+  labId,
+  studentId: 'student-a',
+  code,
+  submittedAt: '2026-12-04T10:30:00.000Z',
+  status,
+  judgeResult: verdict && { verdict, tests: [{ testId: 't1', verdict }] },
+});
+student.seed({
+  submissions: [
+    sampleAttempt('hang-doi', 'judged', 'AC'),
+    sampleAttempt('tim-kiem', 'judged', 'WA'),
+    sampleAttempt('duyet-do-thi', 'judging', null),
+    sampleAttempt('mang-cong-bo', 'judged', 'AC', 'std::map<int, int> counts;'),
+  ],
+  publish: ['mang-cong-bo'],
+  appeals: [
+    {
+      id: 'appeal-mang-cong-bo',
+      submissionId: 'submission-mang-cong-bo',
+      labId: 'mang-cong-bo',
+      constraintId: 'C1',
+      explanation: 'Em chỉ dùng cấu trúc này để in kết quả.',
+      status: 'pending',
+      createdAt: '2026-12-16T10:00:00.000Z',
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+    },
+  ],
 });
 
 async function readJson(req) {
@@ -291,7 +364,13 @@ async function handle(req, out) {
   const classId = /^\/classes\/([^/]+)\/labs$/.exec(path)?.[1];
   if (classId && visibleClasses.some(({ id }) => id === classId))
     return json(out, 200, {
-      labs: labs.filter((lab) => lab.classId === classId),
+      labs: labs
+        .filter(
+          (lab) =>
+            lab.classId === classId &&
+            (user.role !== 'student' || lab.phase !== 'draft'),
+        )
+        .map((lab) => student.labSummary(lab, user)),
     });
   if (path.startsWith('/labs/')) {
     const [, , id, ...parts] = path.split('/');

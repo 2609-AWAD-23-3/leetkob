@@ -44,6 +44,7 @@ const classInfo: ClassInfo = {
   taCount: 1,
   studentCount: 1,
   createdAt: '2026-12-01T01:00:00.000Z',
+  tas: [{ id: 'ta-1', displayName: 'TA Lớp 1' }],
 };
 const lab: TaLab = {
   id: 'lab-1',

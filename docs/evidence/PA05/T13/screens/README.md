@@ -160,6 +160,18 @@ Chrome headless chụp bản cuối vòng 9 (sau reviewer vòng 12) trên fixtur
 
 Ảnh Chrome trên fixture local ở 1366×768. Kiểm cả năm theme khi chuyển trang ngắn–dài, đóng mở nhóm “Đã đóng” và mở hộp bài nộp. Mép phải phần nội dung giữ ở 1358 px, vùng trong sidebar rộng 246 px. Trong theme Tương phản cao, con trượt đạt tối thiểu 9,90:1 so với nền trang, sidebar, hộp thoại và khung mã đã đo.
 
+## Vòng 12 — Trạng thái lab và TA phụ trách
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Lớp học, Giấy | [Ảnh](r12-home-paper.png) | Thẻ hạn gần nhất hiện “Đã nộp” và WA. Các dòng khác có AC, Chờ chấm, Đang chấm hoặc Chưa nộp. |
+| Đầu trang lớp, Tối | [Ảnh](r12-class-dark.png) | Hai tên TA hiện dưới tiêu đề. Sidebar rút gọn tên và giữ tên đầy đủ trong tooltip. |
+| Lab đã đóng, Tối | [Ảnh](r12-class-closed-dark.png) | Có Chưa công bố, 6/10, 0/10 và số khiếu nại đang chờ cạnh điểm. Sidebar dùng chấm nhỏ. |
+
+Ảnh Chrome ở 1366×768 từ bản production nối fixture local. Đã xem trang đầu, sidebar mở nhóm “Đã đóng” và trang lớp ở cả Giấy lẫn Tối. Khi chuyển từ trang đầu sang lớp, mỗi lớp chỉ có một request danh sách lab và không có request theo từng lab.
+
+Điểm tự review sau khi sửa theo bài kiểm liếc ba giây, thang 5. Trang đầu 4,5 vì chip đứng cạnh tên lab. Trang lớp 4,5 vì thấy đủ hai tên TA và đọc trực tiếp số khiếu nại ở nhóm đã đóng. Sidebar 4 vì trạng thái rõ nhưng tên dài và ý nghĩa chấm khiếu nại cần tooltip.
+
 ## Vòng 10: Giấy mặc định và nền động toàn app
 
 Chrome headless chụp bản sau reviewer vòng 14 trên fixture loopback ở 1366×768. Nền động là ảnh tĩnh của lớp hạt đang chạy. Biên bản ở `../redesign-review-round-13.md` và `round-14.md`.

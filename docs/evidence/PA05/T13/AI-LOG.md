@@ -583,3 +583,11 @@ Checks:
   - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`).
 - `npx vitest run --testTimeout=15000` đạt 109/109.
 - Prettier trên file đổi và `git diff --check` exit 0.
+
+## 2026-12-13 — Vòng 12, trạng thái lab cá nhân và TA phụ trách
+
+Tool: OpenAI Codex CLI làm worker qua Orca. Nguồn là API #148 theo đề xuất của Vỹ trên #69, đối chiếu hợp đồng labs, classes và OpenAPI.
+Changed: Catalog truyền `mine`, `publishedAt` và `tas` tới các màn sinh viên. Sidebar gộp verdict hoặc điểm và khiếu nại vào tooltip của dòng lab. Trang đầu và trang lớp hiện chip cạnh tên lab, điểm 0 vẫn hiện. Cả fixture preview và fixture audit đều trả trạng thái theo người gọi.
+Rejected: Ảnh đầu chỉ có chấm ở cạnh điểm trong danh sách chính, cần rê chuột mới biết ý nghĩa. Tôi thêm số khiếu nại đang chờ ngay cạnh điểm và giữ chấm gọn trong sidebar. Lần đo request qua Vite dev đếm hai lượt do StrictMode. Tôi đo lại bằng bản production.
+By hand: Codex xem trang đầu, sidebar và trang lớp ở Giấy và Tối, 1366×768. Khi mở trang đầu và chuyển sang lớp, Chrome ghi một request danh sách lab cho mỗi lớp và không gọi API theo từng lab. Kiểm fixture bằng sinh viên A, sinh viên B và TA. [Ảnh và điểm tự review](screens/README.md#vòng-12--trạng-thái-lab-và-ta-phụ-trách).
+Checks: Lint, typecheck, build, Prettier, contrast (`fail=0`) và `git diff --check` exit 0. Vite cảnh báo chunk chính 510,56 kB, sau gzip 161,90 kB. `npx vitest run --testTimeout=15000` exit 1 với 114/115 test đạt. Ca đã biết “TA xác nhận gia hạn theo giờ Việt Nam” không tìm thấy nút “Gia hạn” khi chạy local. Diff của file test TA chỉ bổ sung `tas` cho fixture kiểu `ClassInfo`. Các server kiểm thử đã dừng.

@@ -3,10 +3,12 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { LabSummary } from '@/api';
+import { LabProgress, labProgress } from '@/components/lab-progress';
 import { Timestamp } from '@/components/status';
 import { formatDeadlineHint } from '@/lib/format';
 import { labDisplayPhase } from '@/lib/lab-phase';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/ui/tooltip';
 
 export const labPath = (id: string) => `/labs/${encodeURIComponent(id)}`;
 
@@ -22,15 +24,28 @@ function LabRow({
 }) {
   const phase = labDisplayPhase(lab.phase, lab.deadline, now);
   const hint = phase === 'draft' ? null : formatDeadlineHint(lab.deadline, now);
+  const progress = labProgress(lab, phase === 'closed');
+  const link = (
+    <Link
+      to={labPath(lab.id)}
+      className="lab-row-link text-base font-semibold wrap-anywhere"
+    >
+      {lab.title}
+    </Link>
+  );
   return (
     <li className="lab-row" data-phase-row={phase}>
       <div className="min-w-0">
-        <Link
-          to={labPath(lab.id)}
-          className="lab-row-link text-base font-semibold wrap-anywhere"
-        >
-          {lab.title}
-        </Link>
+        {progress ? (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            {link}
+            <div className="pointer-events-none relative z-10 flex">
+              <LabProgress progress={progress} />
+            </div>
+          </div>
+        ) : (
+          link
+        )}
         {className && (
           <p className="mt-0.5 truncate text-sm text-muted-foreground">
             {className}
@@ -164,44 +179,54 @@ export function NearestDeadline({
     classOf?.(lab),
     others > 0 ? `thêm ${others} lab đóng trong 24 giờ` : undefined,
   ].filter(Boolean);
+  const progress = labProgress(lab, false);
+  const link = (
+    <Link
+      to={labPath(lab.id)}
+      aria-labelledby={titleId}
+      className={cn(
+        'tile tile-hero group flex-row flex-wrap items-end justify-between gap-x-8 gap-y-3 hover:border-border-hover hover:bg-surface-hover',
+        urgent && 'tile-urgent',
+      )}
+    >
+      <div className="min-w-0">
+        <p className="eyebrow">Hạn gần nhất</p>
+        <p
+          id={titleId}
+          className="mt-1.5 text-xl leading-snug font-semibold wrap-anywhere group-hover:underline"
+        >
+          {lab.title}
+        </p>
+        {detail.length > 0 && (
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {detail.join(' · ')}
+          </p>
+        )}
+        {progress && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {lab.mine?.submitted && progress.label !== 'Đã nộp' && 'Đã nộp'}
+            <LabProgress progress={progress} insideLink />
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col sm:items-end">
+        <span
+          className={cn(
+            'text-stat leading-tight font-semibold tracking-tight whitespace-nowrap',
+            urgent && 'text-phase-closing-foreground',
+          )}
+        >
+          {formatDeadlineHint(lab.deadline, now)}
+        </span>
+        <span className="text-sm text-muted-foreground">
+          <Timestamp iso={lab.deadline} precision="minute" />
+        </span>
+      </div>
+    </Link>
+  );
   return (
     <section aria-label="Hạn gần nhất">
-      <Link
-        to={labPath(lab.id)}
-        aria-labelledby={titleId}
-        className={cn(
-          'tile tile-hero group flex-row flex-wrap items-end justify-between gap-x-8 gap-y-3 hover:border-border-hover hover:bg-surface-hover',
-          urgent && 'tile-urgent',
-        )}
-      >
-        <div className="min-w-0">
-          <p className="eyebrow">Hạn gần nhất</p>
-          <p
-            id={titleId}
-            className="mt-1.5 text-xl leading-snug font-semibold wrap-anywhere group-hover:underline"
-          >
-            {lab.title}
-          </p>
-          {detail.length > 0 && (
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {detail.join(' · ')}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-col sm:items-end">
-          <span
-            className={cn(
-              'text-stat leading-tight font-semibold tracking-tight whitespace-nowrap',
-              urgent && 'text-phase-closing-foreground',
-            )}
-          >
-            {formatDeadlineHint(lab.deadline, now)}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            <Timestamp iso={lab.deadline} precision="minute" />
-          </span>
-        </div>
-      </Link>
+      {progress ? <Tooltip text={progress.detail}>{link}</Tooltip> : link}
     </section>
   );
 }
