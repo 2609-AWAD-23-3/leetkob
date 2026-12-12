@@ -613,6 +613,58 @@
     --glow-fill: color-mix(in srgb, var(--brand-gold) 35%, transparent);
     animation-delay: 7s;
   }
+  /* Nền động toàn app (mảng màu trôi). Gradient tỏa mềm thay cho filter blur
+     để không tốn GPU; chỉ animate transform. */
+  .aurora {
+    @apply pointer-events-none fixed inset-0 -z-10 overflow-hidden print:hidden;
+    opacity: var(--aurora-opacity);
+  }
+  .aurora-reading {
+    opacity: calc(var(--aurora-opacity) * 0.65);
+  }
+  /* Trang lab: mảng 1 nằm sau tiêu đề và dải thông tin không có card, nên dịu thêm. */
+  .aurora-reading .aurora-blob-1 {
+    opacity: calc(var(--aurora-1-strength, 1) * 0.7);
+  }
+  :root[data-theme='contrast'] .aurora {
+    display: none;
+  }
+  .aurora-blob {
+    @apply absolute rounded-full;
+    width: 85vmax;
+    height: 85vmax;
+    background: radial-gradient(
+      closest-side,
+      var(--aurora-fill),
+      color-mix(in srgb, var(--aurora-fill) 45%, transparent) 45%,
+      transparent
+    );
+    will-change: transform;
+    animation: var(--aurora-path) var(--aurora-time) ease-in-out infinite
+      alternate;
+  }
+  .aurora-blob-1 {
+    --aurora-fill: var(--aurora-1);
+    --aurora-path: aurora-1;
+    --aurora-time: 21s;
+    top: -45vmax;
+    left: -30vmax;
+    opacity: var(--aurora-1-strength, 1);
+  }
+  .aurora-blob-2 {
+    --aurora-fill: var(--aurora-2);
+    --aurora-path: aurora-2;
+    --aurora-time: 24s;
+    top: -25vmax;
+    right: -45vmax;
+  }
+  .aurora-blob-3 {
+    --aurora-fill: var(--aurora-3);
+    --aurora-path: aurora-3;
+    --aurora-time: 18s;
+    top: 5vh;
+    left: -55vmax;
+  }
   .live-dot {
     @apply size-2 rounded-full bg-current;
   }
@@ -642,6 +694,32 @@
   }
   70% {
     transform: translate(-30px, 20px) scale(0.96);
+  }
+}
+/* Mỗi mảng đi tới rồi quay lại (alternate) nên vòng lặp không giật; một vòng
+   đầy đủ 36–48 giây. Quãng đi đủ dài để thấy chuyển động sau vài giây. */
+@keyframes aurora-1 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(45vw, 25vh, 0) scale(1.15);
+  }
+}
+@keyframes aurora-2 {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.1);
+  }
+  to {
+    transform: translate3d(-45vw, 30vh, 0) scale(0.95);
+  }
+}
+@keyframes aurora-3 {
+  from {
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  to {
+    transform: translate3d(50vw, -20vh, 0) scale(1.1);
   }
 }
 @keyframes shine {

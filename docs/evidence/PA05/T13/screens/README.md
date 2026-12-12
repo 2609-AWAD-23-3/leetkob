@@ -169,4 +169,12 @@ Chrome headless chụp bản sau reviewer vòng 14 trên fixture loopback ở 13
 | Lớp học, Giấy | [ảnh](r10-lop-hoc-giay.png) | Theme mặc định: nền kem, mực nâu đen, sidebar giấy kraft, tiêu đề trang Fraunces, hạt mềm thưa. |
 | Lab đang mở, Giấy | [ảnh](r10-lab-giay.png) | Trang đọc dài: hạt mờ còn 60% độ mờ của các trang khác. |
 | 404, Giấy | [ảnh](r10-404-giay.png) | `ErrorScreen` trên nền Giấy. |
-| Lớp học, Đêm xanh có nền động | [ảnh](r10-lop-hoc-dem-xanh-nen-dong.png) | Hạt như sao mờ trên nền navy. |
+
+## Vòng 11: nền động mảng màu trôi
+
+Vỹ thấy nền hạt toàn app của vòng 10 gần như không nhìn thấy, nên đổi sang ba mảng màu mềm trôi chậm sau app shell. Ảnh chụp bản sau reviewer vòng 16 ở 1366×768. Ảnh `r10-lop-hoc-dem-xanh-nen-dong.png` của nền hạt đã bỏ vì không còn đúng. Biên bản ở `../redesign-review-round-15.md` và `round-16.md`.
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Lớp học, Giấy | [ảnh](r11-lop-hoc-giay-nen-dong.png) | Hổ phách, vàng nhạt và đỏ gạch trên kem; card và sidebar nền đặc. |
+| Lớp học, Đêm xanh | [ảnh](r11-lop-hoc-dem-xanh-nen-dong.png) | Xanh dương, mòng két và tím kiểu cực quang. |

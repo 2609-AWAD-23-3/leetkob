@@ -515,3 +515,54 @@ Checks:
   - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`).
 - `npx vitest run --testTimeout=15000` đạt 108/108.
 - Ảnh chụp trên fixture loopback 4321/4325. [Ảnh vòng 10](screens/README.md#vòng-10-giấy-mặc-định-và-nền-động-toàn-app).
+
+## 2026-12-12 — Vòng 11, nền động đổi sang mảng màu trôi
+
+Tool: Claude Code (Opus) làm worker qua Orca. Vỹ thấy nền hạt toàn app của vòng 10 gần như không nhìn thấy, nên chọn “mảng màu trôi” kiểu cực quang. Mỗi vòng review dùng một subagent mới, chỉ nhận ảnh và rubric.
+
+Kept:
+
+- **`AppBackground`:** ba mảng `radial-gradient` lớn, chỉ animate `transform` bằng CSS (`alternate`, cả vòng 36–48 giây).
+- **Token mới:** `--aurora-1..3`, `--aurora-opacity`, `--aurora-1-strength`, chỉ trỏ tới màu đã có. `--particle*` đã xoá.
+- **Tương phản cao:** tắt hẳn.
+- **Trang lab:** 65% độ đậm.
+- **Tắt, giảm chuyển động, in:** tắt công tắc hoặc `prefers-reduced-motion` thì không render; ẩn khi in.
+- **Trang đăng nhập:** giữ nền hạt.
+
+Rejected:
+
+- **`filter: blur` trên mảng màu:** tốn GPU ở 2560; dùng gradient tỏa mềm thay.
+- **Mòng két trên Giấy:** vòng 15 đọc thành vệt xám rêu, đổi sang vàng nhạt.
+- **Quãng đi 22–32vw của vòng 15:** reviewer không thấy chuyển động.
+- **Làm header nền đặc theo vòng 16:** ngoài phạm vi, chưa được review. Đã sửa mô tả cho đúng là header trong suốt.
+
+By hand:
+
+- **Đo bằng CDP:** vòng 15 mỗi mảng chỉ dời 60–80 px trong 6 giây, animation vẫn `running`. Đã tăng quãng đi lên 120–240 px.
+- **Khung hình:** đo Chrome headless ở 2560×1440, khung chậm nhất 6–10 ms.
+- **Test bắt lỗi thật:** đã thử xoá điều kiện giảm chuyển động; hai test trượt.
+
+Test (`web/tests/app.test.tsx`):
+
+- ca nền động bật/tắt viết lại cho lớp aurora: bật có ba mảng, tắt không render;
+- thêm ca hệ thống giảm chuyển động thì không render dù đã lưu bật.
+
+Điểm vòng 16, vòng cuối, “nhìn thấy được nhưng không phân tâm”:
+
+- Giấy 3, Tối 4, Đêm xanh 3–4. Dễ đọc 4–5.
+- **Còn mở:**
+  - mảng sát mép cửa sổ;
+  - header trong suốt;
+  - Giấy vẫn nhạt;
+  - Tối pha nâu với mòng két;
+  - chip đếm của Đêm xanh lẫn vào mảng sáng.
+
+Checks:
+
+- Trong `web/`, exit 0:
+  - `npm run lint`;
+  - `npm run typecheck`;
+  - `npm run build`;
+  - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`).
+- `npx vitest run --testTimeout=15000` đạt 109/109.
+- Prettier trên file đổi và `git diff --check` exit 0.

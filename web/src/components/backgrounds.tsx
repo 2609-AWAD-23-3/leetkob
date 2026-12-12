@@ -77,44 +77,25 @@ export function HeroBackground() {
 }
 
 /**
- * Thông số hạt theo theme, lấy từ token trong `tokens.css`: màu `--particle`,
- * diện tích cho mỗi hạt `--particle-density` (px²) và cỡ `--particle-size`.
- * Số hạt giới hạn 12–90 để thưa ở mọi cỡ màn.
- */
-function readParticles(style: CSSStyleDeclaration) {
-  const density =
-    Number(style.getPropertyValue('--particle-density')) || 45_000;
-  return {
-    color: style.getPropertyValue('--particle').trim(),
-    size: Number(style.getPropertyValue('--particle-size')) || 0.5,
-    quantity: Math.round(
-      Math.min(90, Math.max(12, (innerWidth * innerHeight) / density)),
-    ),
-  };
-}
-
-/**
- * Nền hạt sau toàn bộ app shell. Lớp cố định ở z âm nên card, sidebar và
- * header nền đặc che lên; chỉ hiện ở khe nền trang. Độ mờ và bộ lọc theo
- * token của theme; trang lab mờ thêm vì là trang đọc dài. Tắt nền động hoặc
- * hệ thống giảm chuyển động thì không render canvas và không có vòng lặp;
- * khi in thì ẩn.
+ * Nền động toàn app: ba mảng màu lớn, mềm, trôi chậm sau app shell (kiểu
+ * cực quang). Màu và độ đậm là token `--aurora-*` theo theme; chuyển động là
+ * CSS transform nên không có vòng lặp JS. Lớp cố định ở z âm; card và sidebar
+ * nền đặc che lên, header trong suốt nên mảng màu hiện qua. Trang lab dịu hơn vì là trang đọc dài. Tắt nền động
+ * hoặc hệ thống giảm chuyển động thì không render; khi in thì ẩn.
  */
 export function AppBackground() {
   const reading = useMatch('/labs/*') !== null;
-  const particles = useThemeToken(readParticles);
+  const reduced = useReducedMotion();
+  if (reduced) return null;
   return (
     <div
       aria-hidden
       data-testid="app-background"
-      className={cn(
-        'pointer-events-none fixed inset-0 -z-10 overflow-hidden [filter:var(--particle-filter)] print:hidden',
-        reading
-          ? 'opacity-[calc(var(--particle-opacity)*0.6)]'
-          : 'opacity-(--particle-opacity)',
-      )}
+      className={cn('aurora', reading && 'aurora-reading')}
     >
-      <Dust {...particles} />
+      <span className="aurora-blob aurora-blob-1" />
+      <span className="aurora-blob aurora-blob-2" />
+      <span className="aurora-blob aurora-blob-3" />
     </div>
   );
 }

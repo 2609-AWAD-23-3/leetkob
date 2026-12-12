@@ -287,9 +287,9 @@
   --c-phase-draft: #442741;
   --c-phase-draft-foreground: #e6b5e0;
   color-scheme: dark;
-  /* Tối: hạt sáng hơn một bậc để còn thấy trên nền nâu đen. */
-  --particle: var(--c-neutral-10);
-  --particle-opacity: 0.75;
+  /* Nền động Tối: mảng màu sáng hơn trên nền nâu đen; hổ phách dịu bớt để không ngả nâu bùn. */
+  --aurora-opacity: 0.4;
+  --aurora-1-strength: 0.65;
 }
 
 /* Đêm xanh: nền navy, chữ sáng. Dựa trên theme tối, chỉ đổi thang trung tính. */
@@ -315,9 +315,12 @@
   --c-info-3: #113a5f;
   --c-phase-open: #0e3c47;
   --c-phase-open-foreground: #83deee;
-  /* Đêm xanh: hạt như sao mờ. */
-  --particle: var(--c-neutral-8);
-  --particle-opacity: 0.6;
+  /* Nền động Đêm xanh: xanh dương, mòng két và tím như cực quang. */
+  --aurora-1: var(--c-info);
+  --aurora-2: var(--c-glow-2);
+  --aurora-3: var(--c-phase-draft-foreground);
+  --aurora-opacity: 0.4;
+  --aurora-1-strength: 1;
 }
 
 /* Giấy: kem ấm, dịu mắt khi đọc lâu. Dựa trên theme sáng. */
@@ -344,12 +347,10 @@
   --c-info-3: #dfe3ea;
   --c-danger-3: #f6d9cc;
   --c-success-3: #dfe9cf;
-  /* Giấy: ít hạt, to và mềm như bụi sáng, không thành chấm bẩn trên giấy. */
-  --particle: var(--c-neutral-7);
-  --particle-opacity: 0.45;
-  --particle-density: 110000;
-  --particle-size: 1.6;
-  --particle-filter: blur(1.5px);
+  /* Nền động Giấy: hổ phách, vàng nhạt và đỏ gạch trên kem; bỏ mòng két vì pha với kem thành xám rêu. */
+  --aurora-2: var(--c-gold);
+  --aurora-3: var(--c-rose);
+  --aurora-opacity: 0.32;
   /* Sidebar Giấy đậm hơn nên vòng focus đậm theo để giữ 3:1. */
   --c-ring: #2f6d66;
 }
@@ -388,7 +389,8 @@
   --c-phase-closing-foreground: #6b3d00;
   --c-phase-draft-foreground: #5c1f57;
   --c-phase-closed-foreground: #1f1f1f;
-  --particle-opacity: 0.35;
+  /* Tương phản cao tắt nền động: mảng màu làm giảm tương phản nền với chữ phụ. */
+  --aurora-opacity: 0;
 }
 
 /* Vai trò ngữ nghĩa. Các variant chỉ tham chiếu nhóm này. */
@@ -430,12 +432,11 @@
   --selected-bg: var(--c-selected-bg);
   --selected-border: var(--c-selected-border);
   --glow: var(--c-glow);
-  /* Nền động: màu, độ mờ, diện tích cho mỗi hạt (px²), cỡ và bộ lọc theo theme. */
-  --particle: var(--c-neutral-8);
-  --particle-opacity: 0.6;
-  --particle-density: 45000;
-  --particle-size: 0.5;
-  --particle-filter: none;
+  /* Nền động (mảng màu trôi): ba màu và độ đậm theo theme, chỉ trỏ tới màu đã có. */
+  --aurora-1: var(--c-glow);
+  --aurora-2: var(--c-glow-2);
+  --aurora-3: var(--c-info);
+  --aurora-opacity: 0.18;
   --glow-2: var(--c-glow-2);
   --evidence-bg: var(--c-evidence-bg);
   --status-judging: var(--info-text);

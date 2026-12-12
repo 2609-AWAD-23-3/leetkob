@@ -101,18 +101,22 @@ Nút **Giao diện** ở chân sidebar mở một bảng gồm:
 - **Phông chữ:** Sans, Serif hoặc Mono, kèm mẫu chữ có dấu.
 - **Cỡ chữ:** Nhỏ, Vừa, Lớn hoặc Rất lớn.
 - **Khoảng cách chữ.**
-- **Nền động:** bật hoặc tắt lớp hạt mờ sau nền mọi trang của app và trang đăng nhập.
+- **Nền động:** bật hoặc tắt mảng màu trôi sau nền mọi trang của app, và nền hạt ở trang đăng nhập.
 
 Lần đầu mở app, máy sáng dùng Giấy, máy đặt `prefers-color-scheme: dark` dùng Tối. Nền động mặc định tắt khi hệ thống bật `prefers-reduced-motion`.
 
-Nền động của app (`AppBackground` trong `src/components/backgrounds.tsx`) là lớp `fixed` ở z âm sau app shell:
+Nền động của app (`AppBackground` trong `src/components/backgrounds.tsx`) là ba mảng màu lớn, mềm, trôi chậm (kiểu cực quang) trong lớp `fixed` ở z âm sau app shell:
 
-- card, sidebar và header nền đặc che lên, nên hạt chỉ hiện ở khe nền trang;
-- màu, độ mờ, mật độ, cỡ và bộ lọc hạt là token `--particle`, `--particle-opacity`, `--particle-density`, `--particle-size`, `--particle-filter` trong `src/theme/tokens.css`;
-- trang lab dùng 60% độ mờ của theme vì là trang đọc dài;
-- số hạt theo diện tích cửa sổ, từ 12 đến 90 hạt;
-- ẩn khi in, dừng vòng lặp khi tab ẩn;
-- khi tắt không render canvas và không có vòng lặp.
+- card và sidebar nền đặc che lên; header trong suốt nên mảng màu hiện qua;
+- chỉ animate `transform` bằng CSS (`.aurora*` và `@keyframes aurora-1..3` trong `src/index.css`), không có vòng lặp JS;
+- mỗi mảng đi tới rồi quay lại (`alternate`), một vòng 36–48 giây, nên lặp không giật;
+- màu và độ đậm là token `--aurora-1..3`, `--aurora-opacity` và `--aurora-1-strength` trong `src/theme/tokens.css`, chỉ trỏ tới màu đã có của theme;
+- trang lab dùng 65% độ đậm vì là trang đọc dài;
+- Tương phản cao tắt hẳn vì mảng màu làm giảm tương phản của nền;
+- ẩn khi in;
+- tắt công tắc hoặc hệ thống giảm chuyển động thì không render lớp nền.
+
+Trang đăng nhập và đăng ký giữ nền hạt riêng.
 
 Tuỳ chọn lưu ở `leetkob.theme`, `leetkob.font`, `leetkob.textSize`, `leetkob.textSpacing` và `leetkob.motion`.
 

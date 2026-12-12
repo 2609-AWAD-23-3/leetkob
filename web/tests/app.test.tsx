@@ -1,14 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -345,37 +338,42 @@ it.each([
   },
 );
 
-// Nền động chạy sau mọi trang của app; tắt thì không có canvas và không có vòng lặp.
-it('nền động của app shell: bật có canvas và vòng lặp, tắt không render canvas và không lặp khung hình', async () => {
-  const root = document.documentElement;
-  root.style.setProperty('--particle', '#8e755a');
-  const frame = vi.spyOn(window, 'requestAnimationFrame');
-  const pause = () => new Promise((done) => setTimeout(done, 150));
-  localStorage.setItem('leetkob.motion', 'off');
-  signedIn();
-  const off = at('/');
-  expect(
-    (await screen.findByTestId('app-background')).querySelector('canvas'),
-  ).toBeNull();
-  // Thư viện UI có thể xin một khung hình lẻ; vòng lặp thì xin liên tục.
-  await pause();
-  const idle = frame.mock.calls.length;
-  await pause();
-  expect(frame.mock.calls.length).toBe(idle);
-  off.unmount();
+// Nền động (mảng màu trôi) chạy sau mọi trang; tắt hoặc giảm chuyển động thì không render.
+it('nền động của app shell: bật có ba mảng màu, tắt thì không render lớp nền', async () => {
   localStorage.setItem('leetkob.motion', 'on');
+  signedIn();
+  const on = at('/');
+  const layer = await screen.findByTestId('app-background');
+  expect(layer).toHaveClass('aurora');
+  expect(layer.querySelectorAll('.aurora-blob')).toHaveLength(3);
+  on.unmount();
+  localStorage.setItem('leetkob.motion', 'off');
   at('/');
-  await waitFor(() =>
-    expect(
-      screen.getByTestId('app-background').querySelector('canvas'),
-    ).not.toBeNull(),
+  expect(
+    await screen.findByRole('button', { name: 'Giao diện' }),
+  ).toBeVisible();
+  expect(screen.queryByTestId('app-background')).not.toBeInTheDocument();
+  delete document.documentElement.dataset.motion;
+});
+
+it('nền động không render khi hệ thống giảm chuyển động, kể cả đã lưu bật', async () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((media: string) => ({
+      matches:
+        media === '(min-width: 768px)' ||
+        media === '(prefers-reduced-motion: reduce)',
+      media,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
   );
-  const start = frame.mock.calls.length;
-  await pause();
-  expect(frame.mock.calls.length).toBeGreaterThan(start);
-  root.style.removeProperty('--particle');
-  delete root.dataset.motion;
-  frame.mockRestore();
+  localStorage.setItem('leetkob.motion', 'on');
+  signedIn();
+  at('/labs/dem-tu');
+  expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
+  expect(screen.queryByTestId('app-background')).not.toBeInTheDocument();
+  delete document.documentElement.dataset.motion;
 });
 
 it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role', async () => {

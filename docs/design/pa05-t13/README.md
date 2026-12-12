@@ -135,9 +135,29 @@ Theo góp ý của Vỹ sau khi bấm thử vòng 9.
   - ẩn khi in, dừng khi tab ẩn;
   - tắt (công tắc hoặc `prefers-reduced-motion`) thì không render canvas và không có vòng lặp.
   - Đo bằng Chrome headless ở 2560×1440 với Giấy có blur: khung chậm nhất 15 ms ở trang chủ và 10 ms ở trang lab, dưới ngưỡng 20 ms của 50 fps. Khi tắt không có canvas.
-- **Còn mở:** reviewer vòng 14 vẫn chấm nền hạt Hoàn thiện 2 và Cá tính 2. Ảnh tĩnh đọc hạt thành chấm bụi; reviewer đề xuất vân giấy tĩnh, hoặc tắt hạt mặc định ở Giấy và giữ cho theme tối. Cần Vỹ chọn.
+- **Vòng 14:** reviewer vẫn chấm nền hạt Hoàn thiện 2 và Cá tính 2. Vỹ thấy hạt gần như không nhìn thấy nên chọn mảng màu trôi (vòng 11).
 
-[Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md), [vòng 9](../../evidence/PA05/T13/redesign-review-round-9.md), [vòng 10](../../evidence/PA05/T13/redesign-review-round-10.md), [vòng 11](../../evidence/PA05/T13/redesign-review-round-11.md), [vòng 12](../../evidence/PA05/T13/redesign-review-round-12.md), [vòng 13](../../evidence/PA05/T13/redesign-review-round-13.md), [vòng 14](../../evidence/PA05/T13/redesign-review-round-14.md)
+### Vòng 11: nền động đổi sang mảng màu trôi
+
+- **Thay đổi:** lớp hạt toàn app của vòng 10 được thay bằng ba mảng màu lớn, mềm, trôi chậm (kiểu cực quang) sau app shell. Card và sidebar vẫn nền đặc; header trong suốt nên mảng màu hiện qua.
+- **Cách làm:**
+  - chỉ CSS: gradient tỏa `radial-gradient(closest-side, …)` thay cho `filter: blur`;
+  - chỉ animate `transform`, kèm `will-change: transform`;
+  - mỗi mảng chạy `alternate` 18–24 giây, một vòng đầy đủ 36–48 giây, nên lặp không giật. Quãng đi 45–50vw, khoảng 120–240 px sau 6 giây ở 1366, đủ để thấy.
+- **Màu:**
+  - token mới `--aurora-1..3` và `--aurora-opacity`, chỉ trỏ tới màu đã có;
+  - không mã màu cũ nào của năm theme bị đổi;
+  - Giấy: hổ phách, vàng nhạt, đỏ gạch, 32%; bỏ mòng két vì pha với kem thành xám rêu;
+  - Sáng: 18%;
+  - Tối: 40%, mảng hổ phách bằng 65% (`--aurora-1-strength`) để không ngả nâu bùn sau tiêu đề;
+  - Đêm xanh: xanh dương, mòng két, tím, 40%;
+  - trang lab bằng 65% độ đậm, mảng 1 dịu thêm vì nằm sau tiêu đề và dải thông tin không có card.
+- **Tương phản cao:** tắt hẳn (`display: none`), vì mảng màu làm giảm tương phản giữa nền và chữ phụ ở khe trang.
+- **Tắt và in:** công tắc tắt hoặc `prefers-reduced-motion` thì không render lớp nền; ẩn khi in. Biến `--particle*` đã xoá.
+- **Trang đăng nhập:** giữ nền hạt và viền đã được duyệt.
+- **Hiệu năng:** đo Chrome headless ở 2560×1440, khung chậm nhất 6–10 ms.
+
+[Ảnh trước và sau](../../evidence/PA05/T13/screens/README.md#redesign-122026) · Review: [vòng 1](../../evidence/PA05/T13/redesign-review-round-1.md), [vòng 2](../../evidence/PA05/T13/redesign-review-round-2.md), [vòng 3](../../evidence/PA05/T13/redesign-review-round-3.md), [vòng 4](../../evidence/PA05/T13/redesign-review-round-4.md), [vòng 5](../../evidence/PA05/T13/redesign-review-round-5.md), [vòng 6](../../evidence/PA05/T13/redesign-review-round-6.md), [vòng 7](../../evidence/PA05/T13/redesign-review-round-7.md), [vòng 8](../../evidence/PA05/T13/redesign-review-round-8.md), [vòng 9](../../evidence/PA05/T13/redesign-review-round-9.md), [vòng 10](../../evidence/PA05/T13/redesign-review-round-10.md), [vòng 11](../../evidence/PA05/T13/redesign-review-round-11.md), [vòng 12](../../evidence/PA05/T13/redesign-review-round-12.md), [vòng 13](../../evidence/PA05/T13/redesign-review-round-13.md), [vòng 14](../../evidence/PA05/T13/redesign-review-round-14.md), [vòng 15](../../evidence/PA05/T13/redesign-review-round-15.md), [vòng 16](../../evidence/PA05/T13/redesign-review-round-16.md)
 
 ## Quyết định đã chốt
 
