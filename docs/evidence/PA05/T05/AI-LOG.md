@@ -106,3 +106,13 @@ OpenAI Codex bổ sung test tuần tự theo review của Vỹ trên `981305f72f
 ## 2026-12-12 — Gỡ conflict với develop
 
 OpenAI Codex merge `develop` tại `7693d86d6f7ef183d9a7aef1d69681f08842c7a0` vào PR #147. Phần hiển thị thời gian còn lại của T13 được đặt trong khung Hạn nộp cùng nút gia hạn và lịch sử. Test web kiểm hạn mới, thời gian còn lại và dấu thời gian trong lịch sử. Lượt chạy web song song với backend có hai lỗi chờ UI. Chạy riêng hai test đạt và lượt web độc lập đạt 108/108. Root test có 742 pass và 4 suite PostgreSQL được bỏ qua theo cấu hình mặc định. Bốn test PostgreSQL tập trung vào gia hạn, Publish và rollback đều pass. Lint, type-check, format-check, build và kiểm tra diff đều exit 0.
+
+## 2026-12-12 — Chọn khoảng dòng bằng chứng trong review TA
+
+OpenAI Codex triển khai [góp ý của Vỹ](https://github.com/2609-AWAD-23-3/leetkob/issues/69#issuecomment-7650834699) từ `develop` tại `11e1afe`. Tách sự kiện chuột và chọn khoảng vào component TA, dùng lại các nút số dòng của `CodeView`. Cách này giữ phần đầu cố định của màn sinh viên trong [PR #149](https://github.com/2609-AWAD-23-3/leetkob/pull/149) trong component dùng chung.
+
+Test trên giao diện kiểm kéo thêm, kéo bỏ, thu hẹp khoảng khi kéo ngược, Shift + click, kích hoạt bằng bàn phím và danh sách dòng gửi khi lưu. Web lint, build gồm typecheck và 110 test web exit 0. Root format-check và `git diff --check` exit 0. Test web dùng API giả lập.
+
+Theo phản hồi sau khi xem demo, dòng TA chọn dùng nền cam, vạch cam bên trái và viền dưới. Dòng pipeline đề xuất có vạch cam bên trái. Màu chỉ áp dụng trong component TA. Build web và 4 test review tập trung exit 0.
+
+Trước khi mở PR, chạy lại `npm --prefix web run lint`, `npm --prefix web run build`, `npm --prefix web test` (110/110), root `npm run format-check` và `git diff --check`. Tất cả exit 0. Không có file thay đổi trùng với PR #149 tại `6382d17`.
