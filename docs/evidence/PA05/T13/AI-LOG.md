@@ -333,3 +333,261 @@ OpenAI Codex bổ sung ca hồi quy theo [review của Vỹ](https://github.com/
 Sau khi build, chạy `node --test --test-name-pattern='class lab summaries keep the latest attempt scoped' tests/unit/mark-store.test.mjs tests/integration/postgres-store.test.mjs` với PostgreSQL 17 local. Hai store đều pass. Bỏ tạm riêng `s.student_id = $2` ở truy vấn `latest` trong bản build PostgreSQL làm test exit 1. Sinh viên thứ nhất nhận nhầm `queued` và verdict `null` thay cho `judged` và `AC`. Khôi phục bản build và chạy lại đạt 2/2.
 
 Lint, type-check, format-check và `git diff --check` exit 0. `npm test` đạt 745 test và bỏ qua 4 suite PostgreSQL theo mặc định. Chạy riêng nhóm `postgres marks` đạt 14/14.
+
+## 2026-12-12 — Redesign 12/2026, tám vòng reviewer chỉ xem ảnh
+
+Tool: Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`), làm worker qua Orca. Mỗi vòng một subagent reviewer mới, chỉ nhận 92 ảnh và rubric, không nhận code, ý định hay review trước. Lead điều phối qua Orca.
+Asked for: Làm lại giao diện sinh viên cho chỉn chu, dễ đọc lâu và bớt màu mè. Lặp tới khi mọi tiêu chí của mọi màn đạt từ 4 trở lên, hoặc giải thích bằng văn bản. Không đổi API, contract, route hay hành vi. Font mới phải OFL, có tiếng Việt và tự host.
+Kept: Component shadcn/Radix, route, lời gọi API, toast lỗi vào lớp, nền hạt và viền chuyển màu ở đăng nhập, nút Nộp bài không khả dụng có lý do ở lab đã đóng. Màn của Vượng không bố cục lại.
+Changed:
+- Token nền, chữ và nhãn pha.
+- JetBrains Mono cho mã và mốc giờ.
+- Trang Lớp học:
+  - nhóm theo pha;
+  - thẻ “Hạn gần nhất” đứng đầu nhóm Đang mở;
+  - hai cột từ 1800 px.
+- Trang lab:
+  - dải thông tin `dl`;
+  - điểm đã công bố lên cột chính;
+  - cột bài nộp dính khi cuộn;
+  - “Nộp bài đầu tiên” trong trạng thái rỗng.
+- Lỗi dùng chung `ErrorPanel` + `ProblemAlert` có nút bên trong.
+- Khung xương khi tải lab.
+- Sidebar có vệt mờ ở đáy và tự cuộn tới lab đang xem.
+- Hộp nộp bài có tên lab và hạn. Hộp khiếu nại có mã và số điểm trừ.
+- Chi tiết ở [README thiết kế](../../../design/pa05-t13/README.md#redesign-122026-chỉn-chu-dễ-đọc-lâu-không-màu-mè).
+Rejected:
+- Cột 1160 px canh giữa: lead yêu cầu bám sidebar.
+- Bốn ô đếm: lặp tiêu đề nhóm và sidebar.
+- Banner sắp hết hạn ở trang lab: lặp nhãn và ô Hạn nộp.
+- Nhãn Đang mở trung tính ở vòng 5: vòng 6 chấm 3 giây thấp hơn, nên đổi sang xanh lá nhạt.
+- Viền gạch cho nút không khả dụng ở vòng 6: vòng 7 đọc thành vùng thả tệp.
+- Không tô màu cú pháp, không canh giữa form một thẻ, không đổi viền đăng nhập. Lý do: ngoài phạm vi, trái quyết định bám sidebar, hoặc đã được Vỹ duyệt.
+By hand:
+- Ảnh chụp bắt được một lỗi thật. `cn()` dùng tailwind-merge mặc định coi `text-stat` và `text-phase-closing-foreground` là cùng nhóm `text-*`, nên bỏ mất cỡ chữ của số đếm. Đã sửa bằng `extendTailwindMerge` khai báo các cỡ chữ riêng.
+- Test bắt lỗi thứ hai. Sidebar dùng `scrollIntoView` để hiện lab đang xem, nhưng lệnh này kéo cả trang, nên ca “student nộp bài…” trượt. Đã đổi sang chỉ cuộn vùng `nav` của sidebar.
+- CDP `CSS.getPlatformFontsForNode` cho thấy reviewer vòng 3 nói sai về font Courier: Chrome đã vẽ IBM Plex Mono. Font mono vẫn được đổi vì nét chân slab.
+Test đổi kỳ vọng, đều do cấu trúc hoặc chữ đổi có chủ đích:
+- nhãn badge đặc;
+- vùng “Hạn gần nhất” thay “Tóm tắt”;
+- breadcrumb 404 có “Không tìm thấy”;
+- trạng thái rỗng nằm trong card;
+- nút không khả dụng nền trong suốt.
+Điểm theo vòng ở các file `redesign-review-round-1..8.md`. Vòng 8:
+- các màn lab đạt 4–5 ở hầu hết tiêu chí;
+- còn 2 ở mục rộng 2560 của form một thẻ, lỗi, đang tải và lab công bố không nộp;
+- còn 2 ở màu và nhất quán của 404 và lỗi mạng.
+Checks: Web `npm run lint`, `npm run typecheck`, `npm run build` và `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`) exit 0. `npx vitest run --testTimeout=15000` đạt 103/103. Root `npx prettier --check` trên các file đổi và `git diff --check` exit 0. Ảnh chụp bằng Chrome headless trên fixture loopback 4321/4325, không dùng tài khoản thật. Xem [ảnh trước/sau](screens/README.md#redesign-122026).
+
+## 2026-12-12 — Vòng 9, thẻ hạn gần nhất và hộp bài nộp
+
+Tool: OpenAI Codex CLI làm worker qua Orca theo góp ý của Vỹ khi thử bản local.
+Rejected: TypeScript bắt lỗi vì truy vấn theo role có thêm tùy chọn `exact`, trong khi tên dạng chuỗi đã khớp chính xác. Vitest cũng phát hiện lần đầu tôi đổi cấu trúc cuộn của mọi `CodeView` và hai test danh sách vẫn đọc toàn bộ chữ trong link. Tôi giữ cấu trúc cuộn cũ cho `CodeView` không có header và kiểm thứ tự link bằng tên trợ năng.
+By hand: Codex bấm góc thẻ, dùng Tab để hiện viền focus, rồi cuộn giữa bài nộp dài ở 1366×768 trên fixture sáng và tối. Header và vùng mã có cùng mép trái/phải, sát nhau ở viền dưới 1 px, với hai thanh cuộn trong khung. [Thẻ khi nhận focus](screens/r9-han-gan-nhat-sau-sang.png) · [Hộp đã cuộn ở theme tối](screens/r9-hop-code-sau-toi.png).
+
+## 2026-12-12 — Vòng 9, thẻ điểm, trang lỗi, bảng Giao diện và theme tối
+
+Tool: Claude Code (Opus) làm worker qua Orca, mục 3–5 của task vòng 9. Mỗi vòng dùng một subagent reviewer mới, chỉ nhận ảnh và rubric.
+Asked for: sửa theo góp ý của Vỹ sau khi bấm thử bản local.
+- Thẻ điểm và khiếu nại đọc khó.
+- Trang lỗi có khối đỏ, lệch trái.
+- Sidebar có ba nút hiển thị rời nhau.
+- Theme tối quá đen, lớp không rõ.
+Mục 1–2 là của Codex, ghi ở entry riêng.
+Kept:
+- **`ScoreReceipt`:**
+  - mã `C1`/`C2` dạng chip;
+  - điểm gốc và khoản trừ 18 px, khoản trừ màu lỗi;
+  - khoản đã gỡ gạch cả “−3”, chip “đã gỡ” đứng trước.
+- **Thẻ Điểm (`marks-panel`):**
+  - luồng khiếu nại thụt lề, ghi “Khiếu nại của bạn” / “Phản hồi của …”;
+  - “Lịch sử điểm” là tiêu đề mục, dạng dòng thời gian;
+  - liên kết “Xem trong bài nộp”.
+- **`ErrorScreen` mới:**
+  - minh hoạ SVG tự vẽ, logo buồn thay chữ số 0;
+  - một câu kèm slug, nút chính và nút phụ;
+  - dùng ở 404, 403, lỗi mạng và máy chủ, lỗi lab, lớp không tồn tại.
+  - `ProblemAlert` của bảng TA giữ nguyên, chỉ thêm `problemHint`.
+- **Bảng Giao diện thay ba nút ở sidebar:**
+  - năm chủ đề;
+  - phông Sans/Serif/Mono có mẫu tiếng Việt;
+  - cỡ Nhỏ/Vừa/Lớn/Rất lớn, khoảng cách chữ;
+  - công tắc nền động;
+  - Đặt lại.
+  - Lưu ở localStorage. Lần đầu theo `prefers-color-scheme` và `prefers-reduced-motion`.
+- **Theme:**
+  - theme tối làm lại;
+  - thêm Giấy, Đêm xanh, Tương phản cao;
+  - `contrast-check.mjs` kiểm cả năm theme.
+Changed:
+- **`ScoreReceipt` dùng chung với màn chấm của TA:** màn TA cũng nhận chip mã ràng buộc, cỡ số 18 px và cách hiện khoản đã gỡ.
+- **`DeductionBadge` (khiếu nại TA, tab đề TA):** đổi từ nền xám sang nền lỗi nhạt.
+- Chỉ đổi kiểu chữ, màu và nhãn; không đổi bố cục TA.
+Rejected:
+- Vòng 9, 10, 11 và 12 chấm lần lượt (xem `redesign-review-round-9.md` đến `round-12.md`).
+- Thẻ Ràng buộc dùng chip đỏ ở vòng 10: vòng 11 đọc thành điểm đã bị trừ, nên đổi sang chip trung tính. `DeductionBadge` giữ màu đỏ vì test thiết kế và màn TA dùng nó cho khoản trừ thật.
+- Lưới 3+2 rồi lưới 5 cột cho chủ đề: chữ “Tương phản cao” xuống dòng và ô quá chật, nên đổi sang danh sách.
+- Thay số trong minh hoạ bằng chữ viền: viền glyph tự chồng tạo nét thừa bên trong.
+- Các góp ý ngoài phạm vi mục 3–5 không làm:
+  - hộp code (của Codex);
+  - thẻ hạn gần nhất;
+  - hàng bài nộp;
+  - sidebar cuộn;
+  - breadcrumb “Lab” khi lỗi.
+By hand:
+- **Màu theme:** tự sinh bằng OKLCH rồi chỉnh tới khi contrast-check `fail=0`. Các mức chỉnh:
+  - card tối và Đêm xanh lên một bậc;
+  - viền nhấn và success của theme tối lên một bậc;
+  - màu chip “Chưa công bố” của theme tối lên neutral-5.
+- **Lỗi của chính công cụ chụp:** ảnh bảng Giao diện cho thấy trang bị cuộn. Nguyên nhân là `scrollIntoView({block:'center'})` trong script chụp, không phải app. Đã sửa script; vẫn chặn focus tự cuộn khi mở bảng.
+- **Số trong điểm:** `tabular-nums` của app ánh xạ sang font mono nên “−3” thành “—3”. Đã thêm lớp `.score-number` dùng sans với số đều cột.
+- **Lệnh thay chuỗi không khớp sau Prettier:** cỡ tên người khiếu nại ở vòng 11 không đổi. Reviewer vòng 12 chỉ ra; đã sửa sau vòng 12.
+Test đổi kỳ vọng, đều do cấu trúc hoặc chữ đổi có chủ đích (`web/tests/app.test.tsx`):
+- ca “theme và Aa” thay bằng ca bảng Giao diện: chọn Tối/Serif, dựng lại app, rồi Đêm xanh, Giấy, Sans và tắt nền động;
+- sidebar có nút “Giao diện” thay “Hiển thị”;
+- ca cỡ chữ mở bảng bằng Enter, chọn bằng Space;
+- appearance giả của Ctrl K thêm trường mới.
+Điểm vòng 12, vòng cuối:
+- **Đạt ≥3,5 ở mọi tiêu chí:**
+  - trang chủ;
+  - lab đang mở;
+  - theme Sáng, Tối, Đêm xanh.
+- **Trang lỗi:** 4 ở mọi tiêu chí, trừ Nhất quán 3 (icon nút; đã sửa sau vòng 12).
+- **Thẻ điểm:** Cỡ chữ 3 và Nhất quán 3, vì ngày mono nằm trong câu và tên người khiếu nại khác cỡ (đã sửa phần tên).
+- **Bảng Giao diện:** 3,5.
+- **Theme Giấy và Tương phản cao:** Cá tính 3, Màu 3,5.
+Checks:
+- Trong `web/`, exit 0:
+  - `npm run lint`;
+  - `npm run typecheck`;
+  - `npm run build`;
+  - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0` cho light, dark, paper, navy, contrast).
+- `npx vitest run --testTimeout=15000` đạt 104/104.
+- Ảnh chụp bằng Chrome headless trên fixture loopback 4321/4325, không dùng tài khoản thật. [Ảnh vòng 9](screens/README.md#vòng-9-thẻ-điểm-trang-lỗi-bảng-giao-diện-và-theme-mới).
+
+## 2026-12-12 — Vòng 10, tooltip verdict và thanh cuộn
+
+Tool: OpenAI Codex CLI làm worker qua Orca theo góp ý của Vỹ khi thử bản local.
+Rejected: Lượt Vitest đầu kỳ vọng Tooltip biến mất tức thì khi rời chuột, dù Radix giữ vùng di chuyển sang tooltip. Tôi chuyển ca đó sang kiểm đóng bằng Escape, vẫn kiểm mở bằng hover và Tab. Lượt chụp đầu đo trang dài trước khi danh sách lab hiện. Tôi chờ danh sách rồi mới so kích thước.
+By hand: Codex kiểm sáu verdict trong contract, thử rê AC và Tab tới t1 trong hộp bài nộp. Đo ở 1366×768 trên cả năm theme với fixture loopback. Mép trang và vùng trong sidebar giữ nguyên khi trang đổi độ dài, nhóm “Đã đóng” đóng mở và hộp bài nộp mở. Con trượt của theme Tương phản cao đạt tối thiểu 9,90:1 trên các nền đã đo. Chrome dùng con trượt 8 px; nhánh CSS Firefox chưa kiểm trên trình duyệt thật. [Ảnh vòng 10](screens/README.md#vòng-10--tooltip-verdict-và-thanh-cuộn).
+
+## 2026-12-12 — Vòng 10, Giấy mặc định và nền động toàn app
+
+Tool: Claude Code (Opus) làm worker qua Orca theo góp ý của Vỹ sau khi bấm thử vòng 9:
+
+- Giấy là theme mặc định và cần bản sắc riêng;
+- nút “Nền động” phải có tác dụng ở mọi trang.
+
+Mỗi vòng dùng một subagent reviewer mới, chỉ nhận ảnh và rubric. Phần tooltip verdict và thanh cuộn của Codex ghi ở entry riêng.
+
+Kept:
+
+- **Lần đầu mở app:** máy sáng dùng Giấy, máy tối dùng Tối, ở cả `getTheme()` và `public/appearance.js`. Ctrl K đổi giữa Giấy và Tối.
+- **Token Giấy:** kem, mực nâu đen, sidebar kraft, viền ấm, mép card như giấy bìa, chip ấm. Tiêu đề trang Fraunces khi chọn Sans.
+- **`AppBackground`:**
+  - lớp hạt `fixed` ở z âm sau app shell, dùng lại `Particles` của trang đăng nhập;
+  - thông số theo token `--particle*` của từng theme;
+  - trang lab mờ hơn, ẩn khi in;
+  - `Particles` dừng vòng lặp khi tab ẩn;
+  - tắt thì không mount canvas.
+- **Bảng Giao diện:** mô tả công tắc thành “Hạt chuyển động mờ sau nền mọi trang.”
+
+Rejected:
+
+- **Luôn dùng Giấy, kể cả máy tối:** người đặt chế độ tối thường dùng app ban đêm, trang kem sáng sẽ chói. Giữ nhánh Tối.
+- **Hạt nâu 1–2 px ở Giấy (vòng 13):** reviewer đọc thành chấm bụi trên giấy, Màu và Nhất quán 2. Vòng 14 đổi sang ít hạt, to và mềm hơn.
+- **Đặt kiểu nền hạt trong `index.css`:** file đang do Codex sửa. Kiểu được viết bằng class Tailwind trong component và token trong `tokens.css`.
+- **Đổi kỳ vọng màu của `DeductionBadge` cho khớp góp ý:** không làm, badge vẫn đỏ cho khoản trừ thật.
+
+By hand:
+
+- **Đo khung hình** bằng Chrome headless ở 2560×1440, theme Giấy có blur:
+  - khung chậm nhất 15 ms ở trang chủ, 10 ms ở trang lab;
+  - tắt nền động thì 0 canvas.
+- **Vòng focus của Giấy:** contrast-check bắt vòng focus Giấy trượt 3:1 (2,82) sau khi sidebar đậm hơn. Đã đổi `--c-ring` của Giấy.
+- **Test nền động:** test đầu tiên kiểm `requestAnimationFrame` không được gọi lần nào nhưng thư viện UI xin một khung hình lẻ. Đã đổi sang kiểm số lần gọi không tăng khi tắt và tăng khi bật.
+- **Kiểm test có bắt lỗi thật:** đã thử xoá điều kiện `!reduced`; test trượt.
+
+Test thêm (`web/tests/app.test.tsx`), không đổi kỳ vọng cũ:
+
+- lần đầu mở app chọn Giấy (máy sáng) hoặc Tối (máy tối), trước và sau khi React chạy;
+- nền động: bật có canvas và vòng lặp; tắt không có canvas và không lặp khung hình.
+
+Điểm vòng 14, vòng cuối:
+
+- **Theme Giấy:** 4 ở mọi tiêu chí, trừ Nhất quán 3.
+- **Trang chủ:** 4, Hoàn thiện 3.
+- **404:** 4–5.
+- **Đêm xanh có hạt:** 4, Cá tính 3.
+- **Tối có hạt:** 3–4.
+- **Nền hạt:** Hoàn thiện 2, Cá tính 2. Ảnh tĩnh vẫn đọc thành chấm. Reviewer đề xuất vân giấy tĩnh hoặc tắt mặc định ở Giấy; cần Vỹ chọn.
+- **Lab và thẻ điểm:** 3–4, phần lớn do hàng bài nộp, chip verdict và khoản trừ, nằm ngoài phần này.
+
+Checks:
+
+- Trong `web/`, exit 0:
+  - `npm run lint`;
+  - `npm run typecheck`;
+  - `npm run build`;
+  - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`).
+- `npx vitest run --testTimeout=15000` đạt 108/108.
+- Ảnh chụp trên fixture loopback 4321/4325. [Ảnh vòng 10](screens/README.md#vòng-10-giấy-mặc-định-và-nền-động-toàn-app).
+
+## 2026-12-12 — Vòng 11, nền động đổi sang mảng màu trôi
+
+Tool: Claude Code (Opus) làm worker qua Orca. Vỹ thấy nền hạt toàn app của vòng 10 gần như không nhìn thấy, nên chọn “mảng màu trôi” kiểu cực quang. Mỗi vòng review dùng một subagent mới, chỉ nhận ảnh và rubric.
+
+Kept:
+
+- **`AppBackground`:** ba mảng `radial-gradient` lớn, chỉ animate `transform` bằng CSS (`alternate`, cả vòng 36–48 giây).
+- **Token mới:** `--aurora-1..3`, `--aurora-opacity`, `--aurora-1-strength`, chỉ trỏ tới màu đã có. `--particle*` đã xoá.
+- **Tương phản cao:** tắt hẳn.
+- **Trang lab:** 65% độ đậm.
+- **Tắt, giảm chuyển động, in:** tắt công tắc hoặc `prefers-reduced-motion` thì không render; ẩn khi in.
+- **Trang đăng nhập:** giữ nền hạt.
+
+Rejected:
+
+- **`filter: blur` trên mảng màu:** tốn GPU ở 2560; dùng gradient tỏa mềm thay.
+- **Mòng két trên Giấy:** vòng 15 đọc thành vệt xám rêu, đổi sang vàng nhạt.
+- **Quãng đi 22–32vw của vòng 15:** reviewer không thấy chuyển động.
+- **Làm header nền đặc theo vòng 16:** ngoài phạm vi, chưa được review. Đã sửa mô tả cho đúng là header trong suốt.
+
+By hand:
+
+- **Đo bằng CDP:** vòng 15 mỗi mảng chỉ dời 60–80 px trong 6 giây, animation vẫn `running`. Đã tăng quãng đi lên 120–240 px.
+- **Khung hình:** đo Chrome headless ở 2560×1440, khung chậm nhất 6–10 ms.
+- **Test bắt lỗi thật:** đã thử xoá điều kiện giảm chuyển động; hai test trượt.
+
+Test (`web/tests/app.test.tsx`):
+
+- ca nền động bật/tắt viết lại cho lớp aurora: bật có ba mảng, tắt không render;
+- thêm ca hệ thống giảm chuyển động thì không render dù đã lưu bật.
+
+Điểm vòng 16, vòng cuối, “nhìn thấy được nhưng không phân tâm”:
+
+- Giấy 3, Tối 4, Đêm xanh 3–4. Dễ đọc 4–5.
+- **Còn mở:**
+  - mảng sát mép cửa sổ;
+  - header trong suốt;
+  - Giấy vẫn nhạt;
+  - Tối pha nâu với mòng két;
+  - chip đếm của Đêm xanh lẫn vào mảng sáng.
+
+Checks:
+
+- Trong `web/`, exit 0:
+  - `npm run lint`;
+  - `npm run typecheck`;
+  - `npm run build`;
+  - `node ../docs/design/pa05-t13/contrast-check.mjs` (`fail=0`).
+- `npx vitest run --testTimeout=15000` đạt 109/109.
+- Prettier trên file đổi và `git diff --check` exit 0.
+
+## 2026-12-13 — Vòng 12, trạng thái lab cá nhân và TA phụ trách
+
+Tool: OpenAI Codex CLI làm worker qua Orca. Nguồn là API #148 theo đề xuất của Vỹ trên #69, đối chiếu hợp đồng labs, classes và OpenAPI.
+Changed: Catalog truyền `mine`, `publishedAt` và `tas` tới các màn sinh viên. Sidebar gộp verdict hoặc điểm và khiếu nại vào tooltip của dòng lab. Trang đầu và trang lớp hiện chip cạnh tên lab, điểm 0 vẫn hiện. Cả fixture preview và fixture audit đều trả trạng thái theo người gọi.
+Rejected: Ảnh đầu chỉ có chấm ở cạnh điểm trong danh sách chính, cần rê chuột mới biết ý nghĩa. Tôi thêm số khiếu nại đang chờ ngay cạnh điểm và giữ chấm gọn trong sidebar. Lần đo request qua Vite dev đếm hai lượt do StrictMode. Tôi đo lại bằng bản production.
+By hand: Codex xem trang đầu, sidebar và trang lớp ở Giấy và Tối, 1366×768. Khi mở trang đầu và chuyển sang lớp, Chrome ghi một request danh sách lab cho mỗi lớp và không gọi API theo từng lab. Kiểm fixture bằng sinh viên A, sinh viên B và TA. [Ảnh và điểm tự review](screens/README.md#vòng-12--trạng-thái-lab-và-ta-phụ-trách).
+Checks: Lint, typecheck, build, Prettier, contrast (`fail=0`) và `git diff --check` exit 0. Vite cảnh báo chunk chính 510,56 kB, sau gzip 161,90 kB. `npx vitest run --testTimeout=15000` exit 1 với 114/115 test đạt. Ca đã biết “TA xác nhận gia hạn theo giờ Việt Nam” không tìm thấy nút “Gia hạn” khi chạy local. Diff của file test TA chỉ bổ sung `tas` cho fixture kiểu `ClassInfo`. Các server kiểm thử đã dừng.

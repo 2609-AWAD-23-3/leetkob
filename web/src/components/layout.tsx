@@ -2,7 +2,6 @@ import { useId } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Button } from '@/ui/button';
 import { cn } from '@/lib/utils';
-import { EmptyBackground } from './backgrounds';
 export { Cluster, Split, Stack } from '@/ui/layout';
 import { Stack } from '@/ui/layout';
 
@@ -18,7 +17,7 @@ export function PageColumns({
   return (
     <div className="page-columns">
       <Stack gap={6}>{children}</Stack>
-      <aside aria-label={asideLabel} className="min-w-0">
+      <aside aria-label={asideLabel} className="page-aside min-w-0">
         <Stack gap={6}>{aside}</Stack>
       </aside>
     </div>
@@ -48,7 +47,7 @@ export function Panel({
       </header>
       <div className={flush ? undefined : 'p-5'}>{children}</div>
       {footer && (
-        <footer className="border-t px-5 py-2.5 text-xs text-muted-foreground">
+        <footer className="border-t px-5 py-2.5 text-sm text-muted-foreground">
           {footer}
         </footer>
       )}
@@ -77,26 +76,27 @@ export function Heading({
 
 export function PageHeader({
   title,
+  eyebrow,
   meta,
   action,
   reserveMeta,
 }: {
   title: string;
+  eyebrow?: ReactNode;
   meta?: ReactNode;
   action?: ReactNode;
   reserveMeta?: boolean;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 sm:gap-6">
-      <div className="min-w-0">
-        <Heading>{title}</Heading>
-        {(meta || reserveMeta) && (
-          <div className="mt-2 flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {meta}
-          </div>
-        )}
-      </div>
-      {action && <div className="flex shrink-0">{action}</div>}
+    <header className="page-header">
+      {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+      <Heading className="min-w-0">{title}</Heading>
+      {(meta || reserveMeta) && (
+        <div className="flex min-h-6 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          {meta}
+        </div>
+      )}
+      {action && <div className="page-header-action">{action}</div>}
     </header>
   );
 }
@@ -115,7 +115,7 @@ export function UnavailableAction({
       <Button {...props} aria-disabled aria-describedby={id}>
         {children}
       </Button>
-      <span id={id} className="text-xs text-muted-foreground">
+      <span id={id} className="text-sm text-muted-foreground">
         {reason}
       </span>
     </div>
@@ -141,6 +141,11 @@ export function Reading({ children }: { children: ReactNode }) {
   return <p className="reading">{children}</p>;
 }
 
+/** Khung chung cho trạng thái lỗi: cột hẹp chứa một `ProblemAlert` có hành động ngay trong khối. */
+export function ErrorPanel({ children }: { children: ReactNode }) {
+  return <div className="error-panel">{children}</div>;
+}
+
 export function EmptyState({
   title,
   children,
@@ -155,18 +160,15 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'relative flex flex-col items-center justify-center gap-1 overflow-hidden px-6 text-center',
-        compact ? 'min-h-32 py-4' : 'min-h-44 py-8',
+        'flex flex-col items-center justify-center gap-1 px-6 text-center',
+        compact ? 'min-h-32 py-5' : 'min-h-44 py-8',
       )}
     >
-      <EmptyBackground />
-      <p className="relative text-sm font-medium">{title}</p>
+      <p className="text-base font-semibold">{title}</p>
       {children && (
-        <p className="relative max-w-[52ch] text-xs text-muted-foreground">
-          {children}
-        </p>
+        <p className="max-w-[52ch] text-sm text-muted-foreground">{children}</p>
       )}
-      {action && <div className="relative mt-2">{action}</div>}
+      {action && <div className="mt-3">{action}</div>}
     </div>
   );
 }

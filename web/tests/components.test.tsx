@@ -115,11 +115,12 @@ it('Button phân biệt disabled và loading cho mọi biến thể', async () =
     });
     const pending = screen.getByRole('button', { name: variant + ' loading' });
     expect(inactive).toBeDisabled();
-    expect(inactive).toHaveClass('bg-muted', 'text-muted-foreground');
+    // Không khả dụng có nền trong suốt và chữ nhạt để khác hẳn nút outline đang dùng được.
+    expect(inactive).toHaveClass('bg-transparent', 'text-muted-foreground');
     expect(inactive).not.toHaveClass('bg-primary');
     expect(pending).toBeDisabled();
     expect(pending).toHaveAttribute('aria-busy', 'true');
-    expect(pending).not.toHaveClass('bg-muted');
+    expect(pending).not.toHaveClass('bg-transparent');
   }
   const unavailable = screen.getByRole('button', { name: 'Chưa mở' });
   await user.tab();
@@ -248,7 +249,7 @@ it('Badge hiện đủ 16 giá trị theo họ, cùng trung tính và bài đư�
     'Được tính',
   ])
     expect(screen.getByText(value)).toBeVisible();
-  expect(screen.getByText('WA')).toHaveClass('border-danger-border');
+  expect(screen.getByText('WA')).toHaveClass('bg-danger-soft');
   expect(screen.getByText('unsure')).toHaveClass('border-dashed');
 });
 

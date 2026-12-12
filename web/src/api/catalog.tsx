@@ -1,7 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { asProblem, request } from '@/api';
-import type { ClassName, LabSummary, Me, Problem } from '@/api';
+import type {
+  ClassTaContact,
+  LabSummary,
+  Me,
+  Problem,
+  StudentClass,
+} from '@/api';
 import { useResource } from '@/api/use-resource';
 
 export type LabList =
@@ -12,6 +18,7 @@ export type LabList =
 export type ClassEntry = {
   id: string;
   name?: string;
+  tas?: ClassTaContact[];
   list: LabList;
 };
 
@@ -39,6 +46,11 @@ export function classLabel(entry: ClassEntry) {
   return entry.name ?? entry.id;
 }
 
+export function classTaLabel(entry: ClassEntry) {
+  if (entry.tas?.length)
+    return `TA: ${entry.tas.map(({ displayName }) => displayName).join(', ')}`;
+}
+
 export function CatalogProvider({
   me,
   children,
@@ -60,12 +72,11 @@ export function CatalogProvider({
   );
   const [lists, setLists] = useState<Record<string, LabList>>({});
   const [retries, setRetries] = useState<Record<string, number>>({});
-  // TODO(T02, thiết kế mục 10): dùng mã lớp cho đến khi GET /classes có tên.
   const {
     resource: classNames,
     retry: retryNames,
     retrying: retryingNames,
-  } = useResource<{ classes: ClassName[] }>('/classes');
+  } = useResource<{ classes: StudentClass[] }>('/classes');
   const names = classNames.state === 'ready' ? classNames.data.classes : [];
   const namesError =
     classNames.state === 'error' && classNames.problem.status !== 404
@@ -75,10 +86,10 @@ export function CatalogProvider({
   const classes: ClassEntry[] = (
     role === 'admin' ? names.map(({ id }) => id).sort() : ids
   ).map((id) => {
-    const name = names.find((entry) => entry.id === id)?.name;
+    const info = names.find((entry) => entry.id === id);
     return {
       id,
-      ...(name && { name }),
+      ...(info && { name: info.name, tas: info.tas }),
       list: lists[id] ?? { state: 'loading' },
     };
   });

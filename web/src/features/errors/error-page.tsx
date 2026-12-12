@@ -1,9 +1,8 @@
-import { ChevronLeft } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ChevronLeft, House, RotateCw } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Problem } from '@/api';
 import { Button } from '@/ui/button';
-import { Heading, Stack } from '@/components/layout';
-import { ProblemAlert } from '@/components/problem-alert';
+import { ErrorScreen } from '@/components/error-screen';
 import { usePageTitle } from '@/lib/page-title';
 
 const errors = {
@@ -34,22 +33,49 @@ export function ErrorPage({
   retry?: () => void;
 }) {
   const [slug, title, detail] = errors[status];
+  const navigate = useNavigate();
   usePageTitle(title);
+  const home = (
+    <Button
+      asChild
+      variant={retry ? 'outline' : 'default'}
+      icon={<House className="icon" aria-hidden />}
+    >
+      <Link to="/">Về Lớp học</Link>
+    </Button>
+  );
   return (
-    <Stack gap={3} className="max-w-[640px] items-start py-24">
-      <p className="font-mono text-sm text-muted-foreground">
-        HTTP {status} · {slug}
-      </p>
-      <Heading className="text-3xl">{title}</Heading>
-      <p className="max-w-[52ch] text-muted-foreground">{detail}</p>
-      {problem && <ProblemAlert problem={problem} />}
-      {retry ? (
-        <Button onClick={retry}>Thử lại</Button>
-      ) : (
-        <Button asChild icon={<ChevronLeft className="icon" aria-hidden />}>
-          <Link to="/">Về trang đầu</Link>
-        </Button>
-      )}
-    </Stack>
+    <ErrorScreen
+      code={String(problem?.status || status)}
+      title={title}
+      problem={problem}
+      slug={problem?.slug ?? slug}
+      message={problem ? undefined : detail}
+      primary={
+        retry ? (
+          <Button
+            onClick={retry}
+            icon={<RotateCw className="icon" aria-hidden />}
+          >
+            Thử lại
+          </Button>
+        ) : (
+          home
+        )
+      }
+      secondary={
+        retry ? (
+          home
+        ) : (
+          <Button
+            variant="ghost"
+            onClick={() => void navigate(-1)}
+            icon={<ChevronLeft className="icon" aria-hidden />}
+          >
+            Quay lại
+          </Button>
+        )
+      }
+    />
   );
 }

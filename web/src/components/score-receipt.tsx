@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatDeadlineHint, formatNumber } from '@/lib/format';
 import { useMinuteClock } from '@/lib/minute-clock';
+import { Badge } from './badges';
 import { Timestamp } from './status';
 
 export type Deduction = {
@@ -13,6 +14,16 @@ export type Deduction = {
   action?: ReactNode;
   removed?: boolean | undefined;
 };
+
+/** Điểm lớn, chữ sans với số cùng độ rộng, "/ 10" nhạt hơn. */
+export function ScoreFigure({ score }: { score: number }) {
+  return (
+    <p className="font-semibold tracking-tight [font-variant-numeric:tabular-nums]">
+      <span className="text-score leading-none">{formatNumber(score)}</span>
+      <span className="text-xl text-muted-foreground"> / 10</span>
+    </p>
+  );
+}
 
 export function ScoreReceipt({
   deductions,
@@ -45,36 +56,26 @@ export function ScoreReceipt({
   const summary = (
     <div
       data-slot="score-summary"
-      className="flex flex-wrap items-end justify-between gap-2 bg-muted/60 px-5 py-4"
+      className="flex flex-wrap items-end justify-between gap-4 bg-muted px-5 py-5"
     >
       <div>
-        <p className="text-sm font-medium">Điểm đã công bố</p>
+        <p className="text-base font-semibold">Tổng điểm</p>
         {appealDeadline && (
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Khiếu nại tới <Timestamp iso={appealDeadline} precision="minute" />
             {appealHint && <span className="block">{appealHint}</span>}
           </p>
         )}
       </div>
-      <p className="font-semibold tracking-tight">
-        <span className="text-score leading-none tabular-nums">
-          {formatNumber(total)}
-        </span>
-        <span className="text-lg text-muted-foreground tabular-nums">
-          {' '}
-          / 10
-        </span>
-      </p>
+      <ScoreFigure score={total} />
     </div>
   );
   return (
     <div>
       {summaryFirst && summary}
-      <div className="flex justify-between px-5 py-3 text-sm">
-        <span>Điểm gốc · bài được tính</span>
-        <span className="font-semibold tabular-nums">
-          {formatNumber(baseScore)}
-        </span>
+      <div className="flex items-baseline justify-between px-5 py-3.5">
+        <span className="text-sm font-medium">Điểm gốc · bài được tính</span>
+        <span className="score-number text-lg">{formatNumber(baseScore)}</span>
       </div>
       <ul className="border-t border-dashed">
         {deductions.map(
@@ -93,25 +94,22 @@ export function ScoreReceipt({
               className="flex flex-col gap-1.5 border-b border-dashed px-5 py-3"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <code className="text-xs text-muted-foreground">{id}</code>
-                  <p className="text-sm font-medium wrap-anywhere">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <code className="constraint-code">{id}</code>
+                  <p className="pt-0.5 text-sm font-semibold wrap-anywhere">
                     {description}
                   </p>
                 </div>
                 {removed ? (
-                  // A struck minus reads as another glyph, so show the new value.
-                  <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-muted-foreground">
-                    <span className="font-semibold tabular-nums">0</span>
-                    <span className="text-xs">
-                      gỡ{' '}
-                      <span className="tabular-nums">
-                        −{formatNumber(amount)}
-                      </span>
-                    </span>
+                  // Chip “đã gỡ” đứng trước để số vẫn thẳng cột với các khoản khác.
+                  <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-muted-foreground">
+                    <Badge kind="neutral" value="đã gỡ" />
+                    <s className="score-number text-lg whitespace-nowrap decoration-[1.5px]">
+                      −{formatNumber(amount)}
+                    </s>
                   </span>
                 ) : (
-                  <span className="font-semibold text-deduction tabular-nums">
+                  <span className="score-number text-lg whitespace-nowrap text-deduction">
                     −{formatNumber(amount)}
                   </span>
                 )}
@@ -126,9 +124,9 @@ export function ScoreReceipt({
                   {evidence.map(({ line, text }, index) => (
                     <li
                       key={`${line}-${index}`}
-                      className="flex flex-wrap gap-x-2 gap-y-0.5 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
+                      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground"
                     >
-                      <span className="shrink-0">Dòng {line}</span>
+                      <span className="whitespace-nowrap">Dòng {line}</span>
                       <code className="min-w-0 text-foreground wrap-anywhere whitespace-pre-wrap">
                         {text}
                       </code>

@@ -14,6 +14,7 @@ export function Modal({
   wide,
   footer,
   closeDisabled,
+  bodyClassName,
 }: {
   trigger: ReactElement;
   title: string;
@@ -24,6 +25,7 @@ export function Modal({
   wide?: boolean;
   footer?: ReactNode;
   closeDisabled?: boolean;
+  bodyClassName?: string;
 }) {
   return (
     <Dialog.Root
@@ -36,7 +38,7 @@ export function Modal({
         <Dialog.Content
           className={cn(
             'confirmation z-[70] gap-0 overflow-hidden p-0',
-            wide && 'sm:w-3xl',
+            wide && 'sm:w-3xl 2xl:w-5xl',
           )}
           {...(description === undefined && { 'aria-describedby': undefined })}
         >
@@ -45,7 +47,10 @@ export function Modal({
           </Dialog.Title>
           <div
             data-slot="modal-body"
-            className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6"
+            className={cn(
+              'min-h-0 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6',
+              bodyClassName,
+            )}
           >
             {description !== undefined && (
               <Dialog.Description className="mb-4 text-sm text-muted-foreground wrap-anywhere">
@@ -72,12 +77,6 @@ export function Modal({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
-  );
-}
-
-export function ModalMeta({ children }: { children: ReactNode }) {
-  return (
-    <div className="sticky top-0 z-10 bg-surface-raised pb-2">{children}</div>
   );
 }
 

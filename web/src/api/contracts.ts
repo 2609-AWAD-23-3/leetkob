@@ -24,9 +24,23 @@ export type Version = {
   tag: string | null;
   builtAt: string;
 };
-export type ClassName = { id: string; name: string };
-export type StudentClass = ClassName & { createdAt: string };
+export type ClassTaContact = { id: string; displayName: string };
+export type StudentClass = {
+  id: string;
+  name: string;
+  createdAt: string;
+  tas: ClassTaContact[];
+};
 export type Phase = 'draft' | 'open' | 'closed';
+export type StudentLabStatus = {
+  submitted: boolean;
+  lastStatus: SubmissionStatus | null;
+  lastVerdict: JudgeVerdict | null;
+  counted: CountedSubmission | null;
+  published: boolean;
+  score: number | null;
+  pendingAppeals: number;
+};
 export type LabSummary = {
   id: string;
   classId: string;
@@ -35,8 +49,10 @@ export type LabSummary = {
   deadline: string;
   phase: Phase;
   createdAt: string;
+  publishedAt: string | null;
+  mine?: StudentLabStatus;
 };
-export type Lab = Omit<LabSummary, 'createdAt'> & {
+export type Lab = Omit<LabSummary, 'createdAt' | 'publishedAt' | 'mine'> & {
   statement: string;
   limits: { cpuTimeMs: number; memoryMb: number };
   constraints: { id: string; text: string; deduction: number }[];
@@ -140,13 +156,10 @@ export type MyMark =
 
 // PA05-T05: classes (docs/contract/classes.md), TA views of labs, the review
 // queue (review-queue.md), Publish (publish.md) and marks (marks-appeals.md).
-export type ClassInfo = {
-  id: string;
-  name: string;
+export type ClassInfo = StudentClass & {
   inviteCode?: string;
   taCount?: number;
   studentCount?: number;
-  createdAt: string;
 };
 export type TaLab = Lab & {
   tests: { id: string; input: string; expectedOutput: string }[];

@@ -19,6 +19,11 @@ const hints: Readonly<Partial<Record<string, string>>> = {
     'Quyết định pass hoặc violation cho các mục “Chưa quyết định” rồi Publish lại.',
   network: 'Kiểm tra mạng rồi bấm Thử lại.',
 };
+/** Gợi ý một dòng theo slug, dùng chung cho alert và trang lỗi toàn trang. */
+export function problemHint(slug: string | undefined) {
+  return slug && Object.hasOwn(hints, slug) ? hints[slug] : undefined;
+}
+
 const tone = {
   danger: {
     icon: CircleAlert,

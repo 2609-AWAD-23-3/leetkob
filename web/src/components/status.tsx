@@ -1,9 +1,8 @@
 import { Check, Copy, LoaderCircle } from 'lucide-react';
-import { Tooltip as RadixTooltip } from 'radix-ui';
 import { useEffect, useState } from 'react';
-import type { ReactElement } from 'react';
 import type { Phase } from '@/api';
 import { Button } from '@/ui/button';
+import { Tooltip } from '@/ui/tooltip';
 import { formatDeadlineHint, formatTimestamp } from '@/lib/format';
 import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
@@ -71,6 +70,17 @@ export function LiveStatus(
   );
 }
 
+/** “hôm nay”, “hôm qua” là chữ, không phải số: để font chữ thường, chỉ giữ số ở font mono. */
+function relativeWord(formatted: string) {
+  const match = /^(\D+?) (\d.*)$/.exec(formatted);
+  if (!match) return formatted;
+  return (
+    <>
+      <span className="font-sans">{match[1]}</span> {match[2]}
+    </>
+  );
+}
+
 export function Timestamp({
   iso,
   precision,
@@ -92,7 +102,8 @@ export function Timestamp({
       }
       className="whitespace-nowrap tabular-nums"
     >
-      {formatted} <span className="text-xs text-muted-foreground">GMT+7</span>
+      {relativeWord(formatted)}{' '}
+      <span className="text-xs text-muted-foreground">GMT+7</span>
     </time>
   );
 }
@@ -114,33 +125,6 @@ export function DeadlineHint({
       <Timestamp iso={deadline} precision="minute" />
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </span>
-  );
-}
-
-export function Tooltip({
-  children,
-  text,
-  side,
-}: {
-  children: ReactElement;
-  text: string;
-  side?: 'top' | 'right' | 'bottom' | 'left';
-}) {
-  return (
-    <RadixTooltip.Provider>
-      <RadixTooltip.Root>
-        <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
-        <RadixTooltip.Portal>
-          <RadixTooltip.Content
-            sideOffset={6}
-            side={side}
-            className="z-60 max-w-[320px] rounded-md bg-foreground px-2.5 py-1.5 text-sm wrap-anywhere text-background shadow-sm"
-          >
-            {text}
-          </RadixTooltip.Content>
-        </RadixTooltip.Portal>
-      </RadixTooltip.Root>
-    </RadixTooltip.Provider>
   );
 }
 

@@ -30,26 +30,26 @@ export function SubmissionRow({
   return (
     <li
       className={cn(
-        'table-row flex flex-col gap-1 border-b px-5 py-2.5 last:border-b-0',
+        'table-row flex flex-col gap-1 border-b px-5 py-3 last:border-b-0',
         fresh && 'new-row',
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <SubmissionResultBadge
-            status={status}
-            verdict={verdict}
-            tests={tests}
-          />
-          {counted && <Badge kind="counted" value={counted} />}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <SubmissionResultBadge
+              status={status}
+              verdict={verdict}
+              tests={tests}
+            />
+            {counted && <Badge kind="counted" value={counted} />}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            <IdChip id={id} compact />
+            <Timestamp iso={submittedAt} recentFrom={now} />
+          </div>
         </div>
-        <span className="text-xs text-muted-foreground">
-          <Timestamp iso={submittedAt} recentFrom={now} />
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <IdChip id={id} compact />
-        {action}
+        <div className="-mr-2 shrink-0">{action}</div>
       </div>
       {note && <p className="text-xs text-muted-foreground">{note}</p>}
     </li>
