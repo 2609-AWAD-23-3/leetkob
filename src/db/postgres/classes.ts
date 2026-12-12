@@ -14,7 +14,7 @@ interface ClassRow {
   name: string;
   invite_code: string;
   created_at: Date;
-  ta_count: number;
+  tas: ClassDetails['tas'];
   student_count: number;
 }
 
@@ -28,8 +28,10 @@ interface UserRow {
 // One query shape for every class read, so counts never drift between endpoints.
 const CLASS_SELECT = `
   SELECT c.id, c.name, c.invite_code, c.created_at,
-    (SELECT count(*)::int FROM class_memberships m
-      WHERE m.class_id = c.id AND m.role = 'TA') AS ta_count,
+    (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', u.id, 'displayName', u.display_name)
+      ORDER BY u.id COLLATE "C"), '[]'::jsonb)
+      FROM class_memberships m JOIN users u ON u.id = m.user_id
+      WHERE m.class_id = c.id AND m.role = 'TA') AS tas,
     (SELECT count(*)::int FROM class_memberships m
       WHERE m.class_id = c.id AND m.role = 'student') AS student_count
   FROM classes c`;
@@ -42,7 +44,8 @@ function toClass(row: ClassRow): ClassDetails {
     id: row.id,
     name: row.name,
     inviteCode: row.invite_code,
-    taCount: row.ta_count,
+    taCount: row.tas.length,
+    tas: row.tas,
     studentCount: row.student_count,
     createdAt: row.created_at.toISOString(),
   };

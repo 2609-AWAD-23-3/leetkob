@@ -141,6 +141,7 @@ test('classes: invite code and counts go to admin and the TAs of the class, neve
     'name',
     'studentCount',
     'taCount',
+    'tas',
   ]);
   assert.match(classOne.inviteCode, INVITE_CODE);
   assert.deepEqual(
@@ -151,7 +152,12 @@ test('classes: invite code and counts go to admin and the TAs of the class, neve
   assert.deepEqual(ta.json(), { class: classOne });
   const student = await h.call('student-1', 'GET', '/classes/class-1');
   assert.deepEqual(student.json(), {
-    class: { id: 'class-1', name: 'Class 1', createdAt: classOne.createdAt },
+    class: {
+      id: 'class-1',
+      name: 'Class 1',
+      createdAt: classOne.createdAt,
+      tas: [{ id: 'ta-1', displayName: 'TA One' }],
+    },
   });
   assert.deepEqual((await h.call('student-1', 'GET', '/classes')).json(), {
     classes: [student.json().class],
@@ -343,6 +349,10 @@ test('classes: students join by invite code; rotation kills the old code', async
     'createdAt',
     'id',
     'name',
+    'tas',
+  ]);
+  assert.deepEqual(joined.json().class.tas, [
+    { id: 'ta-2', displayName: 'TA Two' },
   ]);
   assert.equal(joined.json().class.id, 'class-2');
   const again = await h.call('student-1', 'POST', '/classes/join', {

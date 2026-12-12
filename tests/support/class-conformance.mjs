@@ -36,6 +36,13 @@ export function defineClassConformance(label, makeFixture) {
       assert.ok(!Number.isNaN(Date.parse(classDetails.createdAt)));
     }
     assert.notEqual(classes[0].inviteCode, classes[1].inviteCode);
+    assert.deepEqual(
+      classes.map(({ tas }) => tas),
+      [
+        [{ id: 'ta-1', displayName: 'TA One' }],
+        [{ id: 'ta-2', displayName: 'TA Two' }],
+      ],
+    );
     assert.deepEqual(await store.getClass('class-1'), classes[0]);
     assert.equal(await store.getClass('missing'), undefined);
   });

@@ -188,6 +188,51 @@ export function addLabsOpenApi(document: Document): void {
       },
       example: labExample,
     },
+    StudentLabStatus: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'submitted',
+        'lastStatus',
+        'lastVerdict',
+        'counted',
+        'published',
+        'score',
+        'pendingAppeals',
+      ],
+      properties: {
+        submitted: { type: 'boolean' },
+        lastStatus: {
+          type: 'string',
+          nullable: true,
+          enum: ['queued', 'judging', 'judged', 'failed', null],
+        },
+        lastVerdict: {
+          type: 'string',
+          nullable: true,
+          enum: ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', null],
+        },
+        counted: {
+          type: 'object',
+          nullable: true,
+          additionalProperties: false,
+          required: ['submissionId', 'final'],
+          properties: {
+            submissionId: { type: 'string' },
+            final: { type: 'boolean' },
+          },
+        },
+        published: { type: 'boolean' },
+        score: {
+          type: 'number',
+          nullable: true,
+          minimum: 0,
+          maximum: 10,
+          description: 'Chỉ hiện điểm sau Publish.',
+        },
+        pendingAppeals: { type: 'integer', minimum: 0 },
+      },
+    },
     LabSummary: {
       type: 'object',
       additionalProperties: false,
@@ -198,6 +243,7 @@ export function addLabsOpenApi(document: Document): void {
         'opensAt',
         'deadline',
         'createdAt',
+        'publishedAt',
         'phase',
       ],
       properties: {
@@ -207,7 +253,9 @@ export function addLabsOpenApi(document: Document): void {
         opensAt: { type: 'string', format: 'date-time' },
         deadline: { type: 'string', format: 'date-time' },
         createdAt: { type: 'string', format: 'date-time' },
+        publishedAt: { type: 'string', format: 'date-time', nullable: true },
         phase: { type: 'string', enum: ['draft', 'open', 'closed'] },
+        mine: ref('StudentLabStatus'),
       },
     },
     StudentLab: {
@@ -379,7 +427,7 @@ export function addLabsOpenApi(document: Document): void {
       security,
       parameters: [parameter('classId', 'demo-class-1')],
       description:
-        'Không phân trang. Mới nhất trước, tie-break ID tăng dần. Student không thấy draft. Chỉ metadata, không tải đề/test/constraints.',
+        'Không phân trang. Mới nhất trước, tie-break ID tăng dần. Student xem các lab đã mở và nhận mine của chính mình. TA nhận metadata và thời điểm công bố.',
       responses: {
         ...errors,
         200: response('Accessible lab summaries.', {
