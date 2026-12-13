@@ -91,16 +91,16 @@ Chi tiết: [tổng quan kiến trúc](docs/architecture/overview.md), [cấu tr
 
 ## Tech stack
 
-| Lớp               | Công nghệ                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------- |
-| Backend           | Node.js 24, TypeScript strict (ESM), Fastify 5, `pg`, Pino, Swagger UI                                  |
-| Database và queue | PostgreSQL 17: dữ liệu, hàng đợi job (lease, `FOR UPDATE SKIP LOCKED`) và `LISTEN/NOTIFY` cho real-time |
-| Frontend          | React 19, Vite 8, Tailwind CSS 4, shadcn/ui trên Radix, React Router 7, Motion                          |
-| Sandbox           | Docker, image C++ riêng, mỗi bước compile hoặc chạy test là một container                               |
-| LLM               | Anthropic Claude API qua SDK chính thức, cost cap theo lab                                              |
-| Quan sát          | OpenTelemetry (logs, metrics, traces) gửi qua OTLP tới Grafana Cloud                                    |
-| Hạ tầng           | Docker Compose trên VM (Postgres, API, worker, Caddy); Caddy tự cấp HTTPS                               |
-| Chất lượng        | Oxlint, Prettier, `node:test`, Vitest, Testing Library, GitHub Actions                                  |
+| Lớp               | Công nghệ                                                                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend           | Node.js 24, TypeScript strict (ESM), Fastify 5, `pg`, Pino, Swagger UI                                                                                                              |
+| Database và queue | PostgreSQL 17: dữ liệu, hàng đợi job (lease, `FOR UPDATE SKIP LOCKED`) và `LISTEN/NOTIFY` cho real-time                                                                             |
+| Frontend          | React 19, Vite 8, Tailwind CSS 4, shadcn/ui trên Radix, React Router 7, Motion                                                                                                      |
+| Sandbox           | Docker, image C++ riêng, mỗi bước compile hoặc chạy test là một container                                                                                                           |
+| LLM               | Anthropic Claude API qua SDK chính thức, model production `claude-haiku-5-5`, cost cap theo lab. Chi phí thật một lab 80 bài: 0,0125 USD, đọc từ metrics ([PA5.md](PA5.md) mục 6.2) |
+| Quan sát          | OpenTelemetry (logs, metrics, traces) gửi qua OTLP tới Grafana Cloud                                                                                                                |
+| Hạ tầng           | Docker Compose trên VM (Postgres, API, worker, Caddy); Caddy tự cấp HTTPS                                                                                                           |
+| Chất lượng        | Oxlint, Prettier, `node:test`, Vitest, Testing Library, GitHub Actions                                                                                                              |
 
 ## Bắt đầu nhanh
 
