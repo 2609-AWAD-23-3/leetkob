@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-13T16:56:49.4425045Z",
+  "user": {
+    "id": "pa3-student1",
+    "role": "student"
+  },
+  "method": "POST",
+  "path": "/submissions/de49469d-ca75-42b7-8650-4ed5066c55a7/appeals",
+  "status": 404,
+  "problem": {
+    "type": "https://leetkob.example/problems/submission-not-found",
+    "title": "Submission not found.",
+    "detail": "Submission not found."
+  }
+}
