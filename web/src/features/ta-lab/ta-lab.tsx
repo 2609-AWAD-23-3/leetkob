@@ -41,6 +41,7 @@ export const taLabTabs = [
 ] as const;
 type Tab = (typeof taLabTabs)[number] | 'queue';
 const maxTimeoutMs = 2_147_483_647;
+const deadlineRetryDelays = [2_000, 4_000, 8_000, 16_000];
 
 export function TaLabPage() {
   const { labId = '', tab } = useParams();
@@ -55,6 +56,10 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
   const [submissionsRefresh, refreshSubmissions] = useState(0);
   const [appealsRefresh, refreshAppeals] = useState(0);
   const [contentRefresh, refreshContent] = useState(0);
+  const [deadlineCheck, setDeadlineCheck] = useState<{
+    deadline: number;
+    attempts: number;
+  }>();
   const queue = useResource<ReviewQueue>(
     `${labPath(labId)}/review-queue`,
     true,
@@ -116,30 +121,42 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
     queue.resource.state === 'ready' ? queue.resource.data : undefined;
   const published =
     review?.published === true || marks.sheet?.published === true;
-  const deadline =
-    data && data.phase !== 'closed' && !published
-      ? Date.parse(data.deadline)
-      : NaN;
+  const deadline = data && !published ? Date.parse(data.deadline) : NaN;
+  const closed = data?.phase === 'closed';
+  const attempts =
+    deadlineCheck?.deadline === deadline ? deadlineCheck.attempts : 0;
 
   useEffect(() => {
-    if (!Number.isFinite(deadline)) return;
+    if (!Number.isFinite(deadline) || lab.retrying) return;
+    if (closed) {
+      // Read the queue after the server confirms the deadline has passed.
+      if (attempts > 0) {
+        queue.retry();
+        setDeadlineCheck(undefined);
+      }
+      return;
+    }
+    const retryDelay = attempts === 0 ? 0 : deadlineRetryDelays[attempts - 1];
+    if (retryDelay === undefined) return;
     let timer: number;
-    function schedule() {
-      const delay = Math.min(maxTimeoutMs, Math.max(0, deadline - Date.now()));
+    const schedule = () => {
+      const delay = Math.min(
+        maxTimeoutMs,
+        Math.max(retryDelay, deadline - Date.now()),
+      );
       timer = window.setTimeout(() => {
         if (Date.now() < deadline) {
           schedule();
           return;
         }
-        // Sampling starts on the first queue read after the deadline. Reload
-        // the lab too in case another TA extended the deadline in the meantime.
-        queue.retry();
+        // A new server deadline starts a new schedule with its own retry budget.
+        setDeadlineCheck({ deadline, attempts: attempts + 1 });
         lab.retry();
       }, delay);
-    }
+    };
     schedule();
     return () => window.clearTimeout(timer);
-  }, [deadline, lab.retry, queue.retry]);
+  }, [deadline, closed, attempts, lab.retrying, lab.retry, queue.retry]);
 
   usePageTitle(data?.title ?? 'Lab');
   if (!data)
