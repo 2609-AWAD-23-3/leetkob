@@ -317,13 +317,18 @@ it('đề bài: sửa nội dung lab, cập nhật bản đọc và hiện lịc
 
 it('đề bài: bài nộp đến trong lúc sửa lab giữ bản nhập và giải thích vì sao không lưu được', async () => {
   const path = '/labs/lab-1/content';
+  const tests = Array.from({ length: 12 }, (_, index) => ({
+    id: `t${index + 1}`,
+    input: 'a b\n',
+    expectedOutput: '2\n',
+  }));
   let blockedBy: LabContentSnapshot['blockedBy'] = null;
   const { sent } = signedIn('TA', {
     [`GET ${path}`]: () =>
       Response.json({
         content: {
           statement: lab.statement,
-          tests: lab.tests,
+          tests,
           constraints: lab.constraints,
         },
         revision: 0,
@@ -338,22 +343,45 @@ it('đề bài: bài nộp đến trong lúc sửa lab giữ bản nhập và gi
   });
   at('/labs/lab-1/statement');
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: 'Sửa nội dung' }));
+  await user.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Sửa nội dung' },
+      { timeout: 3500 },
+    ),
+  );
   const dialog = within(
     screen.getByRole('dialog', { name: 'Sửa nội dung lab' }),
   );
   fireEvent.change(dialog.getByLabelText('Đề bài'), {
     target: { value: 'Bản nhập của TA' },
   });
-  await user.click(dialog.getByRole('button', { name: 'Lưu nội dung' }));
-  expect(await dialog.findByText(/Lab đã có bài nộp/)).toBeVisible();
+  const finalOutput = within(
+    dialog.getByRole('group', { name: 'Test 12' }),
+  ).getByLabelText('Output mong đợi');
+  fireEvent.change(finalOutput, { target: { value: 'Đáp án TA vừa nhập\n' } });
+  const save = dialog.getByRole('button', { name: 'Lưu nội dung' });
+  await user.click(save);
+  const alert = await dialog.findByRole('alert');
+  expect(alert).toHaveTextContent('Lab đã có bài nộp. Bạn chỉ có thể gia hạn.');
+  expect(save.closest('footer')).not.toBeNull();
+  expect(save.closest('footer')).toContainElement(alert);
+  expect(alert).toBeVisible();
   expect(dialog.getByLabelText('Đề bài')).toHaveValue('Bản nhập của TA');
+  expect(finalOutput).toHaveValue('Đáp án TA vừa nhập\n');
   await user.click(dialog.getByRole('button', { name: 'Huỷ' }));
   expect(
     await screen.findByText('Lab đã có bài nộp. Bạn chỉ có thể gia hạn.'),
   ).toBeVisible();
   expect(screen.getByRole('button', { name: 'Sửa nội dung' })).toBeDisabled();
   expect(sent('PATCH', path)).toHaveLength(1);
+  expect(body(sent('PATCH', path)[0]?.[1])).toMatchObject({
+    statement: 'Bản nhập của TA',
+    tests: [
+      ...tests.slice(0, 11),
+      { ...tests[11], expectedOutput: 'Đáp án TA vừa nhập\n' },
+    ],
+  });
 });
 
 it('đề bài: TA xác nhận gia hạn theo giờ Việt Nam, cập nhật hạn và thấy lịch sử', async ({

@@ -141,6 +141,7 @@ function EditContentDialog({
   return (
     <FormDialog
       wide
+      fixedFooter
       title="Sửa nội dung lab"
       description="Bạn có thể sửa đề bài, test case và ràng buộc trước khi lab nhận bài nộp đầu tiên hoặc công bố điểm."
       trigger={
