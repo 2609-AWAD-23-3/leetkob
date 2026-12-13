@@ -1,5 +1,5 @@
 import { ChevronLeft, MessageSquareWarning, Send } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
 import type { Appeal, ReviewQueue, TaLab } from '@/api';
@@ -40,6 +40,7 @@ export const taLabTabs = [
   'statement',
 ] as const;
 type Tab = (typeof taLabTabs)[number] | 'queue';
+const maxTimeoutMs = 2_147_483_647;
 
 export function TaLabPage() {
   const { labId = '', tab } = useParams();
@@ -111,6 +112,35 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
 
   const data =
     lab.resource.state === 'ready' ? lab.resource.data.lab : undefined;
+  const review =
+    queue.resource.state === 'ready' ? queue.resource.data : undefined;
+  const published =
+    review?.published === true || marks.sheet?.published === true;
+  const deadline =
+    data && data.phase !== 'closed' && !published
+      ? Date.parse(data.deadline)
+      : NaN;
+
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    let timer: number;
+    function schedule() {
+      const delay = Math.min(maxTimeoutMs, Math.max(0, deadline - Date.now()));
+      timer = window.setTimeout(() => {
+        if (Date.now() < deadline) {
+          schedule();
+          return;
+        }
+        // Sampling starts on the first queue read after the deadline. Reload
+        // the lab too in case another TA extended the deadline in the meantime.
+        queue.retry();
+        lab.retry();
+      }, delay);
+    }
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [deadline, lab.retry, queue.retry]);
+
   usePageTitle(data?.title ?? 'Lab');
   if (!data)
     return (
@@ -136,13 +166,9 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
       </>
     );
 
-  const review =
-    queue.resource.state === 'ready' ? queue.resource.data : undefined;
   const pendingAppeals =
     appeals.resource.state === 'ready' ? appeals.resource.data.appeals : [];
   const publicationKnown = review !== undefined || marks.sheet !== undefined;
-  const published =
-    review?.published === true || marks.sheet?.published === true;
   const counts = review && reviewCounts(review.state);
   const refreshError =
     lab.refreshError ??

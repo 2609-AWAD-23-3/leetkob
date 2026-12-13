@@ -1380,6 +1380,61 @@ it('kết quả TA cập nhật tiến độ riêng và giữ verdict gốc khi 
   ).toBeVisible();
 });
 
+it('Review queue hiện mẫu pass khi giữ tab mở qua hạn nộp', async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const deadline = Date.parse(lab.deadline);
+  vi.setSystemTime(deadline - 30_000);
+  const stream = labStream();
+  const path = '/labs/lab-1/review-queue';
+  const base = queue();
+  const sampled = item({ id: 'sampled-pass', verdict: 'pass', evidence: [] });
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/events': stream.response,
+    'GET /labs/lab-1': () =>
+      Response.json({
+        lab: { ...lab, phase: Date.now() < deadline ? 'open' : 'closed' },
+      }),
+    [`GET ${path}`]: () => {
+      const samplingReady = Date.now() >= deadline;
+      return Response.json({
+        ...base,
+        state: {
+          ...base.state,
+          queueItemCount: samplingReady ? 1 : 0,
+          pendingCount: samplingReady ? 1 : 0,
+          samplingReady,
+        },
+        items: samplingReady ? [sampled] : [],
+      });
+    },
+  });
+  at('/labs/lab-1');
+  const confirmPasses = () =>
+    screen.getByRole('button', { name: 'Xác nhận các pass' });
+  await vi.waitFor(() => expect(confirmPasses()).toBeDisabled());
+  expect(sent('GET', path)).toHaveLength(1);
+
+  await act(() => vi.advanceTimersByTimeAsync(deadline - Date.now() - 1));
+  expect(confirmPasses()).toBeDisabled();
+  expect(sent('GET', path)).toHaveLength(1);
+
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(confirmPasses()).toBeEnabled();
+  const table = screen.getByRole('table', { name: 'Review queue' });
+  const sampledRow = within(table).getByRole('row', { name: /Sinh viên A/ });
+  expect(within(sampledRow).getByText('pass', { exact: true })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Review queue 1' })).toBeVisible();
+  expect(sent('GET', path)).toHaveLength(2);
+
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(sent('GET', path)).toHaveLength(2);
+});
+
 it('review queue rỗng khi bài còn đang chấm: badge không đếm bài chưa chấm', async () => {
   signedIn('TA', {
     'GET /labs/lab-1/review-queue': () =>
