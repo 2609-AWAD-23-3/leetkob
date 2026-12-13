@@ -1,7 +1,7 @@
 {$LEETKOB_SITE} {
 	redir /app /app/ 308
 
-	@sse path /labs/*/submissions/mine/events
+	@sse path /labs/*/submissions/mine/events /labs/*/events
 	handle @sse {
 		reverse_proxy api:3000 {
 			flush_interval -1
