@@ -1,4 +1,5 @@
 import { BookOpen, KeyRound } from 'lucide-react';
+import { useEffect, useEffectEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { LabSummary, Role } from '@/api';
 import { classLabel, classTaLabel, useCatalog } from '@/api/catalog';
@@ -17,6 +18,28 @@ import { LabGroup, NearestDeadline, SeeAll } from './lab-list';
 
 const closedPreviewLimit = 3;
 const classPath = (id: string) => '/classes/' + encodeURIComponent(id);
+
+function useStudentLabRevalidation(enabled: boolean, classId?: string) {
+  const { revalidateLabs } = useCatalog();
+  const revalidate = useEffectEvent((id?: string) => revalidateLabs(id));
+  useEffect(() => {
+    if (!enabled) return;
+    let cancel: (() => void) | undefined;
+    function checkVisible() {
+      cancel?.();
+      cancel =
+        document.visibilityState === 'visible'
+          ? revalidate(classId)
+          : undefined;
+    }
+    checkVisible();
+    document.addEventListener('visibilitychange', checkVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', checkVisible);
+      cancel?.();
+    };
+  }, [enabled, classId]);
+}
 
 function LabsError({ entry }: { entry: ClassEntry }) {
   const { retryLabs } = useCatalog();
@@ -209,6 +232,7 @@ function Overview({
 
 export function HomePage({ role }: { role: Role }) {
   const { classes, namesLoading, namesError } = useCatalog();
+  useStudentLabRevalidation(role === 'student');
   const waitingForNames =
     (role === 'admin' || classes.length > 0) && namesLoading;
   const waitingForLabs =
@@ -267,6 +291,7 @@ export function ClassPage({ role }: { role: Role }) {
     useCatalog();
   const entry = classes.find(({ id }) => id === classId);
   const title = entry && classLabel(entry);
+  useStudentLabRevalidation(role === 'student' && entry !== undefined, classId);
   usePageTitle(title ?? 'Lớp học');
   if ((role === 'admin' || entry) && namesLoading)
     return (

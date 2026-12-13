@@ -60,6 +60,7 @@ export function useHistory(
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
+    let recovering = attempt > 0;
     let current: SubmissionSummary[] | undefined;
     let fetching = false;
     let dirty = false;
@@ -97,6 +98,7 @@ export function useHistory(
     }
 
     function reconnect() {
+      recovering = true;
       const delay = reconnectSeconds[Math.min(failures++, 3)] ?? 10;
       setLive({ delay });
       timeout = setTimeout(() => void connect(), delay * 1000);
@@ -111,6 +113,9 @@ export function useHistory(
             case 'snapshot':
               if (!Array.isArray(event.data.submissions))
                 throw new TypeError('Invalid snapshot');
+              // A later snapshot can recover missed events even on the same stream.
+              if (recovering) refreshLabSummary();
+              recovering = true;
               revision += 1;
               dirty = false;
               updates.clear();

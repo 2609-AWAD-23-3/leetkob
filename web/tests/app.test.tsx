@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -96,6 +103,7 @@ function eventFixture(
       headers: { 'content-type': 'text/event-stream; charset=utf-8' },
     }),
     send,
+    close: () => controller.close(),
   };
 }
 function signedIn({
@@ -1256,6 +1264,193 @@ it('gom SSE dồn dập và chỉ tải lại danh sách lab của lớp đang x
   ).toHaveTextContent('AC');
   expect(listRequests()).toHaveLength(3);
 });
+
+it.each(['trình duyệt', 'listener của server'])(
+  'snapshot khi %s kết nối lại cập nhật sidebar của đúng lớp',
+  async (source) => {
+    const initial = eventFixture();
+    const accepted: SubmissionSummary = {
+      id: 'submission-1',
+      labId: lab.id,
+      studentId: 'u1',
+      submittedAt: '2026-12-04T10:00:00.000Z',
+      status: 'judged',
+      verdict: 'AC',
+    };
+    const counted = { submissionId: accepted.id, final: false };
+    let judged = false;
+    const fetch = signedIn({
+      memberships: ['lop-1', 'lop-2'],
+      labResponse: () =>
+        Response.json({ lab: { ...lab, deadline: catalogLab().deadline } }),
+      labsResponse: () =>
+        Response.json({
+          labs: [
+            judged
+              ? catalogLab({
+                  submitted: true,
+                  lastStatus: 'judged',
+                  lastVerdict: 'AC',
+                  counted,
+                })
+              : catalogLab(),
+          ],
+        }),
+      fallback: (path) => {
+        if (path === '/classes/lop-2/labs') return Response.json({ labs: [] });
+        if (path.endsWith('/mine/events'))
+          return judged
+            ? eventFixture([accepted], counted).response
+            : initial.response;
+        if (path.endsWith('/submissions/mine'))
+          return Response.json({
+            submissions: judged ? [accepted] : [],
+            nextCursor: null,
+            counted: judged ? counted : null,
+          });
+        if (path.endsWith('/marks/mine'))
+          return Response.json({ labId: lab.id, published: false });
+        return notFound();
+      },
+    });
+    at('/labs/dem-tu');
+    await screen.findByText('Trực tiếp');
+    const sidebar = within(
+      screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+    );
+    const labLink = await sidebar.findByRole('link', { name: lab.title });
+    expect(labLink).toHaveTextContent('Chưa nộp');
+
+    judged = true;
+    if (source === 'trình duyệt') {
+      await act(() => initial.close());
+      expect(screen.getByText('Đang kết nối lại (1 s)')).toBeVisible();
+    } else {
+      await act(() =>
+        initial.send({
+          type: 'snapshot',
+          data: { labId: lab.id, submissions: [accepted], counted },
+        }),
+      );
+    }
+    expect(
+      await within(screen.getByLabelText('Bài nộp')).findByText(
+        'AC',
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+    expect(await within(labLink).findByText('AC')).toBeVisible();
+    expect(
+      fetch.mock.calls
+        .map(([path]) => path)
+        .filter((path) => path.startsWith('/classes/')),
+    ).toEqual([
+      '/classes/lop-1/labs',
+      '/classes/lop-2/labs',
+      '/classes/lop-1/labs',
+    ]);
+  },
+);
+
+it.each([
+  { destination: 'Lớp học', when: 'khi quay về', hidden: false },
+  { destination: 'lop-1', when: 'khi quay về', hidden: false },
+  { destination: 'lop-1', when: 'khi tab hiện lại', hidden: true },
+])(
+  '$destination cập nhật verdict bị lỡ $when dù trang lab chưa nhận SSE',
+  async ({ destination, hidden }) => {
+    const time = Date.parse('2026-12-08T10:00:00Z');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    const refresh = Promise.withResolvers<Response>();
+    let judged = false;
+    const fetch = signedIn({
+      memberships: ['lop-1', 'lop-2'],
+      labsResponse: () =>
+        judged ? refresh.promise : Response.json({ labs: [catalogLab()] }),
+      fallback: (path) => {
+        if (path === '/classes/lop-2/labs') return Response.json({ labs: [] });
+        if (path.endsWith('/mine/events')) return eventFixture().response;
+        if (path.endsWith('/submissions/mine'))
+          return Response.json({
+            submissions: [],
+            nextCursor: null,
+            counted: null,
+          });
+        if (path.endsWith('/marks/mine'))
+          return Response.json({ labId: lab.id, published: false });
+        return notFound();
+      },
+    });
+    const listRequests = () =>
+      fetch.mock.calls
+        .map(([path]) => path)
+        .filter((path) => path.startsWith('/classes/'));
+    try {
+      at(destination === 'Lớp học' ? '/' : '/classes/lop-1');
+      const nearest = () =>
+        screen.findByRole('region', { name: 'Hạn gần nhất' });
+      const original = within(await nearest()).getByRole('link', {
+        name: lab.title,
+      });
+      expect(original).toHaveTextContent('Chưa nộp');
+      fireEvent.click(original);
+      await screen.findByText('Trực tiếp');
+
+      judged = true;
+      expect(screen.queryByText('AC')).not.toBeInTheDocument();
+      clock.mockReturnValue(time + (destination === 'Lớp học' ? 2500 : 4000));
+      if (hidden) visibility.mockReturnValue('hidden');
+      const sidebar = within(
+        screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+      );
+      fireEvent.click(
+        destination === 'Lớp học'
+          ? screen.getByRole('link', { name: 'LeeTKOB' })
+          : sidebar.getByRole('link', { name: destination }),
+      );
+      const expectedRequests = [
+        '/classes/lop-1/labs',
+        '/classes/lop-2/labs',
+        '/classes/lop-1/labs',
+      ];
+      if (destination === 'Lớp học')
+        expectedRequests.push('/classes/lop-2/labs');
+      expect(
+        within(await nearest()).getByRole('link', { name: lab.title }),
+      ).toHaveTextContent('Chưa nộp');
+      if (destination === 'Lớp học' || hidden)
+        expect(listRequests()).toHaveLength(2);
+      if (hidden) {
+        visibility.mockReturnValue('visible');
+        fireEvent(document, new Event('visibilitychange'));
+      }
+      await waitFor(() => expect(listRequests()).toEqual(expectedRequests), {
+        timeout: 2500,
+      });
+      const card = within(await nearest());
+      expect(card.getByRole('link', { name: lab.title })).toHaveTextContent(
+        'Chưa nộp',
+      );
+      refresh.resolve(
+        Response.json({
+          labs: [
+            catalogLab({
+              submitted: true,
+              lastStatus: 'judged',
+              lastVerdict: 'AC',
+            }),
+          ],
+        }),
+      );
+      expect(await card.findByText('AC')).toBeVisible();
+    } finally {
+      visibility.mockRestore();
+      clock.mockRestore();
+    }
+  },
+);
 
 it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã tải', async () => {
   const wa: SubmissionSummary = {

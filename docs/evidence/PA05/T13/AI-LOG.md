@@ -598,3 +598,10 @@ Tool: OpenAI Codex CLI làm worker qua Orca theo [review của Phúc trên PR #1
 Changed: SSE `submission`, `published`, `mark` và khiếu nại thành công báo catalog tải lại danh sách đúng lớp. Catalog gom các tín hiệu đến trong 150 ms vào một lượt tải và giữ danh sách cũ đến khi có phản hồi. Snapshot đầu không tải thêm catalog.
 Rejected: Typecheck phát hiện ca kết nối lại vẫn gọi chữ ký cũ của `useHistory`. Tôi cập nhật cách gọi và giữ nguyên các kỳ vọng về backoff và 401.
 By hand: Trước bản sửa, test gom sự kiện thiếu lần tải danh sách và test Publish không thấy điểm trong sidebar. Sau khi nối lại catalog, Vitest xác nhận sidebar lên AC, trang Lớp học dùng kết quả đã làm mới, và sidebar hiện số khiếu nại sau khi gửi thành công. Lint, typecheck, build, Prettier và `git diff --check` exit 0. Build cảnh báo chunk chính 510,95 kB. `npx vitest run --testTimeout=15000` exit 1 với 115/116 test đạt. Chỉ ca gia hạn TA đã biết còn lỗi local.
+
+## 2026-12-13 — Phục hồi trạng thái lab sau khi lỡ SSE
+
+Tool: OpenAI Codex CLI làm worker qua Orca, theo [review vòng 2 của Phúc trên PR #149](https://github.com/2609-AWAD-23-3/leetkob/pull/149#pullrequestreview-6317568870).
+Changed: Snapshot phục hồi báo tải lại danh sách đúng lớp qua cơ chế gom 150 ms, kể cả khi listener của server phục hồi trên stream đang mở. Trang Lớp học và trang lớp giữ danh sách đang hiện trong lúc tải nền khi mở trang hoặc khi tab hiện lại.
+Rejected: Tải ngay khi vừa nhận danh sách. Lượt kiểm tra khi quay về sớm chờ hết cửa sổ 3 giây và dùng lượt tải đã chạy nếu SSE hoặc thao tác thử lại đã khởi động một request mới.
+By hand: Codex chạy 5 ca hồi quy với test mới trên mã gốc `4ddf2ad`, kết quả 5 ca đỏ (exit 1). Trên bản sửa, `npx vitest run --testTimeout=15000` đạt 121/121 cả khi để mặc định và khi đặt `TZ=Asia/Ho_Chi_Minh` (exit 0). Dùng Node `24.22.1`. `npm run lint`, `npm run typecheck`, `npm run build` trong `web/`, Prettier trên các file web đổi và `git diff --check` exit 0. Build cảnh báo chunk chính 511,43 kB. `npm run format-check` ở repo root exit 1 do sáu file `prototype/` ngoài phạm vi.

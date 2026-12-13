@@ -37,7 +37,10 @@ type Catalog = {
   retryingNames: boolean;
   retryLabs: (id: string) => void;
   invalidateLabs: (id: string) => void;
+  revalidateLabs: (id?: string) => (() => void) | undefined;
 };
+const labListFreshMs = 3000;
+type LabListLoad = { completedAt?: number };
 const CatalogContext = createContext<Catalog>({
   classes: [],
   namesLoading: false,
@@ -45,6 +48,7 @@ const CatalogContext = createContext<Catalog>({
   retryingNames: false,
   retryLabs() {},
   invalidateLabs() {},
+  revalidateLabs: () => undefined,
 });
 
 export function useCatalog() {
@@ -82,6 +86,7 @@ export function CatalogProvider({
   const [lists, setLists] = useState<Record<string, LabList>>({});
   const [attempts, setAttempts] = useState<Record<string, number>>({});
   const pendingRefreshes = useRef(new Map<string, number>());
+  const loads = useRef(new Map<string, LabListLoad>());
   useEffect(() => {
     const pending = pendingRefreshes.current;
     return () => {
@@ -128,6 +133,30 @@ export function CatalogProvider({
     );
   }
 
+  function revalidateLabs(classId?: string) {
+    const timers: number[] = [];
+    for (const id of ids) {
+      if (classId !== undefined && id !== classId) continue;
+      const load = loads.current.get(id);
+      if (load?.completedAt === undefined) continue;
+      const remaining = labListFreshMs - (Date.now() - load.completedAt);
+      if (remaining <= 0) {
+        invalidateLabs(id);
+      } else {
+        // A quick return can miss a result too. Wait out the freshness window
+        // and skip this check if SSE or a retry has already started another load.
+        timers.push(
+          window.setTimeout(() => {
+            if (loads.current.get(id) === load) invalidateLabs(id);
+          }, remaining),
+        );
+      }
+    }
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }
+
   return (
     <CatalogContext.Provider
       value={{
@@ -137,6 +166,7 @@ export function CatalogProvider({
         retryNames,
         retryingNames,
         invalidateLabs,
+        revalidateLabs,
         retryLabs: (id) => {
           const timer = pendingRefreshes.current.get(id);
           if (timer !== undefined) {
@@ -163,6 +193,7 @@ export function CatalogProvider({
             key={id}
             id={id}
             attempt={attempts[id] ?? 0}
+            loads={loads}
             setLists={setLists}
           />
         ))}
@@ -174,34 +205,43 @@ export function CatalogProvider({
 function ClassLabs({
   id,
   attempt,
+  loads,
   setLists,
 }: {
   id: string;
   attempt: number;
+  loads: React.RefObject<Map<string, LabListLoad>>;
   setLists: React.Dispatch<React.SetStateAction<Record<string, LabList>>>;
 }) {
   useEffect(() => {
     const controller = new AbortController();
+    const load: LabListLoad = {};
+    loads.current.set(id, load);
     void request<{ labs: LabSummary[] }>(
       `/classes/${encodeURIComponent(id)}/labs`,
       { signal: controller.signal },
     ).then(
       ({ labs }) => {
-        if (!controller.signal.aborted)
-          setLists((current) => ({
-            ...current,
-            [id]: { state: 'ready', labs },
-          }));
+        if (controller.signal.aborted) return;
+        load.completedAt = Date.now();
+        setLists((current) => ({
+          ...current,
+          [id]: { state: 'ready', labs },
+        }));
       },
       (error: unknown) => {
-        if (!controller.signal.aborted)
-          setLists((current) => ({
-            ...current,
-            [id]: { state: 'error', problem: asProblem(error) },
-          }));
+        if (controller.signal.aborted) return;
+        load.completedAt = Date.now();
+        setLists((current) => ({
+          ...current,
+          [id]: { state: 'error', problem: asProblem(error) },
+        }));
       },
     );
-    return () => controller.abort();
-  }, [id, attempt, setLists]);
+    return () => {
+      controller.abort();
+      loads.current.delete(id);
+    };
+  }, [id, attempt, loads, setLists]);
   return null;
 }
