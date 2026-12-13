@@ -16,7 +16,7 @@ Mọi mốc dưới đây thuộc ngày **13/12/2026, GMT+7 (UTC+07:00)**. Các 
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
 | 13:51:32                  | Script bắt đầu trên `13dd03d`, sau đó gửi 80 lượt nộp đầu trong 1,999 giây.                                                    | [Output lần đầu][before]                                              |
 | 13:51:45.945              | Worker duy nhất nhận job đầu tiên của lab thử.                                                                                 | [Log worker lần đầu][worker-before]                                   |
-| Khoảng 13:53              | Dashboard ghi nhận khoảng 63 job trong hàng đợi và `SubmissionResultSLOBurn` chuyển sang Pending.                              | [Ảnh hàng đợi][queue-peak] · [Báo cáo T08, mục 1.4][dashboard-before] |
+| Khoảng 13:53 | Dashboard ghi nhận khoảng 63 job trong hàng đợi và Grafana ghi nhận `SubmissionResultSLOBurn` chuyển sang Pending. | [Ảnh queue depth][oldest-job] · [Ghi nhận thời điểm Pending][pending] |
 | 13:55:00                  | `SubmissionResultSLOBurn` chuyển sang Firing. `QueueStuck` chuyển sang Pending. Tuổi job chưa xong lâu nhất lên khoảng 3 phút. | [Lịch sử alert][alert-history] · [Ảnh tuổi job][oldest-job]           |
 | 13:55:58.069              | Worker hoàn tất job cuối. Output client ghi 80/80 kết quả cuối.                                                                | [Log worker lần đầu][worker-before] · [Output lần đầu][before]        |
 | 14:10:10 / 14:28:32       | Commit cấu hình 2 worker được tạo, sau đó PR #151 được merge vào `develop`. Đây là thời gian ghi trong hai commit Git.         | [Commit cấu hình][fix] · [Merge commit][deploy-commit]                |
@@ -54,13 +54,13 @@ Hai worker rút ngắn thời gian chờ trong lần chạy lại. p95 vẫn cao
 | Hành động                                                                                                                                                                                                                                                       | Người phụ trách          | Trạng thái                                                                          |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
 | Chạy lại cùng profile 80 bài sau deploy. Đối chiếu số kết quả cuối, bài trùng, lỗi 5xx, TLE, p95 và drain với lần đầu.                                                                                                                                          | Vỹ chạy, Phúc kiểm chứng | **Đã xong** · [Kết quả][after] · [Review xác minh][verification] · [Issue #72][t08] |
-| Đánh giá một cảnh báo sớm dựa trên tuổi job chưa xong và độ sâu hàng đợi. Đối chiếu dữ liệu đợt 80 bài để chọn ngưỡng sớm hơn `QueueStuck`. Nếu thử rule trong staging, ghi hai mốc cảnh báo sớm và `SubmissionResultSLOBurn` để kiểm xem báo sớm được bao lâu. | Phúc                     | **Đề xuất** · [Metric và alert hiện có][rules]                                      |
+| Thử rule cảnh báo sớm trên staging dựa vào tuổi job chưa hoàn tất và số job đang chờ. Chạy lại kịch bản 80 bài, ghi thời điểm Firing của cả rule thử nghiệm và `SubmissionResultSLOBurn`, rồi tính số giây báo sớm. Đính kèm lịch sử alert và output load test vào issue theo dõi. Nếu một rule không chuyển sang Firing, ghi rõ kết quả và cửa sổ quan sát. | Phúc | **Chưa chạy** · [Theo dõi ở #73][t09] |
 
 [before]: ../evidence/PA05/T08/official-run-2026-12-13.txt
 [after]: ../evidence/PA05/T08/rerun-2-workers-2026-12-13.txt
 [worker-before]: ../evidence/PA05/T08/worker-jobs-official-run.txt
 [worker-after]: ../evidence/PA05/T08/worker-jobs-rerun-2-workers.txt
-[queue-peak]: ../evidence/PA05/T08/screens/official-01-queue-peak.jpg
+[pending]: https://github.com/2609-AWAD-23-3/leetkob/issues/72#issuecomment-7668005682
 [oldest-job]: ../evidence/PA05/T08/screens/official-02-oldest-job-age.jpg
 [alert-history]: ../evidence/PA05/T08/screens/official-05-alert-history.jpg
 [slo]: ../architecture/decisions/0004-observability-and-slo.md#slo-và-alert
@@ -79,3 +79,4 @@ Hai worker rút ngắn thời gian chờ trong lần chạy lại. p95 vẫn cao
 [handoff]: https://github.com/2609-AWAD-23-3/leetkob/issues/72#issuecomment-7668552770
 [verification]: https://github.com/2609-AWAD-23-3/leetkob/pull/152#pullrequestreview-6318740615
 [t08]: https://github.com/2609-AWAD-23-3/leetkob/issues/72
+[t09]: https://github.com/2609-AWAD-23-3/leetkob/issues/73
