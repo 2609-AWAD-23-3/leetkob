@@ -41,25 +41,39 @@ function useStudentLabRevalidation(enabled: boolean, classId?: string) {
   }, [enabled, classId]);
 }
 
-function LabsError({ entry }: { entry: ClassEntry }) {
+function LabsNotice({ entry }: { entry: ClassEntry }) {
   const { retryLabs } = useCatalog();
-  if (entry.list.state !== 'error') return null;
+  const { id, list } = entry;
+  if (
+    list.state === 'loading' ||
+    (list.state === 'ready' && !list.refreshError)
+  )
+    return null;
+  const retry = (
+    <Button
+      variant="outline"
+      size="sm"
+      loading={list.retrying ?? false}
+      onClick={() => retryLabs(id)}
+    >
+      {list.retrying ? 'Đang tải…' : 'Thử lại'}
+    </Button>
+  );
+  if (list.state === 'ready') {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <p role="status">
+          <strong>{classLabel(entry)}</strong> · Không cập nhật được, đang hiện
+          dữ liệu cũ <code>({list.refreshError?.slug})</code>
+        </p>
+        {retry}
+      </div>
+    );
+  }
   return (
     <ErrorPanel>
       <h2 className="text-panel-title font-semibold">{classLabel(entry)}</h2>
-      <ProblemAlert
-        problem={entry.list.problem}
-        action={
-          <Button
-            variant="outline"
-            size="sm"
-            loading={entry.list.retrying ?? false}
-            onClick={() => retryLabs(entry.id)}
-          >
-            {entry.list.retrying ? 'Đang tải…' : 'Thử lại'}
-          </Button>
-        }
-      />
+      <ProblemAlert problem={list.problem} action={retry} />
     </ErrorPanel>
   );
 }
@@ -135,14 +149,13 @@ function Overview({
     entries,
     now,
   );
-  const errors = entries.filter(({ list }) => list.state === 'error');
   const ready = entries.some(({ list }) => list.state === 'ready');
   const byClass = home && entries.length > 1 ? classOf : undefined;
   const closedRows = home ? closed.slice(0, closedPreviewLimit) : closed;
   return (
     <>
-      {errors.map((entry) => (
-        <LabsError key={entry.id} entry={entry} />
+      {entries.map((entry) => (
+        <LabsNotice key={entry.id} entry={entry} />
       ))}
       {ready && count === 0 && (
         <div className="surface w-full max-w-[36rem]">

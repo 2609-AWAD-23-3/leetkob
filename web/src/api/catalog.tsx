@@ -19,7 +19,12 @@ import { useResource } from '@/api/use-resource';
 
 export type LabList =
   | { state: 'loading' }
-  | { state: 'ready'; labs: LabSummary[] }
+  | {
+      state: 'ready';
+      labs: LabSummary[];
+      refreshError?: Problem;
+      retrying?: boolean;
+    }
   | { state: 'error'; problem: Problem; retrying?: boolean };
 
 export type ClassEntry = {
@@ -175,12 +180,10 @@ export function CatalogProvider({
           }
           setLists((current) => {
             const previous = current[id];
+            if (!previous || previous.state === 'loading') return current;
             return {
               ...current,
-              [id]:
-                previous?.state === 'error'
-                  ? { ...previous, retrying: true }
-                  : { state: 'loading' },
+              [id]: { ...previous, retrying: true },
             };
           });
           reloadLabs(id);
@@ -232,10 +235,17 @@ function ClassLabs({
       (error: unknown) => {
         if (controller.signal.aborted) return;
         load.completedAt = Date.now();
-        setLists((current) => ({
-          ...current,
-          [id]: { state: 'error', problem: asProblem(error) },
-        }));
+        const problem = asProblem(error);
+        setLists((current) => {
+          const previous = current[id];
+          return {
+            ...current,
+            [id]:
+              previous?.state === 'ready'
+                ? { state: 'ready', labs: previous.labs, refreshError: problem }
+                : { state: 'error', problem },
+          };
+        });
       },
     );
     return () => {

@@ -1452,6 +1452,75 @@ it.each([
   },
 );
 
+it('giữ lab ở sidebar và Lớp học khi tải nền lỗi 503 rồi cập nhật khi thử lại', async () => {
+  const time = Date.parse('2026-12-08T10:00:00Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+  const visibility = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('visible');
+  const refresh = Promise.withResolvers<Response>();
+  const retry = Promise.withResolvers<Response>();
+  const labsResponse = vi
+    .fn<() => Response | Promise<Response>>()
+    .mockImplementationOnce(() => Response.json({ labs: [catalogLab()] }))
+    .mockImplementationOnce(() => refresh.promise)
+    .mockImplementationOnce(() => retry.promise);
+  signedIn({ labsResponse });
+
+  try {
+    at('/');
+    await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
+    const main = within(screen.getByRole('main'));
+    const sidebar = within(
+      screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+    );
+    await main.findByRole('link', { name: lab.title });
+    expect(sidebar.getByRole('link', { name: lab.title })).toBeVisible();
+
+    clock.mockReturnValue(time + 4000);
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(labsResponse).toHaveBeenCalledTimes(2));
+    await act(async () => refresh.resolve(new Response(null, { status: 503 })));
+
+    expect(sidebar.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(main.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(main.queryByRole('alert')).not.toBeInTheDocument();
+    expect(main.getByRole('status')).toHaveTextContent(
+      'Không cập nhật được, đang hiện dữ liệu cũ',
+    );
+
+    fireEvent.click(main.getByRole('button', { name: 'Thử lại' }));
+    expect(main.getByRole('button', { name: 'Đang tải…' })).toBeDisabled();
+    expect(sidebar.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(main.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(labsResponse).toHaveBeenCalledTimes(3);
+
+    const updated = { ...catalogLab(), title: 'Đếm từ nâng cao' };
+    await act(async () => retry.resolve(Response.json({ labs: [updated] })));
+    expect(sidebar.getByRole('link', { name: updated.title })).toBeVisible();
+    expect(main.getByRole('link', { name: updated.title })).toBeVisible();
+    expect(main.queryByRole('status')).not.toBeInTheDocument();
+    expect(labsResponse).toHaveBeenCalledTimes(3);
+  } finally {
+    visibility.mockRestore();
+    clock.mockRestore();
+  }
+});
+
+it('hiện lỗi và nút thử lại khi lần đầu tải danh sách lab trả 503', async () => {
+  const labsResponse = vi.fn(() => new Response(null, { status: 503 }));
+  signedIn({ labsResponse });
+  at('/');
+
+  await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
+  const main = within(screen.getByRole('main'));
+  const alert = await main.findByRole('alert');
+  expect(alert).toHaveTextContent('Máy chủ đang gặp lỗi (internal)');
+  expect(within(alert).getByRole('button', { name: 'Thử lại' })).toBeEnabled();
+  expect(main.queryByRole('link', { name: lab.title })).not.toBeInTheDocument();
+  expect(labsResponse).toHaveBeenCalledTimes(1);
+});
+
 it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã tải', async () => {
   const wa: SubmissionSummary = {
     id: 'submission-wa',
