@@ -268,6 +268,7 @@ export function createReviewStore(
       // A published lab is final: decisions can no longer change (FAQ-12).
       if (!found || ctx.state.publications.has(found.lab.id)) return undefined;
       applyDecision(ctx, found.verdict, decision, taId, evidence ?? []);
+      ctx.notify?.({ type: 'review', labId: found.lab.id });
       return toReviewItem(ctx.state, found.lab, found.verdict);
     },
 
@@ -283,6 +284,7 @@ export function createReviewStore(
         applyDecision(ctx, verdict, 'pass', taId, []);
         count += 1;
       }
+      if (count > 0) ctx.notify?.({ type: 'review', labId });
       return count;
     },
 

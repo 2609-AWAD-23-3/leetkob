@@ -29,7 +29,11 @@ import { registerUploadParsing } from '../../upload-parsing.js';
 import { readSubmissionCode } from './input.js';
 import { submissionQuery, encodeSubmissionCursor } from './pagination.js';
 import { SubmissionLimiter } from './limiter.js';
-import { createSubmissionEvents, submissionEventsPath } from './events.js';
+import {
+  createSubmissionEvents,
+  submissionEventsPath,
+  taLabEventsPath,
+} from './events.js';
 
 export interface SubmissionsOptions {
   store: AuthStore &
@@ -124,8 +128,9 @@ export function createSubmissionsModule(
       } catch (error) {
         inputError(error);
       }
-      const stream = request.routeOptions.url === submissionEventsPath;
-      const mine = stream || request.routeOptions.url?.endsWith('/mine');
+      const studentStream = request.routeOptions.url === submissionEventsPath;
+      const taStream = request.routeOptions.url === taLabEventsPath;
+      const mine = studentStream || request.routeOptions.url?.endsWith('/mine');
       const allowed = params.submissionId
         ? ['TA', 'student']
         : request.method === 'POST' || mine
@@ -184,28 +189,36 @@ export function createSubmissionsModule(
           );
       }
       users.set(request, user);
-      if (stream) classIds.set(request, lab.classId);
+      if (studentStream || taStream) classIds.set(request, lab.classId);
     });
     const events = createSubmissionEvents(
       scope,
       options.store,
       options.eventHeartbeatMs,
     );
-    scope.get<{ Params: { labId: string } }>(
-      submissionEventsPath,
-      (request, reply) => {
-        const studentId = users.get(request)!.id;
+    for (const [path, role] of [
+      [submissionEventsPath, 'student'],
+      [taLabEventsPath, 'TA'],
+    ] as const) {
+      scope.get<{ Params: { labId: string } }>(path, (request, reply) => {
+        const userId = users.get(request)!.id;
         const classId = classIds.get(request)!;
         const headers = request.headers;
-        return events.open(reply, request.params.labId, studentId, async () => {
-          const current = await identity.resolve(headers);
-          return (
-            current?.id === studentId &&
-            (await hasClassRole(options.store, current, classId, 'student'))
-          );
-        });
-      },
-    );
+        return events.open(
+          reply,
+          request.params.labId,
+          userId,
+          role,
+          async () => {
+            const current = await identity.resolve(headers);
+            return (
+              current?.id === userId &&
+              (await hasClassRole(options.store, current, classId, role))
+            );
+          },
+        );
+      });
+    }
     scope.post<{ Params: { labId: string } }>(
       '/labs/:labId/submissions',
       { bodyLimit: SUBMISSION_BODY_BYTES },

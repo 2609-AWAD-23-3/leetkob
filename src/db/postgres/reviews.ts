@@ -372,6 +372,11 @@ export function createReviewStore(
         if (!item || (await isPublished(client, item.lab_id))) return undefined;
         await applyDecision(client, ctx, item, decision, taId, evidence ?? []);
         const updated = await findQueueItem(client, itemId);
+        await notifyRealtime(
+          client,
+          { type: 'review', labId },
+          ctx.realtimeChannel,
+        );
         return updated ? toReviewItem(updated) : undefined;
       });
     },
@@ -393,6 +398,12 @@ export function createReviewStore(
         const selected = rows.filter((v) => mandatory.has(v.id));
         for (const item of selected)
           await applyDecision(client, ctx, item, 'pass', taId, []);
+        if (selected.length > 0)
+          await notifyRealtime(
+            client,
+            { type: 'review', labId },
+            ctx.realtimeChannel,
+          );
         return selected.length;
       });
     },

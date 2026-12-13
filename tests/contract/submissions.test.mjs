@@ -355,6 +355,13 @@ test('submissions: Swagger describes real routes, file input and safe summaries'
     false,
   );
   assert.ok(spec.paths['/labs/{labId}/submissions/mine']);
+  assert.ok(spec.paths['/labs/{labId}/submissions/mine/events']);
+  const taStream = spec.paths['/labs/{labId}/events'].get;
+  assert.equal(taStream.operationId, 'streamTaLabEvents');
+  assert.deepEqual(taStream.security, [{ bearerAuth: [] }]);
+  assert.ok(taStream.responses[200].content['text/event-stream']);
+  for (const status of [401, 403, 404, 429])
+    assert.ok(taStream.responses[status]);
   assert.equal(
     (await h.send(post.requestBody.content['application/json'].example.code))
       .statusCode,

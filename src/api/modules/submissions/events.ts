@@ -10,8 +10,15 @@ import { ProblemError } from '../../auth/problem-details.js';
 import { submissionQuery } from './pagination.js';
 
 export const submissionEventsPath = '/labs/:labId/submissions/mine/events';
+export const taLabEventsPath = '/labs/:labId/events';
 const heartbeatMs = 15_000;
 const maxStreams = 5;
+const studentEventTypes = new Set([
+  'snapshot',
+  'submission',
+  'published',
+  'mark',
+]);
 
 type Dependencies = RealtimeStore &
   Pick<SubmissionStore, 'listSubmissionSummaries' | 'getCountedSubmission'> &
@@ -19,7 +26,8 @@ type Dependencies = RealtimeStore &
 
 type Connection = {
   labId: string;
-  studentId: string;
+  userId: string;
+  role: 'student' | 'TA';
   close(force?: boolean): void;
   enqueue(task: () => Promise<void>): void;
   send(value: string): void;
@@ -34,13 +42,14 @@ export function createSubmissionEvents(
   store: Dependencies,
   interval = heartbeatMs,
 ) {
-  const byStudent = new Map<string, Set<Connection>>();
+  const byAccount = new Map<string, Set<Connection>>();
   let unsubscribe: (() => void) | undefined;
   let stopping = false;
 
-  async function snapshot({ labId, studentId }: Connection) {
+  async function snapshot({ labId, userId, role }: Connection) {
+    if (role === 'TA') return frame('snapshot', { labId });
     const { submissions, counted } = await store.listSubmissionSummaries(
-      submissionQuery({}, labId, studentId),
+      submissionQuery({}, labId, userId),
     );
     return frame('snapshot', { labId, submissions, counted });
   }
@@ -61,17 +70,30 @@ export function createSubmissionEvents(
   }
 
   function broadcast(notice: RealtimeSignal) {
-    const connections =
-      'studentId' in notice
-        ? [...(byStudent.get(notice.studentId) ?? [])]
-        : [...byStudent.values()].flatMap((set) => [...set]);
-    const audience = connections.filter(
-      (connection) =>
-        notice.type === 'snapshot' || notice.labId === connection.labId,
-    );
-    if (audience.length === 0) return;
+    const students: Connection[] = [];
+    const allowStudent = studentEventTypes.has(notice.type);
+    for (const connections of byAccount.values()) {
+      for (const connection of connections) {
+        if (notice.type !== 'snapshot' && notice.labId !== connection.labId)
+          continue;
+        if (connection.role === 'TA') {
+          const data: { labId: string; submissionId?: string } = {
+            labId: connection.labId,
+          };
+          if ('submissionId' in notice) data.submissionId = notice.submissionId;
+          connection.enqueue(async () =>
+            connection.send(frame(notice.type, data)),
+          );
+        } else if (
+          allowStudent &&
+          (!('studentId' in notice) || notice.studentId === connection.userId)
+        )
+          students.push(connection);
+      }
+    }
+    if (students.length === 0) return;
     if (notice.type === 'snapshot') {
-      for (const connection of audience)
+      for (const connection of students)
         connection.enqueue(async () =>
           connection.send(await snapshot(connection)),
         );
@@ -80,7 +102,7 @@ export function createSubmissionEvents(
     if (notice.type === 'published') {
       const publication = store.getPublication(notice.labId);
       // Share reads across tabs of the same student, never across students.
-      for (const [studentId, tabs] of Map.groupBy(audience, (c) => c.studentId))
+      for (const [studentId, tabs] of Map.groupBy(students, (c) => c.userId))
         deliver(tabs, async () => {
           const published = await publication;
           if (!published) return;
@@ -96,8 +118,16 @@ export function createSubmissionEvents(
         });
       return;
     }
+    if (!('studentId' in notice)) {
+      // Lab-wide invalidations have no student-specific state to read.
+      for (const connection of students)
+        connection.enqueue(async () =>
+          connection.send(frame(notice.type, { labId: notice.labId })),
+        );
+      return;
+    }
     // Lookup committed state once, even if the student has several tabs open.
-    deliver(audience, async () => {
+    deliver(students, async () => {
       const summary = await store.getSubmissionSummary(notice);
       if (!summary) return;
       if (notice.type === 'mark')
@@ -115,7 +145,7 @@ export function createSubmissionEvents(
 
   scope.addHook('preClose', async () => {
     stopping = true;
-    for (const connections of byStudent.values())
+    for (const connections of byAccount.values())
       for (const connection of connections) connection.close(true);
   });
 
@@ -123,11 +153,12 @@ export function createSubmissionEvents(
     async open(
       reply: FastifyReply,
       labId: string,
-      studentId: string,
+      userId: string,
+      role: Connection['role'],
       authorized: () => Promise<boolean>,
     ) {
       if (stopping) throw new Error('Server is closing');
-      const connections = byStudent.get(studentId) ?? new Set();
+      const connections = byAccount.get(userId) ?? new Set();
       if (connections.size >= maxStreams)
         throw new ProblemError({
           type: 'https://leetkob.example/problems/rate-limited',
@@ -143,14 +174,15 @@ export function createSubmissionEvents(
       let tasks: Promise<void>;
       const connection: Connection = {
         labId,
-        studentId,
+        userId,
+        role,
         close(force = false) {
           if (closed) return;
           closed = true;
           if (heartbeat) clearInterval(heartbeat);
           connections.delete(connection);
-          if (connections.size === 0) byStudent.delete(studentId);
-          if (byStudent.size === 0) {
+          if (connections.size === 0) byAccount.delete(userId);
+          if (byAccount.size === 0) {
             unsubscribe?.();
             unsubscribe = undefined;
           }
@@ -182,7 +214,7 @@ export function createSubmissionEvents(
       const onDisconnect = () => connection.close(true);
       reply.raw.once('close', onDisconnect);
       connections.add(connection);
-      byStudent.set(studentId, connections);
+      byAccount.set(userId, connections);
       const initial = snapshot(connection).then((value) =>
         connection.send(value),
       );

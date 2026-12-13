@@ -300,6 +300,35 @@ export function addSubmissionsOpenApi(document: Document): void {
       },
     },
   };
+  document.paths['/labs/{labId}/events'] = {
+    get: {
+      ...common,
+      operationId: 'streamTaLabEvents',
+      summary: 'Theo dõi cập nhật của lab (TA)',
+      description:
+        'Bearer via header. Only a TA currently assigned to the lab class can connect. The stream sends snapshot on connect and after database listener reconnect, followed by submission, review, appeal, published or mark invalidations. All payloads contain labId. Only submission and mark also contain submissionId. No replay.',
+      parameters: [parameter('labId')],
+      responses: {
+        200: {
+          description: 'Server-sent events for the TA in this lab',
+          headers: {
+            'Cache-Control': { schema: { type: 'string', enum: ['no-store'] } },
+            'X-Accel-Buffering': { schema: { type: 'string', enum: ['no'] } },
+          },
+          content: { 'text/event-stream': { schema: { type: 'string' } } },
+        },
+        400: errors[400]!,
+        401: errors[401]!,
+        403: errors[403]!,
+        404: errors[404]!,
+        429: {
+          description: 'Already has five open streams for this account',
+          content: { 'application/problem+json': { schema: ref('Problem') } },
+        },
+        503: errors[503]!,
+      },
+    },
+  };
   document.paths['/submissions/{submissionId}'] = {
     get: {
       ...common,

@@ -36,6 +36,23 @@ A comment line `: ping` is sent every 15 seconds. The server ends the stream whe
 
 **Proxy.** Caddy flushes `text/event-stream` responses immediately; the deployment must not add response buffering or compression on this route. Idle timeouts on the path must be longer than 15 seconds.
 
+### `GET /labs/{labId}/events` (PA05-T10)
+
+SSE invalidations for a TA currently assigned to the lab class. Use the same Bearer header, response headers, heartbeat, and reconnect rules as the student stream. Session and class membership are checked before subsequent events and heartbeats. If either is invalid, the stream ends.
+
+**Errors before the stream starts** (`application/problem+json`): `400 validation` for an invalid lab ID, `401 unauthenticated`, `403 forbidden` for students and admins, `404 not-found` for a missing lab or a TA outside its class, and `429 rate-limited` when the account already has five open streams.
+
+| `event` | When | `data` |
+| --- | --- | --- |
+| `snapshot` | On connection and after reconnecting the database listener | `{ labId }` |
+| `submission` | A submission is created or changes status. On judge completion the TA can also refresh the review queue. | `{ labId, submissionId }` |
+| `review` | A TA saves a review decision or confirms one or more passes | `{ labId }` |
+| `appeal` | A new appeal is created | `{ labId }` |
+| `published` | The lab is published | `{ labId }` |
+| `mark` | An appeal is decided or a mark is adjusted | `{ labId, submissionId }` |
+
+Use the IDs to refetch the relevant authorized HTTP resources. Events carry no student IDs, status or verdict details, grades, evidence, source code, appeal explanations, or other lab data. Review and appeal notices are emitted after the state change commits. The student stream explicitly allows only `snapshot`, `submission`, `published`, and `mark`, with submission and mark notices still scoped to the recipient's own work.
+
 ## 2. Version
 
 ### `GET /version`

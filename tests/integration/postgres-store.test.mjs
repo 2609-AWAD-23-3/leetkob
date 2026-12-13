@@ -26,6 +26,7 @@ import { newLab, LAB_KEY, LAB_NOW } from '../support/labs.mjs';
 import { EventEmitter, on } from 'node:events';
 import {
   notifyMarkChanged,
+  notifyRealtime,
   realtimeChannel,
 } from '../../dist/db/postgres/realtime.js';
 
@@ -77,9 +78,11 @@ if (!url) {
     makeFixture(options),
   );
 
-  test('postgres realtime publishes committed worker and mark notifications across stores', async (t) => {
+  test('postgres realtime publishes committed submission, TA and mark notifications across stores', async (t) => {
     const schema = `${run}_realtime`;
-    const clock = () => new Date(LAB_NOW);
+    const deadline = '2026-12-01T00:00:00.000Z';
+    let now = LAB_NOW;
+    const clock = () => new Date(now);
     const api = makeFixture({ seed: createStoreSeed(), clock }, schema);
     await api.ready;
     const worker = makeFixture({ clock }, schema);
@@ -100,7 +103,15 @@ if (!url) {
     });
     const next = async () => (await iterable.next()).value[0];
     assert.deepEqual(await next(), { type: 'snapshot' });
-    const lab = await api.store.createLab(newLab());
+    const lab = await api.store.createLab(
+      newLab({
+        deadline,
+        constraints: [
+          { id: 'c1', text: 'Rule one', deduction: 2 },
+          { id: 'c2', text: 'Rule two', deduction: 2 },
+        ],
+      }),
+    );
     const submission = await worker.store.submit({
       labId: lab.id,
       studentId: 'student-1',
@@ -123,7 +134,20 @@ if (!url) {
       jobId: job.id,
       leaseToken: job.leaseToken,
       judgeResult: { verdict: 'AC', tests: [{ testId: 't1', verdict: 'AC' }] },
-      verdicts: [],
+      verdicts: [
+        {
+          constraintId: 'c1',
+          verdict: 'violation',
+          evidence: [{ line: 1, text: 'private source' }],
+        },
+        { constraintId: 'c2', verdict: 'pass', evidence: [] },
+      ].map((verdict) => ({
+        ...verdict,
+        submissionId: submission.id,
+        unsureCause: null,
+        reason: 'Private judging result',
+        source: 'model',
+      })),
     });
     assert.deepEqual(await next(), { type: 'submission', ...address });
     assert.deepEqual(await api.store.getSubmissionSummary(address), {
@@ -142,6 +166,50 @@ if (!url) {
       undefined,
     );
     const channel = realtimeChannel(schema);
+    const labId = lab.id;
+    await client.query('BEGIN');
+    await notifyRealtime(
+      client,
+      { type: 'review', labId: 'rolled-back' },
+      channel,
+    );
+    await notifyRealtime(
+      client,
+      { type: 'appeal', labId: 'rolled-back' },
+      channel,
+    );
+    await client.query('ROLLBACK');
+    now = deadline;
+    const item = (await api.store.listReviewItems(labId)).find(
+      (row) => row.constraintId === 'c1',
+    );
+    await worker.store.decide({
+      itemId: item.id,
+      decision: 'violation',
+      taId: 'ta-1',
+      evidence: [{ line: 1, text: 'private source' }],
+    });
+    assert.deepEqual(await next(), { type: 'review', labId });
+    assert.equal(await worker.store.confirmPasses({ labId, taId: 'ta-1' }), 1);
+    assert.deepEqual(await next(), { type: 'review', labId });
+    assert.equal(await worker.store.confirmPasses({ labId, taId: 'ta-1' }), 0);
+    assert.equal(
+      (await worker.store.publishLab({ labId, publishedBy: 'ta-1' })).kind,
+      'published',
+    );
+    assert.deepEqual(await next(), { type: 'published', labId });
+    const appealInput = {
+      submissionId: submission.id,
+      constraintId: 'c1',
+      explanation: 'Private explanation.',
+    };
+    const created = await worker.store.createAppeal(appealInput);
+    assert.equal(created.kind, 'created');
+    assert.deepEqual(await next(), { type: 'appeal', labId });
+    assert.equal(
+      (await worker.store.createAppeal(appealInput)).kind,
+      'already-exists',
+    );
     await client.query('BEGIN');
     await notifyMarkChanged(
       client,
