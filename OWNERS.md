@@ -43,8 +43,8 @@ Thành viên: 23120328 Bửu Huỳnh Vĩnh Phúc (`BHVPhuc`), 23120409 Nguyễn 
 
 ## Vượt brief
 
-Bảng này điền khi tính năng vượt brief của PA05-T10 ([#74](https://github.com/2609-AWAD-23-3/leetkob/issues/74)) merge.
+Tính năng làm thêm ngoài brief, kèm nơi giám khảo xem được trên deployment và test giữ nó đúng.
 
-| Vượt brief          | Xem ở đâu | Test kiểm tra nó |
-| ------------------- | --------- | ---------------- |
-| (chờ PA05-T10, #74) |           |                  |
+| Vượt brief                                                                                                                                                                                                     | Xem ở đâu                                                                                                                                                | Test kiểm tra nó                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Realtime cho TA (PA05-T10, [#74](https://github.com/2609-AWAD-23-3/leetkob/issues/74); [#156](https://github.com/2609-AWAD-23-3/leetkob/pull/156), [#157](https://github.com/2609-AWAD-23-3/leetkob/pull/157)) | Đăng nhập TA của lớp, mở lab, vào tab Bài nộp hoặc Review queue và xem nhãn Trực tiếp. Bài nộp hoặc quyết định review mới tự cập nhật, không cần reload. | [`tests/contract/submission-events.test.mjs`](tests/contract/submission-events.test.mjs) (contract SSE cho TA và bộ lọc sinh viên), [`web/tests/ta-admin.test.tsx`](web/tests/ta-admin.test.tsx) (UI TA); evidence [`docs/evidence/PA05/T10/AI-LOG.md`](docs/evidence/PA05/T10/AI-LOG.md) |
