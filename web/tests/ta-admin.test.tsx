@@ -1066,9 +1066,12 @@ it.each(['click', 'Shift + click', 'kéo'] as const)(
     } else {
       await user.click(line(51));
     }
+    const warning = screen.getByText('Chỉ chọn tối đa 50 dòng bằng chứng.');
+    expect(warning).toBeVisible();
+    expect(warning.closest('[role="status"]')).not.toBeNull();
     expect(
-      screen.getByText('Chỉ chọn tối đa 50 dòng bằng chứng.'),
-    ).toBeVisible();
+      screen.getByRole('complementary', { name: 'Quyết định' }),
+    ).not.toContainElement(warning);
     expect(line(51)).toHaveAttribute('aria-pressed', 'false');
     expect(line(52)).toHaveAttribute('aria-pressed', 'false');
     expect(

@@ -267,14 +267,6 @@ function Decide({
                     khi bấm để chọn một khoảng.
                   </p>
                 )}
-                {overEvidenceLimit && !locked && (
-                  <div className="mb-2">
-                    <ProblemAlert
-                      variant="warning"
-                      title={`Chỉ chọn tối đa ${MAX_EVIDENCE_LINES} dòng bằng chứng.`}
-                    />
-                  </div>
-                )}
                 <Cluster>
                   {lines.length === 0 && (
                     <span className="text-sm text-muted-foreground">
@@ -330,6 +322,14 @@ function Decide({
           onToggleLine={toggle}
           onSelectLines={selectLines}
         />
+        {decision === 'violation' && overEvidenceLimit && !locked && (
+          <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-50 sm:left-auto sm:w-96">
+            <ProblemAlert
+              variant="warning"
+              title={`Chỉ chọn tối đa ${MAX_EVIDENCE_LINES} dòng bằng chứng.`}
+            />
+          </div>
+        )}
       </Panel>
     </PageColumns>
   );
