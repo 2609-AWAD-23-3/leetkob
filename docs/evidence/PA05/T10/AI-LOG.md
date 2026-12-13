@@ -50,3 +50,11 @@ Khi bỏ hẳn allowlist, test cũng thoát mã 1 vì nhận `review`. Khi gỡ 
 - **Changed:** Giữ lượt tải đang chạy của bảng Bài nộp và `useResource` trên màn lab TA. Nhiều yêu cầu làm mới trong lúc đó chỉ tạo một lượt kế tiếp. Khi đổi nguồn dữ liệu hoặc rời màn, hủy lượt đang chạy và bỏ lượt chờ. `useResource` bật chế độ này ở các nguồn dữ liệu nhận cập nhật SSE.
 - **Rejected:** Cách cũ hủy cả lượt tải đang chạy mỗi khi khóa làm mới đổi. Trong bản sao của `06a4966`, thêm riêng test mới và chạy `npm --prefix web test -- tests/ta-admin.test.tsx -t 'SSE đến nhanh hơn API' --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh`. Test thoát 1 vì bảng chưa hiện hàng mới khi lượt tải đầu trả kết quả. Trên bản sửa, cùng lệnh thoát 0. Fixture gửi SSE theo nhịp 400 ms và giữ mỗi phản hồi bằng promise để kiểm tra Bài nộp, Review queue, dữ liệu điểm và số lượt tải kế tiếp.
 - **Quality checks:** `npm --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` có 137 test pass. Web lint, type-check, build, `npm run format-check` và `git diff --check` thoát 0. Ca P2 chạy với API fixture trong bộ test web.
+
+## 2026-12-13 — Caddy cho stream của TA
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** Phúc nhờ nối cấu hình SSE cho TA và triển khai preview từ bản đã merge UI T10.
+- **Changed:** Thêm `/labs/*/events` vào matcher `@sse` cùng đường dẫn student. Caddy trả `Valid configuration` khi kiểm tra cấu hình mới bằng container hiện tại.
+- **Rejected:** Để SSE của TA đi qua nhánh proxy HTTP dùng chung. Nhánh SSE riêng có `flush_interval -1` và chuyển tiếp stream không qua khối nén.
+- **By hand:** Phúc yêu cầu triển khai sau khi Vượng bàn giao trên #74. Codex sửa cấu hình và chạy kiểm tra.
