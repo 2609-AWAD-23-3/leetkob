@@ -27,14 +27,14 @@ export function notifyRealtime(
 ) {
   const { type, labId } = notice;
   const ids =
-    type === 'published'
-      ? { type, labId }
-      : {
+    'studentId' in notice
+      ? {
           type,
           labId,
           studentId: notice.studentId,
           submissionId: notice.submissionId,
-        };
+        }
+      : { type, labId };
   return tx.query('SELECT pg_notify($1, $2)', [channel, JSON.stringify(ids)]);
 }
 
@@ -72,8 +72,12 @@ function parseNotice(payload: string | undefined): RealtimeNotice | undefined {
       typeof notice.labId !== 'string'
     )
       return;
-    if (notice.type === 'published')
-      return { type: 'published', labId: notice.labId };
+    if (
+      notice.type === 'published' ||
+      notice.type === 'review' ||
+      notice.type === 'appeal'
+    )
+      return { type: notice.type, labId: notice.labId };
     if (
       (notice.type === 'submission' || notice.type === 'mark') &&
       'studentId' in notice &&

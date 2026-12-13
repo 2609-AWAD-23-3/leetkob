@@ -24,7 +24,7 @@ import {
   type PostgresContext,
   type Queryable,
 } from './client.js';
-import { notifyMarkChanged } from './realtime.js';
+import { notifyMarkChanged, notifyRealtime } from './realtime.js';
 import { COUNTED_SUBMISSIONS_SQL } from './submissions.js';
 
 interface SubmissionRow {
@@ -339,6 +339,11 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
         const { rows } = await client.query<AppealRow>(
           `${APPEAL_SELECT} WHERE a.id = $1`,
           [id],
+        );
+        await notifyRealtime(
+          client,
+          { type: 'appeal', labId: submission.lab_id },
+          ctx.realtimeChannel,
         );
         return { kind: 'created', appeal: toAppeal(rows[0]!) } as const;
       });

@@ -164,6 +164,7 @@ export function createMarkStore(ctx: Context): MarkStore {
       if (ctx.state.appeals.has(stored.id))
         throw new Error('Duplicate generated appeal ID');
       ctx.state.appeals.set(stored.id, stored);
+      ctx.notify?.({ type: 'appeal', labId: stored.labId });
       return { kind: 'created', appeal: toAppeal(stored) };
     },
 

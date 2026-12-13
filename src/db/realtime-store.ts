@@ -8,7 +8,7 @@ export type SubmissionAddress = {
 
 export type RealtimeNotice =
   | ({ type: 'submission' | 'mark' } & SubmissionAddress)
-  | { type: 'published'; labId: string };
+  | { type: 'published' | 'review' | 'appeal'; labId: string };
 
 export type RealtimeSignal = RealtimeNotice | { type: 'snapshot' };
 export type RealtimeListener = (signal: RealtimeSignal) => void;

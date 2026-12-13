@@ -27,9 +27,18 @@ async function fixture(t, interval = 60_000) {
       deadline: '2026-11-23T00:00:00.000Z',
     }),
   );
+  const otherLab = await store.createLab(
+    newLab({ classId: 'class-2', createdBy: 'ta-2' }),
+  );
   const headers = new Map();
   const tokenByUser = new Map();
-  for (const [index, userId] of ['student-1', 'student-2', 'ta-1'].entries()) {
+  for (const [index, userId] of [
+    'student-1',
+    'student-2',
+    'ta-1',
+    'ta-2',
+    'admin-1',
+  ].entries()) {
     const token = Buffer.alloc(32, index + 1).toString('base64url');
     await store.createSession({
       tokenHash: tokenHash(token),
@@ -57,17 +66,20 @@ async function fixture(t, interval = 60_000) {
   });
   const origin = await app.listen({ host: '127.0.0.1', port: 0 });
   t.after(() => app.close());
-  const open = (userId, labId = lab.id) =>
-    fetch(`${origin}/labs/${labId}/submissions/mine/events`, {
+  const openStream = (path, userId, labId) =>
+    fetch(`${origin}/labs/${labId}${path}`, {
       headers: headers.get(userId),
       signal: AbortSignal.timeout(8000),
     });
   return {
     app,
-    open,
+    open: (userId, labId = lab.id) =>
+      openStream('/submissions/mine/events', userId, labId),
+    openTa: (userId, labId = lab.id) => openStream('/events', userId, labId),
     store,
     lab,
     draft,
+    otherLab,
     clock,
     setTime: (value) => {
       time = value;
@@ -105,6 +117,145 @@ function readFrames(response) {
     },
   };
 }
+
+test('TA stream requires a TA in the lab class and limits open streams per account', async (t) => {
+  const { app, openTa, draft, otherLab } = await fixture(t);
+  for (const [status, slug, user, labId] of [
+    [401, 'unauthenticated'],
+    [403, 'forbidden', 'student-1'],
+    [403, 'forbidden', 'admin-1'],
+    [404, 'not-found', 'ta-2'],
+    [404, 'not-found', 'ta-1', otherLab.id],
+    [404, 'not-found', 'ta-1', 'missing'],
+    [400, 'validation', 'ta-1', 'bad.id'],
+  ]) {
+    const response = await openTa(user, labId);
+    assert.equal(response.status, status);
+    assert.match(
+      response.headers.get('content-type'),
+      /^application\/problem\+json/,
+    );
+    assert.match((await response.json()).type, new RegExp(`/${slug}$`));
+  }
+  const responses = await Promise.all(
+    Array.from({ length: 6 }, (_, index) =>
+      openTa('ta-1', index % 2 ? draft.id : undefined),
+    ),
+  );
+  assert.equal(responses.filter(({ status }) => status === 200).length, 5);
+  const rejected = responses.find(({ status }) => status === 429);
+  assert.match((await rejected.json()).type, /\/rate-limited$/);
+  const other = await openTa('ta-2', otherLab.id);
+  assert.equal(other.status, 200);
+  assert.equal(
+    other.headers.get('content-type'),
+    'text/event-stream; charset=utf-8',
+  );
+  assert.equal(other.headers.get('cache-control'), 'no-store');
+  assert.equal(other.headers.get('x-accel-buffering'), 'no');
+  await app.close();
+});
+
+test('student stream ignores TA-only and unknown notices while TA gets only IDs for its lab', async (t) => {
+  const { open, openTa, store, lab, otherLab, signal, setTime } =
+    await fixture(t);
+  const student = readFrames(await open('student-1'));
+  const ta = readFrames(await openTa('ta-1'));
+  const otherTa = readFrames(await openTa('ta-2', otherLab.id));
+  const studentSnapshot = await student.event();
+  const labSnapshot = ['snapshot', { labId: lab.id }];
+  const otherSnapshot = ['snapshot', { labId: otherLab.id }];
+  assert.deepEqual(await ta.event(), labSnapshot);
+  assert.deepEqual(await otherTa.event(), otherSnapshot);
+  const submission = await store.submit({
+    labId: lab.id,
+    studentId: 'student-2',
+    code: 'private source',
+  });
+  const address = { labId: lab.id, submissionId: submission.id };
+  assert.deepEqual(await ta.event(), ['submission', address]);
+  const job = await store.claim({
+    workerId: 'worker-test',
+    leaseMs: 1000,
+    maxAttempts: 1,
+  });
+  assert.deepEqual(await ta.event(), ['submission', address]);
+  await store.complete({
+    jobId: job.id,
+    leaseToken: job.leaseToken,
+    judgeResult: { verdict: 'AC', tests: [{ testId: 't1', verdict: 'AC' }] },
+    verdicts: [
+      {
+        submissionId: submission.id,
+        constraintId: 'c1',
+        verdict: 'violation',
+        evidence: [{ line: 1, text: 'private source' }],
+        unsureCause: null,
+        reason: 'Private model output',
+        source: 'model',
+      },
+    ],
+  });
+  assert.deepEqual(await ta.event(), ['submission', address]);
+  const [item] = await store.listReviewItems(lab.id);
+  await store.decide({
+    itemId: item.id,
+    decision: 'violation',
+    taId: 'ta-1',
+    evidence: [{ line: 1, text: 'private source' }],
+  });
+  assert.deepEqual(await ta.event(), ['review', { labId: lab.id }]);
+  setTime(endIso);
+  assert.equal(
+    (await store.publishLab({ labId: lab.id, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  assert.deepEqual(await ta.event(), ['published', { labId: lab.id }]);
+  assert.deepEqual(await student.event(), [
+    'published',
+    { labId: lab.id, publishedAt: endIso, counted: null },
+  ]);
+  const { appeal } = await store.createAppeal({
+    submissionId: submission.id,
+    constraintId: 'c1',
+    explanation: 'Private explanation.',
+  });
+  assert.deepEqual(await ta.event(), ['appeal', { labId: lab.id }]);
+  await store.decideAppeal({
+    appealId: appeal.id,
+    taId: 'ta-1',
+    decision: 'accepted',
+    reason: 'Verified.',
+  });
+  assert.deepEqual(await ta.event(), ['mark', address]);
+  signal({ type: 'snapshot' });
+  assert.deepEqual(await ta.event(), labSnapshot);
+  assert.deepEqual(await student.event(), studentSnapshot);
+  assert.deepEqual(await otherTa.event(), otherSnapshot);
+  signal({ type: 'future', labId: lab.id });
+  signal({ type: 'snapshot' });
+  assert.deepEqual(await student.event(), studentSnapshot);
+  assert.deepEqual(await otherTa.event(), otherSnapshot);
+  await Promise.all([student.cancel(), ta.cancel(), otherTa.cancel()]);
+});
+
+test('TA stream rechecks membership and session before sending an event', async (t) => {
+  const { openTa, store, lab, otherLab, revoke, signal } = await fixture(t);
+  const ta = readFrames(await openTa('ta-1'));
+  const otherTa = readFrames(await openTa('ta-2', otherLab.id));
+  await ta.event();
+  await otherTa.event();
+  const getMembership = store.getMembership;
+  store.getMembership = (userId, classId) =>
+    userId === 'ta-1' ? undefined : getMembership(userId, classId);
+  await revoke('ta-2');
+  signal({ type: 'review', labId: lab.id });
+  signal({ type: 'appeal', labId: otherLab.id });
+  assert.equal(await ta.event(), null);
+  assert.equal(await otherTa.event(), null);
+  assert.equal((await openTa('ta-1')).status, 404);
+  assert.equal((await openTa('ta-2', otherLab.id)).status, 401);
+});
 
 test('submission stream errors are problem+json before SSE and sixth stream is limited per student', async (t) => {
   const { app, open, draft } = await fixture(t);
