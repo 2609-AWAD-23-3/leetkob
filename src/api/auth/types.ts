@@ -106,6 +106,10 @@ export type ProblemSlug =
   | 'submission-not-counted'
   | 'appeal-already-decided'
   | 'lab-not-published'
+  | 'lab-content-published'
+  | 'lab-content-has-submissions'
+  | 'lab-content-stale'
+  | 'lab-content-constraint-locked'
   | 'client-error'
   | 'internal';
 

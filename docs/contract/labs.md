@@ -1,6 +1,6 @@
 # Labs — PA03-T04 phase 2
 
-The lab API supports creation, reads and audited deadline extensions. The clock determines draft/open/closed. Publication and grading use their own contracts.
+The lab API supports creation, reads, audited content edits and deadline extensions. The clock determines draft/open/closed. Publication and grading use their own contracts.
 
 ## Endpoints and authorization
 
@@ -11,12 +11,29 @@ All lab routes use server session Bearer auth and `Cache-Control: no-store`.
 | POST /classes/:classId/labs | 201 `{ lab }`; Location: /labs/:id |
 | GET /classes/:classId/labs | 200 `{ labs: [...] }`, no pagination |
 | GET /labs/:labId | 200 `{ lab }`, role-specific detail |
+| GET /labs/:labId/content | 200 `{ content, revision, blockedBy, constraintsLimited, history }`, assigned TA only |
+| PATCH /labs/:labId/content | 200 `{ revision }`, assigned TA only before the first submission and before Publish |
 | GET /labs/:labId/deadline | 200 `{ history }`, most recent extension first, assigned TA only |
 | PATCH /labs/:labId/deadline | 200 `{ change }`, assigned TA only before Publish |
 
 Validate authentication, path ID, role and class membership before reading upload bodies. IDs match `[a-zA-Z0-9_-]{1,64}`. Only class TAs create labs. Student/admin creation and all admin lab access return 403. Missing/invalid/expired session returns 401 with WWW-Authenticate: Bearer. Unknown or inaccessible resources and student requests for draft labs return 404. A valid class with no visible labs returns an empty array.
 
 TA/student reads require both their principal role and matching membership role. Students can see labs of multiple classes if enrolled in them, but never other students' test/review data. Authorization is checked again on replay. Body identity fields, role and phase are rejected: classId comes from the path, createdBy from the session.
+
+## Lab content edits (PA05-T05)
+
+`GET /labs/:labId/content` returns the current `content: { statement, tests, constraints }`, a numeric `revision` (0 until the first change), `blockedBy` (`null`, `has-submissions`, or `published`), `constraintsLimited` (true at or after opening), and `history` in newest revision order. Each history entry contains `revision`, `fields` (the changed field names), `changedAt`, and `changedBy: { id, displayName }`. Assigned TAs can read the history after the lab is locked.
+
+`PATCH /labs/:labId/content` requires JSON with exactly `statement`, `tests`, `constraints`, and the nonnegative integer `revision` returned by GET. The three content fields replace their previous values together. The creation rules below also apply to content fields, including the same byte limits, unique IDs, test/constraint order and preservation of whitespace. All other lab fields are immutable through this endpoint. The deadline extension endpoint still applies separately.
+
+The server checks membership again when saving and serializes the check and write with submission intake and Publish under the lab row lock. A successful change updates the content and records one history entry in the same transaction. An identical payload based on the current revision returns the same revision and leaves history as it was. Students and admins receive `403`; unknown labs and TAs outside the class receive `404`. A valid edit returns `409` with one of these problem types:
+
+- `lab-content-published` when the lab has been published, even if it has no submissions.
+- `lab-content-has-submissions` as soon as any submission exists, regardless of judge status.
+- `lab-content-stale` when another TA already saved a newer revision. Load the current revision again before editing.
+- `lab-content-constraint-locked` when the request adds a constraint or raises an existing deduction at or after the opening time, even if no submissions exist. [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) still allows a clarification that preserves meaning, a lower deduction, or removal. The server checks IDs and deductions. TAs are responsible for preserving meaning when clarifying the text.
+
+After the first successful content change, `GET /labs/:labId` includes the optional ISO timestamp `contentChangedAt` for both TAs and students. Student responses still omit tests and the TA-only edit history.
 
 ## Deadline extensions (PA05-T05)
 
@@ -71,7 +88,7 @@ PostgreSQL serializes a scope with a transaction-level advisory lock. Lab, tests
 
 ## Read DTOs and errors
 
-List items contain `id`, `classId`, `title`, `opensAt`, `deadline`, `createdAt`, `phase` and `publishedAt` (UTC timestamp or `null`). Items are ordered by creation time descending and ID ascending (C/ASCII order). TA details contain the full Lab (including `modelCostCapUsd`) plus phase. Student details contain exactly id, classId, title, statement, opensAt, deadline, limits, constraints, phase. Students retain access to closed labs of their classes. Timestamps determine phase at the boundaries. The lab opens at `opensAt` and closes at `deadline`.
+List items contain `id`, `classId`, `title`, `opensAt`, `deadline`, `createdAt`, `phase` and `publishedAt` (UTC timestamp or `null`). Items are ordered by creation time descending and ID ascending (C/ASCII order). TA details contain the full Lab (including `modelCostCapUsd`) plus phase. Student details contain `id`, `classId`, `title`, `statement`, `opensAt`, `deadline`, `limits`, `constraints`, `phase` and optional `contentChangedAt`. Students retain access to closed labs of their classes. Timestamps determine phase at the boundaries. The lab opens at `opensAt` and closes at `deadline`.
 
 For a student caller, each visible list item includes `mine` for the authenticated student. Draft labs are omitted from the list and return 404 on direct reads. TA list items omit `mine`.
 
@@ -82,4 +99,4 @@ For a student caller, each visible list item includes `mine` for the authenticat
 | `published`, `score` | Whether the lab is published and the same score returned by `marks/mine`. Before Publish the score is `null`. A published lab with no eligible submission has score 0. |
 | `pendingAppeals` | The number of pending appeals for the counted attempt. Before Publish the count is 0. |
 
-Errors use the existing RFC 9457 namespace and application/problem+json: 400 validation/parsing/time; 401 unauthenticated; 403 wrong role; 404 inaccessible/unknown; 409 key conflict; 413 byte limit; 415 media type; 503 temporary database outage; 500 sanitized internal failures. Never map every Store TypeError to client validation: only the parsing/validation boundary does that. Responses/logs do not include raw database errors or uploaded payloads.
+Errors use the existing RFC 9457 namespace and application/problem+json: 400 validation/parsing/time; 401 unauthenticated; 403 wrong role; 404 inaccessible/unknown; 409 key or edit conflict; 413 byte limit; 415 media type; 503 temporary database outage; 500 sanitized internal failures. Never map every Store TypeError to client validation: only the parsing/validation boundary does that. Responses/logs do not include raw database errors or uploaded payloads.

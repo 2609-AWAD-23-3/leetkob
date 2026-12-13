@@ -54,6 +54,7 @@ const TABLES = [
   'submissions',
   'publications',
   'lab_deadline_changes',
+  'lab_content_changes',
   'lab_constraints',
   'lab_tests',
   'labs',

@@ -483,6 +483,10 @@ test('labs: Swagger describes the mounted routes, upload schema and student-safe
     'tests' in document.components.schemas.StudentLab.properties,
     false,
   );
+  const edit = document.paths['/labs/{labId}/content'];
+  assert.deepEqual(edit.get.security, [{ bearerAuth: [] }]);
+  assert.equal(edit.patch.operationId, 'editLabContent');
+  assert.ok(edit.patch.responses[409]);
   const { LabSummary, StudentLabStatus } = document.components.schemas;
   assert.equal(LabSummary.properties.publishedAt.nullable, true);
   assert.equal(
@@ -500,6 +504,198 @@ test('labs: Swagger describes the mounted routes, upload schema and student-safe
       .$ref,
     '#/components/schemas/Problem',
   );
+});
+
+test('lab content: TA edits all fields, reads history, and cannot overwrite a newer revision', async (t) => {
+  const h = await labsHarness(t);
+  const { lab } = (
+    await h.create(labBody({ opensAt: '2026-11-23T00:00:00.000Z' }))
+  ).json();
+  const url = `/labs/${lab.id}/content`;
+  const headers = h.headers['ta-1'];
+  const get = () => h.app.inject({ url, headers });
+  const patch = (payload) =>
+    h.app.inject({ method: 'PATCH', url, headers, payload });
+  const initial = (await get()).json();
+  assert.deepEqual(initial, {
+    content: { statement: lab.statement, tests: lab.tests, constraints: [] },
+    revision: 0,
+    blockedBy: null,
+    constraintsLimited: false,
+    history: [],
+  });
+  const content = {
+    statement: '  Đề đã sửa\n',
+    tests: [
+      { id: 't2', input: ' 1\n', expectedOutput: '1\n' },
+      { id: 't1', input: '', expectedOutput: '' },
+    ],
+    constraints: [{ id: 'c1', text: 'Không dùng sort', deduction: 2 }],
+  };
+  const saved = await patch({ ...content, revision: 0 });
+  assert.equal(saved.statusCode, 200, saved.body);
+  assert.deepEqual(saved.json(), { revision: 1 });
+  assert.deepEqual((await patch({ ...content, revision: 1 })).json(), {
+    revision: 1,
+  });
+  const stale = await patch({
+    ...content,
+    revision: 0,
+    statement: 'Stale statement',
+  });
+  assert.equal(stale.statusCode, 409);
+  assert.match(stale.json().type, /\/lab-content-stale$/);
+  const latest = (await get()).json();
+  assert.deepEqual(latest.content, content);
+  assert.equal(latest.history.length, 1);
+  assert.deepEqual(latest.history[0], {
+    revision: 1,
+    fields: ['statement', 'tests', 'constraints'],
+    changedAt: lab.createdAt,
+    changedBy: { id: 'ta-1', displayName: 'TA One' },
+  });
+  h.setTime(lab.opensAt);
+  const studentRead = (
+    await h.app.inject({
+      url: `/labs/${lab.id}`,
+      headers: h.headers['student-1'],
+    })
+  ).json().lab;
+  assert.equal(studentRead.statement, content.statement);
+  assert.deepEqual(studentRead.constraints, content.constraints);
+  assert.equal(studentRead.contentChangedAt, lab.createdAt);
+  assert.equal(Object.hasOwn(studentRead, 'tests'), false);
+  const taRead = (
+    await h.app.inject({ url: `/labs/${lab.id}`, headers })
+  ).json().lab;
+  assert.deepEqual(taRead, {
+    ...lab,
+    ...content,
+    phase: 'open',
+    contentChangedAt: lab.createdAt,
+  });
+});
+
+test('lab content: opening locks additions and higher deductions but permits clarifications, reductions and removal', async (t) => {
+  const h = await labsHarness(t);
+  const original = [
+    { id: 'c1', text: 'No map', deduction: 3 },
+    { id: 'c2', text: 'No sort', deduction: 2 },
+  ];
+  const { lab } = (await h.create(labBody({ constraints: original }))).json();
+  const url = `/labs/${lab.id}/content`;
+  const headers = h.headers['ta-1'];
+  const patch = (constraints) =>
+    h.app.inject({
+      method: 'PATCH',
+      url,
+      headers,
+      payload: {
+        revision: 0,
+        statement: lab.statement,
+        tests: lab.tests,
+        constraints,
+      },
+    });
+  const initial = (await h.app.inject({ url, headers })).json();
+  assert.equal(initial.constraintsLimited, true);
+  for (const invalid of [
+    [...original, { id: 'c3', text: 'New rule', deduction: 1 }],
+    [{ ...original[0], deduction: 4 }, original[1]],
+  ]) {
+    const response = await patch(invalid);
+    assert.equal(response.statusCode, 409);
+    assert.match(response.json().type, /\/lab-content-constraint-locked$/);
+  }
+  assert.deepEqual((await h.app.inject({ url, headers })).json(), initial);
+  const allowed = [{ id: 'c1', text: 'Do not use std::map', deduction: 2 }];
+  const response = await patch(allowed);
+  assert.equal(response.statusCode, 200, response.body);
+  const edited = (await h.app.inject({ url, headers })).json();
+  assert.deepEqual(edited.content.constraints, allowed);
+  assert.deepEqual(edited.history[0].fields, ['constraints']);
+});
+
+test('lab content: rejects unauthenticated, wrong role/class, invalid payload, submissions and Publish', async (t) => {
+  const h = await labsHarness(t);
+  const { lab } = (await h.create()).json();
+  const { lab: emptyLab } = (await h.create(labBody(), randomUUID())).json();
+  const url = `/labs/${lab.id}/content`;
+  const valid = {
+    revision: 0,
+    statement: 'Nội dung mới',
+    tests: lab.tests,
+    constraints: [],
+  };
+  for (const [user, status] of [
+    [undefined, 401],
+    ['student-1', 403],
+    ['admin-1', 403],
+    ['ta-2', 404],
+  ]) {
+    assert.equal(
+      (await h.app.inject({ url, headers: h.headers[user] })).statusCode,
+      status,
+    );
+    const rejected = await h.app.inject({
+      method: 'PATCH',
+      url,
+      headers: { ...h.headers[user], 'content-type': 'application/json' },
+      payload: '{',
+    });
+    assert.equal(rejected.statusCode, status);
+  }
+  const ta = h.headers['ta-1'];
+  const patch = (payload, target = url) =>
+    h.app.inject({ method: 'PATCH', url: target, headers: ta, payload });
+  assert.equal((await patch(valid, '/labs/missing/content')).statusCode, 404);
+  for (const payload of [
+    { ...valid, revision: -1 },
+    { ...valid, deadline: lab.deadline },
+    { ...valid, tests: [] },
+    { ...valid, tests: [...lab.tests, ...lab.tests] },
+    { ...valid, constraints: [{ id: 'c1', text: 'rule', deduction: 0 }] },
+  ])
+    assert.equal((await patch(payload)).statusCode, 400);
+  assert.equal(
+    (
+      await h.app.inject({
+        method: 'PATCH',
+        url,
+        headers: { ...ta, 'content-type': 'text/plain' },
+        payload: 'plain',
+      })
+    ).statusCode,
+    415,
+  );
+
+  await h.store.submit({
+    labId: lab.id,
+    studentId: 'student-1',
+    code: 'int main(){}',
+  });
+  const submitted = await patch(valid);
+  assert.equal(submitted.statusCode, 409);
+  assert.match(submitted.json().type, /\/lab-content-has-submissions$/);
+  h.setTime(emptyLab.deadline);
+  assert.equal(
+    (await h.store.publishLab({ labId: emptyLab.id, publishedBy: 'ta-1' }))
+      .kind,
+    'published',
+  );
+  const publishedPath = `/labs/${emptyLab.id}/content`;
+  const published = await patch(valid, publishedPath);
+  assert.equal(published.statusCode, 409);
+  assert.match(published.json().type, /\/lab-content-published$/);
+  for (const [path, blockedBy] of [
+    [url, 'has-submissions'],
+    [publishedPath, 'published'],
+  ]) {
+    const snapshot = (await h.app.inject({ url: path, headers: ta })).json();
+    assert.equal(snapshot.blockedBy, blockedBy);
+    assert.equal(snapshot.content.statement, lab.statement);
+    assert.deepEqual(snapshot.history, []);
+  }
 });
 
 test('labs: only the assigned TA can extend or read the deadline history', async (t) => {

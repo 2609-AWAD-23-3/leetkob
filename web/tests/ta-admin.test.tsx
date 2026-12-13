@@ -12,6 +12,8 @@ import { saveToken } from '@/api';
 import type {
   Appeal,
   ClassInfo,
+  LabContent,
+  LabContentSnapshot,
   LabDeadlineChange,
   LabMarks,
   Mark,
@@ -195,6 +197,18 @@ function signedIn(role: Role, routes: Record<string, Handler> = {}) {
     'GET /labs/lab-1': () => Response.json({ lab }),
     'GET /labs/lab-1/review-queue': () => Response.json(queue()),
     'GET /labs/lab-1/deadline': () => Response.json({ history: [] }),
+    'GET /labs/lab-1/content': () =>
+      Response.json({
+        content: {
+          statement: lab.statement,
+          tests: lab.tests,
+          constraints: lab.constraints,
+        },
+        revision: 0,
+        blockedBy: null,
+        constraintsLimited: true,
+        history: [],
+      }),
     'GET /labs/lab-1/marks': () => Response.json(sheet()),
     'GET /labs/lab-1/appeals?status=pending': () =>
       Response.json({ appeals: [] }),
@@ -225,6 +239,150 @@ function at(path: string) {
 
 const body = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+it('đề bài: sửa nội dung lab, cập nhật bản đọc và hiện lịch sử chỉnh sửa', async () => {
+  const path = '/labs/lab-1/content';
+  let snapshot: LabContentSnapshot = {
+    content: {
+      statement: lab.statement,
+      tests: lab.tests,
+      constraints: lab.constraints,
+    },
+    revision: 0,
+    blockedBy: null,
+    constraintsLimited: true,
+    history: [],
+  };
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1': () =>
+      Response.json({ lab: { ...lab, ...snapshot.content } }),
+    [`GET ${path}`]: () => Response.json(snapshot),
+    [`PATCH ${path}`]: (init) => {
+      const { revision, ...content } = body(init) as LabContent & {
+        revision: number;
+      };
+      snapshot = {
+        ...snapshot,
+        content,
+        revision: revision + 1,
+        history: [
+          {
+            revision: revision + 1,
+            fields: ['statement', 'tests', 'constraints'],
+            changedAt: lab.createdAt,
+            changedBy: { id: 'u1', displayName: 'TA phụ trách' },
+          },
+        ],
+      };
+      return Response.json({ revision: snapshot.revision });
+    },
+  });
+  at('/labs/lab-1/statement');
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Sửa nội dung' },
+      { timeout: 3500 },
+    ),
+  );
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Sửa nội dung lab' }),
+  );
+  expect(dialog.getByLabelText('Đề bài')).toHaveValue(lab.statement);
+  expect(dialog.getByLabelText('Input')).toHaveValue(lab.tests[0]?.input);
+  expect(dialog.getByRole('button', { name: 'Thêm ràng buộc' })).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText('Đề bài'), {
+    target: { value: 'Đề mới' },
+  });
+  fireEvent.change(dialog.getByLabelText('Output mong đợi'), {
+    target: { value: '3\n' },
+  });
+  fireEvent.change(dialog.getByLabelText('Nội dung'), {
+    target: { value: 'Không dùng sort.' },
+  });
+  await user.click(dialog.getByRole('button', { name: 'Lưu nội dung' }));
+  expect(await screen.findByText('Đề mới')).toBeVisible();
+  expect(await screen.findByText('Đề bài, Test case, Ràng buộc')).toBeVisible();
+  expect(screen.getByText(/TA phụ trách/)).toBeVisible();
+  expect(sent('PATCH', path).map(([, init]) => body(init))).toEqual([
+    {
+      revision: 0,
+      statement: 'Đề mới',
+      tests: [{ ...lab.tests[0], expectedOutput: '3\n' }],
+      constraints: [{ ...lab.constraints[0], text: 'Không dùng sort.' }],
+    },
+  ]);
+});
+
+it('đề bài: bài nộp đến trong lúc sửa lab giữ bản nhập và giải thích vì sao không lưu được', async () => {
+  const path = '/labs/lab-1/content';
+  const tests = Array.from({ length: 12 }, (_, index) => ({
+    id: `t${index + 1}`,
+    input: 'a b\n',
+    expectedOutput: '2\n',
+  }));
+  let blockedBy: LabContentSnapshot['blockedBy'] = null;
+  const { sent } = signedIn('TA', {
+    [`GET ${path}`]: () =>
+      Response.json({
+        content: {
+          statement: lab.statement,
+          tests,
+          constraints: lab.constraints,
+        },
+        revision: 0,
+        blockedBy,
+        constraintsLimited: true,
+        history: [],
+      }),
+    [`PATCH ${path}`]: () => {
+      blockedBy = 'has-submissions';
+      return problem(409, 'lab-content-has-submissions', 'Lab has submissions');
+    },
+  });
+  at('/labs/lab-1/statement');
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Sửa nội dung' },
+      { timeout: 3500 },
+    ),
+  );
+  const dialog = within(
+    screen.getByRole('dialog', { name: 'Sửa nội dung lab' }),
+  );
+  fireEvent.change(dialog.getByLabelText('Đề bài'), {
+    target: { value: 'Bản nhập của TA' },
+  });
+  const finalOutput = within(
+    dialog.getByRole('group', { name: 'Test 12' }),
+  ).getByLabelText('Output mong đợi');
+  fireEvent.change(finalOutput, { target: { value: 'Đáp án TA vừa nhập\n' } });
+  const save = dialog.getByRole('button', { name: 'Lưu nội dung' });
+  await user.click(save);
+  const alert = await dialog.findByRole('alert');
+  expect(alert).toHaveTextContent('Lab đã có bài nộp. Bạn chỉ có thể gia hạn.');
+  expect(save.closest('footer')).not.toBeNull();
+  expect(save.closest('footer')).toContainElement(alert);
+  expect(alert).toBeVisible();
+  expect(dialog.getByLabelText('Đề bài')).toHaveValue('Bản nhập của TA');
+  expect(finalOutput).toHaveValue('Đáp án TA vừa nhập\n');
+  await user.click(dialog.getByRole('button', { name: 'Huỷ' }));
+  expect(
+    await screen.findByText('Lab đã có bài nộp. Bạn chỉ có thể gia hạn.'),
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Sửa nội dung' })).toBeDisabled();
+  expect(sent('PATCH', path)).toHaveLength(1);
+  expect(body(sent('PATCH', path)[0]?.[1])).toMatchObject({
+    statement: 'Bản nhập của TA',
+    tests: [
+      ...tests.slice(0, 11),
+      { ...tests[11], expectedOutput: 'Đáp án TA vừa nhập\n' },
+    ],
+  });
+});
 
 it('đề bài: TA xác nhận gia hạn theo giờ Việt Nam, cập nhật hạn và thấy lịch sử', async ({
   onTestFinished,

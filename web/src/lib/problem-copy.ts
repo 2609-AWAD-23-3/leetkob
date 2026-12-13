@@ -20,6 +20,12 @@ const messages: Readonly<Partial<Record<string, string>>> = {
   'submission-not-counted': 'Bài này không phải bài được tính',
   'appeal-already-decided': 'Khiếu nại này đã được quyết định trước đó',
   'lab-not-published': 'Lab chưa công bố, chưa thể chỉnh điểm',
+  'lab-content-published': 'Lab đã công bố điểm. Nội dung đã khoá.',
+  'lab-content-has-submissions': 'Lab đã có bài nộp. Bạn chỉ có thể gia hạn.',
+  'lab-content-stale':
+    'Nội dung lab đã thay đổi. Đóng và mở lại form để lấy bản mới.',
+  'lab-content-constraint-locked':
+    'Lab đã mở. Chỉ được làm rõ câu chữ, giảm mức trừ hoặc xoá ràng buộc.',
   'before-deadline': 'Chưa tới hạn nộp, chưa thể Publish',
   'pending-reviews': 'Còn mục chưa chấm hoặc chưa review, chưa thể Publish',
   'student-has-submissions': 'Sinh viên đã nộp bài, không gỡ khỏi lớp được',

@@ -59,7 +59,7 @@ Mọi rule phải sẵn sàng vì giám khảo chọn ngẫu nhiên hai rule. Se
 | FAQ-03 | Hết hạn không nộp được; hạn tính theo lúc server nhận | Có; T04 hiện hạn và lỗi khi đóng |
 | FAQ-04 | Bài không Accepted là 0; nhập điểm tay là tuỳ chọn | T03 (0 điểm); không làm nhập điểm tay trước Publish |
 | FAQ-05 | TA chỉnh CPU 1–5 s, bộ nhớ 64–512 MB; code tối đa 64 KB | Có (API); T05 có ô nhập; T04 báo lỗi 413 |
-| FAQ-07 | Giới hạn sửa ràng buộc sau khi mở | Không có chức năng sửa ràng buộc, nên không vi phạm; giữ nguyên |
+| FAQ-07 | Giới hạn sửa ràng buộc sau khi mở | T05 cho sửa trước bài nộp đầu tiên và trước Publish. Từ lúc mở, server chặn thêm ràng buộc và tăng mức trừ, đồng thời ghi lịch sử chỉnh sửa. |
 | FAQ-08 | Trước Publish chỉ thấy kết quả test; sau Publish thấy khoản trừ, không thấy `unsure`, đề xuất bị bác, mẫu 10% | T03, T04 |
 | FAQ-09 | TA thấy nguyên nhân `unsure`; phải chọn; `violation` phải chỉ ít nhất một dòng | Có (API); T05 có chọn dòng |
 | FAQ-10 | TA mở mọi bài của lab và đổi verdict trước Publish, có nhật ký | Có (API `review-items`); T05 có màn hình mọi bài |

@@ -48,6 +48,12 @@ export function addLabsOpenApi(document: Document): void {
     example,
   });
   const security = [{ bearerAuth: [] }];
+  const revision = { type: 'integer', minimum: 0 } as const;
+  const contentProperties = {
+    statement: { type: 'string', minLength: 1 },
+    tests: { type: 'array', minItems: 1, maxItems: 100, items: ref('LabTest') },
+    constraints: { type: 'array', maxItems: 50, items: ref('LabConstraint') },
+  } satisfies NonNullable<Exclude<Schema, { $ref: string }>['properties']>;
   const deadlineInput: Schema = {
     type: 'object',
     additionalProperties: false,
@@ -68,6 +74,37 @@ export function addLabsOpenApi(document: Document): void {
       'TA creates labs; students see only their own classes, without judge test data.',
   });
   Object.assign(document.components!.schemas!, {
+    LabContent: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['statement', 'tests', 'constraints'],
+      properties: contentProperties,
+    },
+    LabContentChange: {
+      type: 'object',
+      required: ['revision', 'fields', 'changedAt', 'changedBy'],
+      properties: {
+        revision: { type: 'integer', minimum: 1 },
+        fields: {
+          type: 'array',
+          minItems: 1,
+          uniqueItems: true,
+          items: {
+            type: 'string',
+            enum: ['statement', 'tests', 'constraints'],
+          },
+        },
+        changedAt: { type: 'string', format: 'date-time' },
+        changedBy: {
+          type: 'object',
+          required: ['id', 'displayName'],
+          properties: {
+            id: { type: 'string' },
+            displayName: { type: 'string' },
+          },
+        },
+      },
+    },
     LabDeadlineChange: {
       type: 'object',
       required: [
@@ -281,6 +318,7 @@ export function addLabsOpenApi(document: Document): void {
         deadline: { type: 'string', format: 'date-time' },
         limits: ref('LabLimits'),
         constraints: { type: 'array', items: ref('LabConstraint') },
+        contentChangedAt: { type: 'string', format: 'date-time' },
         phase: { type: 'string', enum: ['draft', 'open', 'closed'] },
       },
     },
@@ -319,6 +357,7 @@ export function addLabsOpenApi(document: Document): void {
         },
         tests: { type: 'array', items: ref('LabTest') },
         constraints: { type: 'array', items: ref('LabConstraint') },
+        contentChangedAt: { type: 'string', format: 'date-time' },
         createdBy: { type: 'string' },
         createdAt: { type: 'string', format: 'date-time' },
         phase: { type: 'string', enum: ['draft', 'open', 'closed'] },
@@ -454,6 +493,82 @@ export function addLabsOpenApi(document: Document): void {
           required: ['lab'],
           properties: { lab: { oneOf: [ref('TaLab'), ref('StudentLab')] } },
         }),
+      },
+    },
+  };
+  document.paths['/labs/{labId}/content'] = {
+    get: {
+      tags: ['Labs'],
+      operationId: 'getLabContent',
+      summary: 'Nội dung và lịch sử chỉnh sửa lab',
+      description:
+        'Chỉ TA được gán vào lớp. Lịch sử trả theo phiên bản mới nhất trước.',
+      security,
+      parameters: [parameter('labId', 'replace-with-created-lab-id')],
+      responses: {
+        ...errors,
+        200: response('Lab content, edit availability and history.', {
+          type: 'object',
+          required: [
+            'content',
+            'revision',
+            'blockedBy',
+            'constraintsLimited',
+            'history',
+          ],
+          properties: {
+            content: ref('LabContent'),
+            revision,
+            blockedBy: {
+              type: 'string',
+              nullable: true,
+              enum: ['published', 'has-submissions', null],
+            },
+            constraintsLimited: {
+              type: 'boolean',
+              description:
+                'True once intake opens. New constraints and higher deductions are forbidden.',
+            },
+            history: { type: 'array', items: ref('LabContentChange') },
+          },
+        }),
+      },
+    },
+    patch: {
+      tags: ['Labs'],
+      operationId: 'editLabContent',
+      summary: 'Sửa đề, test và ràng buộc của lab',
+      description:
+        'Chỉ TA được gán vào lớp, khi lab chưa công bố điểm và chưa có bài nộp. Gửi cả ba trường nội dung và revision đã đọc.',
+      security,
+      parameters: [parameter('labId', 'replace-with-created-lab-id')],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['statement', 'tests', 'constraints', 'revision'],
+              properties: { ...contentProperties, revision },
+            },
+          },
+        },
+      },
+      responses: {
+        ...errors,
+        200: response('Current revision after saving.', {
+          type: 'object',
+          required: ['revision'],
+          properties: { revision },
+        }),
+        409: {
+          description:
+            'Lab published (lab-content-published), lab already has submissions (lab-content-has-submissions), revision is stale (lab-content-stale), or new constraints or higher deductions after opening (lab-content-constraint-locked).',
+          content: { 'application/problem+json': { schema: ref('Problem') } },
+        },
+        413: error(413, 'Request body is too large.'),
+        415: error(415, 'Content-Type must be application/json.'),
       },
     },
   };

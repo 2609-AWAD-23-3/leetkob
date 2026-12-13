@@ -9,8 +9,14 @@ import {
   LAB_CREATION_TTL_MS,
 } from '../lab-creation.js';
 import {
+  changedLabFields,
+  constraintsMayChange,
+  labContent,
   validateDeadlineExtension,
+  validateLabContentEdit,
   type ClassLabSummary,
+  type LabContentChange,
+  type LabContentSnapshot,
   type LabStore,
   type StudentLabStatus,
 } from '../lab-store.js';
@@ -41,6 +47,7 @@ interface LabRow {
   model_cost_cap_usd: number;
   created_by: string;
   created_at: Date;
+  content_changed_at: Date | null;
 }
 
 interface ClassLabRow extends Pick<
@@ -63,19 +70,18 @@ export async function loadLabs(
   where: string,
   params: unknown[],
 ): Promise<Lab[]> {
-  const { rows } = await db.query<LabRow>(
-    `SELECT * FROM labs WHERE ${where} ORDER BY seq`,
+  const { rows } = await db.query<LabRow & Pick<Lab, 'tests' | 'constraints'>>(
+    `SELECT l.*,
+       (SELECT changed_at FROM lab_content_changes c WHERE c.lab_id = l.id
+        ORDER BY revision DESC LIMIT 1) AS content_changed_at,
+       COALESCE((SELECT json_agg(json_build_object(
+         'id', t.id, 'input', t.input, 'expectedOutput', t.expected_output
+       ) ORDER BY t.position) FROM lab_tests t WHERE t.lab_id = l.id), '[]') AS tests,
+       COALESCE((SELECT json_agg(json_build_object(
+         'id', c.id, 'text', c.text, 'deduction', c.deduction
+       ) ORDER BY c.position) FROM lab_constraints c WHERE c.lab_id = l.id), '[]') AS constraints
+     FROM labs l WHERE ${where} ORDER BY l.seq`,
     params,
-  );
-  if (rows.length === 0) return [];
-  const ids = rows.map((row) => row.id);
-  const tests = await db.query(
-    'SELECT * FROM lab_tests WHERE lab_id = ANY($1) ORDER BY position',
-    [ids],
-  );
-  const constraints = await db.query(
-    'SELECT * FROM lab_constraints WHERE lab_id = ANY($1) ORDER BY position',
-    [ids],
   );
   return rows.map((row) => ({
     id: row.id,
@@ -86,18 +92,13 @@ export async function loadLabs(
     deadline: isoRequired(row.deadline),
     limits: { cpuTimeMs: row.cpu_time_ms, memoryMb: row.memory_mb },
     modelCostCapUsd: row.model_cost_cap_usd,
-    tests: tests.rows
-      .filter((t) => t.lab_id === row.id)
-      .map((t) => ({
-        id: t.id,
-        input: t.input,
-        expectedOutput: t.expected_output,
-      })),
-    constraints: constraints.rows
-      .filter((c) => c.lab_id === row.id)
-      .map((c) => ({ id: c.id, text: c.text, deduction: c.deduction })),
+    tests: row.tests,
+    constraints: row.constraints,
     createdBy: row.created_by,
     createdAt: isoRequired(row.created_at),
+    ...(row.content_changed_at && {
+      contentChangedAt: isoRequired(row.content_changed_at),
+    }),
   }));
 }
 
@@ -127,24 +128,152 @@ export async function insertLab(db: Queryable, lab: Lab): Promise<void> {
       lab.createdAt,
     ],
   );
-  for (const [position, test] of lab.tests.entries()) {
+  await insertLabTests(db, lab.id, lab.tests);
+  await insertLabConstraints(db, lab.id, lab.constraints);
+}
+
+async function insertLabTests(
+  db: Queryable,
+  labId: string,
+  tests: Lab['tests'],
+) {
+  for (const [position, test] of tests.entries()) {
     await db.query(
       `INSERT INTO lab_tests (lab_id, id, position, input, expected_output)
        VALUES ($1, $2, $3, $4, $5)`,
-      [lab.id, test.id, position, test.input, test.expectedOutput],
-    );
-  }
-  for (const [position, constraint] of lab.constraints.entries()) {
-    await db.query(
-      `INSERT INTO lab_constraints (lab_id, id, position, text, deduction)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [lab.id, constraint.id, position, constraint.text, constraint.deduction],
+      [labId, test.id, position, test.input, test.expectedOutput],
     );
   }
 }
 
+async function insertLabConstraints(
+  db: Queryable,
+  labId: string,
+  constraints: Lab['constraints'],
+) {
+  for (const [position, constraint] of constraints.entries()) {
+    await db.query(
+      `INSERT INTO lab_constraints (lab_id, id, position, text, deduction)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [labId, constraint.id, position, constraint.text, constraint.deduction],
+    );
+  }
+}
+
+async function contentBlock(
+  db: Queryable,
+  labId: string,
+): Promise<LabContentSnapshot['blockedBy']> {
+  const {
+    rows: [row],
+  } = await db.query<{ published: boolean; submitted: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM publications WHERE lab_id = $1) AS published,
+            EXISTS (SELECT 1 FROM submissions WHERE lab_id = $1) AS submitted`,
+    [labId],
+  );
+  if (row!.published) return 'published';
+  return row!.submitted ? 'has-submissions' : null;
+}
+
 export function createLabStore(ctx: PostgresContext): LabStore {
   return {
+    async getLabContent(labId) {
+      await ctx.ready;
+      return transaction(ctx.pool, async (client) => {
+        await client.query(
+          'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY',
+        );
+        const lab = await getLab(client, labId);
+        if (!lab) return undefined;
+        const blockedBy = await contentBlock(client, labId);
+        const { rows } = await client.query<{
+          revision: number;
+          fields: LabContentChange['fields'];
+          changed_at: Date;
+          changed_by: string;
+          display_name: string;
+        }>(
+          `SELECT c.*, u.display_name FROM lab_content_changes c
+           JOIN users u ON u.id = c.changed_by
+           WHERE c.lab_id = $1 ORDER BY c.revision DESC`,
+          [labId],
+        );
+        return {
+          content: labContent(lab),
+          revision: rows[0]?.revision ?? 0,
+          blockedBy,
+          constraintsLimited: ctx.now() >= lab.opensAt,
+          history: rows.map((row) => ({
+            revision: row.revision,
+            fields: row.fields,
+            changedAt: isoRequired(row.changed_at),
+            changedBy: { id: row.changed_by, displayName: row.display_name },
+          })),
+        };
+      });
+    },
+    async editLabContent(labId, changedBy, input) {
+      const { content } = validateLabContentEdit({
+        ...input.content,
+        revision: input.revision,
+      });
+      await ctx.ready;
+      return transaction(ctx.pool, async (client) => {
+        // Intake and Publish use the same lab row lock.
+        const access = await client.query(
+          `SELECT 1 FROM labs l
+           JOIN class_memberships m ON m.class_id = l.class_id
+           JOIN users u ON u.id = m.user_id
+           WHERE l.id = $1 AND u.id = $2 AND u.role = 'TA' AND m.role = 'TA'
+           FOR UPDATE OF l FOR SHARE OF m`,
+          [labId, changedBy],
+        );
+        if (!access.rowCount) return { kind: 'not-found' };
+        const blockedBy = await contentBlock(client, labId);
+        if (blockedBy) return { kind: blockedBy };
+        const { rows } = await client.query<{ revision: number }>(
+          'SELECT revision FROM lab_content_changes WHERE lab_id = $1 ORDER BY revision DESC LIMIT 1',
+          [labId],
+        );
+        const revision = rows[0]?.revision ?? 0;
+        if (revision !== input.revision) return { kind: 'stale' };
+        const lab = (await getLab(client, labId))!;
+        const fields = changedLabFields(lab, content);
+        if (fields.length === 0) return { kind: 'saved', revision };
+        const changedAt = ctx.now();
+        if (
+          fields.includes('constraints') &&
+          !constraintsMayChange(lab, content.constraints, changedAt)
+        )
+          return { kind: 'constraint-locked' };
+        if (fields.includes('statement'))
+          await client.query('UPDATE labs SET statement = $2 WHERE id = $1', [
+            labId,
+            content.statement,
+          ]);
+        if (fields.includes('tests')) {
+          await client.query('DELETE FROM lab_tests WHERE lab_id = $1', [
+            labId,
+          ]);
+          await insertLabTests(client, labId, content.tests);
+        }
+        if (fields.includes('constraints')) {
+          await client.query('DELETE FROM lab_constraints WHERE lab_id = $1', [
+            labId,
+          ]);
+          await insertLabConstraints(client, labId, content.constraints);
+        }
+        await client.query('DELETE FROM review_samples WHERE lab_id = $1', [
+          labId,
+        ]);
+        await client.query(
+          `INSERT INTO lab_content_changes (lab_id, revision, fields, changed_at, changed_by)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [labId, revision + 1, fields, changedAt, changedBy],
+        );
+        return { kind: 'saved', revision: revision + 1 };
+      });
+    },
     async listLabDeadlineChanges(labId) {
       await ctx.ready;
       const { rows } = await ctx.pool.query<{

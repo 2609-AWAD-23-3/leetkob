@@ -511,6 +511,158 @@ if (!url) {
     assert.deepEqual(await fixture.store.listLabDeadlineChanges(lab.id), []);
   });
 
+  test('postgres lab content: history is atomic and competing edits use the current revision', async (t) => {
+    let now = LAB_NOW;
+    const fixture = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date(now),
+    });
+    const { store } = fixture;
+    const lab = await store.createLab(
+      newLab({ opensAt: '2026-11-23T00:00:00.000Z' }),
+    );
+    const initial = await store.getLabContent(lab.id);
+    const db = createPool(url, schemas.at(-1));
+    t.after(() => db.end());
+    const content = {
+      statement: 'Revised statement',
+      tests: [{ id: 'new', input: '\n', expectedOutput: '  ' }],
+      constraints: [{ id: 'C1', text: 'A constraint', deduction: 2 }],
+    };
+    const edit = (statement) =>
+      store.editLabContent(lab.id, 'ta-1', {
+        revision: 0,
+        content: { ...content, statement },
+      });
+    await db.query(`CREATE FUNCTION reject_content_history() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'test-only content audit failure'; END; $$`);
+    await db.query(`CREATE TRIGGER reject_content_history BEFORE INSERT ON lab_content_changes
+      FOR EACH ROW EXECUTE FUNCTION reject_content_history()`);
+    await assert.rejects(
+      edit(content.statement),
+      /test-only content audit failure/,
+    );
+    assert.deepEqual(await store.getLab(lab.id), lab);
+    assert.deepEqual(await store.getLabContent(lab.id), initial);
+    await db.query(
+      'DROP TRIGGER reject_content_history ON lab_content_changes',
+    );
+    const contenders = [content.statement, 'Other competing edit'];
+    const results = await Promise.all(contenders.map(edit));
+    assert.deepEqual(results.map(({ kind }) => kind).sort(), [
+      'saved',
+      'stale',
+    ]);
+    const winner =
+      contenders[results.findIndex(({ kind }) => kind === 'saved')];
+    const snapshot = await store.getLabContent(lab.id);
+    assert.deepEqual(snapshot, {
+      content: { ...content, statement: winner },
+      revision: 1,
+      blockedBy: null,
+      constraintsLimited: false,
+      history: [
+        {
+          revision: 1,
+          fields: ['statement', 'tests', 'constraints'],
+          changedAt: LAB_NOW,
+          changedBy: { id: 'ta-1', displayName: 'TA One' },
+        },
+      ],
+    });
+    assert.deepEqual(await store.getLab(lab.id), {
+      ...lab,
+      ...snapshot.content,
+      contentChangedAt: LAB_NOW,
+    });
+    now = lab.opensAt;
+    assert.equal((await store.getLabContent(lab.id)).constraintsLimited, true);
+    assert.deepEqual(
+      await store.editLabContent(lab.id, 'ta-1', {
+        revision: 1,
+        content: {
+          ...snapshot.content,
+          constraints: [{ ...snapshot.content.constraints[0], deduction: 3 }],
+        },
+      }),
+      { kind: 'constraint-locked' },
+    );
+    now = lab.deadline;
+    assert.equal(
+      (await store.publishLab({ labId: lab.id, publishedBy: 'ta-1' })).kind,
+      'published',
+    );
+    assert.deepEqual(
+      await store.editLabContent(lab.id, 'ta-1', {
+        revision: 1,
+        content: snapshot.content,
+      }),
+      { kind: 'published' },
+    );
+    await fixture.reset();
+    assert.equal(await store.getLabContent(lab.id), undefined);
+  });
+
+  test('postgres lab content: first submission committed while the edit waits blocks the entire edit', async () => {
+    const fixture = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date(LAB_NOW),
+    });
+    const { store } = fixture;
+    const lab = await store.createLab(newLab());
+    const db = new pg.Client({
+      connectionString: url,
+      options: `-c search_path=${schemas.at(-1)}`,
+    });
+    await db.connect();
+    let edit;
+    try {
+      // Model an intake transaction which has acquired the lab lock but has
+      // not committed its first submission yet.
+      await db.query('BEGIN');
+      await db.query('SELECT id FROM labs WHERE id = $1 FOR UPDATE', [lab.id]);
+      const input = {
+        revision: 0,
+        content: {
+          statement: 'Blocked edit',
+          tests: lab.tests,
+          constraints: lab.constraints,
+        },
+      };
+      edit = store.editLabContent(lab.id, 'ta-1', input);
+      let waiting = false;
+      for (let attempt = 0; attempt < 200 && !waiting; attempt++) {
+        const { rows } = await db.query(`
+          SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity
+            WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
+              AND query LIKE '%FOR UPDATE OF l%'
+          ) AS waiting
+        `);
+        waiting = rows[0].waiting;
+        if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(
+        waiting,
+        true,
+        'the edit must wait on the lab before checking submissions',
+      );
+      await db.query(
+        `INSERT INTO submissions (id, lab_id, student_id, code, submitted_at, status)
+        VALUES ('first-attempt', $1, 'student-1', 'int main(){}', $2, 'queued')`,
+        [lab.id, LAB_NOW],
+      );
+      await db.query('COMMIT');
+      assert.deepEqual(await edit, { kind: 'has-submissions' });
+      assert.deepEqual(await store.getLab(lab.id), lab);
+      assert.deepEqual((await store.getLabContent(lab.id)).history, []);
+    } finally {
+      await db.query('ROLLBACK');
+      await db.end();
+      await edit?.catch(() => {});
+    }
+  });
+
   test('postgres auth: invalid text returns 400 and valid Unicode still logs in', async (t) => {
     const fixture = makeFixture({});
     const app = createApp({ auth: { store: fixture.store } });
@@ -822,6 +974,7 @@ if (!url) {
         '0009_jobs_trace_context',
         '0010_pa05_classes_appeals_marks',
         '0011_lab_deadline_changes',
+        '0012_lab_content_changes',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -907,6 +1060,7 @@ if (!url) {
           '0009_jobs_trace_context',
           '0010_pa05_classes_appeals_marks',
           '0011_lab_deadline_changes',
+          '0012_lab_content_changes',
         ],
       );
     } finally {

@@ -120,3 +120,11 @@ Trước khi mở PR, chạy lại `npm --prefix web run lint`, `npm --prefix we
 ## 2026-12-13 — Giới hạn 50 dòng bằng chứng ở màn review
 
 OpenAI Codex xử lý góp ý P2 của Phúc trên nền `761f2d6aa374816b0aafa4873d909d8ffafe5f6c`. Thao tác làm tổng số dòng vượt giới hạn của contract sẽ hiện cảnh báo ngay và giữ lựa chọn hợp lệ trước đó. Ba test mới chọn đúng 50 dòng, thử thêm bằng click, Shift + click hoặc kéo, rồi xác nhận request lưu vẫn gửi đúng các dòng 1–50. API dùng mock trong suite web. 7 test review tập trung, toàn bộ web 113/113, lint, build gồm typecheck, root format-check và `git diff --check` đều exit 0.
+
+## 2026-12-13 — Sửa nội dung lab trước bài nộp đầu tiên
+
+- **Tool:** Codex. Kiểm tra trên thay đổi local từ `develop` `8ed22c9`, theo [góp ý của Vỹ](https://github.com/2609-AWAD-23-3/leetkob/issues/69#issuecomment-7657748772).
+- **Changed:** Thêm API và form sửa đề, test, ràng buộc. Migration `0012_lab_content_changes` ghi người sửa, giờ sửa và nhóm trường thay đổi cùng transaction. Phần check trước khi ghi dùng cùng khóa lab với intake và Publish. Revision ngăn ghi đè khi hai TA cùng mở form.
+- **Rejected:** Bản đầu áp dụng điều kiện chưa có bài nộp và chưa Publish cho mọi thay đổi ràng buộc. Đối chiếu [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) phát hiện các thao tác thêm ràng buộc hoặc tăng mức trừ từ lúc mở lab vẫn phải bị chặn. Đã sửa API, thêm test ở đúng thời điểm mở và thêm nhãn cập nhật cuối trên đề bài.
+- **Kiểm tra:** Contract lab 16 test, 2 test PostgreSQL tập trung và 2 test giao diện tập trung đều thoát 0. Kiểm tra trên Chromium với API local in-memory xác nhận lưu thay đổi, hiện lịch sử và giải thích khi lab có bài nộp bị khóa. `npm test` thoát 0 với 748 pass và 4 suite PostgreSQL được chạy riêng. Lint, type-check, format-check, web build và kiểm tra diff đạt.
+- **Lượt chạy đầy đủ:** `npm run test:db` thoát 0 với 176 pass. Lượt Vitest mặc định chạy cùng các bộ kiểm tra khác thoát 1 với 122 pass và 8 lỗi chờ UI hoặc timeout. Chạy lại bằng `npm --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` thoát 0 với 130 pass.

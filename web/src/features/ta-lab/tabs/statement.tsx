@@ -1,10 +1,11 @@
 import type { TaLab } from '@/api';
 import { DeductionBadge } from '@/components/badges';
-import { EmptyState, PageColumns, Panel, Reading } from '@/components/layout';
+import { EmptyState, PageColumns, Panel } from '@/components/layout';
 import { Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import { formatNumber } from '@/lib/format';
 import { DeadlinePanel } from './deadline';
+import { LabContentPanel } from './lab-content';
 
 export function StatementTab({
   lab,
@@ -82,9 +83,11 @@ export function StatementTab({
         </>
       }
     >
-      <Panel title="Đề bài">
-        <Reading>{lab.statement}</Reading>
-      </Panel>
+      <LabContentPanel
+        labId={lab.id}
+        statement={lab.statement}
+        changed={changed}
+      />
       <DeadlinePanel lab={lab} published={published} changed={changed} />
       <Panel
         title="Ràng buộc"

@@ -2,7 +2,15 @@ import {
   DEFAULT_LAB_MODEL_COST_CAP_USD,
   type Lab,
 } from '../../shared/domain/index.js';
-import { validateDeadlineExtension, type LabStore } from '../lab-store.js';
+import {
+  changedLabFields,
+  constraintsMayChange,
+  labContent,
+  validateDeadlineExtension,
+  validateLabContentEdit,
+  type LabContentSnapshot,
+  type LabStore,
+} from '../lab-store.js';
 import {
   copyNewLab,
   requireOpensBeforeDeadline,
@@ -22,6 +30,12 @@ import {
 
 export function createLabStore(ctx: Context): LabStore {
   const marks = createMarkStore(ctx);
+  function contentBlock(labId: string): LabContentSnapshot['blockedBy'] {
+    if (ctx.state.publications.has(labId)) return 'published';
+    for (const submission of ctx.state.submissions.values())
+      if (submission.labId === labId) return 'has-submissions';
+    return null;
+  }
   const build = (
     input: Parameters<LabStore['createLab']>[0],
     createdAt = ctx.now(),
@@ -141,6 +155,62 @@ export function createLabStore(ctx: Context): LabStore {
     async getLab(labId) {
       const lab = ctx.state.labs.get(labId);
       return lab ? clone(lab) : undefined;
+    },
+
+    async getLabContent(labId) {
+      const lab = ctx.state.labs.get(labId);
+      if (!lab) return undefined;
+      const history = ctx.state.labContentChanges.get(labId) ?? [];
+      return clone({
+        content: labContent(lab),
+        revision: history[0]?.revision ?? 0,
+        blockedBy: contentBlock(labId),
+        constraintsLimited: ctx.now() >= lab.opensAt,
+        history,
+      });
+    },
+
+    async editLabContent(labId, changedBy, input) {
+      const { content } = validateLabContentEdit({
+        ...input.content,
+        revision: input.revision,
+      });
+      const { state } = ctx;
+      const lab = state.labs.get(labId);
+      const actor = state.users.get(changedBy);
+      if (
+        !lab ||
+        actor?.role !== 'TA' ||
+        state.memberships.get(key(changedBy, lab.classId))?.role !== 'TA'
+      )
+        return { kind: 'not-found' };
+      const blockedBy = contentBlock(labId);
+      if (blockedBy) return { kind: blockedBy };
+      const history = state.labContentChanges.get(labId) ?? [];
+      const revision = history[0]?.revision ?? 0;
+      if (revision !== input.revision) return { kind: 'stale' };
+      const fields = changedLabFields(lab, content);
+      if (fields.length === 0) return { kind: 'saved', revision };
+      const changedAt = ctx.now();
+      if (
+        fields.includes('constraints') &&
+        !constraintsMayChange(lab, content.constraints, changedAt)
+      )
+        return { kind: 'constraint-locked' };
+      const change = {
+        revision: revision + 1,
+        fields,
+        changedAt,
+        changedBy: { id: actor.id, displayName: actor.displayName },
+      };
+      state.labs.set(labId, {
+        ...lab,
+        ...content,
+        contentChangedAt: changedAt,
+      });
+      state.reviewSamples.delete(labId);
+      state.labContentChanges.set(labId, [change, ...history]);
+      return { kind: 'saved', revision: change.revision };
     },
 
     async listLabDeadlineChanges(labId) {

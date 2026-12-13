@@ -4,7 +4,7 @@ Issue [#69](https://github.com/2609-AWAD-23-3/leetkob/issues/69). Thực hiện:
 
 ## Phạm vi
 
-Chỉ sửa `web/`, backend giữ nguyên. Mọi màn dùng layout và component của T13.
+PR #129 bổ sung các màn hình TA và admin với layout và component của T13. PR #147 thêm luồng gia hạn và lịch sử gia hạn. PR #150 thêm chọn khoảng dòng bằng chứng. PR #155 bổ sung API, lịch sử và form sửa nội dung lab.
 
 - **Admin** ([`features/staff/`](../../../../web/src/features/staff/)):
   - Trang đầu là danh sách lớp, có nút tạo lớp.
@@ -25,24 +25,24 @@ Chỉ sửa `web/`, backend giữ nguyên. Mọi màn dùng layout và component
     - mọi bài nộp;
     - bảng điểm;
     - khiếu nại;
-    - đề bài.
+    - đề bài, lịch sử gia hạn và lịch sử sửa nội dung.
     Nút chính là Publish kèm số mục còn chờ. Sau Publish, nút chính là "Mở khiếu nại cũ nhất".
     Hai tab review hiển thị một dòng cho mỗi sinh viên, tách tổng hợp verdict hệ thống khỏi thanh tiến độ các mục bắt buộc của TA.
   - Chi tiết review theo bài được tính:
     - bấm **Mở bài** để xem mã nguồn và chọn từng ràng buộc trên cùng trang, lưu quyết định riêng cho từng mục;
     - verdict, nguồn (`hard_rule`/`model`), evidence, mức trừ, nguyên nhân và lý do `unsure`;
-    - code có số dòng, bấm để chọn dòng; chọn `violation` mà chưa chọn dòng thì không gửi (FAQ-09);
+    - code có số dòng, bấm để chọn từng dòng hoặc kéo và dùng Shift để chọn một khoảng. Quyết định `violation` cần ít nhất một dòng (FAQ-09) và mỗi lựa chọn có tối đa 50 dòng theo contract;
     - nút **Quay lại** đưa về đúng tab đã mở bài;
     - sau Publish thì khoá.
   - Khiếu nại: chấp nhận hoặc từ chối kèm lý do, qua hộp xác nhận.
   - Điểm một bài: phiếu điểm, chỉnh điểm có lý do qua hộp xác nhận (chỉ sau Publish), lịch sử điểm.
 - **Dùng chung:**
-  - [`FormDialog`](../../../../web/src/components/form-dialog.tsx): component mới, cần Vỹ review.
+  - [`FormDialog`](../../../../web/src/components/form-dialog.tsx): form sửa lab đặt thông báo lỗi và nút Lưu ngoài phần cuộn của nội dung.
   - `useRefreshOnFocus`: tải lại khi quay lại tab.
   - `vnLocalToIso` và `isoToVnLocal`.
   - Thêm câu báo cho `pending-reviews` và `student-has-submissions`.
   - Breadcrumb cho `/labs/:labId/*`.
-  - `Table`: bảng nằm trong Panel (`flush`) có lề 20px ở ô đầu và ô cuối, thẳng hàng với tiêu đề Panel. Cần Vỹ review.
+  - `Table`: bảng nằm trong Panel (`flush`) có lề 20px ở ô đầu và ô cuối, thẳng hàng với tiêu đề Panel.
 - **Route** ([route-config.tsx](../../../../web/src/app/route-config.tsx)):
   - Trang TA chỉ mở cho role `TA`; trang `/ta-accounts` chỉ mở cho `admin`.
   - `/classes/:classId` mở trang sinh viên hoặc trang staff tuỳ role.
@@ -137,6 +137,26 @@ Codex chụp ảnh và kiểm thử trên thay đổi local từ `8b4ff11`. `npm
 - **Lời giải thích khiếu nại bị lỗi dấu** (ảnh 13–15). Nguyên nhân: request gửi bằng `curl` trong Git Bash trên Windows, chữ tiếng Việt đi theo codepage của console. Đây là lỗi của cách gửi thử, không phải của API hay web; lý do do TA nhập trên màn hình vẫn đúng dấu.
 - **Lỗi 500 toàn trang:** gặp một lần khi build lại web lúc preview đang chạy (tên chunk đổi). Tải lại trang thì hết.
 
+### PR #155 — Sửa nội dung lab và các trạng thái khóa
+
+Codex kiểm tra trên thay đổi local từ `4b1a9a9` bằng Chromium và API Fastify local dùng store in-memory.
+
+**Lỗi khi đang sửa.** Ở viewport 1440 × 720, TA mở lab có 12 test case, sửa đề và output của test 12 rồi cuộn xuống test cuối. Sinh viên gửi bài đầu tiên qua API (HTTP 201). TA bấm **Lưu nội dung** và API trả HTTP 409 `lab-content-has-submissions`.
+
+- [Ảnh 19 — Lỗi hiện cạnh nút Lưu khi đang xem test 12](screens/19-ta-sua-lab-409-canh-nut-luu.png). Trong viewport 720 px, thông báo nằm ở y=592–643 và nút Lưu ở y=655–691.
+- [Ảnh 20 — Quay lên đầu form vẫn thấy bản nhập](screens/20-ta-sua-lab-giu-ban-nhap.png). Đề chưa lưu vẫn hiện trong form. Ảnh 19 cho thấy output mới ở test 12. API giữ đề gốc, revision 0 và lịch sử trống sau khi từ chối lưu.
+
+**Lưu thành công và mở lại.** Các ảnh sau chụp ở viewport 1440 × 900.
+
+| Trạng thái | Kết quả kiểm tra | Ảnh |
+| --- | --- | --- |
+| TA lưu nội dung trước bài nộp đầu tiên | API trả HTTP 200, revision tăng lên 1. Tab Đề bài hiện đề mới, ràng buộc đã sửa và lịch sử ghi người sửa, thời điểm cùng ba nhóm trường thay đổi. | [21 — Đã lưu và có lịch sử](screens/21-ta-sua-lab-da-luu-va-lich-su.png) |
+| TA mở lab đã có bài nộp | Nút **Sửa nội dung** bị vô hiệu hóa và có lý do. Nút **Gia hạn** vẫn dùng được trước Publish. | [22 — Khóa khi có bài nộp](screens/22-ta-sua-lab-khoa-khi-co-bai-nop.png) |
+| TA mở lab đã Publish | API Publish trả HTTP 200. Tab Đề bài báo khóa cả nội dung và hạn nộp. | [23 — Khóa sau Publish](screens/23-ta-sua-lab-khoa-sau-publish.png) |
+| Sinh viên mở đề đã sửa | Sinh viên thấy đề mới và dòng **Cập nhật lần cuối**. | [24 — Sinh viên xem thời điểm cập nhật](screens/24-sinh-vien-xem-thoi-diem-cap-nhat-de.png) |
+
+`npm --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` thoát 0, 130 test pass. Web lint, typecheck, build và root format-check thoát 0.
+
 ## Lệch với Issue và contract
 
 - Danh sách bài nộp và verdict lấy tên sinh viên từ `GET /labs/{labId}/marks`, vì review queue chỉ có `studentId` (T13, khoảng trống thiết kế 3).
@@ -144,7 +164,7 @@ Codex chụp ảnh và kiểm thử trên thay đổi local từ `8b4ff11`. `npm
 
 ## Giới hạn
 
-- **TA không có real-time.** Trang lab tải lại khi TA quay lại tab, không nhận sự kiện đẩy. Brief và contract chỉ yêu cầu real-time cho sinh viên (`realtime-and-version.md` trả `403` cho role khác). TA real-time dự tính làm ở T10 (tính năng vượt brief): stream SSE riêng cho TA của lớp, có sự kiện cho bài nộp, review queue, khiếu nại mới, Publish và chỉnh điểm.
+- **Giao diện TA tải lại khi quay về tab.** Backend SSE cho TA đã merge ở [PR T10 #156](https://github.com/2609-AWAD-23-3/leetkob/pull/156). Phần nối UI theo dõi ở [issue T10 #74](https://github.com/2609-AWAD-23-3/leetkob/issues/74).
 - Breadcrumb ở trang chi tiết review và khiếu nại chỉ hiện nhãn, chưa có tên lớp và lab.
 - **Test `401 … mở lại đúng lab` (T04) từng chập chờn:** xem ghi chú kiểm tra ở [AI-LOG](AI-LOG.md) và kết quả lần chạy hiện tại ở trên.
 - Chưa chạy trên deployment `pa5`; thuộc T07 và T15.

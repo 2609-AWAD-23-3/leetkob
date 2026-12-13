@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent, ReactElement, ReactNode } from 'react';
 import type { Problem } from '@/api';
 import { Button } from '@/ui/button';
@@ -24,6 +24,7 @@ export function FormDialog({
   onOpenChange,
   children,
   wide,
+  fixedFooter = false,
 }: {
   trigger: ReactElement;
   title: string;
@@ -37,7 +38,9 @@ export function FormDialog({
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
   wide?: boolean;
+  fixedFooter?: boolean;
 }) {
+  const formId = useId();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem>();
@@ -60,6 +63,16 @@ export function FormDialog({
     }
   }
 
+  const error = problem && <FormProblem problem={problem} />;
+  const actions = (
+    <div className="flex flex-wrap justify-end gap-3">
+      <ModalClose disabled={pending}>Huỷ</ModalClose>
+      <Button type="submit" form={formId} loading={pending}>
+        {pending ? pendingLabel : submitLabel}
+      </Button>
+    </div>
+  );
+
   return (
     <Modal
       title={title}
@@ -68,6 +81,14 @@ export function FormDialog({
       open={open}
       closeDisabled={pending}
       {...(wide && { wide })}
+      footer={
+        fixedFooter ? (
+          <Stack className="w-full" gap={3}>
+            {error}
+            {actions}
+          </Stack>
+        ) : undefined
+      }
       onOpenChange={(next) => {
         if (pending) return;
         setOpen(next);
@@ -76,21 +97,17 @@ export function FormDialog({
       }}
     >
       <Form
+        id={formId}
         aria-label={label}
         noValidate
         onSubmit={(event) => void submit(event)}
       >
         <Stack>
-          {problem && <FormProblem problem={problem} />}
+          {!fixedFooter && error}
           <fieldset disabled={pending} className="min-w-0">
             <Stack>{children}</Stack>
           </fieldset>
-          <div className="flex flex-wrap justify-end gap-3">
-            <ModalClose disabled={pending}>Huỷ</ModalClose>
-            <Button type="submit" loading={pending}>
-              {pending ? pendingLabel : submitLabel}
-            </Button>
-          </div>
+          {!fixedFooter && actions}
         </Stack>
       </Form>
     </Modal>

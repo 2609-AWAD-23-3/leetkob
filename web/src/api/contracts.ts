@@ -54,6 +54,7 @@ export type LabSummary = {
 };
 export type Lab = Omit<LabSummary, 'createdAt' | 'publishedAt' | 'mine'> & {
   statement: string;
+  contentChangedAt?: string;
   limits: { cpuTimeMs: number; memoryMb: number };
   constraints: { id: string; text: string; deduction: number }[];
 };
@@ -165,6 +166,19 @@ export type TaLab = Lab & {
   tests: { id: string; input: string; expectedOutput: string }[];
   modelCostCapUsd: number;
   createdAt: string;
+};
+export type LabContent = Pick<TaLab, 'statement' | 'tests' | 'constraints'>;
+export type LabContentSnapshot = {
+  content: LabContent;
+  revision: number;
+  blockedBy: 'published' | 'has-submissions' | null;
+  constraintsLimited: boolean;
+  history: {
+    revision: number;
+    fields: (keyof LabContent)[];
+    changedAt: string;
+    changedBy: { id: string; displayName: string };
+  }[];
 };
 export type NewLab = {
   title: string;
