@@ -1,11 +1,12 @@
 import { BookOpen, ChevronRight } from 'lucide-react';
 import { Collapsible } from 'radix-ui';
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import type { LabSummary, Role } from '@/api';
-import { classLabel } from '@/api/catalog';
+import { classLabel, classTaLabel } from '@/api/catalog';
 import type { ClassEntry } from '@/api/catalog';
-import { Tooltip } from '@/components/status';
+import { LabProgress, labProgress } from '@/components/lab-progress';
+import { Tooltip } from '@/ui/tooltip';
 import { formatDeadlineHint } from '@/lib/format';
 import { groupLabs, labDisplayPhase } from '@/lib/lab-phase';
 import { useMinuteClock } from '@/lib/minute-clock';
@@ -35,10 +36,20 @@ function LabLinks({ labs, now }: { labs: readonly LabSummary[]; now: number }) {
     <ul className="flex flex-col gap-0.5">
       {labs.map((lab) => {
         const phase = labDisplayPhase(lab.phase, lab.deadline, now);
-        const receiving = phase === 'open' || phase === 'closing';
         const hint =
           phase === 'draft' ? null : formatDeadlineHint(lab.deadline, now);
-        const detail = [lab.title, phaseLabels[phase], hint]
+        const progress = labProgress(lab, false);
+        const detail = [
+          lab.title,
+          phaseLabels[phase],
+          hint,
+          progress?.detail,
+          phase === 'closed' &&
+            lab.mine &&
+            !lab.mine.published &&
+            'Chưa công bố điểm',
+          progress?.pending,
+        ]
           .filter(Boolean)
           .join(' · ');
         return (
@@ -50,26 +61,33 @@ function LabLinks({ labs, now }: { labs: readonly LabSummary[]; now: number }) {
                 aria-label={lab.title}
                 className="sidebar-button h-auto min-h-7 items-start py-1.5 leading-tight"
               >
-                {receiving && (
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'mt-1.5 size-1.5 shrink-0 rounded-full',
-                      phase === 'closing'
-                        ? 'bg-warning-text'
-                        : 'bg-primary-text',
-                    )}
-                  />
-                )}
-                <div className="min-w-0">
+                <span
+                  aria-hidden
+                  className={cn(
+                    'mt-1.5 size-1.5 shrink-0 rounded-full',
+                    phase === 'closing'
+                      ? 'bg-phase-closing-foreground'
+                      : phase === 'open'
+                        ? 'bg-phase-open-foreground'
+                        : phase === 'draft'
+                          ? 'bg-phase-draft-foreground'
+                          : 'bg-border-strong',
+                  )}
+                />
+                <div className={cn('min-w-0', progress && 'flex-1')}>
                   <span className="line-clamp-2 wrap-anywhere">
                     {lab.title}
                   </span>
-                  {receiving && hint && (
+                  {progress ? (
+                    <span className="flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                      <LabProgress progress={progress} insideLink />
+                      {hint && <span className="min-w-0 truncate">{hint}</span>}
+                    </span>
+                  ) : hint ? (
                     <span className="block text-xs font-normal text-muted-foreground">
                       {hint}
                     </span>
-                  )}
+                  ) : null}
                 </div>
               </NavLink>
             </Tooltip>
@@ -97,7 +115,7 @@ function ClosedLabs({
   if (current && !recent.includes(current)) recent[closedLimit - 1] = current;
   return (
     <Collapsible.Root key={current?.id} defaultOpen={current !== undefined}>
-      <Collapsible.Trigger className="sidebar-button group h-auto min-h-7 text-xs font-semibold text-muted-foreground">
+      <Collapsible.Trigger className="sidebar-button sidebar-subhead group h-auto min-h-7 text-xs font-semibold text-muted-foreground">
         <ChevronRight
           aria-hidden
           className="transition-transform group-data-[state=open]:rotate-90"
@@ -134,24 +152,54 @@ export function SidebarClassTree({
 }) {
   const now = useMinuteClock();
   const summaryId = useId();
+  // Lab đang xem không bị khu cài đặt ở chân sidebar che mất.
+  const ready = entry.list.state === 'ready';
+  useEffect(() => {
+    if (!activeLab || !expanded || !ready) return;
+    // Chỉ cuộn vùng điều hướng của sidebar, không kéo cả trang.
+    const frame = window.requestAnimationFrame(() => {
+      const nav = document.querySelector<HTMLElement>(
+        '#sidebar nav[aria-label="Điều hướng chính"]',
+      );
+      const item = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!nav || !item) return;
+      const box = nav.getBoundingClientRect();
+      const row = item.getBoundingClientRect();
+      if (row.top >= box.top && row.bottom <= box.bottom - 24) return;
+      nav.scrollTop += row.top - box.top - (box.height - row.height) / 2;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeLab, expanded, ready]);
   const title = classLabel(entry);
+  const ta = role === 'student' ? classTaLabel(entry) : undefined;
+  const classDetail = ta ? `${title} · ${ta}` : title;
   const classPath = `/classes/${encodeURIComponent(entry.id)}`;
   if (!sidebarOpen || entry.list.state !== 'ready') {
     return (
-      <Tooltip text={title} side="right">
+      <Tooltip text={classDetail} side="right">
         <NavLink
           to={classPath}
-          title={title}
+          title={classDetail}
           aria-label={title}
           className={cn(
             'sidebar-button',
             !sidebarOpen && 'justify-center px-0',
+            sidebarOpen && ta && 'h-auto min-h-9 py-1.5',
           )}
         >
           {sidebarOpen ? (
             <>
               <BookOpen aria-hidden />
-              <span>{title}</span>
+              {ta ? (
+                <span className="min-w-0">
+                  <span className="block truncate">{title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {ta}
+                  </span>
+                </span>
+              ) : (
+                <span>{title}</span>
+              )}
             </>
           ) : (
             <span
@@ -168,10 +216,9 @@ export function SidebarClassTree({
 
   const { open, closed, draft, closing } = groupLabs(entry.list.labs, now);
   const showDraft = role !== 'student' && draft.length > 0;
+  // Cùng quy ước với trang đầu: "đang mở" gồm cả lab sắp hết hạn.
   const summary = [
-    open.length > closing || closing === 0
-      ? `${open.length - closing} đang mở`
-      : null,
+    `${open.length} đang mở`,
     closing > 0 ? `${closing} sắp hết hạn` : null,
   ]
     .filter(Boolean)
@@ -180,10 +227,10 @@ export function SidebarClassTree({
   return (
     <Collapsible.Root open={expanded} onOpenChange={onExpand}>
       <div className="sidebar-button h-auto min-h-9 items-stretch gap-0 p-0">
-        <Tooltip text={title} side="right">
+        <Tooltip text={classDetail} side="right">
           <NavLink
             to={classPath}
-            title={title}
+            title={classDetail}
             aria-label={title}
             aria-describedby={summaryId}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pr-1 pl-2 focus-visible:-outline-offset-2"
@@ -198,6 +245,7 @@ export function SidebarClassTree({
                 className="block text-xs font-normal text-muted-foreground"
               >
                 {summary}
+                {ta && <span className="block truncate">{ta}</span>}
               </span>
             </div>
           </NavLink>

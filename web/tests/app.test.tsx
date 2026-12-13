@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
@@ -12,12 +19,14 @@ import type {
   LabSummary,
   MyMark,
   Role,
+  StudentLabStatus,
   Submission,
   SubmissionEvent,
   SubmissionSummary,
 } from '@/api';
 import { App } from '@/app/app';
 import { CommandPalette, usePaletteItems } from '@/app/command-palette';
+import { NearestDeadline } from '@/features/classes/lab-list';
 
 vi.mock('@/app/route-config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/app/route-config')>();
@@ -44,6 +53,33 @@ const lab: Lab = {
   constraints: [{ id: 'C1', text: 'Không dùng std::map.', deduction: 3 }],
 };
 const notFound = () => new Response(null, { status: 404 });
+function catalogLab(
+  mine: Partial<StudentLabStatus> = {},
+  publishedAt: string | null = null,
+): LabSummary {
+  const { id, classId, title, opensAt } = lab;
+  return {
+    id,
+    classId,
+    title,
+    opensAt,
+    createdAt: opensAt,
+    deadline: new Date(Date.now() + 86_400_000).toISOString(),
+    phase: publishedAt ? 'closed' : 'open',
+    publishedAt,
+    mine: {
+      submitted: false,
+      lastStatus: null,
+      lastVerdict: null,
+      counted: null,
+      published: publishedAt !== null,
+      score: null,
+      pendingAppeals: 0,
+      ...mine,
+    },
+  };
+}
+
 function eventFixture(
   submissions: SubmissionSummary[] = [],
   counted: CountedSubmission | null = null,
@@ -67,6 +103,7 @@ function eventFixture(
       headers: { 'content-type': 'text/event-stream; charset=utf-8' },
     }),
     send,
+    close: () => controller.close(),
   };
 }
 function signedIn({
@@ -220,9 +257,10 @@ it('route không tồn tại và footer version unknown khi 404', async () => {
     await screen.findByRole('heading', { name: 'Không tìm thấy' }),
   ).toBeVisible();
   expect(document.title).toBe('Không tìm thấy · LeeTKOB');
+  // Breadcrumb giữ ngữ cảnh của trang lỗi thay vì để trống thanh trên.
   expect(
-    screen.queryByRole('navigation', { name: 'Đường dẫn' }),
-  ).not.toBeInTheDocument();
+    screen.getByRole('navigation', { name: 'Đường dẫn' }),
+  ).toHaveTextContent('Không tìm thấy');
   expect(
     await within(screen.getByRole('contentinfo')).findByText('version unknown'),
   ).toBeVisible();
@@ -243,30 +281,47 @@ it('footer hiện phiên bản và tag khi API sẵn sàng', async () => {
   expect(screen.getByText('pa5')).toBeVisible();
 });
 
-it('theme và Aa giữ lựa chọn sau khi dựng lại app', async () => {
+// Bảng Giao diện thay ba nút rời ở chân sidebar (góp ý của Vỹ, vòng 9).
+it('bảng Giao diện đổi theme và phông, giữ lựa chọn sau khi dựng lại app', async () => {
+  const user = userEvent.setup();
   signedIn();
   const first = at('/');
-  const theme = await screen.findByRole('button', {
-    name: 'Bật giao diện tối',
-  });
-  const aa = (font: string) =>
-    screen.getByRole('button', { name: 'Đổi font (hiện tại: ' + font + ')' });
-  expect(document.documentElement.dataset.font).toBe('sans');
-  fireEvent.click(theme);
-  fireEvent.click(aa('Plus Jakarta Sans'));
-  expect(document.documentElement.dataset.font).toBe('serif');
+  const root = document.documentElement;
+  await user.click(await screen.findByRole('button', { name: 'Giao diện' }));
+  const panel = await screen.findByRole('dialog', { name: 'Giao diện' });
+  expect(root.dataset.font).toBe('sans');
+  await user.click(within(panel).getByRole('radio', { name: 'Chủ đề: Tối' }));
+  await user.click(
+    within(panel).getByRole('radio', { name: 'Phông chữ: Serif' }),
+  );
+  expect(root).toHaveClass('dark');
+  expect(root.dataset.font).toBe('serif');
   expect(localStorage.getItem('leetkob.theme')).toBe('dark');
   expect(localStorage.getItem('leetkob.font')).toBe('serif');
   first.unmount();
   at('/labs/dem-tu');
   expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
-  expect(document.documentElement).toHaveClass('dark');
-  expect(document.documentElement.dataset.font).toBe('serif');
-  fireEvent.click(aa('Source Serif 4'));
-  expect(document.documentElement.dataset.font).toBe('mono');
-  fireEvent.click(aa('IBM Plex Mono'));
-  expect(document.documentElement.dataset.font).toBe('sans');
-  expect(localStorage.getItem('leetkob.font')).toBe('sans');
+  expect(root).toHaveClass('dark');
+  expect(root.dataset.font).toBe('serif');
+  await user.click(screen.getByRole('button', { name: 'Giao diện' }));
+  const again = await screen.findByRole('dialog', { name: 'Giao diện' });
+  // Đêm xanh dựng trên thang tối; Giấy và Tương phản cao dựng trên thang sáng.
+  await user.click(
+    within(again).getByRole('radio', { name: 'Chủ đề: Đêm xanh' }),
+  );
+  expect(root).toHaveClass('dark');
+  expect(root.dataset.theme).toBe('navy');
+  await user.click(within(again).getByRole('radio', { name: 'Chủ đề: Giấy' }));
+  expect(root).not.toHaveClass('dark');
+  expect(root.dataset.theme).toBe('paper');
+  expect(localStorage.getItem('leetkob.theme')).toBe('paper');
+  await user.click(
+    within(again).getByRole('radio', { name: 'Phông chữ: Sans' }),
+  );
+  expect(root.dataset.font).toBe('sans');
+  await user.click(within(again).getByRole('switch', { name: 'Nền động' }));
+  expect(root.dataset.motion).toBe('off');
+  expect(localStorage.getItem('leetkob.motion')).toBe('off');
 });
 
 it.each([
@@ -288,6 +343,75 @@ it.each([
   },
 );
 
+// Giấy là theme mặc định; máy đặt chế độ tối vẫn mở bằng Tối (góp ý của Vỹ, vòng 10).
+it.each([
+  [false, 'paper', false],
+  [true, 'dark', true],
+])(
+  'lần đầu mở app theo hệ thống tối=%s dùng theme %s trước và sau khi React chạy',
+  (systemDark, theme, dark) => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((media: string) => ({
+        matches:
+          media === '(min-width: 768px)' ||
+          (systemDark && media === '(prefers-color-scheme: dark)'),
+        media,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const root = document.documentElement;
+    const script = readFileSync(resolve('public/appearance.js'), 'utf8');
+    runInNewContext(script, { document, localStorage, matchMedia });
+    expect(root.dataset.theme).toBe(theme);
+    expect(root.classList.contains('dark')).toBe(dark);
+    at('/login');
+    expect(root.dataset.theme).toBe(theme);
+    expect(root.classList.contains('dark')).toBe(dark);
+    expect(localStorage.getItem('leetkob.theme')).toBeNull();
+    delete root.dataset.theme;
+  },
+);
+
+// Nền động (mảng màu trôi) chạy sau mọi trang; tắt hoặc giảm chuyển động thì không render.
+it('nền động của app shell: bật có ba mảng màu, tắt thì không render lớp nền', async () => {
+  localStorage.setItem('leetkob.motion', 'on');
+  signedIn();
+  const on = at('/');
+  const layer = await screen.findByTestId('app-background');
+  expect(layer).toHaveClass('aurora');
+  expect(layer.querySelectorAll('.aurora-blob')).toHaveLength(3);
+  on.unmount();
+  localStorage.setItem('leetkob.motion', 'off');
+  at('/');
+  expect(
+    await screen.findByRole('button', { name: 'Giao diện' }),
+  ).toBeVisible();
+  expect(screen.queryByTestId('app-background')).not.toBeInTheDocument();
+  delete document.documentElement.dataset.motion;
+});
+
+it('nền động không render khi hệ thống giảm chuyển động, kể cả đã lưu bật', async () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((media: string) => ({
+      matches:
+        media === '(min-width: 768px)' ||
+        media === '(prefers-reduced-motion: reduce)',
+      media,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  localStorage.setItem('leetkob.motion', 'on');
+  signedIn();
+  at('/labs/dem-tu');
+  expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
+  expect(screen.queryByTestId('app-background')).not.toBeInTheDocument();
+  delete document.documentElement.dataset.motion;
+});
+
 it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role', async () => {
   signedIn({ role: 'TA' });
   at('/labs/dem-tu');
@@ -297,8 +421,8 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
   const toggle = screen.getByRole('button', {
     name: 'Thu gọn hoặc mở sidebar',
   });
-  const display = screen.getByRole('button', { name: 'Hiển thị' });
-  expect(display).toHaveTextContent('Hiển thị');
+  const display = screen.getByRole('button', { name: 'Giao diện' });
+  expect(display).toHaveTextContent('Giao diện');
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(
     await within(sidebar).findByRole('link', { name: 'Đếm từ' }),
@@ -311,14 +435,14 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
   ).not.toBeInTheDocument();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(display).toHaveAccessibleName('Hiển thị');
+  expect(display).toHaveAccessibleName('Giao diện');
   expect(display).toHaveTextContent(/^$/);
   expect(
     within(sidebar).queryByRole('link', { name: 'Đếm từ' }),
   ).not.toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  expect(display).toHaveTextContent('Hiển thị');
+  expect(display).toHaveTextContent('Giao diện');
   const classButton = within(sidebar).getByRole('button', {
     name: 'Thu gọn hoặc mở lab của lop-1',
   });
@@ -341,6 +465,7 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
     phase,
     deadline: new Date(now + offset * hour).toISOString(),
     createdAt: lab.opensAt,
+    publishedAt: null,
   });
   const urgent = makeLab('sap-het', 'Lab gần hạn', 'open', 2.5);
   const later = makeLab('con-lau', 'Lab còn lâu', 'open', 48);
@@ -378,11 +503,13 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
     'title',
     expect.stringContaining('Sắp hết hạn'),
   );
-  expect(urgentLink.firstElementChild).toHaveClass('bg-warning-text');
+  expect(urgentLink.firstElementChild).toHaveClass(
+    'bg-phase-closing-foreground',
+  );
   expect(
     sidebar.getByRole('link', { name: later.title }).firstElementChild,
-  ).toHaveClass('bg-primary-text');
-  expect(sidebar.getByText('1 đang mở · 1 sắp hết hạn')).toBeVisible();
+  ).toHaveClass('bg-phase-open-foreground');
+  expect(sidebar.getByText('2 đang mở · 1 sắp hết hạn')).toBeVisible();
   expect(sidebar.getByRole('heading', { name: 'Lớp học' })).toBeVisible();
   expect(
     sidebar.queryByRole('link', { name: 'Lớp học' }),
@@ -405,9 +532,10 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
     'title',
     expect.stringContaining('đóng 2 giờ trước'),
   );
-  expect(
-    sidebar.getByRole('link', { name: recent.title }),
-  ).not.toHaveTextContent('đóng 2 giờ trước');
+  // Lab đã đóng có cùng chấm và dòng thời gian như lab đang mở.
+  expect(sidebar.getByRole('link', { name: recent.title })).toHaveTextContent(
+    'đóng 2 giờ trước',
+  );
   const all = sidebar.getByRole('link', { name: 'Xem tất cả (4)' });
   expect(all).toHaveAttribute('href', '/app/classes/lop-1');
 
@@ -429,7 +557,7 @@ it('sidebar xếp lab theo hạn, gập lab đã đóng và giữ lab đóng đa
   ]);
 });
 
-it('trang đầu xem trước ba lab đã đóng, trang lớp hiện đủ và dùng cùng độ rộng cột', async () => {
+it('trang đầu gom lab theo pha, xem trước ba lab đã đóng và trang lớp hiện đủ', async () => {
   const time = Date.now();
   const fixtures = [
     ['mo-sau', 'Hạn còn xa', 'open', 72],
@@ -478,32 +606,41 @@ it('trang đầu xem trước ba lab đã đóng, trang lớp hiện đủ và d
   at('/');
   await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
   const main = within(screen.getByRole('main'));
-  const first = await main.findByRole('table', { name: 'Lab của Lớp 1' });
-  const second = main.getByRole('table', { name: 'Lab của Lớp 2' });
-  const columnClasses = (table: HTMLElement) =>
-    [...table.querySelectorAll('colgroup col')].map((col) => col.className);
-  expect(columnClasses(first)).toEqual(['', 'w-44', 'w-64']);
-  expect(columnClasses(second)).toEqual(columnClasses(first));
-  expect(first).toHaveClass('table-fixed');
-  const titles = (group: HTMLElement) =>
-    within(group)
-      .getAllByRole('link')
-      .map((link) => link.textContent);
-
-  const open = within(first).getByRole('rowgroup', { name: 'Đang mở' });
-  expect(titles(open)).toEqual(['Hạn gần', 'Hạn còn xa']);
-  expect(within(open).getByText('Sắp hết hạn')).toBeVisible();
+  // Trang đầu gom lab của mọi lớp theo pha: mỗi pha là một khối có tiêu đề.
+  const open = await main.findByRole('region', { name: 'Đang mở' });
+  // Lab có hạn gần nhất đứng đầu nhóm Đang mở, không lặp lại thành một dòng nữa.
+  const summary0 = () => main.getByRole('region', { name: 'Hạn gần nhất' });
+  const expectLabLinks = (group: HTMLElement, names: string[]) => {
+    const list = within(group);
+    expect(list.getAllByRole('link')).toEqual(
+      names.map((name) => list.getByRole('link', { name })),
+    );
+  };
+  expectLabLinks(open, ['Hạn gần', 'Lab lớp 2', 'Hạn còn xa']);
   expect(
-    titles(within(first).getByRole('rowgroup', { name: 'Đã đóng' })),
-  ).toEqual(['Vừa đóng', 'Đóng thứ hai', 'Đóng thứ ba']);
+    within(summary0()).getByText(/thêm 1 lab đóng trong 24 giờ/),
+  ).toBeVisible();
+  expect(within(open).getByText('Lớp 2')).toBeVisible();
+  expectLabLinks(main.getByRole('region', { name: 'Đã đóng' }), [
+    'Vừa đóng',
+    'Đóng thứ hai',
+    'Đóng thứ ba',
+  ]);
   expect(
     main.queryByRole('link', { name: 'Lab cũ nhất' }),
   ).not.toBeInTheDocument();
   expect(
     main.queryByRole('link', { name: 'Lab nháp' }),
   ).not.toBeInTheDocument();
+  expect(
+    within(summary0()).getByRole('link', { name: 'Hạn gần' }),
+  ).toBeVisible();
+  const classes = main.getByRole('region', { name: 'Lớp của bạn' });
+  expect(within(classes).getAllByRole('listitem')).toHaveLength(2);
 
-  await user.click(main.getByRole('link', { name: 'Xem tất cả (4)' }));
+  await user.click(
+    within(classes).getByRole('link', { name: 'Xem tất cả (6)' }),
+  );
   const classMain = within(screen.getByRole('main'));
   expect(
     await classMain.findByRole('heading', { name: 'Lớp 1', level: 1 }),
@@ -511,13 +648,183 @@ it('trang đầu xem trước ba lab đã đóng, trang lớp hiện đủ và d
   expect(
     classMain.queryByRole('heading', { name: 'Lớp 1', level: 2 }),
   ).not.toBeInTheDocument();
-  const full = await classMain.findByRole('table', { name: 'Lab của Lớp 1' });
+  expectLabLinks(await classMain.findByRole('region', { name: 'Đã đóng' }), [
+    'Vừa đóng',
+    'Đóng thứ hai',
+    'Đóng thứ ba',
+    'Lab cũ nhất',
+  ]);
+  expectLabLinks(classMain.getByRole('region', { name: 'Đang mở' }), [
+    'Hạn gần',
+    'Hạn còn xa',
+  ]);
+  expect(classMain.queryByText('Lớp 2')).not.toBeInTheDocument();
   expect(
-    titles(within(full).getByRole('rowgroup', { name: 'Đã đóng' })),
-  ).toEqual(['Vừa đóng', 'Đóng thứ hai', 'Đóng thứ ba', 'Lab cũ nhất']);
-  expect(
-    classMain.queryByRole('link', { name: 'Xem tất cả (4)' }),
+    classMain.queryByRole('link', { name: 'Xem tất cả (6)' }),
   ).not.toBeInTheDocument();
+});
+
+it('bấm giờ hạn ở thẻ Hạn gần nhất mở lab qua một link mang tên lab', async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <NearestDeadline
+        lab={{ ...lab, createdAt: lab.opensAt, publishedAt: null }}
+        closing={1}
+        now={Date.parse(deadline) - 3_600_000}
+        classOf={() => 'Lớp 1'}
+      />
+      <LocationProbe />
+    </MemoryRouter>,
+  );
+  const card = within(screen.getByRole('region', { name: 'Hạn gần nhất' }));
+  const link = card.getByRole('link', { name: lab.title });
+  expect(card.getAllByRole('link')).toEqual([link]);
+  expect(within(link).getByText('Lớp 1')).toBeVisible();
+  const time = within(link).getByText('15/12/2026 23:59');
+  await user.tab();
+  expect(link).toHaveFocus();
+  await user.click(time);
+  expect(screen.getByTestId('route')).toHaveTextContent('/labs/dem-tu');
+});
+
+it('danh sách lab dùng trạng thái cá nhân và tên TA mà không tải từng lab', async () => {
+  const time = Date.parse('2026-12-12T12:00:00.000Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+  try {
+    const noAttempt: StudentLabStatus = {
+      submitted: false,
+      lastStatus: null,
+      lastVerdict: null,
+      counted: null,
+      published: false,
+      score: null,
+      pendingAppeals: 0,
+    };
+    const submitted = {
+      ...noAttempt,
+      submitted: true,
+      counted: { submissionId: 'attempt-1', final: false },
+    };
+    const list = (
+      id: string,
+      title: string,
+      offset: number,
+      mine: StudentLabStatus,
+    ): LabSummary => ({
+      id,
+      title,
+      classId: lab.classId,
+      opensAt: lab.opensAt,
+      createdAt: lab.opensAt,
+      deadline: new Date(time + offset * 3_600_000).toISOString(),
+      phase: offset > 0 ? 'open' : 'closed',
+      publishedAt: mine.published ? new Date(time).toISOString() : null,
+      mine,
+    });
+    const labs = [
+      list('chua-nop', 'Lab gần hạn', 2, noAttempt),
+      list('da-nop', 'Lab đã nộp', 5, {
+        ...submitted,
+        lastStatus: 'judged',
+        lastVerdict: 'WA',
+      }),
+      list('dang-cham', 'Lab đang chấm', 6, {
+        ...submitted,
+        lastStatus: 'judging',
+      }),
+      list('cho-publish', 'Lab chờ điểm', -2, {
+        ...submitted,
+        lastStatus: 'judged',
+        lastVerdict: 'AC',
+      }),
+      list('co-diem', 'Lab đã công bố', -4, {
+        ...submitted,
+        lastStatus: 'judged',
+        lastVerdict: 'AC',
+        counted: { submissionId: 'attempt-1', final: true },
+        published: true,
+        score: 8,
+        pendingAppeals: 1,
+      }),
+      list('khong-nop', 'Lab không có bài', -6, {
+        ...noAttempt,
+        published: true,
+        score: 0,
+      }),
+    ];
+    const ta = 'TA: Trần Minh Phúc, Nguyễn Hoàng Phương';
+    const fetch = signedIn({
+      classResponse: () =>
+        Response.json({
+          classes: [
+            {
+              id: lab.classId,
+              name: 'Lớp 1',
+              createdAt: lab.opensAt,
+              tas: [
+                { id: 'ta1', displayName: 'Trần Minh Phúc' },
+                { id: 'ta2', displayName: 'Nguyễn Hoàng Phương' },
+              ],
+            },
+          ],
+        }),
+      labsResponse: () => Response.json({ labs }),
+    });
+    at('/');
+    await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
+    const main = within(screen.getByRole('main'));
+    const nearest = await main.findByRole('region', { name: 'Hạn gần nhất' });
+    expect(
+      within(nearest).getByRole('link', { name: 'Lab gần hạn' }),
+    ).toHaveTextContent('Chưa nộp');
+    const row = (name: string) =>
+      within(main.getByRole('link', { name }).closest('li')!);
+    expect(row('Lab đã nộp').getByRole('group', { name: 'WA' })).toBeVisible();
+    expect(row('Lab đang chấm').getByText('Đang chấm')).toBeVisible();
+    expect(row('Lab chờ điểm').getByText('Chưa công bố')).toBeVisible();
+    expect(row('Lab đã công bố').getByText('8/10')).toBeVisible();
+    expect(
+      row('Lab đã công bố').getByText('1 khiếu nại đang chờ'),
+    ).toBeVisible();
+    expect(row('Lab không có bài').getByText('0/10')).toBeVisible();
+
+    const sidebar = within(
+      screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+    );
+    expect(
+      sidebar.getByRole('link', { name: 'Lab gần hạn' }),
+    ).toHaveTextContent('Chưa nộp');
+    expect(sidebar.getByRole('link', { name: 'Lab đã nộp' })).toHaveTextContent(
+      'WA',
+    );
+    fireEvent.click(sidebar.getByRole('button', { name: 'Đã đóng (3)' }));
+    expect(
+      sidebar.getByRole('link', { name: 'Lab chờ điểm' }),
+    ).toHaveTextContent('AC');
+    const scored = sidebar.getByRole('link', { name: 'Lab đã công bố' });
+    expect(scored).toHaveTextContent('8/10');
+    expect(
+      within(scored).getByRole('img', { name: '1 khiếu nại đang chờ' }),
+    ).toBeVisible();
+    fireEvent.focus(scored);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      '1 khiếu nại đang chờ',
+    );
+
+    const classLink = sidebar.getByRole('link', { name: 'Lớp 1' });
+    expect(classLink).toHaveTextContent(ta);
+    fireEvent.click(classLink);
+    expect(await main.findByRole('heading', { name: 'Lớp 1' })).toBeVisible();
+    expect(main.getByText(ta)).toBeVisible();
+    const paths = fetch.mock.calls.map(([url]) => url);
+    expect(paths.filter((url) => url.startsWith('/classes/'))).toEqual([
+      '/classes/lop-1/labs',
+    ]);
+    expect(paths.filter((url) => url.startsWith('/labs/'))).toEqual([]);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 it('sidebar thu gọn phân biệt các lớp bằng chữ viết tắt và giữ tên đầy đủ', async () => {
@@ -552,17 +859,17 @@ it('đổi cỡ và khoảng cách chữ bằng bàn phím rồi khôi phục sa
   const user = userEvent.setup();
   signedIn();
   const first = at('/');
-  const display = await screen.findByRole('button', { name: 'Hiển thị' });
   const root = document.documentElement;
   expect(root.dataset.textSize).toBe('normal');
   expect(root.dataset.textSpacing).toBe('normal');
 
+  // Mở bảng Giao diện bằng bàn phím, chọn bằng Space trên radio.
+  (await screen.findByRole('button', { name: 'Giao diện' })).focus();
+  await user.keyboard('{Enter}');
+  const panel = await screen.findByRole('dialog', { name: 'Giao diện' });
   for (const name of ['Cỡ chữ: Rất lớn', 'Khoảng cách chữ: Rất rộng']) {
-    display.focus();
-    await user.keyboard('{Enter}');
-    const item = await screen.findByRole('menuitemradio', { name });
-    item.focus();
-    await user.keyboard('{Enter}');
+    within(panel).getByRole('radio', { name }).focus();
+    await user.keyboard(' ');
   }
   expect(root.dataset.textSize).toBe('largest');
   expect(root.dataset.textSpacing).toBe('widest');
@@ -648,6 +955,12 @@ it('palette dùng mục do trang đăng ký và gỡ mục khi rời trang', asy
           font: 'mono',
           textSize: 'normal',
           textSpacing: 'normal',
+          motion: true,
+          dark: false,
+          changeTheme() {},
+          changeFont() {},
+          changeMotion() {},
+          reset() {},
           toggleTheme() {},
           cycleFont() {},
           changeTextSize() {},
@@ -740,6 +1053,17 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   let submissions: SubmissionSummary[] = [];
   const selected = { submissionId: row.id, final: false };
   const fetch = signedIn({
+    labsResponse: () =>
+      Response.json({
+        labs: [
+          catalogLab({
+            submitted: submissions.length > 0,
+            lastStatus: submissions[0]?.status ?? null,
+            lastVerdict: submissions[0]?.verdict ?? null,
+            counted: submissions.length ? selected : null,
+          }),
+        ],
+      }),
     labResponse: () =>
       Response.json({
         lab: {
@@ -775,7 +1099,14 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   });
   const user = userEvent.setup();
   at('/labs/dem-tu');
-  expect(await screen.findByText('Trực tiếp')).toBeVisible();
+  expect(
+    await screen.findByText('Trực tiếp', {}, { timeout: 3000 }),
+  ).toBeVisible();
+  const sidebar = within(
+    screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  const labLink = await sidebar.findByRole('link', { name: lab.title });
+  expect(labLink).toHaveTextContent('Chưa nộp');
   await user.click(screen.getByRole('button', { name: 'Nộp bài' }));
   const dialog = screen.getByRole('dialog');
   expect(
@@ -806,14 +1137,23 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   expect(new Headers(post?.[1]?.headers).get('Idempotency-Key')).toMatch(
     /^[a-f\d-]{36}$/,
   );
+  const finalRow = { ...row, status: 'judged', verdict: 'AC' } as const;
+  submissions = [finalRow];
   await act(() =>
     stream.send({
       type: 'submission',
-      data: { ...row, status: 'judged', verdict: 'AC', counted: selected },
+      data: { ...finalRow, counted: selected },
     }),
   );
   // Judged rows show one merged verdict badge instead of `judged` plus a verdict.
-  expect(await screen.findByText('AC')).toBeVisible();
+  expect(
+    await within(screen.getByLabelText('Bài nộp')).findByText('AC'),
+  ).toBeVisible();
+  expect(await within(labLink).findByText('AC')).toBeVisible();
+  expect(labLink).not.toHaveTextContent('Chưa nộp');
+  expect(
+    fetch.mock.calls.filter(([url]) => url === '/labs/dem-tu'),
+  ).toHaveLength(1);
   expect(screen.queryByText('queued · chờ chấm')).not.toBeInTheDocument();
   expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Xem bài' }));
@@ -822,11 +1162,363 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
     name: 'Kết quả từng test',
   });
   expect(verdict).toHaveTextContent('t1 AC');
-  expect(verdict.closest('.sticky')).toHaveClass('top-0');
   expect(
-    within(detail).getByRole('region', { name: 'Mã nguồn' }),
-  ).toHaveTextContent(code);
+    within(detail).getByText(/t1 là test 1 và t2 là test 2/),
+  ).toBeVisible();
+  const source = within(detail).getByRole('region', { name: 'Mã nguồn' });
+  expect(source).toHaveTextContent(code);
+  expect(source).not.toContainElement(verdict);
+  expect(source.previousElementSibling).toContainElement(verdict);
   expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+});
+
+it('gom SSE dồn dập và chỉ tải lại danh sách lab của lớp đang xem', async () => {
+  const stream = eventFixture();
+  const row: SubmissionSummary = {
+    id: 'submission-1',
+    labId: lab.id,
+    studentId: 'u1',
+    submittedAt: '2026-12-04T10:00:00.000Z',
+    status: 'queued',
+    verdict: null,
+  };
+  const counted = { submissionId: row.id, final: false };
+  let latest: SubmissionSummary | undefined;
+  const fetch = signedIn({
+    memberships: ['lop-1', 'lop-2'],
+    labsResponse: () =>
+      Response.json({
+        labs: [
+          catalogLab({
+            submitted: latest !== undefined,
+            lastStatus: latest?.status ?? null,
+            lastVerdict: latest?.verdict ?? null,
+            counted: latest ? counted : null,
+          }),
+        ],
+      }),
+    fallback: (path) => {
+      if (path === '/classes/lop-2/labs') return Response.json({ labs: [] });
+      if (path.endsWith('/mine/events')) return stream.response;
+      if (path.endsWith('/submissions/mine'))
+        return Response.json({
+          submissions: latest ? [latest] : [],
+          nextCursor: null,
+          counted: latest ? counted : null,
+        });
+      if (path.endsWith('/marks/mine'))
+        return Response.json({ labId: lab.id, published: false });
+      return notFound();
+    },
+  });
+  const listRequests = () =>
+    fetch.mock.calls
+      .map(([url]) => url)
+      .filter((url) => url.startsWith('/classes/'));
+  at('/labs/dem-tu');
+  await screen.findByText('Trực tiếp');
+  const sidebar = within(
+    screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  const labLink = await sidebar.findByRole('link', { name: lab.title });
+  expect(labLink).toHaveTextContent('Chưa nộp');
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  });
+  expect(listRequests()).toEqual([
+    '/classes/lop-1/labs',
+    '/classes/lop-2/labs',
+  ]);
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    for (const status of ['queued', 'judging', 'judged'] as const) {
+      const data = {
+        ...row,
+        status,
+        verdict: status === 'judged' ? 'AC' : null,
+        counted,
+      } as const;
+      latest = data;
+      await act(async () => {
+        stream.send({ type: 'submission', data });
+        await vi.advanceTimersByTimeAsync(30);
+      });
+    }
+    expect(listRequests()).toHaveLength(2);
+    expect(labLink).toBeVisible();
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(listRequests()).toEqual([
+      '/classes/lop-1/labs',
+      '/classes/lop-2/labs',
+      '/classes/lop-1/labs',
+    ]);
+    expect(labLink).toHaveTextContent('AC');
+  } finally {
+    vi.useRealTimers();
+  }
+  fireEvent.click(screen.getByRole('link', { name: 'LeeTKOB' }));
+  const nearest = await screen.findByRole('region', { name: 'Hạn gần nhất' });
+  expect(
+    within(nearest).getByRole('link', { name: lab.title }),
+  ).toHaveTextContent('AC');
+  expect(listRequests()).toHaveLength(3);
+});
+
+it.each(['trình duyệt', 'listener của server'])(
+  'snapshot khi %s kết nối lại cập nhật sidebar của đúng lớp',
+  async (source) => {
+    const initial = eventFixture();
+    const accepted: SubmissionSummary = {
+      id: 'submission-1',
+      labId: lab.id,
+      studentId: 'u1',
+      submittedAt: '2026-12-04T10:00:00.000Z',
+      status: 'judged',
+      verdict: 'AC',
+    };
+    const counted = { submissionId: accepted.id, final: false };
+    let judged = false;
+    const fetch = signedIn({
+      memberships: ['lop-1', 'lop-2'],
+      labResponse: () =>
+        Response.json({ lab: { ...lab, deadline: catalogLab().deadline } }),
+      labsResponse: () =>
+        Response.json({
+          labs: [
+            judged
+              ? catalogLab({
+                  submitted: true,
+                  lastStatus: 'judged',
+                  lastVerdict: 'AC',
+                  counted,
+                })
+              : catalogLab(),
+          ],
+        }),
+      fallback: (path) => {
+        if (path === '/classes/lop-2/labs') return Response.json({ labs: [] });
+        if (path.endsWith('/mine/events'))
+          return judged
+            ? eventFixture([accepted], counted).response
+            : initial.response;
+        if (path.endsWith('/submissions/mine'))
+          return Response.json({
+            submissions: judged ? [accepted] : [],
+            nextCursor: null,
+            counted: judged ? counted : null,
+          });
+        if (path.endsWith('/marks/mine'))
+          return Response.json({ labId: lab.id, published: false });
+        return notFound();
+      },
+    });
+    at('/labs/dem-tu');
+    await screen.findByText('Trực tiếp');
+    const sidebar = within(
+      screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+    );
+    const labLink = await sidebar.findByRole('link', { name: lab.title });
+    expect(labLink).toHaveTextContent('Chưa nộp');
+
+    judged = true;
+    if (source === 'trình duyệt') {
+      await act(() => initial.close());
+      expect(screen.getByText('Đang kết nối lại (1 s)')).toBeVisible();
+    } else {
+      await act(() =>
+        initial.send({
+          type: 'snapshot',
+          data: { labId: lab.id, submissions: [accepted], counted },
+        }),
+      );
+    }
+    expect(
+      await within(screen.getByLabelText('Bài nộp')).findByText(
+        'AC',
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+    expect(await within(labLink).findByText('AC')).toBeVisible();
+    expect(
+      fetch.mock.calls
+        .map(([path]) => path)
+        .filter((path) => path.startsWith('/classes/')),
+    ).toEqual([
+      '/classes/lop-1/labs',
+      '/classes/lop-2/labs',
+      '/classes/lop-1/labs',
+    ]);
+  },
+);
+
+it.each([
+  { destination: 'Lớp học', when: 'khi quay về', hidden: false },
+  { destination: 'lop-1', when: 'khi quay về', hidden: false },
+  { destination: 'lop-1', when: 'khi tab hiện lại', hidden: true },
+])(
+  '$destination cập nhật verdict bị lỡ $when dù trang lab chưa nhận SSE',
+  async ({ destination, hidden }) => {
+    const time = Date.parse('2026-12-08T10:00:00Z');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get');
+    const refresh = Promise.withResolvers<Response>();
+    let judged = false;
+    const fetch = signedIn({
+      memberships: ['lop-1', 'lop-2'],
+      labsResponse: () =>
+        judged ? refresh.promise : Response.json({ labs: [catalogLab()] }),
+      fallback: (path) => {
+        if (path === '/classes/lop-2/labs') return Response.json({ labs: [] });
+        if (path.endsWith('/mine/events')) return eventFixture().response;
+        if (path.endsWith('/submissions/mine'))
+          return Response.json({
+            submissions: [],
+            nextCursor: null,
+            counted: null,
+          });
+        if (path.endsWith('/marks/mine'))
+          return Response.json({ labId: lab.id, published: false });
+        return notFound();
+      },
+    });
+    const listRequests = () =>
+      fetch.mock.calls
+        .map(([path]) => path)
+        .filter((path) => path.startsWith('/classes/'));
+    try {
+      at(destination === 'Lớp học' ? '/' : '/classes/lop-1');
+      const nearest = () =>
+        screen.findByRole('region', { name: 'Hạn gần nhất' });
+      const original = within(await nearest()).getByRole('link', {
+        name: lab.title,
+      });
+      expect(original).toHaveTextContent('Chưa nộp');
+      fireEvent.click(original);
+      await screen.findByText('Trực tiếp');
+
+      judged = true;
+      expect(screen.queryByText('AC')).not.toBeInTheDocument();
+      clock.mockReturnValue(time + (destination === 'Lớp học' ? 2500 : 4000));
+      if (hidden) visibility.mockReturnValue('hidden');
+      const sidebar = within(
+        screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+      );
+      fireEvent.click(
+        destination === 'Lớp học'
+          ? screen.getByRole('link', { name: 'LeeTKOB' })
+          : sidebar.getByRole('link', { name: destination }),
+      );
+      const expectedRequests = [
+        '/classes/lop-1/labs',
+        '/classes/lop-2/labs',
+        '/classes/lop-1/labs',
+      ];
+      if (destination === 'Lớp học')
+        expectedRequests.push('/classes/lop-2/labs');
+      expect(
+        within(await nearest()).getByRole('link', { name: lab.title }),
+      ).toHaveTextContent('Chưa nộp');
+      if (destination === 'Lớp học' || hidden)
+        expect(listRequests()).toHaveLength(2);
+      if (hidden) {
+        visibility.mockReturnValue('visible');
+        fireEvent(document, new Event('visibilitychange'));
+      }
+      await waitFor(() => expect(listRequests()).toEqual(expectedRequests), {
+        timeout: 2500,
+      });
+      const card = within(await nearest());
+      expect(card.getByRole('link', { name: lab.title })).toHaveTextContent(
+        'Chưa nộp',
+      );
+      refresh.resolve(
+        Response.json({
+          labs: [
+            catalogLab({
+              submitted: true,
+              lastStatus: 'judged',
+              lastVerdict: 'AC',
+            }),
+          ],
+        }),
+      );
+      expect(await card.findByText('AC')).toBeVisible();
+    } finally {
+      visibility.mockRestore();
+      clock.mockRestore();
+    }
+  },
+);
+
+it('giữ lab ở sidebar và Lớp học khi tải nền lỗi 503 rồi cập nhật khi thử lại', async () => {
+  const time = Date.parse('2026-12-08T10:00:00Z');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+  const visibility = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('visible');
+  const refresh = Promise.withResolvers<Response>();
+  const retry = Promise.withResolvers<Response>();
+  const labsResponse = vi
+    .fn<() => Response | Promise<Response>>()
+    .mockImplementationOnce(() => Response.json({ labs: [catalogLab()] }))
+    .mockImplementationOnce(() => refresh.promise)
+    .mockImplementationOnce(() => retry.promise);
+  signedIn({ labsResponse });
+
+  try {
+    at('/');
+    await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
+    const main = within(screen.getByRole('main'));
+    const sidebar = within(
+      screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+    );
+    await main.findByRole('link', { name: lab.title });
+    expect(sidebar.getByRole('link', { name: lab.title })).toBeVisible();
+
+    clock.mockReturnValue(time + 4000);
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(labsResponse).toHaveBeenCalledTimes(2));
+    await act(async () => refresh.resolve(new Response(null, { status: 503 })));
+
+    expect(sidebar.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(main.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(main.queryByRole('alert')).not.toBeInTheDocument();
+    expect(main.getByRole('status')).toHaveTextContent(
+      'Không cập nhật được, đang hiện dữ liệu cũ',
+    );
+
+    fireEvent.click(main.getByRole('button', { name: 'Thử lại' }));
+    expect(main.getByRole('button', { name: 'Đang tải…' })).toBeDisabled();
+    expect(sidebar.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(main.getByRole('link', { name: lab.title })).toBeVisible();
+    expect(labsResponse).toHaveBeenCalledTimes(3);
+
+    const updated = { ...catalogLab(), title: 'Đếm từ nâng cao' };
+    await act(async () => retry.resolve(Response.json({ labs: [updated] })));
+    expect(sidebar.getByRole('link', { name: updated.title })).toBeVisible();
+    expect(main.getByRole('link', { name: updated.title })).toBeVisible();
+    expect(main.queryByRole('status')).not.toBeInTheDocument();
+    expect(labsResponse).toHaveBeenCalledTimes(3);
+  } finally {
+    visibility.mockRestore();
+    clock.mockRestore();
+  }
+});
+
+it('hiện lỗi và nút thử lại khi lần đầu tải danh sách lab trả 503', async () => {
+  const labsResponse = vi.fn(() => new Response(null, { status: 503 }));
+  signedIn({ labsResponse });
+  at('/');
+
+  await screen.findByRole('heading', { name: 'Lớp học', level: 1 });
+  const main = within(screen.getByRole('main'));
+  const alert = await main.findByRole('alert');
+  expect(alert).toHaveTextContent('Máy chủ đang gặp lỗi (internal)');
+  expect(within(alert).getByRole('button', { name: 'Thử lại' })).toBeEnabled();
+  expect(main.queryByRole('link', { name: lab.title })).not.toBeInTheDocument();
+  expect(labsResponse).toHaveBeenCalledTimes(1);
 });
 
 it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã tải', async () => {
@@ -897,6 +1589,7 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   const stream = eventFixture();
   let marks: MyMark = { labId: 'dem-tu', published: false };
   let refused = 0;
+  let pendingAppeals = 0;
   const appeal = {
     id: 'appeal-1',
     labId: 'dem-tu',
@@ -910,6 +1603,15 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
     decisionReason: null,
   };
   signedIn({
+    labsResponse: () =>
+      Response.json({
+        labs: [
+          catalogLab(
+            marks.published ? { score: marks.mark.score, pendingAppeals } : {},
+            marks.published ? marks.publishedAt : null,
+          ),
+        ],
+      }),
     fallback: (path) => {
       if (path.endsWith('/mine/events')) return stream.response;
       if (path.endsWith('/submissions/mine'))
@@ -922,18 +1624,19 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
       if (path.endsWith('/appeals')) {
         const slugs = ['appeal-before-publish', 'submission-not-found'];
         const slug = slugs[refused++];
-        return slug
-          ? Response.json(
-              {
-                title: 'Fixture refused',
-                type: `https://leetkob.example/problems/${slug}`,
-              },
-              {
-                status: slug === 'appeal-before-publish' ? 409 : 404,
-                headers: { 'content-type': 'application/problem+json' },
-              },
-            )
-          : Response.json({ appeal }, { status: 201 });
+        if (slug)
+          return Response.json(
+            {
+              title: 'Fixture refused',
+              type: `https://leetkob.example/problems/${slug}`,
+            },
+            {
+              status: slug === 'appeal-before-publish' ? 409 : 404,
+              headers: { 'content-type': 'application/problem+json' },
+            },
+          );
+        pendingAppeals = 1;
+        return Response.json({ appeal }, { status: 201 });
       }
       return notFound();
     },
@@ -982,10 +1685,18 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   const appealButton = await screen.findByRole('button', {
     name: 'Khiếu nại C1',
   });
-  const aside = within(screen.getByLabelText('Bài nộp và điểm'));
+  // Khi đã công bố, điểm lên đầu cột chính để khiếu nại có đủ chỗ đọc.
+  const aside = within(screen.getByRole('main'));
+  const sidebar = within(
+    screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+  );
+  expect(await sidebar.findByText('7/10')).toBeVisible();
   expect(
     aside.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-  ).toEqual(['Điểm', 'Bài nộp của tôi']);
+  ).toEqual(['Điểm', 'Đề bài', 'Ràng buộc', 'Bài nộp của tôi']);
+  expect(
+    within(screen.getByLabelText('Bài nộp')).queryByText('Điểm'),
+  ).not.toBeInTheDocument();
   expect(aside.queryByText('Trực tiếp')).not.toBeInTheDocument();
   expect(aside.getByText('std::map a;').tagName).toBe('CODE');
   expect(
@@ -1016,10 +1727,16 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   );
   await user.click(action);
   expect(await screen.findByText('Chờ quyết định')).toBeVisible();
+  const sidebarAppeal = await sidebar.findByRole('img', {
+    name: '1 khiếu nại đang chờ',
+  });
+  expect(sidebarAppeal).toBeVisible();
+  pendingAppeals = 0;
   marks = {
     ...published,
     mark: {
       ...published.mark,
+      score: 8,
       deductions: [
         {
           ...deduction,
@@ -1042,6 +1759,8 @@ it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết đ�
   );
   expect(await screen.findByText('Đã từ chối')).toBeVisible();
   expect(screen.getByText('Bằng chứng ở dòng 2 khớp.')).toBeVisible();
+  expect(await sidebar.findByText('8/10')).toBeVisible();
+  expect(sidebarAppeal).not.toBeInTheDocument();
 });
 
 it('lab đã đóng vẫn nhận Publish và giải thích điểm 0 khi không có bài nộp', async () => {
@@ -1089,13 +1808,18 @@ it('lab đã đóng vẫn nhận Publish và giải thích điểm 0 khi không 
       data: { labId: lab.id, publishedAt, counted: null },
     }),
   );
-  const aside = within(screen.getByLabelText('Bài nộp và điểm'));
+  const aside = within(screen.getByRole('main'));
   expect(await aside.findByText('Bạn không nộp bài cho lab này')).toBeVisible();
-  expect(aside.getByText('0 / 10')).toBeVisible();
+  // Điểm dùng cùng ScoreFigure với bài có nộp: số lớn và "/ 10" tách span.
+  expect(
+    aside
+      .getByText('Bạn không nộp bài cho lab này')
+      .closest('[data-slot="score-summary"]'),
+  ).toHaveTextContent('0 / 10');
   expect(aside.queryByText('Điểm gốc · bài được tính')).not.toBeInTheDocument();
   expect(
     aside.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-  ).toEqual(['Điểm', 'Bài nộp của tôi']);
+  ).toEqual(['Điểm', 'Đề bài', 'Ràng buộc', 'Bài nộp của tôi']);
 });
 
 it('sinh viên nhập mã mời và đi đến lớp được server trả về', async () => {
@@ -1175,8 +1899,10 @@ it('danh sách lớp chuyển từ tải đến lab rỗng mà không dựng b�
   expect(within(main).queryByText('Chưa có lab nào')).not.toBeInTheDocument();
   expect(within(main).queryByText('Đang tải lớp học…')).not.toBeInTheDocument();
   await act(async () => finish(Response.json({ labs: [] })));
-  expect(within(main).getByText('Chưa có lab nào')).toBeVisible();
-  expect(main.querySelector('.surface')).toBeNull();
+  // Trạng thái rỗng dùng chung một khung card, không có bảng.
+  expect(
+    within(main).getByText('Chưa có lab nào').closest('.surface'),
+  ).not.toBeNull();
   expect(within(main).queryByRole('table')).not.toBeInTheDocument();
   expect(within(main).getByRole('heading', { name: 'Lớp học' })).toBe(title);
 });

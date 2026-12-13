@@ -102,9 +102,14 @@ it('thử kết nối lại theo 1/2/5/10 giây rồi dừng khi gặp 401', asy
       });
     }),
   );
+  const onLabSummaryChanged = vi.fn();
   try {
     const { result, unmount } = renderHook(() =>
-      useHistory('dem-tu', () => {}, true),
+      useHistory('dem-tu', {
+        enabled: true,
+        onMarksChanged: () => {},
+        onLabSummaryChanged,
+      }),
     );
     for (const [index, delay] of [1, 2, 5, 10].entries()) {
       await act(async () => {
@@ -125,6 +130,7 @@ it('thử kết nối lại theo 1/2/5/10 giây rồi dừng khi gặp 401', asy
       await vi.advanceTimersByTimeAsync(20_000);
     });
     expect(streamCalls).toBe(5);
+    expect(onLabSummaryChanged).not.toHaveBeenCalled();
     unmount();
   } finally {
     vi.useRealTimers();

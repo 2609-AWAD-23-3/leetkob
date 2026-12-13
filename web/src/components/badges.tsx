@@ -2,33 +2,49 @@ import { cva } from 'class-variance-authority';
 import {
   Check,
   CircleAlert,
+  CircleDot,
   CircleHelp,
   Clock,
   Flag,
+  Hourglass,
+  Lock,
+  PencilLine,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { Phase } from '@/api';
+import type { JudgeVerdict, Phase, SubmissionStatus } from '@/api';
 import { formatNumber } from '@/lib/format';
 import { labDisplayPhase } from '@/lib/lab-phase';
 import { useMinuteClock } from '@/lib/minute-clock';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/ui/tooltip';
 
 const styles = cva(
-  'inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-xs leading-none font-medium [&_svg]:size-3.5',
+  'badge inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2 text-xs leading-none font-semibold [&_svg]:size-3.5',
   {
     variants: {
       tone: {
-        neutral: 'border-border-strong bg-muted text-neutral-badge-foreground',
-        primary: 'border-primary-border bg-primary-soft text-primary-text',
-        success: 'border-success-border bg-success-soft text-success-text',
-        danger: 'border-danger-border bg-danger-soft text-danger-text',
-        warning: 'border-warning-border bg-warning-soft text-warning-text',
-        info: 'border-info-border bg-info-soft text-info-text',
+        neutral: 'bg-phase-closed text-phase-closed-foreground',
+        primary: 'bg-primary-soft text-primary-text',
+        success: 'bg-success-soft text-success-text',
+        danger: 'bg-danger-soft text-danger-text',
+        warning: 'bg-warning-soft text-warning-text',
+        info: 'bg-info-soft text-info-text',
+        open: 'bg-phase-open text-phase-open-foreground',
+        closing: 'bg-phase-closing text-phase-closing-foreground',
+        closed: 'bg-phase-closed text-phase-closed-foreground',
+        draft: 'bg-phase-draft text-phase-draft-foreground',
       },
       dashed: { true: 'border-dashed' },
     },
+    compoundVariants: [
+      { dashed: true, tone: 'neutral', class: 'border-border-strong' },
+      { dashed: true, tone: 'success', class: 'border-success-border' },
+      { dashed: true, tone: 'danger', class: 'border-danger-border' },
+      { dashed: true, tone: 'warning', class: 'border-warning-border' },
+      { dashed: true, tone: 'info', class: 'border-info-border' },
+    ],
   },
 );
 
@@ -94,6 +110,22 @@ export const submissionStatusLabels: Readonly<
   failed: 'failed · lỗi chấm',
 };
 
+const submissionStatusTips = {
+  queued: 'Bài đã được nhận và đang chờ chấm.',
+  judging: 'Hệ thống đang chấm bài.',
+  judged: 'Đã chấm xong và có kết quả.',
+  failed: 'Hệ thống gặp lỗi khi chấm, chưa có kết quả.',
+} satisfies Record<SubmissionStatus, string>;
+
+export const verdictTips = {
+  AC: 'Accepted: đúng mọi test.',
+  WA: 'Wrong Answer: in ra sai kết quả.',
+  TLE: 'Time Limit Exceeded: chạy quá thời gian cho phép.',
+  MLE: 'Memory Limit Exceeded: dùng quá bộ nhớ cho phép.',
+  RE: 'Runtime Error: chương trình bị lỗi khi chạy.',
+  CE: 'Compile Error: không biên dịch được.',
+} satisfies Record<JudgeVerdict, string>;
+
 const labels: Readonly<
   Partial<Record<BadgeValue<keyof typeof badgeValues>, string>>
 > = {
@@ -109,9 +141,10 @@ export function Badge(
   props: BadgeProps & {
     className?: string | undefined;
     label?: string | undefined;
+    explain?: boolean;
   },
 ) {
-  const { kind, value, className, label } = props;
+  const { kind, value, className, label, explain = true } = props;
   if (kind === 'neutral' || kind === 'outline')
     return (
       <span className={cn(styles({ tone: 'neutral' }), className)}>
@@ -119,28 +152,36 @@ export function Badge(
       </span>
     );
   const status = value as BadgeValue<keyof typeof badgeValues>;
-  return (
+  const text = label ?? labels[status] ?? status;
+  const tip = explain
+    ? kind === 'job'
+      ? submissionStatusTips[value]
+      : kind === 'verdict'
+        ? verdictTips[value]
+        : undefined
+    : undefined;
+  const badge = (
     <span
       className={cn(
         styles({
           tone: tones[status],
-          dashed:
-            status === 'tentative' ||
-            status === 'unsure' ||
-            status === 'pending',
+          dashed: status === 'unsure',
         }),
+        tip && 'cursor-help',
         className,
       )}
+      {...(tip && { tabIndex: 0, role: 'group', 'aria-label': text })}
     >
       {marks[status]}
-      {label ?? labels[status] ?? status}
+      {text}
     </span>
   );
+  return tip ? <Tooltip text={tip}>{badge}</Tooltip> : badge;
 }
 
 export function DeductionBadge({ amount }: { amount: number }) {
   return (
-    <span className="inline-flex h-6 items-center rounded-md border border-border-strong bg-muted px-2 text-xs font-semibold text-deduction tabular-nums">
+    <span className="badge inline-flex h-6 items-center rounded-md border border-transparent bg-danger-soft px-2 text-xs font-semibold text-deduction tabular-nums">
       −{formatNumber(amount)}
     </span>
   );
@@ -169,17 +210,26 @@ export function VerdictBadge({
           aria-label="Kết quả từng test"
           className="inline-flex flex-wrap items-center gap-1"
         >
-          {tests.map(({ id, verdict: result }) => (
-            <span
-              key={id}
-              className={cn(
-                styles({ tone: tones[result] }),
-                'h-5 gap-1 rounded-sm px-1.5',
-              )}
-            >
-              <span className="font-mono">{id}</span> {result}
-            </span>
-          ))}
+          {tests.map(({ id, verdict: result }) => {
+            const test = `Test ${/^t([1-9]\d*)$/.exec(id)?.[1] ?? id}`;
+            const tip =
+              result === 'AC' ? 'Accepted: kết quả đúng.' : verdictTips[result];
+            return (
+              <Tooltip key={id} text={`${test}: ${tip}`}>
+                <span
+                  role="group"
+                  aria-label={`${test}: ${result}`}
+                  tabIndex={0}
+                  className={cn(
+                    styles({ tone: tones[result] }),
+                    'h-5 cursor-help gap-1 rounded-sm px-1.5',
+                  )}
+                >
+                  <span className="font-mono">{id}</span> {result}
+                </span>
+              </Tooltip>
+            );
+          })}
         </span>
       )}
     </span>
@@ -239,28 +289,31 @@ export function AppealBadge({ state }: { state: BadgeValue<'appeal'> }) {
   return <Badge kind="appeal" value={state} />;
 }
 
-const phases: Record<Phase, string> = {
-  draft: 'Sắp mở',
-  open: 'Đang mở',
-  closed: 'Đã đóng',
-};
+const phases = {
+  draft: { label: 'Sắp mở', icon: PencilLine },
+  open: { label: 'Đang mở', icon: CircleDot },
+  closing: { label: 'Sắp hết hạn', icon: Hourglass },
+  closed: { label: 'Đã đóng', icon: Lock },
+} as const;
 
 export function PhaseBadge({
   phase,
   deadline,
+  className,
 }: {
   phase: Phase;
   deadline: string;
+  className?: string;
 }) {
   const displayPhase = labDisplayPhase(phase, deadline, useMinuteClock());
-  if (displayPhase === 'closed' || displayPhase === 'draft') {
-    return <Badge kind="neutral" value={phases[displayPhase]} />;
-  }
-
-  const closingSoon = displayPhase === 'closing';
+  const { label, icon: Icon } = phases[displayPhase];
   return (
-    <span className={styles({ tone: closingSoon ? 'warning' : 'primary' })}>
-      {closingSoon ? 'Sắp hết hạn' : phases.open}
+    <span
+      data-phase={displayPhase}
+      className={cn(styles({ tone: displayPhase }), className)}
+    >
+      <Icon aria-hidden />
+      {label}
     </span>
   );
 }

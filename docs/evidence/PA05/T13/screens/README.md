@@ -118,3 +118,75 @@ Chrome ở 1366×768 với IBM Plex Mono trên bản web chạy fixture. Cột t
 | Hộp nộp bài   | [Sáng](web-stone-v2-sang-sv-lab-nop-bai.png) / [Tối](web-stone-v2-toi-sv-lab-nop-bai.png) | [Sáng](../../../../design/pa05-t13/screens/palette-p2v2-sang-sv-lab-nop-bai.png) / [Tối](../../../../design/pa05-t13/screens/palette-p2v2-toi-sv-lab-nop-bai.png) | Mẫu gallery có textarea với viền focus, nền mờ và nút nộp disabled.                                          |
 
 Script contrast đo viền badge trạng thái so với card đạt 3,34–3,36:1 ở sáng và 3,05–3,09:1 ở tối. Viền ô nhập đạt 3,84:1 và 3,41:1. Chữ trên nút quyết định đặc đạt tối thiểu 4,61:1.
+
+## Redesign 12/2026
+
+Chrome headless chụp `feat/pa05-t13-visual-redesign` trên fixture giàu dữ liệu ở loopback, ở 1366×768 và 2560×1440, sáng (S) và tối (T). Ảnh trước chụp từ `origin/develop` `7693d86`. Ảnh sau là bản vòng 8, sau tám vòng reviewer chỉ xem ảnh. [Hướng thiết kế và nguồn](../../../../design/pa05-t13/README.md#redesign-122026-chỉn-chu-dễ-đọc-lâu-không-màu-mè)
+
+| Màn | Trước | Sau |
+| --- | --- | --- |
+| Lớp học, tối 1366 | [ảnh](redesign-before-toi-1366-lop-hoc.png) | [ảnh](redesign-after-toi-1366-lop-hoc.png) |
+| Lớp học, sáng 2560 (màn rộng) | [ảnh](redesign-before-sang-2560-lop-hoc.png) | [ảnh](redesign-after-sang-2560-lop-hoc.png) |
+| Lab đang mở, sáng 1366 | [ảnh](redesign-before-sang-1366-lab-dang-mo.png) | [ảnh](redesign-after-sang-1366-lab-dang-mo.png) |
+| Lab chưa nộp, sáng 1366 | [ảnh](redesign-before-sang-1366-lab-chua-nop.png) | [ảnh](redesign-after-sang-1366-lab-chua-nop.png) |
+| Điểm và khiếu nại, tối 1366 | [ảnh](redesign-before-toi-1366-lab-diem-khieu-nai.png) | [ảnh](redesign-after-toi-1366-lab-diem-khieu-nai.png) |
+| Chi tiết bài nộp, sáng 1366 | [ảnh](redesign-before-sang-1366-xem-bai.png) | [ảnh](redesign-after-sang-1366-xem-bai.png) |
+| Lỗi mạng, tối 1366 | [ảnh](redesign-before-toi-1366-loi-mang.png) | [ảnh](redesign-after-toi-1366-loi-mang.png) |
+
+Repo chỉ giữ 7 cặp ảnh tiêu biểu. Mỗi vòng review chụp đủ 92 ảnh (20 màn × 2 theme × 2 độ rộng, cộng ảnh cả trang); bộ đầy đủ không commit để repo không phình, điểm từng màn vẫn ghi trong `redesign-review-round-1.md` đến `round-8.md`.
+## Vòng 9: thẻ điểm, trang lỗi, bảng Giao diện và theme mới
+
+Chrome headless chụp bản cuối vòng 9 (sau reviewer vòng 12) trên fixture loopback ở 1366×768. Đây là phần việc mục 3–5 theo góp ý của Vỹ. Hai ảnh `r9-han-gan-nhat-sau-sang.png` và `r9-hop-code-sau-toi.png` là của Codex (mục 1–2). Bộ ảnh review đầy đủ của các vòng 9–12 để ngoài repo. Điểm từng màn ghi trong `../redesign-review-round-9.md` đến `round-12.md`.
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Điểm và khiếu nại, Tối | [ảnh](r9-diem-khieu-nai-toi.png) | Mã `C1` dạng chip, số điểm 18 px, khoản đã gỡ kèm chip “đã gỡ”, luồng khiếu nại thụt lề. |
+| 404, Sáng | [ảnh](r9-loi-404-sang.png) | `ErrorScreen` canh giữa, logo buồn thay chữ số 0, nút Về Lớp học và Quay lại. |
+| Lỗi máy chủ, Tối | [ảnh](r9-loi-mang-toi.png) | Cùng khung, nút Thử lại có icon. |
+| Bảng Giao diện, Sáng | [ảnh](r9-bang-giao-dien-sang.png) | Chủ đề, phông chữ có mẫu tiếng Việt, cỡ chữ, khoảng cách chữ, nền động. |
+| Bảng Giao diện, Đêm xanh | [ảnh](r9-bang-giao-dien-dem-xanh.png) | Mục đang chọn có viền màu nhấn và dấu tích. |
+| Lớp học, Giấy | [ảnh](r9-lop-hoc-giay.png) | Theme kem ấm. |
+| Lab đang mở, Đêm xanh | [ảnh](r9-lab-dem-xanh.png) | Theme navy. |
+| Lab đang mở, Tương phản cao | [ảnh](r9-lab-tuong-phan-cao.png) | Chữ phụ gần đen, chip viền đặc, mục sidebar đang chọn viền 2 px. |
+| Lab đang mở, Tối | [ảnh](r9-lab-toi.png) | Theme tối làm lại: nền bớt đen, card sáng hơn một bậc, chip trạng thái dịu hơn. |
+
+## Vòng 10 — Tooltip verdict và thanh cuộn
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Verdict AC, Sáng | [Ảnh](r10-verdict-ac-light.png) | Rê chuột vào AC để đọc nghĩa của verdict tổng. |
+| Kết quả t1, Tối | [Ảnh](r10-test-t1-dark.png) | Tab tới t1, xem nghĩa của test và thanh cuộn trong khung mã. |
+| Chi tiết bài nộp, Giấy | [Ảnh](r10-thanh-cuon-paper.png) | Hai thanh cuộn cùng tông với theme khi đã cuộn giữa đoạn mã. |
+
+Ảnh Chrome trên fixture local ở 1366×768. Kiểm cả năm theme khi chuyển trang ngắn–dài, đóng mở nhóm “Đã đóng” và mở hộp bài nộp. Mép phải phần nội dung giữ ở 1358 px, vùng trong sidebar rộng 246 px. Trong theme Tương phản cao, con trượt đạt tối thiểu 9,90:1 so với nền trang, sidebar, hộp thoại và khung mã đã đo.
+
+## Vòng 12 — Trạng thái lab và TA phụ trách
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Lớp học, Giấy | [Ảnh](r12-home-paper.png) | Thẻ hạn gần nhất hiện “Đã nộp” và WA. Các dòng khác có AC, Chờ chấm, Đang chấm hoặc Chưa nộp. |
+| Đầu trang lớp, Tối | [Ảnh](r12-class-dark.png) | Hai tên TA hiện dưới tiêu đề. Sidebar rút gọn tên và giữ tên đầy đủ trong tooltip. |
+| Lab đã đóng, Tối | [Ảnh](r12-class-closed-dark.png) | Có Chưa công bố, 6/10, 0/10 và số khiếu nại đang chờ cạnh điểm. Sidebar dùng chấm nhỏ. |
+
+Ảnh Chrome ở 1366×768 từ bản production nối fixture local. Đã xem trang đầu, sidebar mở nhóm “Đã đóng” và trang lớp ở cả Giấy lẫn Tối. Khi chuyển từ trang đầu sang lớp, mỗi lớp chỉ có một request danh sách lab và không có request theo từng lab.
+
+Điểm tự review sau khi sửa theo bài kiểm liếc ba giây, thang 5. Trang đầu 4,5 vì chip đứng cạnh tên lab. Trang lớp 4,5 vì thấy đủ hai tên TA và đọc trực tiếp số khiếu nại ở nhóm đã đóng. Sidebar 4 vì trạng thái rõ nhưng tên dài và ý nghĩa chấm khiếu nại cần tooltip.
+
+## Vòng 10: Giấy mặc định và nền động toàn app
+
+Chrome headless chụp bản sau reviewer vòng 14 trên fixture loopback ở 1366×768. Nền động là ảnh tĩnh của lớp hạt đang chạy. Biên bản ở `../redesign-review-round-13.md` và `round-14.md`.
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Lớp học, Giấy | [ảnh](r10-lop-hoc-giay.png) | Theme mặc định: nền kem, mực nâu đen, sidebar giấy kraft, tiêu đề trang Fraunces, hạt mềm thưa. |
+| Lab đang mở, Giấy | [ảnh](r10-lab-giay.png) | Trang đọc dài: hạt mờ còn 60% độ mờ của các trang khác. |
+| 404, Giấy | [ảnh](r10-404-giay.png) | `ErrorScreen` trên nền Giấy. |
+
+## Vòng 11: nền động mảng màu trôi
+
+Vỹ thấy nền hạt toàn app của vòng 10 gần như không nhìn thấy, nên đổi sang ba mảng màu mềm trôi chậm sau app shell. Ảnh chụp bản sau reviewer vòng 16 ở 1366×768. Ảnh `r10-lop-hoc-dem-xanh-nen-dong.png` của nền hạt đã bỏ vì không còn đúng. Biên bản ở `../redesign-review-round-15.md` và `round-16.md`.
+
+| Màn | Ảnh | Ghi chú |
+| --- | --- | --- |
+| Lớp học, Giấy | [ảnh](r11-lop-hoc-giay-nen-dong.png) | Hổ phách, vàng nhạt và đỏ gạch trên kem; card và sidebar nền đặc. |
+| Lớp học, Đêm xanh | [ảnh](r11-lop-hoc-dem-xanh-nen-dong.png) | Xanh dương, mòng két và tím kiểu cực quang. |

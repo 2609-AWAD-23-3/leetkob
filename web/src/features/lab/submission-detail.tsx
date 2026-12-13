@@ -3,11 +3,12 @@ import type { Submission, SubmissionStatus } from '@/api';
 import { useResource } from '@/api/use-resource';
 import { StatusBadge, VerdictBadge } from '@/components/badges';
 import { CodeView } from '@/components/code-view';
-import { Modal, ModalClose, ModalMeta } from '@/components/modal';
+import { Modal, ModalClose } from '@/components/modal';
 import { ProblemAlert } from '@/components/problem-alert';
 import { IdChip, Loading, Timestamp } from '@/components/status';
 import { Button } from '@/ui/button';
-import { Cluster, Stack } from '@/ui/layout';
+import { cn } from '@/lib/utils';
+import { Cluster } from '@/ui/layout';
 
 export function SubmissionDetail({
   id,
@@ -25,13 +26,18 @@ export function SubmissionDetail({
     <Modal
       title="Chi tiết bài nộp"
       trigger={
-        <Button variant="ghost" size="sm">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(lines && '-ml-3 text-primary-text')}
+        >
           {label}
         </Button>
       }
       open={open}
       onOpenChange={setOpen}
       wide
+      bodyClassName="flex flex-col overflow-hidden"
       footer={<ModalClose />}
     >
       {open && (
@@ -65,27 +71,33 @@ function DetailBody({ id, lines }: { id: string; lines?: readonly number[] }) {
   const { submission } = resource.data;
   const result = submission.judgeResult;
   return (
-    <Stack>
-      <ModalMeta>
-        <Cluster>
-          <IdChip id={submission.id} />
-          <Timestamp iso={submission.submittedAt} />
-          <StatusBadge status={submission.status} />
-          {result && (
-            <VerdictBadge
-              verdict={result.verdict}
-              tests={result.tests.map(({ testId, verdict }) => ({
-                id: testId,
-                verdict,
-              }))}
-            />
+    <CodeView
+      source={submission.code}
+      {...(lines && { evidence: lines, scrollToEvidence: true })}
+      header={
+        <>
+          <Cluster>
+            <IdChip id={submission.id} />
+            <Timestamp iso={submission.submittedAt} />
+            <StatusBadge status={submission.status} />
+            {result && (
+              <VerdictBadge
+                verdict={result.verdict}
+                tests={result.tests.map(({ testId, verdict }) => ({
+                  id: testId,
+                  verdict,
+                }))}
+              />
+            )}
+          </Cluster>
+          {!!result?.tests.length && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Kết quả từng test dùng mã của lab, chẳng hạn t1 là test 1 và t2 là
+              test 2.
+            </p>
           )}
-        </Cluster>
-      </ModalMeta>
-      <CodeView
-        source={submission.code}
-        {...(lines && { evidence: lines, scrollToEvidence: true })}
-      />
-    </Stack>
+        </>
+      }
+    />
   );
 }

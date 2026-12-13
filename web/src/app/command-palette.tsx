@@ -134,7 +134,7 @@ export function CommandPalette({
     icon: <Home className="icon" aria-hidden />,
     run: () => navigate('/'),
   });
-  const dark = appearance.theme === 'dark';
+  const dark = appearance.dark;
   add({
     id: 'theme',
     group: 'Lệnh',

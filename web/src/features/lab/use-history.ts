@@ -21,8 +21,15 @@ type Additional = {
 
 export function useHistory(
   labId: string,
-  onMarksChanged: () => void,
-  enabled: boolean,
+  {
+    enabled,
+    onMarksChanged,
+    onLabSummaryChanged,
+  }: {
+    enabled: boolean;
+    onMarksChanged: () => void;
+    onLabSummaryChanged: () => void;
+  },
 ) {
   const labPath = `/labs/${encodeURIComponent(labId)}`;
   const path = `${labPath}/submissions/mine`;
@@ -45,6 +52,7 @@ export function useHistory(
   const [moreLoading, setMoreLoading] = useState(false);
   const [moreProblem, setMoreProblem] = useState<Problem>();
   const refreshMarks = useEffectEvent(onMarksChanged);
+  const refreshLabSummary = useEffectEvent(onLabSummaryChanged);
   const refreshCursor = useEffectEvent(page.retry);
 
   useEffect(() => {
@@ -52,6 +60,7 @@ export function useHistory(
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
+    let recovering = attempt > 0;
     let current: SubmissionSummary[] | undefined;
     let fetching = false;
     let dirty = false;
@@ -89,6 +98,7 @@ export function useHistory(
     }
 
     function reconnect() {
+      recovering = true;
       const delay = reconnectSeconds[Math.min(failures++, 3)] ?? 10;
       setLive({ delay });
       timeout = setTimeout(() => void connect(), delay * 1000);
@@ -98,10 +108,14 @@ export function useHistory(
       try {
         await readSubmissionEvents(labPath, controller.signal, (event) => {
           if (controller.signal.aborted || event.data.labId !== labId) return;
+          if (event.type !== 'snapshot') refreshLabSummary();
           switch (event.type) {
             case 'snapshot':
               if (!Array.isArray(event.data.submissions))
                 throw new TypeError('Invalid snapshot');
+              // A later snapshot can recover missed events even on the same stream.
+              if (recovering) refreshLabSummary();
+              recovering = true;
               revision += 1;
               dirty = false;
               updates.clear();

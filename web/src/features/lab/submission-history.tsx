@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Lab } from '@/api';
 import { EmptyState, Panel } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
@@ -14,9 +15,11 @@ import { previousAccepted } from './previous-accepted';
 export function SubmissionHistory({
   lab,
   history,
+  emptyAction,
 }: {
   lab: Lab;
   history: ReturnType<typeof useHistory>;
+  emptyAction?: ReactNode;
 }) {
   const { live, rows, resource, counted } = history;
   const phase = labDisplayPhase(lab.phase, lab.deadline, useMinuteClock());
@@ -40,7 +43,9 @@ export function SubmissionHistory({
     <Panel
       title="Bài nộp của tôi"
       side={status}
-      footer="Bài nộp cuối cùng trước hạn được tính."
+      footer={
+        rows && rows.length > 0 && 'Bài nộp cuối cùng trước hạn được tính.'
+      }
       flush
     >
       {problem && (
@@ -90,7 +95,14 @@ export function SubmissionHistory({
             ))}
           </ul>
         ) : (
-          <EmptyState title="Chưa có bài nộp" compact />
+          <EmptyState
+            title="Chưa có bài nộp"
+            compact
+            action={(phase === 'open' || phase === 'closing') && emptyAction}
+          >
+            {(phase === 'open' || phase === 'closing') &&
+              'Bài nộp hiện ở đây và được chấm ngay.'}
+          </EmptyState>
         )
       ) : (
         resource.state === 'loading' && (

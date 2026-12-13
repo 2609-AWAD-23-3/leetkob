@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LogOut, Moon, Sun, Type } from 'lucide-react';
+import { ChevronsUpDown, LogOut } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -6,9 +6,7 @@ import { Link, NavLink } from 'react-router-dom';
 import type { User } from '@/api';
 import { BrandMark, BrandWord } from '@/components/brand';
 import { cn } from '@/lib/utils';
-import { fontLabel, useAppearance } from '@/theme/appearance';
-import { DisplayMenu } from '@/theme/display-menu';
-import { Button } from '@/ui/button';
+import { AppearancePanel } from '@/theme/appearance-panel';
 import { useCatalog } from '@/api/catalog';
 import { allows, appRoutes } from './route-config';
 import { SidebarClassTree } from './sidebar-class-tree';
@@ -28,11 +26,8 @@ export function AppSidebar({
   leaving: boolean;
   activeLab: string | undefined;
 }) {
-  const appearance = useAppearance();
   const { classes } = useCatalog();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const dark = appearance.theme === 'dark';
-  const ThemeIcon = dark ? Sun : Moon;
   const initials = user.displayName
     .trim()
     .split(/\s+/)
@@ -64,7 +59,10 @@ export function AppSidebar({
         )}
       </Link>
       {search}
-      <nav aria-label="Điều hướng chính" className="flex-1 overflow-y-auto">
+      <nav
+        aria-label="Điều hướng chính"
+        className="flex-1 overflow-y-auto pb-6"
+      >
         {appRoutes
           .filter((route) => route.menu && allows(route, user.role))
           .map(({ path, menu }) => {
@@ -121,44 +119,7 @@ export function AppSidebar({
           })}
       </nav>
       <div className="sidebar-tools" data-open={open}>
-        <div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={open ? 'size-8' : undefined}
-            aria-label={dark ? 'Bật giao diện sáng' : 'Bật giao diện tối'}
-            onClick={appearance.toggleTheme}
-          >
-            <ThemeIcon aria-hidden className="icon" />
-          </Button>
-        </div>
-        <div>
-          <Button
-            variant="ghost"
-            size={open ? 'sm' : 'icon'}
-            className={
-              open
-                ? 'h-auto min-h-8 w-full shrink gap-0.5 px-1 text-xs whitespace-normal'
-                : undefined
-            }
-            aria-label={`Đổi font (hiện tại: ${fontLabel[appearance.font]})`}
-            title={fontLabel[appearance.font]}
-            onClick={appearance.cycleFont}
-          >
-            {open && <Type className="icon" aria-hidden />}
-            <span>
-              Aa
-              {open &&
-                ' ' +
-                  { mono: 'Mono', sans: 'Sans', serif: 'Serif' }[
-                    appearance.font
-                  ]}
-            </span>
-          </Button>
-        </div>
-        <div>
-          <DisplayMenu showLabel={open} />
-        </div>
+        <AppearancePanel showLabel={open} />
       </div>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
