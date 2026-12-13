@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -20,6 +21,7 @@ import type {
   ReviewItem,
   ReviewQueue,
   Role,
+  SubmissionSummary,
   TaLab,
 } from '@/api';
 import { App } from '@/app/app';
@@ -169,6 +171,30 @@ const mark: Mark = {
   history: [],
 };
 const code = '#include <map>\nint main() {}\n';
+
+function labStream() {
+  let controller: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({
+    start(value) {
+      controller = value;
+    },
+  });
+  return {
+    response: () =>
+      new Response(stream, {
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+    send: (
+      name: string,
+      data: { labId: string; submissionId?: string } = { labId: 'lab-1' },
+    ) =>
+      controller.enqueue(
+        new TextEncoder().encode(
+          `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`,
+        ),
+      ),
+  };
+}
 
 function signedIn(role: Role, routes: Record<string, Handler> = {}) {
   const user = { id: 'u1', username: 'user', displayName: 'Người dùng', role };
@@ -839,6 +865,318 @@ it('review queue: tên sinh viên, lọc, Publish bị từ chối hiện số m
     'Còn 2 mục chưa chấm hoặc chưa review, chưa thể Publish (pending-reviews)',
   );
   expect(sent('POST', '/labs/lab-1/publish')).toHaveLength(1);
+});
+
+it('TA realtime: cập nhật Review queue theo lô, giữ bộ lọc và dùng focus để tải lại sau lỗi', async ({
+  onTestFinished,
+}) => {
+  const stream = labStream();
+  let current = queue();
+  let failRefresh = false;
+  const path = '/labs/lab-1/review-queue';
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/events': stream.response,
+    [`GET ${path}`]: () =>
+      failRefresh
+        ? new Response(null, { status: 503 })
+        : Response.json(current),
+  });
+  at('/labs/lab-1?filter=unsure');
+  const tab = await screen.findByRole(
+    'link',
+    { name: 'Review queue 2' },
+    { timeout: 3500 },
+  );
+  await waitFor(() =>
+    expect(sent('GET', '/labs/lab-1/events')).toHaveLength(1),
+  );
+  expect(screen.getByText('Đang kết nối')).toHaveAttribute('role', 'status');
+  stream.send('snapshot');
+  await screen.findByText('Trực tiếp');
+  expect(screen.queryByText('Đang kết nối')).not.toBeInTheDocument();
+  await waitFor(() => expect(sent('GET', path)).toHaveLength(2));
+  stream.send('review', { labId: 'lab-other' });
+  stream.send('future');
+  await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+  expect(sent('GET', path)).toHaveLength(2);
+  current = {
+    ...current,
+    state: { ...current.state, pendingCount: 1, passDecisionCount: 1 },
+    items: [current.items[0]!, { ...current.items[1]!, taDecision: 'pass' }],
+  };
+  stream.send('review');
+  stream.send('submission', { labId: 'lab-1', submissionId: 'sub-2' });
+  await waitFor(() => expect(tab).toHaveTextContent('Review queue 1'));
+  expect(sent('GET', path)).toHaveLength(3);
+  expect(sent('GET', '/labs/lab-1/events')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: /^unsure/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  failRefresh = true;
+  stream.send('review');
+  expect(
+    await screen.findByText(
+      'Chưa tải được dữ liệu mới. Đang hiện lần tải trước.',
+    ),
+  ).toBeVisible();
+  expect(tab).toHaveTextContent('Review queue 1');
+  failRefresh = false;
+  current = {
+    ...current,
+    state: { ...current.state, pendingCount: 0, passDecisionCount: 2 },
+  };
+  const visibility = vi
+    .spyOn(document, 'visibilityState', 'get')
+    .mockReturnValue('visible');
+  onTestFinished(() => {
+    visibility.mockRestore();
+  });
+  fireEvent(document, new Event('visibilitychange'));
+  await waitFor(() => expect(tab).toHaveTextContent('Review queue 0'));
+  expect(
+    screen.queryByText('Chưa tải được dữ liệu mới. Đang hiện lần tải trước.'),
+  ).toBeNull();
+});
+
+it('TA realtime: tab Bài nộp làm mới các trang đã tải khi có bài mới', async () => {
+  const stream = labStream();
+  const base: SubmissionSummary = {
+    id: 'attempt-1',
+    labId: 'lab-1',
+    studentId: 's1',
+    submittedAt: '2026-12-01T12:00:00.000Z',
+    status: 'judged',
+    verdict: 'AC',
+  };
+  const head = '/labs/lab-1/submissions?limit=50';
+  const next = head + '&cursor=older';
+  let latest: SubmissionSummary = base;
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/events': stream.response,
+    [`GET ${head}`]: () =>
+      Response.json({ submissions: [latest], nextCursor: 'older' }),
+    [`GET ${next}`]: () =>
+      Response.json({
+        submissions:
+          latest === base
+            ? [{ ...base, id: 'attempt-older' }]
+            : [base, { ...base, id: 'attempt-older' }],
+        nextCursor: null,
+      }),
+  });
+  at('/labs/lab-1/submissions');
+  const user = userEvent.setup();
+  const table = await screen.findByRole(
+    'table',
+    { name: 'Mọi bài nộp của lab' },
+    { timeout: 3500 },
+  );
+  await user.click(screen.getByRole('button', { name: 'Tải thêm' }));
+  await waitFor(() =>
+    expect(within(table).getAllByRole('row')).toHaveLength(3),
+  );
+  expect(sent('GET', head)).toHaveLength(1);
+  latest = { ...base, id: 'attempt-new', status: 'queued', verdict: null };
+  stream.send('submission', { labId: 'lab-1', submissionId: latest.id });
+  await waitFor(() =>
+    expect(within(table).getAllByRole('row')).toHaveLength(4),
+  );
+  expect(sent('GET', head)).toHaveLength(2);
+  expect(sent('GET', next)).toHaveLength(2);
+});
+
+it('TA realtime: vẫn cập nhật Bài nộp và Review queue khi SSE đến nhanh hơn API', async ({
+  onTestFinished,
+}) => {
+  const stream = labStream();
+  const submissionsPath = '/labs/lab-1/submissions?limit=50';
+  const queuePath = '/labs/lab-1/review-queue';
+  const row: SubmissionSummary = {
+    id: 'attempt-1',
+    labId: 'lab-1',
+    studentId: 's1',
+    submittedAt: '2026-12-01T12:00:00.000Z',
+    status: 'queued',
+    verdict: null,
+  };
+  const initialQueue = queue();
+  let visibleRows = 1;
+  type Pending = { signal: AbortSignal; finish: () => void };
+  const submissionLoads: Pending[] = [];
+  const queueLoads: Pending[] = [];
+  const marksLoads: Pending[] = [];
+  const loads = [submissionLoads, queueLoads, marksLoads];
+  function respond(
+    response: Response,
+    requests: Pending[],
+    init: RequestInit | undefined,
+  ) {
+    if (visibleRows === 1) return response;
+    return new Promise<Response>((resolve) => {
+      requests.push({ signal: init!.signal!, finish: () => resolve(response) });
+    });
+  }
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/events': stream.response,
+    [`GET ${submissionsPath}`]: (init) =>
+      respond(
+        Response.json({
+          submissions: Array.from({ length: visibleRows }, (_, index) => ({
+            ...row,
+            id: `attempt-${index + 1}`,
+          })),
+          nextCursor: null,
+        }),
+        submissionLoads,
+        init,
+      ),
+    [`GET ${queuePath}`]: (init) =>
+      respond(
+        Response.json({
+          ...initialQueue,
+          state: { ...initialQueue.state, queueItemCount: visibleRows + 1 },
+        }),
+        queueLoads,
+        init,
+      ),
+    'GET /labs/lab-1/marks': (init) => {
+      const current = sheet(false);
+      current.marks[0]!.displayName = `Sinh viên ${visibleRows}`;
+      return respond(Response.json(current), marksLoads, init);
+    },
+  });
+  at('/labs/lab-1/submissions');
+  const table = await screen.findByRole(
+    'table',
+    { name: 'Mọi bài nộp của lab' },
+    { timeout: 3500 },
+  );
+  await within(table).findByText('Sinh viên 1');
+  expect(within(table).getAllByRole('row')).toHaveLength(2);
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  async function nextSubmission(count: number) {
+    visibleRows = count;
+    await act(async () => {
+      stream.send('submission', {
+        labId: 'lab-1',
+        submissionId: `attempt-${count}`,
+      });
+      await vi.advanceTimersByTimeAsync(400);
+    });
+  }
+  async function finishLoad(index: number) {
+    await act(async () => {
+      for (const requests of loads) requests[index]!.finish();
+    });
+  }
+
+  await nextSubmission(2);
+  await nextSubmission(3);
+  await nextSubmission(4);
+  // Two further batches arrive before the first load finishes.
+  await finishLoad(0);
+  expect(within(table).getAllByRole('row')).toHaveLength(3);
+  expect(within(table).getAllByText('Sinh viên 2')).toHaveLength(2);
+  expect(screen.getByRole('link', { name: 'Review queue 3' })).toBeVisible();
+  for (const requests of loads) {
+    expect(requests).toHaveLength(2);
+    expect(requests.every(({ signal }) => !signal.aborted)).toBe(true);
+  }
+
+  await nextSubmission(5);
+  await finishLoad(1);
+  expect(within(table).getAllByRole('row')).toHaveLength(5);
+  expect(screen.getByRole('link', { name: 'Review queue 5' })).toBeVisible();
+  await finishLoad(2);
+  expect(within(table).getAllByRole('row')).toHaveLength(6);
+  expect(screen.getByRole('link', { name: 'Review queue 6' })).toBeVisible();
+  expect(table).not.toHaveAttribute('aria-busy');
+  expect(sent('GET', submissionsPath)).toHaveLength(4);
+  expect(sent('GET', queuePath)).toHaveLength(4);
+  expect(sent('GET', '/labs/lab-1/marks')).toHaveLength(4);
+});
+
+it('TA realtime: khiếu nại đến và quyết định mới hiện trong đúng bộ lọc', async () => {
+  const stream = labStream();
+  let list: Appeal[] = [];
+  let appealCount = 0;
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/events': stream.response,
+    'GET /labs/lab-1/review-queue': () => Response.json(queue(true)),
+    'GET /labs/lab-1/marks': () => {
+      const current = sheet(true);
+      current.marks[0]!.pendingAppealCount = appealCount;
+      return Response.json(current);
+    },
+    'GET /labs/lab-1/appeals?status=pending': () =>
+      Response.json({
+        appeals: list.filter(({ status }) => status === 'pending'),
+      }),
+    'GET /labs/lab-1/appeals': () => Response.json({ appeals: list }),
+  });
+  at('/labs/lab-1/appeals?filter=all');
+  await screen.findByText('Chưa có khiếu nại', {}, { timeout: 3500 });
+  const marksPath = '/labs/lab-1/marks';
+  await waitFor(() => expect(sent('GET', marksPath)).toHaveLength(1));
+  list = [appeal];
+  appealCount = 1;
+  stream.send('appeal');
+  const table = await screen.findByRole('table', { name: 'Khiếu nại của lab' });
+  expect(await within(table).findByText('Chờ quyết định')).toBeVisible();
+  await screen.findByRole('link', { name: 'Khiếu nại 1' });
+  list = [{ ...appeal, status: 'accepted' }];
+  appealCount = 0;
+  stream.send('mark', { labId: 'lab-1', submissionId: appeal.submissionId });
+  expect(await within(table).findByText('Đã chấp nhận')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Tất cả' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(sent('GET', marksPath)).toHaveLength(3);
+});
+
+it('TA realtime: Publish ở phiên khác khóa chỉnh sửa và gia hạn ngay trên Đề bài', async () => {
+  const stream = labStream();
+  let published = false;
+  signedIn('TA', {
+    'GET /labs/lab-1/events': stream.response,
+    'GET /labs/lab-1/marks': () => Response.json(sheet(published)),
+    'GET /labs/lab-1/review-queue': () => Response.json(queue(published)),
+    'GET /labs/lab-1/content': () =>
+      Response.json({
+        content: {
+          statement: lab.statement,
+          tests: lab.tests,
+          constraints: lab.constraints,
+        },
+        revision: 0,
+        blockedBy: published ? 'published' : null,
+        constraintsLimited: true,
+        history: [],
+      }),
+  });
+  at('/labs/lab-1/statement');
+  const edit = await screen.findByRole(
+    'button',
+    { name: 'Sửa nội dung' },
+    { timeout: 3500 },
+  );
+  expect(edit).toBeEnabled();
+  expect(await screen.findByRole('button', { name: 'Gia hạn' })).toBeEnabled();
+  published = true;
+  stream.send('published');
+  expect(
+    await screen.findByText('Lab đã công bố điểm. Nội dung đã khoá.'),
+  ).toBeVisible();
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Gia hạn' })).toBeNull(),
+  );
+  expect(edit).toBeDisabled();
 });
 
 it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () => {

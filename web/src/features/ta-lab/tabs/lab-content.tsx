@@ -29,13 +29,20 @@ export function LabContentPanel({
   labId,
   statement,
   changed,
+  refreshKey,
 }: {
   labId: string;
   statement: string;
   changed: () => void;
+  refreshKey: number;
 }) {
   const path = `${labPath(labId)}/content`;
-  const { resource, retry, retrying } = useResource<LabContentSnapshot>(path);
+  const { resource, retry, retrying, refreshError } =
+    useResource<LabContentSnapshot>(path, true, undefined, {
+      refreshKey,
+      keepDataOnRefreshError: true,
+      queueRefresh: true,
+    });
   const data = resource.state === 'ready' ? resource.data : undefined;
   return (
     <Panel
@@ -45,7 +52,7 @@ export function LabContentPanel({
           <EditContentDialog
             path={path}
             data={data}
-            waiting={retrying}
+            waiting={retrying || Boolean(refreshError)}
             refresh={retry}
             changed={changed}
           />
@@ -60,6 +67,17 @@ export function LabContentPanel({
         {resource.state === 'error' && (
           <ProblemAlert
             problem={resource.problem}
+            action={
+              <Button variant="outline" size="sm" onClick={retry}>
+                Thử lại
+              </Button>
+            }
+          />
+        )}
+        {refreshError && (
+          <ProblemAlert
+            variant="warning"
+            title="Chưa kiểm tra được trạng thái chỉnh sửa của lab."
             action={
               <Button variant="outline" size="sm" onClick={retry}>
                 Thử lại

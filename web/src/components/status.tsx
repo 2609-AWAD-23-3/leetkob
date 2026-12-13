@@ -34,6 +34,7 @@ export function Loading({ label }: { label: string }) {
 
 export function LiveStatus(
   props:
+    | { state: 'starting' }
     | { state: 'connected' }
     | { state: 'reconnecting'; seconds: number }
     | { state: 'offline'; onRetry: () => void },
@@ -48,6 +49,17 @@ export function LiveStatus(
         <Button variant="ghost" size="sm" onClick={props.onRetry}>
           Thử lại
         </Button>
+      </span>
+    );
+  }
+  if (props.state === 'starting') {
+    return (
+      <span
+        role="status"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <span aria-hidden className="live-ring" />
+        Đang kết nối
       </span>
     );
   }

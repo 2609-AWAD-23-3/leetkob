@@ -1,15 +1,20 @@
 import { ChevronLeft, MessageSquareWarning, Send } from 'lucide-react';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
-import type { ReviewQueue, TaLab } from '@/api';
+import type { Appeal, ReviewQueue, TaLab } from '@/api';
 import { useRefreshOnFocus } from '@/api/use-refresh';
 import { useResource } from '@/api/use-resource';
 import { Badge, PhaseBadge } from '@/components/badges';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Meta, PageHeader, Stack } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
-import { DeadlineHint, Loading, Timestamp } from '@/components/status';
+import {
+  DeadlineHint,
+  LiveStatus,
+  Loading,
+  Timestamp,
+} from '@/components/status';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { PageTabs } from '@/ui/tabs';
@@ -25,6 +30,7 @@ import { MarksTab } from './tabs/marks';
 import { QueueTab } from './tabs/queue';
 import { StatementTab } from './tabs/statement';
 import { SubmissionsTab } from './tabs/submissions';
+import { useLabEvents } from './use-lab-events';
 
 export const taLabTabs = [
   'all',
@@ -42,25 +48,66 @@ export function TaLabPage() {
 }
 
 function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
-  const lab = useTaLab(labId);
+  const lab = useTaLab(labId, false, true);
   const ready = lab.resource.state === 'ready';
+  const [reviewRefresh, refreshReviews] = useState(0);
+  const [submissionsRefresh, refreshSubmissions] = useState(0);
+  const [appealsRefresh, refreshAppeals] = useState(0);
+  const [contentRefresh, refreshContent] = useState(0);
   const queue = useResource<ReviewQueue>(
     `${labPath(labId)}/review-queue`,
     true,
     ready ? undefined : null,
+    {
+      refreshKey: reviewRefresh,
+      keepDataOnRefreshError: true,
+      queueRefresh: true,
+    },
   );
-  const marks = useLabMarks(labId, !ready);
-  const appeals = useResource<{ appeals: { id: string }[] }>(
+  const marks = useLabMarks(labId, !ready, true);
+  const appeals = useResource<{ appeals: Appeal[] }>(
     `${labPath(labId)}/appeals?status=pending`,
     true,
     ready ? undefined : null,
+    {
+      refreshKey: appealsRefresh,
+      keepDataOnRefreshError: true,
+      queueRefresh: true,
+    },
   );
-  const refresh = useCallback(() => {
-    queue.retry();
+  const refreshReview = useCallback(() => {
+    refreshReviews((count) => count + 1);
     marks.retry();
-    appeals.retry();
-  }, [queue.retry, marks.retry, appeals.retry]);
-  useRefreshOnFocus(refresh);
+  }, [marks.retry]);
+  const refreshAll = useCallback(() => {
+    lab.retry();
+    refreshReview();
+    refreshSubmissions((count) => count + 1);
+    refreshAppeals((count) => count + 1);
+    refreshContent((count) => count + 1);
+  }, [lab.retry, refreshReview]);
+  useRefreshOnFocus(refreshAll);
+  const { live, retry: reconnect } = useLabEvents(labId, ready, (events) => {
+    if (events.has('snapshot') || events.has('published')) {
+      refreshAll();
+      return;
+    }
+    if (events.has('submission') || events.has('review'))
+      refreshReviews((count) => count + 1);
+    if (
+      events.has('submission') ||
+      events.has('review') ||
+      events.has('appeal') ||
+      events.has('mark')
+    )
+      marks.retry();
+    if (events.has('appeal') || events.has('mark'))
+      refreshAppeals((count) => count + 1);
+    if (events.has('submission')) {
+      refreshSubmissions((count) => count + 1);
+      refreshContent((count) => count + 1);
+    }
+  });
 
   const data =
     lab.resource.state === 'ready' ? lab.resource.data.lab : undefined;
@@ -97,6 +144,11 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
   const published =
     review?.published === true || marks.sheet?.published === true;
   const counts = review && reviewCounts(review.state);
+  const refreshError =
+    lab.refreshError ??
+    queue.refreshError ??
+    marks.refreshError ??
+    appeals.refreshError;
 
   return (
     <>
@@ -117,6 +169,15 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
               ) : (
                 <Badge kind="neutral" value="Chưa công bố" />
               ))}
+            {(live === 'starting' || live === 'connected') && (
+              <LiveStatus state={live} />
+            )}
+            {typeof live === 'object' && (
+              <LiveStatus state="reconnecting" seconds={live.delay} />
+            )}
+            {live === 'offline' && (
+              <LiveStatus state="offline" onRetry={reconnect} />
+            )}
           </>
         }
         action={
@@ -140,12 +201,23 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
               toReview={counts?.toReview ?? 0}
               unjudged={counts?.unjudged ?? 0}
               students={marks.sheet?.marks.length}
-              published={refresh}
+              published={refreshAll}
             />
           )
         }
       />
       <Stack gap={4}>
+        {refreshError && (
+          <ProblemAlert
+            variant="warning"
+            title="Chưa tải được dữ liệu mới. Đang hiện lần tải trước."
+            action={
+              <Button variant="outline" size="sm" onClick={refreshAll}>
+                Tải lại
+              </Button>
+            }
+          />
+        )}
         <PageTabs
           label="Phần của lab"
           tabs={[
@@ -180,7 +252,8 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
             labId={labId}
             queue={queue}
             marks={marks}
-            changed={refresh}
+            changed={refreshReview}
+            refreshKey={reviewRefresh}
           />
         )}
         {tab === 'all' && (
@@ -189,23 +262,35 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
             all
             queue={queue}
             marks={marks}
-            changed={refresh}
+            changed={refreshReview}
+            refreshKey={reviewRefresh}
           />
         )}
         {tab === 'submissions' && (
-          <SubmissionsTab labId={labId} marks={marks} />
+          <SubmissionsTab
+            labId={labId}
+            marks={marks}
+            refreshKey={submissionsRefresh}
+          />
         )}
         {tab === 'marks' && <MarksTab labId={labId} marks={marks} />}
         {tab === 'appeals' && (
-          <AppealsTab lab={data} marks={marks} published={published} />
+          <AppealsTab
+            lab={data}
+            marks={marks}
+            published={published}
+            pending={appeals.resource}
+            refreshKey={appealsRefresh}
+          />
         )}
         {tab === 'statement' && (
           <StatementTab
             lab={data}
             published={publicationKnown ? published : undefined}
+            refreshKey={contentRefresh}
             changed={() => {
               lab.retry();
-              refresh();
+              refreshReview();
             }}
           />
         )}

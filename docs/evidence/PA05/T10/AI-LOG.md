@@ -33,3 +33,20 @@ Khi bỏ hẳn allowlist, test cũng thoát mã 1 vì nhận `review`. Khi gỡ 
 - Test PostgreSQL tập trung với LISTEN/NOTIFY có 1 pass, mã thoát 0. Khi rollback transaction, listener bỏ qua cả thông báo `review` và `appeal`. Test cũng kiểm tra nhận lại tín hiệu sau khi database listener reconnect.
 - `npm run test:db` trên PostgreSQL local thoát mã 0 với 174 pass, không skip.
 - Sau khi cập nhật nhánh lên `develop` tại `8ed22c9`, chạy lại build, format-check, 18 test contract và test PostgreSQL LISTEN/NOTIFY tập trung. Tất cả thoát mã 0.
+
+## 2026-12-13 — Nối giao diện TA với SSE
+
+- **Tool:** Codex. Nhánh UI từ `develop` tại `bdd0454`, đã có backend #156 và màn sửa lab #155.
+- **Changed:** Trang lab của TA dùng bộ đọc SSE chung với sinh viên, gom sự kiện trong 300 ms và tải lại dữ liệu liên quan. `snapshot` và `published` đồng bộ lại trang. Khi reconnect, UI ưu tiên giữ dữ liệu đã tải và vẫn tải lại khi quay về tab. Ca Bài nộp kiểm cửa sổ đã tải được dựng lại theo cursor mới.
+- **Rejected:** Lượt nối đầu cập nhật review queue nhưng chưa tải lại nguồn dữ liệu riêng của tab **Mọi verdict**. Đối chiếu code tab thấy nó đọc `/review-items`; đã dùng cùng tín hiệu cập nhật với review queue.
+- **Kiểm tra giao diện thật:** Chromium dùng API Fastify local trên fixture in-memory. Tab **Bài nộp** ban đầu rỗng. Sau khi một sinh viên gửi bài qua API (HTTP 201), TA thấy hàng mới và nhãn **Trực tiếp** trên cùng trang, không điều hướng lại. Chạy local, chưa qua Caddy hoặc deployment `pa5`.
+- **Removal check:** Trong bản sao tạm, bỏ lời gọi chuyển sự kiện từ stream TA vào lô cập nhật. Test `TA realtime: cập nhật Review queue theo lô` thoát 1 vì chỉ có request review queue ban đầu, thiếu request tải lại sau snapshot. Workspace giữ code có lô cập nhật.
+- **Quality checks:** `npm run format-check`, `git diff --check`, `npm --prefix web run lint`, `npm --prefix web run type-check`, `npm --prefix web run build` và `npm run build` đều thoát 0. Vitest chạy `npm --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` có 136 test pass. `node --test tests/contract/submission-events.test.mjs` có 7 test pass. Cả hai lệnh test thoát 0.
+- **Rà soát UI:** Nhánh đã chứa bản cập nhật font, màu và component dùng chung của Vỹ từ #149 (`2cecfc7`). Đối chiếu `develop` tại `90a967a` cho thấy phần mới sau `bdd0454` chỉ gồm tài liệu T09. Mở rộng `LiveStatus` để màn TA hiện “Đang kết nối” trong lúc chờ `snapshot`, rồi chuyển sang “Trực tiếp”. Test giao diện kiểm tra cả hai trạng thái.
+
+## 2026-12-13 — P2 giữ lượt tải khi SSE đến liên tục
+
+- **Tool:** Codex. Phạm vi theo [review của Phúc trên #157](https://github.com/2609-AWAD-23-3/leetkob/pull/157#pullrequestreview-6320010783) tại `06a4966`.
+- **Changed:** Giữ lượt tải đang chạy của bảng Bài nộp và `useResource` trên màn lab TA. Nhiều yêu cầu làm mới trong lúc đó chỉ tạo một lượt kế tiếp. Khi đổi nguồn dữ liệu hoặc rời màn, hủy lượt đang chạy và bỏ lượt chờ. `useResource` bật chế độ này ở các nguồn dữ liệu nhận cập nhật SSE.
+- **Rejected:** Cách cũ hủy cả lượt tải đang chạy mỗi khi khóa làm mới đổi. Trong bản sao của `06a4966`, thêm riêng test mới và chạy `npm --prefix web test -- tests/ta-admin.test.tsx -t 'SSE đến nhanh hơn API' --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh`. Test thoát 1 vì bảng chưa hiện hàng mới khi lượt tải đầu trả kết quả. Trên bản sửa, cùng lệnh thoát 0. Fixture gửi SSE theo nhịp 400 ms và giữ mỗi phản hồi bằng promise để kiểm tra Bài nộp, Review queue, dữ liệu điểm và số lượt tải kế tiếp.
+- **Quality checks:** `npm --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` có 137 test pass. Web lint, type-check, build, `npm run format-check` và `git diff --check` thoát 0. Ca P2 chạy với API fixture trong bộ test web.

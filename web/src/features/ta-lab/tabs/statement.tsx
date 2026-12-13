@@ -11,10 +11,12 @@ export function StatementTab({
   lab,
   published,
   changed,
+  refreshKey,
 }: {
   lab: TaLab;
   published: boolean | undefined;
   changed: () => void;
+  refreshKey: number;
 }) {
   return (
     <PageColumns
@@ -87,6 +89,7 @@ export function StatementTab({
         labId={lab.id}
         statement={lab.statement}
         changed={changed}
+        refreshKey={refreshKey}
       />
       <DeadlinePanel lab={lab} published={published} changed={changed} />
       <Panel

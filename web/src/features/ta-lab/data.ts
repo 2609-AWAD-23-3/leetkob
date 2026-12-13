@@ -23,22 +23,24 @@ export function labPath(labId: string, tab?: string) {
   return `/labs/${enc(labId)}${tab ? `/${tab}` : ''}`;
 }
 
-export function useTaLab(labId: string, skip = false) {
+export function useTaLab(labId: string, skip = false, liveRefresh = false) {
   return useResource<{ lab: TaLab }>(
     labPath(labId),
     true,
     skip ? null : undefined,
+    { keepDataOnRefreshError: liveRefresh, queueRefresh: liveRefresh },
   );
 }
 
 // Review items, appeals and TA submission lists carry only studentId (T13
 // design gap 3): names come from the lab's mark sheet, which lists every
 // student member of the class before and after Publish.
-export function useLabMarks(labId: string, skip = false) {
+export function useLabMarks(labId: string, skip = false, liveRefresh = false) {
   const marks = useResource<LabMarks>(
     `${labPath(labId)}/marks`,
     true,
     skip ? null : undefined,
+    { keepDataOnRefreshError: liveRefresh, queueRefresh: liveRefresh },
   );
   const rows =
     marks.resource.state === 'ready' ? marks.resource.data.marks : [];
