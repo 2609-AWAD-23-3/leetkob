@@ -986,6 +986,121 @@ it('TA realtime: tab Bài nộp làm mới các trang đã tải khi có bài m�
   expect(sent('GET', next)).toHaveLength(2);
 });
 
+it('TA realtime: vẫn cập nhật Bài nộp và Review queue khi SSE đến nhanh hơn API', async ({
+  onTestFinished,
+}) => {
+  const stream = labStream();
+  const submissionsPath = '/labs/lab-1/submissions?limit=50';
+  const queuePath = '/labs/lab-1/review-queue';
+  const row: SubmissionSummary = {
+    id: 'attempt-1',
+    labId: 'lab-1',
+    studentId: 's1',
+    submittedAt: '2026-12-01T12:00:00.000Z',
+    status: 'queued',
+    verdict: null,
+  };
+  const initialQueue = queue();
+  let visibleRows = 1;
+  type Pending = { signal: AbortSignal; finish: () => void };
+  const submissionLoads: Pending[] = [];
+  const queueLoads: Pending[] = [];
+  const marksLoads: Pending[] = [];
+  const loads = [submissionLoads, queueLoads, marksLoads];
+  function respond(
+    response: Response,
+    requests: Pending[],
+    init: RequestInit | undefined,
+  ) {
+    if (visibleRows === 1) return response;
+    return new Promise<Response>((resolve) => {
+      requests.push({ signal: init!.signal!, finish: () => resolve(response) });
+    });
+  }
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/events': stream.response,
+    [`GET ${submissionsPath}`]: (init) =>
+      respond(
+        Response.json({
+          submissions: Array.from({ length: visibleRows }, (_, index) => ({
+            ...row,
+            id: `attempt-${index + 1}`,
+          })),
+          nextCursor: null,
+        }),
+        submissionLoads,
+        init,
+      ),
+    [`GET ${queuePath}`]: (init) =>
+      respond(
+        Response.json({
+          ...initialQueue,
+          state: { ...initialQueue.state, queueItemCount: visibleRows + 1 },
+        }),
+        queueLoads,
+        init,
+      ),
+    'GET /labs/lab-1/marks': (init) => {
+      const current = sheet(false);
+      current.marks[0]!.displayName = `Sinh viên ${visibleRows}`;
+      return respond(Response.json(current), marksLoads, init);
+    },
+  });
+  at('/labs/lab-1/submissions');
+  const table = await screen.findByRole(
+    'table',
+    { name: 'Mọi bài nộp của lab' },
+    { timeout: 3500 },
+  );
+  await within(table).findByText('Sinh viên 1');
+  expect(within(table).getAllByRole('row')).toHaveLength(2);
+
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  async function nextSubmission(count: number) {
+    visibleRows = count;
+    await act(async () => {
+      stream.send('submission', {
+        labId: 'lab-1',
+        submissionId: `attempt-${count}`,
+      });
+      await vi.advanceTimersByTimeAsync(400);
+    });
+  }
+  async function finishLoad(index: number) {
+    await act(async () => {
+      for (const requests of loads) requests[index]!.finish();
+    });
+  }
+
+  await nextSubmission(2);
+  await nextSubmission(3);
+  await nextSubmission(4);
+  // Two further batches arrive before the first load finishes.
+  await finishLoad(0);
+  expect(within(table).getAllByRole('row')).toHaveLength(3);
+  expect(within(table).getAllByText('Sinh viên 2')).toHaveLength(2);
+  expect(screen.getByRole('link', { name: 'Review queue 3' })).toBeVisible();
+  for (const requests of loads) {
+    expect(requests).toHaveLength(2);
+    expect(requests.every(({ signal }) => !signal.aborted)).toBe(true);
+  }
+
+  await nextSubmission(5);
+  await finishLoad(1);
+  expect(within(table).getAllByRole('row')).toHaveLength(5);
+  expect(screen.getByRole('link', { name: 'Review queue 5' })).toBeVisible();
+  await finishLoad(2);
+  expect(within(table).getAllByRole('row')).toHaveLength(6);
+  expect(screen.getByRole('link', { name: 'Review queue 6' })).toBeVisible();
+  expect(table).not.toHaveAttribute('aria-busy');
+  expect(sent('GET', submissionsPath)).toHaveLength(4);
+  expect(sent('GET', queuePath)).toHaveLength(4);
+  expect(sent('GET', '/labs/lab-1/marks')).toHaveLength(4);
+});
+
 it('TA realtime: khiếu nại đến và quyết định mới hiện trong đúng bộ lọc', async () => {
   const stream = labStream();
   let list: Appeal[] = [];

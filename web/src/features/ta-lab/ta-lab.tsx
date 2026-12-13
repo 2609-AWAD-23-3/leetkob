@@ -58,14 +58,22 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
     `${labPath(labId)}/review-queue`,
     true,
     ready ? undefined : null,
-    { refreshKey: reviewRefresh, keepDataOnRefreshError: true },
+    {
+      refreshKey: reviewRefresh,
+      keepDataOnRefreshError: true,
+      queueRefresh: true,
+    },
   );
   const marks = useLabMarks(labId, !ready, true);
   const appeals = useResource<{ appeals: Appeal[] }>(
     `${labPath(labId)}/appeals?status=pending`,
     true,
     ready ? undefined : null,
-    { refreshKey: appealsRefresh, keepDataOnRefreshError: true },
+    {
+      refreshKey: appealsRefresh,
+      keepDataOnRefreshError: true,
+      queueRefresh: true,
+    },
   );
   const refreshReview = useCallback(() => {
     refreshReviews((count) => count + 1);

@@ -29,7 +29,7 @@ export function AppealsTab({
     `${labPath(lab.id)}/appeals`,
     true,
     filter === 'all' ? undefined : null,
-    { refreshKey, keepDataOnRefreshError: true },
+    { refreshKey, keepDataOnRefreshError: true, queueRefresh: true },
   );
   const resource = filter === 'pending' ? pending : all.resource;
   const constraint = (id: string) =>

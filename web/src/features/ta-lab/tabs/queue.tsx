@@ -66,7 +66,7 @@ export function QueueTab({
     `${labPath(labId)}/review-items`,
     true,
     all ? undefined : null,
-    { refreshKey, keepDataOnRefreshError: true },
+    { refreshKey, keepDataOnRefreshError: true, queueRefresh: true },
   );
   const source = all ? every.resource : queue.resource;
   const items =

@@ -41,6 +41,7 @@ export function LabContentPanel({
     useResource<LabContentSnapshot>(path, true, undefined, {
       refreshKey,
       keepDataOnRefreshError: true,
+      queueRefresh: true,
     });
   const data = resource.state === 'ready' ? resource.data : undefined;
   return (

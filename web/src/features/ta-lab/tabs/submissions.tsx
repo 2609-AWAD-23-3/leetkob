@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { asProblem, request } from '@/api';
 import type { Problem, SubmissionSummary } from '@/api';
+import { useLoadQueue } from '@/api/use-load-queue';
 import { Badge, SubmissionResultBadge } from '@/components/badges';
 import { EmptyState, Panel } from '@/components/layout';
 import { IdChip, Timestamp } from '@/components/status';
@@ -32,55 +33,57 @@ export function SubmissionsTab({
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<Problem>();
+  const { enqueue, cancel } = useLoadQueue();
 
-  const load = useEffectEvent(async (signal: AbortSignal) => {
-    // Load-more continues from the current cursor. An invalidation starts back
-    // at the head and rebuilds the same window so new rows do not create gaps.
-    const previous =
-      loaded?.refreshKey === refreshKey && loaded.pages < pageCount
-        ? loaded
-        : undefined;
-    const rows = [...(previous?.rows ?? [])];
-    let next = previous?.next ?? null;
-    let pages = previous?.pages ?? 0;
-    try {
-      while (pages < pageCount) {
-        const query = new URLSearchParams({ limit: '50' });
-        if (next) query.set('cursor', next);
-        const page = await request<Page>(
-          `${labPath(labId)}/submissions?${query}`,
-          { signal },
-        );
+  const load = useEffectEvent(
+    async (signal: AbortSignal, pageCount: number, refreshKey: number) => {
+      setLoading(true);
+      setProblem(undefined);
+      // Load-more continues from the current cursor. An invalidation starts back
+      // at the head and rebuilds the same window so new rows do not create gaps.
+      const previous =
+        loaded?.refreshKey === refreshKey && loaded.pages < pageCount
+          ? loaded
+          : undefined;
+      const rows = [...(previous?.rows ?? [])];
+      let next = previous?.next ?? null;
+      let pages = previous?.pages ?? 0;
+      try {
+        while (pages < pageCount) {
+          const query = new URLSearchParams({ limit: '50' });
+          if (next) query.set('cursor', next);
+          const page = await request<Page>(
+            `${labPath(labId)}/submissions?${query}`,
+            { signal },
+          );
+          if (signal.aborted) return;
+          rows.push(...page.submissions);
+          pages += 1;
+          next = page.nextCursor;
+          if (!next) break;
+        }
+        // Dedupe overlapping pages if intake changes between requests.
+        setLoaded({
+          rows: [...new Map(rows.map((row) => [row.id, row])).values()],
+          next,
+          pages,
+          refreshKey,
+        });
+      } catch (error) {
         if (signal.aborted) return;
-        rows.push(...page.submissions);
-        pages += 1;
-        next = page.nextCursor;
-        if (!next) break;
+        const failure = asProblem(error);
+        if ([401, 403, 404].includes(failure.status)) setLoaded(undefined);
+        setProblem(failure);
+      } finally {
+        if (!signal.aborted) setLoading(false);
       }
-      // Dedupe overlapping pages if intake changes between requests.
-      setLoaded({
-        rows: [...new Map(rows.map((row) => [row.id, row])).values()],
-        next,
-        pages,
-        refreshKey,
-      });
-    } catch (error) {
-      if (signal.aborted) return;
-      const failure = asProblem(error);
-      if ([401, 403, 404].includes(failure.status)) setLoaded(undefined);
-      setProblem(failure);
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  });
+    },
+  );
 
+  useEffect(() => cancel, [cancel, labId]);
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setProblem(undefined);
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [labId, pageCount, refreshKey, attempt]);
+    void enqueue((signal) => load(signal, pageCount, refreshKey));
+  }, [labId, pageCount, refreshKey, attempt, enqueue]);
 
   const columns: readonly Column<SubmissionSummary>[] = [
     {
