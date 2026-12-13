@@ -96,7 +96,7 @@ Commit [`6763e71`](https://github.com/2609-AWAD-23-3/leetkob/commit/6763e712d62f
 - **Vì sao chạy song song an toàn:** worker nhận job bằng `FOR UPDATE SKIP LOCKED` (`src/db/postgres/job-queue.ts`), nên hai worker không nhận trùng job. Ngân sách model khóa theo lab (`src/db/postgres/verdicts.ts`), nên chạy song song không vượt cost cap. Mỗi worker có id ngẫu nhiên và tên container sandbox ngẫu nhiên. Các panel hàng đợi và chi phí dùng `max(...)`, nên nhiều worker không làm số bị cộng đôi.
 - **Vì sao là 2:** bằng số vCPU. Mỗi job gồm khoảng 1,75 s wall-clock cho bước chấm và khoảng 1,2 s chờ model (gần như không tốn CPU). Với 2 worker, bước chấm của job này có thể chạy trong lúc job kia chờ model. Giả thuyết: drain giảm còn khoảng một nửa (khoảng 130 s), p95 khoảng 120 s. Kết quả ở mục 2: drain 161,4 s, p95 148,1 s, giảm khoảng 37%.
 - **Vì sao không nhiều hơn:** mỗi sandbox chạy với `--cpus 1`, còn VPS có 2 vCPU và phải chạy cả API, Postgres, Caddy. Chạy nhiều sandbox hơn số CPU làm các sandbox tranh CPU; giới hạn wall time (gấp 3 lần CPU time) khi đó có thể biến bài đúng thành TLE.
-- **Giả thuyết về trần của VPS này (đã kiểm ở mục 2.3, bị bác):** nếu phần lớn 1,75 s của bước chấm là CPU thì 80 bài cần khoảng 140 CPU-giây, chia cho 2 vCPU là khoảng 70 giây, và thêm worker sẽ không đưa drain xuống dưới mức đó. Số 1,75 s là wall-clock, có thể gồm thời gian chờ và overhead của Docker, nên con số 70 giây và kết luận "cần thêm CPU để p95 dưới 60 giây" chỉ là giả thuyết. Lần chạy lại ở mục 2 sẽ lấy mẫu CPU của VPS (`docker stats` và tải CPU) để kiểm. Tự scale số worker theo độ sâu hàng đợi chỉ đáng làm nếu lần đo đó cho thấy CPU chưa phải giới hạn, hoặc khi có thêm máy để scale ra. Kết quả ở mục 2.3: giả thuyết này bị bác, CPU cả VPS chỉ tới 59%.
+- **Giả thuyết về trần của VPS này (chưa kiểm chứng):** nếu phần lớn 1,75 s của bước chấm là CPU thì 80 bài cần khoảng 140 CPU-giây, chia cho 2 vCPU là khoảng 70 giây, và thêm worker sẽ không đưa drain xuống dưới mức đó. Số 1,75 s là wall-clock, có thể gồm thời gian chờ và overhead của Docker, nên con số 70 giây và kết luận "cần thêm CPU để p95 dưới 60 giây" chỉ là giả thuyết. Lần chạy lại ở mục 2 sẽ lấy mẫu CPU của VPS (`docker stats` và tải CPU) để kiểm. Tự scale số worker theo độ sâu hàng đợi chỉ đáng làm nếu lần đo đó cho thấy CPU chưa phải giới hạn, hoặc khi có thêm máy để scale ra. Lần chạy ở mục 2 chỉ đo CPU tổng của VPS, chưa đo CPU-time từng bài, nên chưa kiểm chứng được mốc này (xem mục 2.3).
 - **SLO 60 giây:** là SLO nhóm chọn ở ADR 0004 cho tiêu chí 3, không phải yêu cầu của tiêu chí 4. Với 80 bài dồn cùng lúc, SLO này bị vi phạm và alert `SubmissionResultSLOBurn` đã fire đúng như thiết kế (ảnh 5).
 
 ### 1.7 Nếu lần chạy của người chấm khác số ở đây
@@ -144,28 +144,30 @@ Model (bảng `model_calls`): 80 lần gọi, 80/80 có request id, `outcome=ok`
 
 ### 2.2 So sánh với mục 1
 
-| Số đo                        | 1 worker (mục 1) | 2 worker (mục 2)          | Thay đổi    |
-| ---------------------------- | ---------------- | ------------------------- | ----------- |
-| Latency p50                  | 126,9 s          | 77,2 s                    | −39%        |
-| Latency p95                  | 238,2 s          | 148,1 s                   | −38%        |
-| Queue drain (từ bài đầu)     | 255,3 s          | 161,4 s                   | −37%        |
-| Thời gian một job, p50 / p95 | 3,09 s / 3,62 s  | 3,80 s / 5,71 s           | +23% / +58% |
-| Throughput                   | 0,32 job/s       | 0,50 job/s                | ×1,57       |
-| Mỗi worker bận               | 99,5%            | 99,6% và 99,5%            |             |
-| CPU cả VPS trong lúc drain   | không đo         | p50 52%, p95 59%, max 59% |             |
-| Sandbox chạy cùng lúc        | 1                | tối đa 2                  |             |
-| Verdict                      | AC=80            | AC=80                     | không TLE   |
-| Chi phí model                | 0,012536 USD     | 0,012574 USD              |             |
+| Số đo                        | 1 worker (mục 1) | 2 worker (mục 2)                   | Thay đổi    |
+| ---------------------------- | ---------------- | ---------------------------------- | ----------- |
+| Latency p50                  | 126,9 s          | 77,2 s                             | −39%        |
+| Latency p95                  | 238,2 s          | 148,1 s                            | −38%        |
+| Queue drain (từ bài đầu)     | 255,3 s          | 161,4 s                            | −37%        |
+| Thời gian một job, p50 / p95 | 3,09 s / 3,62 s  | 3,80 s / 5,71 s                    | +23% / +58% |
+| Throughput                   | 0,32 job/s       | 0,50 job/s                         | ×1,57       |
+| Mỗi worker bận               | 99,5%            | 99,6% và 99,5%                     |             |
+| CPU cả VPS trong lúc drain   | không đo         | p50 52%, p95 59%, max 70% (38 mẫu) |             |
+| Sandbox chạy cùng lúc        | 1                | tối đa 2                           |             |
+| Verdict                      | AC=80            | AC=80                              | không TLE   |
+| Chi phí model                | 0,012536 USD     | 0,012574 USD                       |             |
 
-Nguồn: [worker-jobs-rerun-2-workers.txt](../docs/evidence/PA05/T08/worker-jobs-rerun-2-workers.txt) (log `job.claimed`/`job.completed` của cả hai worker) và [sampler-rerun-2-workers.txt](../docs/evidence/PA05/T08/sampler-rerun-2-workers.txt) (lấy mẫu `/proc/stat`, `docker ps`, `docker stats` mỗi khoảng 3 giây). Ảnh dashboard: [hàng đợi](../docs/evidence/PA05/T08/screens/rerun-01-queue.jpg) (queue depth 80 rồi giảm, oldest job age khoảng 1 phút, Judge Duration p50 khoảng 3,3–3,6 s), [SLO và chi phí](../docs/evidence/PA05/T08/screens/rerun-02-slo-spend.jpg) (SLO 68,8%).
+Nguồn: [worker-jobs-rerun-2-workers.txt](../docs/evidence/PA05/T08/worker-jobs-rerun-2-workers.txt) (log `job.claimed`/`job.completed` của cả hai worker) và [sampler-rerun-2-workers.txt](../docs/evidence/PA05/T08/sampler-rerun-2-workers.txt) (lấy mẫu `/proc/stat`, `docker ps`, `docker stats` mỗi khoảng 3 giây; thống kê CPU dùng 38 mẫu từ 07:58:39Z tới 08:01:16Z, tức mọi mẫu nằm giữa lần claim đầu 07:58:37.779Z và lần hoàn thành cuối 08:01:19.005Z, percentile theo nearest-rank). Ảnh dashboard: [hàng đợi](../docs/evidence/PA05/T08/screens/rerun-01-queue.jpg) (queue depth 80 rồi giảm, oldest job age khoảng 1 phút, Judge Duration p50 khoảng 3,3–3,6 s), [SLO và chi phí](../docs/evidence/PA05/T08/screens/rerun-02-slo-spend.jpg) (SLO 68,8%).
 
 ### 2.3 Kết luận
 
 - **Thay đổi có tác dụng:** drain và p95 giảm khoảng 37–38%, không sinh TLE sai, chi phí không đổi.
 - **Không giảm được một nửa** như giả thuyết ở mục 1.6, vì mỗi job chậm đi: p50 từ 3,09 s lên 3,80 s, p95 từ 3,62 s lên 5,71 s. Latency gọi model gần như không đổi (p50 1,15 s), nên phần chậm đi nằm ở bước chấm, khi hai sandbox chạy cùng lúc.
-- **Giả thuyết trần 70 giây vì CPU bị bác:** trong lúc drain CPU cả VPS chỉ ở p95 59%, tức chưa dùng hết 2 vCPU, dù bước chấm chậm đi. Phần chậm đi vì vậy không phải do hết CPU; nhiều khả năng là chờ ở Docker (khởi động và dọn container sandbox, hai worker dùng chung một Docker daemon) và I/O. Load average lên tới 4,9 trong khi CPU chưa đầy cũng khớp với việc có tiến trình chờ I/O. Lần này chưa đo tách riêng thời gian khởi động container, nên nguyên nhân cụ thể vẫn là giả thuyết.
+- **Quan sát về CPU:** trong lúc drain, CPU tổng của VPS ở p50 52%, p95 59%, cao nhất 70% (một mẫu); load average lên tới 4,9. Tức là CPU tổng chưa bão hòa trong khi mỗi bước chấm chậm đi.
+- **Mốc 70 giây ở mục 1.6 vẫn chưa kiểm chứng:** lần chạy này không đo CPU-time của từng bài, cũng không đo CPU khi tăng số worker, nên chưa xác nhận hay bác được mốc đó.
+- **Giả thuyết cần đo tách:** phần chậm đi có thể do chờ ở Docker (khởi động và dọn container sandbox, hai worker dùng chung một Docker daemon) hoặc I/O. Muốn kiểm cần đo riêng thời gian khởi động container và CPU-time trong mỗi job.
 - **Thành phần bão hòa vẫn là judge worker:** cả hai worker bận khoảng 99,5%, hàng đợi luôn có job chờ. CPU, memory (mỗi worker dưới 80 MiB) và model chưa bão hòa.
-- **Bước tiếp theo nếu cần nhanh hơn:** thử 3 worker (`WORKER_REPLICAS=3`) vì CPU còn dư, rồi đo lại verdict (TLE), thời gian một job và CPU; hoặc đo thời gian khởi động container trong một job để biết phần chờ Docker lớn tới đâu. Nhóm giữ 2 worker cho bản nộp vì đã đo và không có TLE.
+- **Bước tiếp theo nếu cần nhanh hơn:** đo tách như trên, rồi mới thử 3 worker (`WORKER_REPLICAS=3`) và đo lại verdict (TLE), thời gian một job và CPU; hoặc đo thời gian khởi động container trong một job để biết phần chờ Docker lớn tới đâu. Nhóm giữ 2 worker cho bản nộp vì đã đo và không có TLE.
 
 ## 3. Các lần chạy trước
 

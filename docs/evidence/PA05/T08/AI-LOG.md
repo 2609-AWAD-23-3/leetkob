@@ -60,8 +60,9 @@
 - **Kept:** lấy mẫu CPU bằng một script đọc `/proc/stat`, `docker ps` và `docker stats --no-stream` mỗi khoảng 3 giây, chạy trong 15 phút từ trước khi Vỹ bấm chạy; script nằm ở `/tmp` trên VPS, không sửa gì của deployment. Output lưu ở [sampler-rerun-2-workers.txt](sampler-rerun-2-workers.txt).
 - **Kept:** thời gian từng job lấy từ log `job.claimed`/`job.completed` của cả hai worker cho đúng lab ([worker-jobs-rerun-2-workers.txt](worker-jobs-rerun-2-workers.txt)); số đồng thời tối đa đếm từ log là 2.
 - **Changed:** `load/RESULT.md` thêm mục 2 (bảng so sánh 1 và 2 worker, kết luận), cập nhật mục 1.6 và 1.7 theo số đo mới, bỏ danh sách việc còn lại. `PA5.md` mục 4 thêm kết quả lần chạy lại.
-- **Rejected:** đổi sang 3 worker ngay trong lần này. CPU còn dư (p95 59%) nhưng chưa đo tách thời gian khởi động container; ghi thành bước tiếp theo thay vì đổi cấu hình khi chưa đo.
-- **Mistakes caught:** giả thuyết ở mục 1.6 (drain giảm một nửa, trần khoảng 70 giây vì CPU) không đúng. Mẫu CPU cho thấy cả VPS chỉ dùng tới 59% trong khi mỗi job chậm thêm 23% ở p50; số đo thay giả thuyết, đúng như Phúc cảnh báo trong review #151.
+- **Rejected:** đổi sang 3 worker ngay trong lần này. CPU tổng chưa bão hòa (p95 59%, cao nhất 70%) nhưng chưa đo tách thời gian khởi động container và CPU-time từng bài; ghi thành bước tiếp theo thay vì đổi cấu hình khi chưa đo.
+- **Mistakes caught:** giả thuyết drain giảm một nửa ở mục 1.6 không đúng: mỗi job chậm thêm 23% ở p50 khi hai sandbox chạy cùng lúc, nên drain chỉ giảm 37%.
+- **Mistakes caught:** bản đầu của PR #152 ghi CPU cao nhất 59% và kết luận đã bác mốc 70 giây. Phúc chỉ ra trong review #152: bộ lọc thời gian của assistant bắt đầu từ 07:58:40 nên bỏ sót mẫu 07:58:39Z (70%) dù mẫu đó nằm trong khoảng drain; và chỉ đo CPU tổng thì chưa bác được mốc tính theo CPU-time từng bài. Đã tính lại 38 mẫu theo đúng khoảng claim đầu tới hoàn thành cuối (max 70%) và để mốc 70 giây ở trạng thái chưa kiểm chứng.
 - **By hand:** Phúc deploy; Vỹ chạy lại load test bằng mật khẩu tự nhập.
 
 ### Kiểm thử

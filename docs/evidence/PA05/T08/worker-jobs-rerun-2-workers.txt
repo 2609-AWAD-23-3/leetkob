@@ -6,5 +6,5 @@ per job p50 3.80s p95 5.71s max 5.85s min 3.62s
 worker-1: 40 jobs, busy 160.2s of 160.9s (99.6%)
 worker-2: 40 jobs, busy 160.4s of 161.2s (99.5%)
 max jobs running at once 2
-host CPU samples during drain 38: p50 52% p95 59% max 59%
+host CPU samples during drain 38 (07:58:39Z..08:01:16Z, all samples between first claim and last completion; nearest-rank): p50 52% p95 59% max 70%
 sandbox containers seen per sample: max 2, load average max 4.88
