@@ -946,6 +946,152 @@ it('mục review: violation không có dòng thì không gửi; chọn dòng r�
   });
 });
 
+it('mục review: kéo số dòng để thêm và bỏ chọn cả khoảng bằng chứng', async () => {
+  const source = ['// 1', '// 2', '// 3', '// 4', '// 5'].join('\n');
+  const { sent } = signedIn('TA', {
+    'GET /review-items/item-1': () =>
+      Response.json({ item: item({ taDecision: 'violation' }), code: source }),
+    'POST /review-items/item-1/decision': () =>
+      Response.json({ item: item({ taDecision: 'violation' }) }),
+  });
+  at('/review-items/item-1');
+  const user = userEvent.setup();
+  const line = (number: number) =>
+    screen.getByRole('button', { name: `Chọn dòng ${number} làm bằng chứng` });
+  await screen.findByRole('region', { name: 'Mã nguồn' });
+  await user.click(line(1));
+
+  const mouse = { pointerId: 7, pointerType: 'mouse', button: 0 };
+  fireEvent.pointerDown(line(2), mouse);
+  fireEvent.pointerMove(line(5), mouse);
+  expect(screen.getByRole('button', { name: 'Bỏ dòng 5' })).toBeVisible();
+  fireEvent.pointerMove(screen.getByText('// 4'), mouse);
+  fireEvent.pointerUp(line(4), mouse);
+  fireEvent.click(line(2), { detail: 1 });
+  for (const number of [1, 2, 3, 4]) {
+    expect(line(number)).toHaveAttribute('aria-pressed', 'true');
+  }
+  expect(line(5)).toHaveAttribute('aria-pressed', 'false');
+
+  fireEvent.pointerDown(line(4), mouse);
+  fireEvent.pointerMove(line(2), mouse);
+  fireEvent.pointerUp(line(2), mouse);
+  fireEvent.click(line(4), { detail: 1 });
+  for (const number of [2, 3, 4]) {
+    expect(line(number)).toHaveAttribute('aria-pressed', 'false');
+  }
+  expect(screen.getByRole('button', { name: 'Bỏ dòng 1' })).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+  await waitFor(() =>
+    expect(sent('POST', '/review-items/item-1/decision')).toHaveLength(1),
+  );
+  expect(body(sent('POST', '/review-items/item-1/decision')[0]?.[1])).toEqual({
+    decision: 'violation',
+    evidenceLines: [1],
+  });
+});
+
+it('mục review: Shift + click chọn khoảng và bàn phím vẫn bật tắt từng dòng', async () => {
+  const source = ['// 1', '// 2', '// 3', '// 4', '// 5'].join('\n');
+  signedIn('TA', {
+    'GET /review-items/item-1': () =>
+      Response.json({ item: item({ taDecision: 'violation' }), code: source }),
+  });
+  at('/review-items/item-1');
+  const user = userEvent.setup();
+  await screen.findByRole('region', { name: 'Mã nguồn' });
+  const line = (number: number) =>
+    screen.getByRole('button', { name: `Chọn dòng ${number} làm bằng chứng` });
+  await user.click(line(4));
+  await user.keyboard('[ShiftLeft>]');
+  await user.click(line(2));
+  await user.keyboard('[/ShiftLeft]');
+  for (const number of [2, 3, 4]) {
+    expect(line(number)).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('button', { name: `Bỏ dòng ${number}` }),
+    ).toBeVisible();
+  }
+  expect(line(1)).toHaveAttribute('aria-pressed', 'false');
+  expect(line(5)).toHaveAttribute('aria-pressed', 'false');
+  expect(line(2)).toHaveFocus();
+  await user.keyboard('[Space]');
+  expect(line(2)).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.queryByRole('button', { name: 'Bỏ dòng 2' })).toBeNull();
+});
+
+it.each(['click', 'Shift + click', 'kéo'] as const)(
+  'mục review: %s vượt 50 dòng báo ngay và vẫn lưu đúng 50 dòng đã chọn',
+  async (gesture) => {
+    const source = Array.from(
+      { length: 52 },
+      (_, index) => `// ${index + 1}`,
+    ).join('\n');
+    const { sent } = signedIn('TA', {
+      'GET /review-items/item-1': () =>
+        Response.json({
+          item: item({ taDecision: 'violation' }),
+          code: source,
+        }),
+      'POST /review-items/item-1/decision': () =>
+        Response.json({ item: item({ taDecision: 'violation' }) }),
+    });
+    at('/review-items/item-1');
+    const user = userEvent.setup();
+    const line = (number: number) =>
+      screen.getByRole('button', {
+        name: `Chọn dòng ${number} làm bằng chứng`,
+      });
+    const shiftClick = async (number: number) => {
+      await user.keyboard('[ShiftLeft>]');
+      await user.click(line(number));
+      await user.keyboard('[/ShiftLeft]');
+    };
+    await screen.findByRole('region', { name: 'Mã nguồn' });
+    await user.click(line(1));
+    await shiftClick(50);
+    expect(
+      screen.getAllByRole('button', { name: /^Bỏ dòng \d+$/ }),
+    ).toHaveLength(50);
+
+    if (gesture === 'kéo') {
+      const mouse = { pointerId: 7, pointerType: 'mouse', button: 0 };
+      // Drag from an unselected line to try to add the next two lines.
+      fireEvent.pointerDown(line(51), mouse);
+      fireEvent.pointerMove(line(52), mouse);
+      fireEvent.pointerUp(line(52), mouse);
+      fireEvent.click(line(51), { detail: 1 });
+    } else if (gesture === 'Shift + click') {
+      await shiftClick(51);
+    } else {
+      await user.click(line(51));
+    }
+    const warning = screen.getByText('Chỉ chọn tối đa 50 dòng bằng chứng.');
+    expect(warning).toBeVisible();
+    expect(warning.closest('[role="status"]')).not.toBeNull();
+    expect(
+      screen.getByRole('complementary', { name: 'Quyết định' }),
+    ).not.toContainElement(warning);
+    expect(line(51)).toHaveAttribute('aria-pressed', 'false');
+    expect(line(52)).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      screen.getAllByRole('button', { name: /^Bỏ dòng \d+$/ }),
+    ).toHaveLength(50);
+
+    await user.click(screen.getByRole('button', { name: 'Lưu quyết định' }));
+    await waitFor(() =>
+      expect(sent('POST', '/review-items/item-1/decision')).toHaveLength(1),
+    );
+    expect(body(sent('POST', '/review-items/item-1/decision')[0]?.[1])).toEqual(
+      {
+        decision: 'violation',
+        evidenceLines: Array.from({ length: 50 }, (_, index) => index + 1),
+      },
+    );
+  },
+);
+
 it('mục review sau Publish: nút lưu bị khoá, server trả conflict vẫn hiện tên lỗi', async () => {
   signedIn('TA', {
     'GET /labs/lab-1/review-queue': () => Response.json(queue(true)),
@@ -956,6 +1102,9 @@ it('mục review sau Publish: nút lưu bị khoá, server trả conflict vẫn 
     await screen.findByText('Lab đã công bố, quyết định review đã khoá'),
   ).toBeVisible();
   expect(screen.getByRole('button', { name: 'Lưu quyết định' })).toBeDisabled();
+  expect(
+    screen.queryByRole('button', { name: /Chọn dòng.*bằng chứng/ }),
+  ).toBeNull();
 });
 
 it('khiếu nại: thiếu lý do thì không mở hộp; từ chối có lý do qua hộp xác nhận', async () => {

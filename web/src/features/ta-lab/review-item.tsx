@@ -5,7 +5,6 @@ import { asProblem, localProblem, request } from '@/api';
 import type { Problem, ReviewItem, ReviewQueue } from '@/api';
 import { useResource } from '@/api/use-resource';
 import { Badge, DecisionBadge } from '@/components/badges';
-import { CodeView } from '@/components/code-view';
 import { DecisionCard } from '@/components/decision-card';
 import type { Decision } from '@/components/decision-card';
 import {
@@ -24,8 +23,10 @@ import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { labPath, useLabMarks } from './data';
 import { DetailBack } from './detail-back';
+import { EvidenceCodeView } from './evidence-code-view';
 
 type Detail = { item: ReviewItem; code: string };
+const MAX_EVIDENCE_LINES = 50; // docs/contract/review-queue.md
 
 export function ReviewItemPage() {
   const { itemId = '' } = useParams();
@@ -144,6 +145,7 @@ function Decide({
   const [lines, setLines] = useState<number[]>(
     item.taEvidence.map(({ line }) => line),
   );
+  const [overEvidenceLimit, setOverEvidenceLimit] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [pending, setPending] = useState(false);
   const toast = useToast();
@@ -186,14 +188,20 @@ function Decide({
     }
   }
 
-  const toggle = (line: number) => {
+  function selectLines(next: number[]) {
     if (locked) return;
-    setLines((current) =>
-      current.includes(line)
-        ? current.filter((value) => value !== line)
-        : [...current, line].sort((a, b) => a - b),
+    const exceedsLimit = next.length > MAX_EVIDENCE_LINES;
+    setOverEvidenceLimit(exceedsLimit);
+    if (!exceedsLimit) setLines(next);
+  }
+
+  function toggle(line: number) {
+    selectLines(
+      lines.includes(line)
+        ? lines.filter((value) => value !== line)
+        : [...lines, line].sort((a, b) => a - b),
     );
-  };
+  }
 
   return (
     <PageColumns
@@ -243,13 +251,22 @@ function Decide({
             )}
             <DecisionCard
               value={decision}
-              onChange={setDecision}
+              onChange={(next) => {
+                setDecision(next);
+                setOverEvidenceLimit(false);
+              }}
               deduction={item.deduction}
               disabled={locked || pending}
             />
             {decision === 'violation' && (
               <div>
                 <p className="mb-2 text-sm font-medium">Dòng bằng chứng</p>
+                {!locked && (
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    Bấm số dòng để thêm hoặc bỏ. Kéo từ số dòng hoặc giữ Shift
+                    khi bấm để chọn một khoảng.
+                  </p>
+                )}
                 <Cluster>
                   {lines.length === 0 && (
                     <span className="text-sm text-muted-foreground">
@@ -269,9 +286,6 @@ function Decide({
                     </Button>
                   ))}
                 </Cluster>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Bấm số dòng bên trái để thêm hoặc bỏ.
-                </p>
               </div>
             )}
             {item.reviewedAt && (
@@ -295,18 +309,27 @@ function Decide({
         title="Mã nguồn"
         side={
           <span className="text-xs text-muted-foreground">
-            vạch cam: evidence của pipeline · nền xanh: dòng bạn chọn
+            Vạch cam bên trái: dòng bằng chứng · Viền dưới: TA đã chọn
           </span>
         }
         flush
       >
-        <CodeView
+        <EvidenceCodeView
           source={code}
           evidence={item.evidence.map(({ line }) => line)}
           selected={decision === 'violation' ? lines : []}
           selectable={decision === 'violation' && !locked}
           onToggleLine={toggle}
+          onSelectLines={selectLines}
         />
+        {decision === 'violation' && overEvidenceLimit && !locked && (
+          <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-50 sm:left-auto sm:w-96">
+            <ProblemAlert
+              variant="warning"
+              title={`Chỉ chọn tối đa ${MAX_EVIDENCE_LINES} dòng bằng chứng.`}
+            />
+          </div>
+        )}
       </Panel>
     </PageColumns>
   );

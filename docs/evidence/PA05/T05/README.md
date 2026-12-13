@@ -124,6 +124,12 @@ API (`npm start`) và web (`npm run preview`) chạy local, đăng nhập bằng
 
 [10](screens/10-ta-trang-dau.jpg) là trang đầu của TA.
 
+### PR #150 — Cảnh báo giới hạn dòng bằng chứng
+
+Kiểm thử trên Chromium ở 1440 × 720 với bài demo 80 dòng và Fastify local dùng store in-memory. Chọn dòng 1–50, cuộn đến dòng 51 rồi bấm chọn. Cảnh báo hiện ở góc dưới bên phải khi phần đầu panel Quyết định đã nằm ngoài khung nhìn. Dòng 51 vẫn chưa chọn, 50 dòng trước đó được giữ nguyên. Bấm **Lưu quyết định** gửi đúng dòng 1–50 và API trả HTTP 200. [Ảnh 18](screens/18-ta-gioi-han-dong-bang-chung.png)
+
+Codex chụp ảnh và kiểm thử trên thay đổi local từ `8b4ff11`. `npm --prefix web test` với `TZ=Asia/Ho_Chi_Minh` có 112/113 test đạt, gồm cả ba thao tác vượt giới hạn. Test gia hạn không tìm thấy nút “Gia hạn” và tái hiện cùng lỗi trên bản gốc `8b4ff11`. Web lint, typecheck, build và root format-check đều thoát mã 0.
+
 **Ghi chú khi chạy:**
 
 - Ảnh 08–09 chụp lại trên giao diện tại `7f9a5d8`, dùng tài khoản và verdict demo đã seed trong bộ nhớ. Quyết định được lưu qua API local. Các ảnh khác thuộc walkthrough ban đầu.
