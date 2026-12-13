@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 
-// TA screens refresh after an action or when the tab becomes visible again
-// (T13 design decision 7); the event stream of the contract is for students.
+// Keep visibility refresh as a fallback even on screens that also use SSE.
 export function useRefreshOnFocus(refresh: () => void) {
   useEffect(() => {
     function visible() {

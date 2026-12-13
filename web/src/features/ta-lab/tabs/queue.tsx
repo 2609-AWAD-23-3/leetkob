@@ -40,12 +40,14 @@ export function QueueTab({
   queue,
   marks,
   changed,
+  refreshKey,
 }: {
   labId: string;
   all?: boolean;
   queue: ReturnType<typeof useResource<ReviewQueue>>;
   marks: ReturnType<typeof useLabMarks>;
   changed: () => void;
+  refreshKey: number;
 }) {
   const [search, setSearch] = useSearchParams();
   const filter =
@@ -64,6 +66,7 @@ export function QueueTab({
     `${labPath(labId)}/review-items`,
     true,
     all ? undefined : null,
+    { refreshKey, keepDataOnRefreshError: true },
   );
   const source = all ? every.resource : queue.resource;
   const items =
@@ -278,7 +281,13 @@ export function QueueTab({
         rowId={({ studentId }) => studentId}
         caption={all ? 'Mọi verdict' : 'Review queue'}
         loading={source.state === 'loading'}
-        problem={source.state === 'error' ? source.problem : undefined}
+        problem={
+          source.state === 'error'
+            ? source.problem
+            : all
+              ? every.refreshError
+              : undefined
+        }
         empty={<EmptyState title="Chưa có mục cần review" />}
       />
     </Panel>

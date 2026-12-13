@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { asProblem, request } from '@/api';
 import type { Problem, SubmissionSummary } from '@/api';
 import { Badge, SubmissionResultBadge } from '@/components/badges';
@@ -6,6 +6,7 @@ import { EmptyState, Panel } from '@/components/layout';
 import { IdChip, Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
+import { Button } from '@/ui/button';
 import { labPath, useLabMarks } from '../data';
 
 type Page = { submissions: SubmissionSummary[]; nextCursor: string | null };
@@ -15,41 +16,71 @@ type Page = { submissions: SubmissionSummary[]; nextCursor: string | null };
 export function SubmissionsTab({
   labId,
   marks,
+  refreshKey,
 }: {
   labId: string;
   marks: ReturnType<typeof useLabMarks>;
+  refreshKey: number;
 }) {
-  const [rows, setRows] = useState<SubmissionSummary[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [next, setNext] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<{
+    rows: SubmissionSummary[];
+    next: string | null;
+    pages: number;
+    refreshKey: number;
+  }>();
+  const [pageCount, setPageCount] = useState(1);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<Problem>();
+
+  const load = useEffectEvent(async (signal: AbortSignal) => {
+    // Load-more continues from the current cursor. An invalidation starts back
+    // at the head and rebuilds the same window so new rows do not create gaps.
+    const previous =
+      loaded?.refreshKey === refreshKey && loaded.pages < pageCount
+        ? loaded
+        : undefined;
+    const rows = [...(previous?.rows ?? [])];
+    let next = previous?.next ?? null;
+    let pages = previous?.pages ?? 0;
+    try {
+      while (pages < pageCount) {
+        const query = new URLSearchParams({ limit: '50' });
+        if (next) query.set('cursor', next);
+        const page = await request<Page>(
+          `${labPath(labId)}/submissions?${query}`,
+          { signal },
+        );
+        if (signal.aborted) return;
+        rows.push(...page.submissions);
+        pages += 1;
+        next = page.nextCursor;
+        if (!next) break;
+      }
+      // Dedupe overlapping pages if intake changes between requests.
+      setLoaded({
+        rows: [...new Map(rows.map((row) => [row.id, row])).values()],
+        next,
+        pages,
+        refreshKey,
+      });
+    } catch (error) {
+      if (signal.aborted) return;
+      const failure = asProblem(error);
+      if ([401, 403, 404].includes(failure.status)) setLoaded(undefined);
+      setProblem(failure);
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  });
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setProblem(undefined);
-    const query = new URLSearchParams({ limit: '50' });
-    if (cursor) query.set('cursor', cursor);
-    void request<Page>(`${labPath(labId)}/submissions?${query}`, {
-      signal: controller.signal,
-    }).then(
-      (page) => {
-        if (controller.signal.aborted) return;
-        setRows((current) =>
-          cursor ? [...current, ...page.submissions] : page.submissions,
-        );
-        setNext(page.nextCursor);
-        setLoading(false);
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        setProblem(asProblem(error));
-        setLoading(false);
-      },
-    );
+    void load(controller.signal);
     return () => controller.abort();
-  }, [labId, cursor]);
+  }, [labId, pageCount, refreshKey, attempt]);
 
   const columns: readonly Column<SubmissionSummary>[] = [
     {
@@ -86,17 +117,38 @@ export function SubmissionsTab({
     },
   ];
   return (
-    <Panel title="Mọi bài nộp" flush>
+    <Panel
+      title="Mọi bài nộp"
+      flush
+      side={
+        problem && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAttempt((count) => count + 1)}
+          >
+            Thử lại
+          </Button>
+        )
+      }
+    >
       <Table
         flush
         columns={columns}
-        rows={rows}
+        rows={loaded?.rows ?? []}
         rowId={({ id }) => id}
         caption="Mọi bài nộp của lab"
         loading={loading}
         problem={problem}
         empty={<EmptyState title="Chưa có bài nộp" />}
-        onLoadMore={next ? () => setCursor(next) : undefined}
+        onLoadMore={
+          loaded?.next
+            ? () => {
+                setPageCount(loaded.pages + 1);
+                setAttempt((count) => count + 1);
+              }
+            : undefined
+        }
       />
     </Panel>
   );

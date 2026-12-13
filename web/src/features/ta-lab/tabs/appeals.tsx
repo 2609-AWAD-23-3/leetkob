@@ -14,16 +14,24 @@ export function AppealsTab({
   lab,
   marks,
   published,
+  pending,
+  refreshKey,
 }: {
   lab: TaLab;
   marks: ReturnType<typeof useLabMarks>;
   published: boolean;
+  pending: ReturnType<typeof useResource<{ appeals: Appeal[] }>>['resource'];
+  refreshKey: number;
 }) {
   const [search, setSearch] = useSearchParams();
   const filter = search.get('filter') === 'all' ? 'all' : 'pending';
-  const { resource } = useResource<{ appeals: Appeal[] }>(
-    `${labPath(lab.id)}/appeals${filter === 'pending' ? '?status=pending' : ''}`,
+  const all = useResource<{ appeals: Appeal[] }>(
+    `${labPath(lab.id)}/appeals`,
+    true,
+    filter === 'all' ? undefined : null,
+    { refreshKey, keepDataOnRefreshError: true },
   );
+  const resource = filter === 'pending' ? pending : all.resource;
   const constraint = (id: string) =>
     lab.constraints.find((item) => item.id === id)?.text ?? '';
   const student = (appeal: Appeal) => {
@@ -120,7 +128,13 @@ export function AppealsTab({
         rowId={({ id }) => id}
         caption="Khiếu nại của lab"
         loading={resource.state === 'loading'}
-        problem={resource.state === 'error' ? resource.problem : undefined}
+        problem={
+          resource.state === 'error'
+            ? resource.problem
+            : filter === 'all'
+              ? all.refreshError
+              : undefined
+        }
         empty={
           <EmptyState title="Chưa có khiếu nại">
             {published
