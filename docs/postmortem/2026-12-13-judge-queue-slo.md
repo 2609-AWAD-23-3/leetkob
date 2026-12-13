@@ -6,7 +6,7 @@ Ngày 13/12/2026, nhóm chạy load test T08 trên production ở bản `13dd03d
 
 ## 2. Ảnh hưởng
 
-Trong lab thử, 80/80 bài được nhận và đều đạt kết quả cuối `AC`. Có 0 bài trùng, 0 HTTP 429 và 0 HTTP 5xx. Từ lượt gửi đầu đến lúc client thấy kết quả, p50 là **126,9 giây**, p95 **238,2 giây** và max **253,4 giây**. Hàng đợi xử lý hết sau **255,3 giây** tính từ lúc gửi bài đầu. Ảnh hưởng đo được là thời gian chờ kết quả của nhóm tài khoản thử. Đợt này chưa đo riêng độ trễ của các lab khác. [Output lần đầu][before] · [Phân tích T08, mục 1][report-before]
+Trong lab thử, 80/80 bài được nhận và đều đạt kết quả cuối `AC`. Có 0 bài trùng, 0 HTTP 429 và 0 HTTP 5xx. Từ lượt gửi đầu đến lúc client thấy kết quả, p50 là **126,9 giây**, p95 **238,2 giây** và max **253,4 giây**. Script đo **255,3 giây** từ lúc client gửi lượt nộp đầu tiên đến lúc client thấy đủ 80 kết quả cuối (`queue drain`). [Cách script tính][drain-metric] Ảnh hưởng đo được là thời gian chờ kết quả của nhóm tài khoản thử. Đợt này chưa đo riêng độ trễ của các lab khác. [Output lần đầu][before] · [Phân tích T08, mục 1][report-before]
 
 ## 3. Timeline
 
@@ -18,7 +18,9 @@ Mọi mốc dưới đây thuộc ngày **13/12/2026, GMT+7 (UTC+07:00)**. Các 
 | 13:51:45.945              | Worker duy nhất nhận job đầu tiên của lab thử.                                                                                 | [Log worker lần đầu][worker-before]                                   |
 | Khoảng 13:53              | Dashboard ghi nhận khoảng 63 job trong hàng đợi và Grafana ghi nhận `SubmissionResultSLOBurn` chuyển sang Pending.             | [Ảnh queue depth][oldest-job] · [Ghi nhận thời điểm Pending][pending] |
 | 13:55:00                  | `SubmissionResultSLOBurn` chuyển sang Firing. `QueueStuck` chuyển sang Pending. Tuổi job chưa xong lâu nhất lên khoảng 3 phút. | [Lịch sử alert][alert-history] · [Ảnh tuổi job][oldest-job]           |
-| 13:55:58.069              | Worker hoàn tất job cuối. Output client ghi 80/80 kết quả cuối.                                                                | [Log worker lần đầu][worker-before] · [Output lần đầu][before]        |
+| 13:55:58.069              | Worker hoàn tất job cuối, xử lý hết backlog của đợt tải.                                                                       | [Log worker lần đầu][worker-before] · [Output lần đầu][before]        |
+| 13:57:00                  | `QueueStuck` chuyển từ Pending về Normal.                                                                                      | [Lịch sử Grafana][alert-recovery] · [Ghi nhận của Vỹ][pending]        |
+| 14:06:00                  | `SubmissionResultSLOBurn` chuyển từ Firing về Normal.                                                                          | [Lịch sử Grafana][alert-recovery]                                     |
 | 14:10:10 / 14:28:32       | Commit cấu hình 2 worker được tạo, sau đó PR #151 được merge vào `develop`. Đây là thời gian ghi trong hai commit Git.         | [Commit cấu hình][fix] · [Merge commit][deploy-commit]                |
 | 14:44                     | Phúc triển khai bản `cbcf792`. Log ghi build lúc 14:44:20 và xác nhận API trả đúng commit. Sau deploy có 2 worker đang chạy.   | [Bằng chứng deploy][deploy-proof] · [Bàn giao cho Vỹ][handoff]        |
 | 14:58:22.874–15:01:19.005 | Vỹ chạy lại trên bản 2 worker. Worker hoàn tất 80 job, kết quả cuối là 80 AC.                                                  | [Output chạy lại][after] · [Log 2 worker][worker-after]               |
@@ -40,14 +42,14 @@ Bằng chứng chỉ ra năng suất xử lý của một worker là giới hạ
 
 PR #151 đặt Compose chạy mặc định **2 worker**. Phúc deploy bản merge `cbcf792` và kiểm tra cả hai container. Lần chạy lại ghi nhận mỗi worker hoàn tất 40 job, tối đa 2 job chạy song song. [PR #151][pr151] · [Bằng chứng deploy][deploy-proof] · [Log 2 worker][worker-after]
 
-| Số đo từ load test           | 1 worker   | 2 worker                |
-| ---------------------------- | ---------- | ----------------------- |
-| p95 đến kết quả cuối         | 238,2 giây | 148,1 giây (giảm 37,8%) |
-| Thời gian xử lý hết hàng đợi | 255,3 giây | 161,4 giây (giảm 36,8%) |
-| Kết quả cuối                 | 80/80 AC   | 80/80 AC                |
-| Bài trùng / HTTP 5xx / TLE   | 0 / 0 / 0  | 0 / 0 / 0               |
+| Số đo từ load test                                                       | 1 worker   | 2 worker                |
+| ------------------------------------------------------------------------ | ---------- | ----------------------- |
+| p95 đến kết quả cuối                                                     | 238,2 giây | 148,1 giây (giảm 37,8%) |
+| Từ lượt nộp đầu tiên đến khi client thấy đủ kết quả cuối (`queue drain`) | 255,3 giây | 161,4 giây (giảm 36,8%) |
+| Kết quả cuối                                                             | 80/80 AC   | 80/80 AC                |
+| Bài trùng / HTTP 5xx / TLE                                               | 0 / 0 / 0  | 0 / 0 / 0               |
 
-Hai worker rút ngắn thời gian chờ trong lần chạy lại. p95 vẫn cao hơn mốc 60 giây và lần chạy này chưa cho thấy SLO đã được khôi phục. Cả hai kết quả là số đo của từng đợt tải trên hai phiên bản production, không suy rộng thành bảo đảm hiệu năng. [Báo cáo so sánh][comparison] · [PR #152][pr152]
+Hai worker rút ngắn thời gian chờ trong lần chạy lại. Mốc Grafana về Normal phản ánh trạng thái rule trong cửa sổ 10 phút. SLO của nhóm được đánh giá trên cửa sổ 7 ngày. p95 vẫn cao hơn mốc 60 giây và lần chạy này chưa cho thấy SLO đã được khôi phục. Cả hai kết quả là số đo của từng đợt tải trên hai phiên bản production, không suy rộng thành bảo đảm hiệu năng. [Báo cáo so sánh][comparison] · [PR #152][pr152]
 
 ## 7. Follow-up
 
@@ -63,6 +65,8 @@ Hai worker rút ngắn thời gian chờ trong lần chạy lại. p95 vẫn cao
 [pending]: https://github.com/2609-AWAD-23-3/leetkob/issues/72#issuecomment-7668005682
 [oldest-job]: ../evidence/PA05/T08/screens/official-02-oldest-job-age.jpg
 [alert-history]: ../evidence/PA05/T08/screens/official-05-alert-history.jpg
+[alert-recovery]: https://daringcellar3158.grafana.net/alerting/history?from=2026-12-13T06%3A50%3A00.000Z&to=2026-12-13T07%3A25%3A00.000Z&timezone=browser
+[drain-metric]: https://github.com/2609-AWAD-23-3/leetkob/blob/d44582f3329b0e2f1debfc3c874965e2670ba12f/load/lib.mjs#L256-L263
 [slo]: ../architecture/decisions/0004-observability-and-slo.md#slo-và-alert
 [rules]: ../../ops/grafana/alerts.json
 [deploy-proof]: ../evidence/PA05/T09/deploy-verification.txt
