@@ -26,6 +26,7 @@ import { DetailBack } from './detail-back';
 import { EvidenceCodeView } from './evidence-code-view';
 
 type Detail = { item: ReviewItem; code: string };
+const MAX_EVIDENCE_LINES = 50; // docs/contract/review-queue.md
 
 export function ReviewItemPage() {
   const { itemId = '' } = useParams();
@@ -144,6 +145,7 @@ function Decide({
   const [lines, setLines] = useState<number[]>(
     item.taEvidence.map(({ line }) => line),
   );
+  const [overEvidenceLimit, setOverEvidenceLimit] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [pending, setPending] = useState(false);
   const toast = useToast();
@@ -186,14 +188,20 @@ function Decide({
     }
   }
 
-  const toggle = (line: number) => {
+  function selectLines(next: number[]) {
     if (locked) return;
-    setLines((current) =>
-      current.includes(line)
-        ? current.filter((value) => value !== line)
-        : [...current, line].sort((a, b) => a - b),
+    const exceedsLimit = next.length > MAX_EVIDENCE_LINES;
+    setOverEvidenceLimit(exceedsLimit);
+    if (!exceedsLimit) setLines(next);
+  }
+
+  function toggle(line: number) {
+    selectLines(
+      lines.includes(line)
+        ? lines.filter((value) => value !== line)
+        : [...lines, line].sort((a, b) => a - b),
     );
-  };
+  }
 
   return (
     <PageColumns
@@ -243,7 +251,10 @@ function Decide({
             )}
             <DecisionCard
               value={decision}
-              onChange={setDecision}
+              onChange={(next) => {
+                setDecision(next);
+                setOverEvidenceLimit(false);
+              }}
               deduction={item.deduction}
               disabled={locked || pending}
             />
@@ -255,6 +266,14 @@ function Decide({
                     Bấm số dòng để thêm hoặc bỏ. Kéo từ số dòng hoặc giữ Shift
                     khi bấm để chọn một khoảng.
                   </p>
+                )}
+                {overEvidenceLimit && !locked && (
+                  <div className="mb-2">
+                    <ProblemAlert
+                      variant="warning"
+                      title={`Chỉ chọn tối đa ${MAX_EVIDENCE_LINES} dòng bằng chứng.`}
+                    />
+                  </div>
                 )}
                 <Cluster>
                   {lines.length === 0 && (
@@ -309,7 +328,7 @@ function Decide({
           selected={decision === 'violation' ? lines : []}
           selectable={decision === 'violation' && !locked}
           onToggleLine={toggle}
-          onSelectLines={setLines}
+          onSelectLines={selectLines}
         />
       </Panel>
     </PageColumns>

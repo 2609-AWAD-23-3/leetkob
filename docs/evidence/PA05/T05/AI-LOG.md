@@ -116,3 +116,7 @@ Test trên giao diện kiểm kéo thêm, kéo bỏ, thu hẹp khoảng khi kéo
 Theo phản hồi sau khi xem demo, dòng TA chọn dùng nền cam, vạch cam bên trái và viền dưới. Dòng pipeline đề xuất có vạch cam bên trái. Màu chỉ áp dụng trong component TA. Build web và 4 test review tập trung exit 0.
 
 Trước khi mở PR, chạy lại `npm --prefix web run lint`, `npm --prefix web run build`, `npm --prefix web test` (110/110), root `npm run format-check` và `git diff --check`. Tất cả exit 0. Không có file thay đổi trùng với PR #149 tại `6382d17`.
+
+## 2026-12-13 — Giới hạn 50 dòng bằng chứng ở màn review
+
+OpenAI Codex xử lý góp ý P2 của Phúc trên nền `761f2d6aa374816b0aafa4873d909d8ffafe5f6c`. Thao tác làm tổng số dòng vượt giới hạn của contract sẽ hiện cảnh báo ngay và giữ lựa chọn hợp lệ trước đó. Ba test mới chọn đúng 50 dòng, thử thêm bằng click, Shift + click hoặc kéo, rồi xác nhận request lưu vẫn gửi đúng các dòng 1–50. API dùng mock trong suite web. 7 test review tập trung, toàn bộ web 113/113, lint, build gồm typecheck, root format-check và `git diff --check` đều exit 0.
