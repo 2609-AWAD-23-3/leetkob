@@ -15,8 +15,6 @@
   <a href="OWNERS.md"><b>Ai làm gì</b></a>
 </p>
 
-<sub>Bản web PA05 đang chờ deploy (<a href="https://github.com/2609-AWAD-23-3/leetkob/issues/71">#71</a>): hiện server chỉ trả <code>/health</code>, còn <code>/app/</code> và <code>/version</code> trả 404 cho tới khi deploy xong.</sub>
-
 <p>
   <a href="https://github.com/2609-AWAD-23-3/leetkob/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/2609-AWAD-23-3/leetkob/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
 </p>
