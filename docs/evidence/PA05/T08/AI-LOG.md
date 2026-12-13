@@ -37,12 +37,13 @@
 - **Kept:** chi phí lấy từ bảng `model_calls` (đếm và cộng, không in code hay tên) vì script báo `unavailable` khi không có URL Prometheus chỉ đọc; đối chiếu với panel Model Spend.
 - **Kept:** thành phần bão hòa xác định bằng log `job.claimed`/`job.completed` của worker cho đúng lab ([worker-jobs-official-run.txt](worker-jobs-official-run.txt)): bận 250,9/252,1 giây, không job nào chạy chồng.
 - **Changed:** `deploy/compose.yml` chạy `worker` với `deploy.replicas: ${WORKER_REPLICAS:-2}`; `deploy/.env.example` thêm `WORKER_REPLICAS=2`. Kiểm bằng `docker compose config`: mặc định ra `replicas: 2`, đặt `WORKER_REPLICAS=1` ra `replicas: 1`.
-- **Changed:** `load/RESULT.md` viết lại: lần chạy chính thức, chi phí, 5 ảnh dashboard, thành phần bão hòa, thay đổi và trần khoảng 70 giây của VPS 2 vCPU; lần chạy local chuyển xuống cuối. `PA5.md` mục 4 có lệnh và tóm tắt kết quả.
+- **Changed:** `load/RESULT.md` viết lại: lần chạy chính thức, chi phí, 5 ảnh dashboard, thành phần bão hòa, thay đổi, và giả thuyết về trần khoảng 70 giây của VPS 2 vCPU; lần chạy local chuyển xuống cuối. `PA5.md` mục 4 có lệnh và tóm tắt kết quả.
 - **Rejected:** tự scale số worker theo độ sâu hàng đợi (script giám sát hoặc KEDA). Vỹ hỏi; assistant giải thích là trên một VM 2 vCPU, thêm worker lúc cao điểm không thêm năng lực, chỉ đáng làm khi có thêm máy.
 - **Rejected:** 3 worker trở lên: mỗi sandbox `--cpus 1`, VPS 2 vCPU còn chạy API và Postgres; tranh CPU có thể biến bài đúng thành TLE do giới hạn wall time.
 - **Rejected:** coi SLO 60 giây là yêu cầu của load test. Vỹ hỏi lại; rubric tiêu chí 3 chỉ nêu 60 giây làm ví dụ và tiêu chí 4 không có ràng buộc p95, nên `RESULT.md` ghi rõ đây là SLO nhóm chọn.
 - **Mistakes caught:** trước lần chạy, assistant comment trên #70 rằng metric của worker không lên Grafana. Kết luận sai: hai bài dùng để kiểm không gọi model (một bài CE, một lab không có ràng buộc). Bài thử có ràng buộc semantic cho thấy panel đã lên, chỉ panel chi phí sai tên metric (`leetkob_lab_model_spend_usd_USD`). Đã đính chính trên #70.
-- **Mistakes caught:** bản phân tích đầu gán toàn bộ 3 giây mỗi job cho sandbox; đối chiếu panel Judge Duration (p50 khoảng 1,75 s) và latency trong `model_calls` (p50 1,22 s) mới tách được phần CPU và phần chờ model, từ đó mới tính được trần khoảng 70 giây.
+- **Mistakes caught:** bản phân tích đầu gán toàn bộ 3 giây mỗi job cho sandbox; đối chiếu panel Judge Duration (p50 khoảng 1,75 s) và latency trong `model_calls` (p50 1,22 s) mới tách được phần chấm và phần chờ model.
+- **Mistakes caught:** bản đầu của `RESULT.md` coi 1,75 s của Judge Duration là CPU-giây và kết luận chắc chắn có trần khoảng 70 giây. Phúc chỉ ra trong review #151 rằng số đó là wall-clock đo bằng `performance.now()`, có thể gồm thời gian chờ và overhead của Docker. Đã sửa thành giả thuyết và thêm việc lấy mẫu CPU khi chạy lại.
 - **By hand:** Vỹ chạy load test, chọn hướng 2 worker sau khi hỏi về ảnh hưởng, nơi scale và autoscale. Phúc deploy và chạy lại sau khi merge.
 
 ### Kiểm thử

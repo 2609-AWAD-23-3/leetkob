@@ -78,7 +78,7 @@ Dashboard T06 "LeeTKOB PA05 Observability & SLO" trên Grafana Cloud, khung 15 p
 Bằng chứng chính là log `job.claimed`/`job.completed` của worker cho lab này ([worker-jobs-official-run.txt](../docs/evidence/PA05/T08/worker-jobs-official-run.txt)):
 
 - 80 bài được nhận trong 2 giây (`submitted_at` từ 06:51:45.857Z tới 06:51:47.858Z). Worker nhận job đầu lúc 06:51:45.945Z và xong job thứ 80 lúc 06:55:58.069Z, tức 252,1 giây.
-- Tổng thời gian bận là 250,9 giây trên 252,1 giây (99,5%). Mỗi job mất p50 3,09 s, p95 3,62 s: sandbox và hard rules khoảng 1,75 s (panel Judge Duration), model khoảng 1,2 s (bảng `model_calls`). Khoảng nghỉ giữa hai job p50 15 ms, không có hai job nào chạy chồng nhau.
+- Tổng thời gian bận là 250,9 giây trên 252,1 giây (99,5%). Mỗi job mất p50 3,09 s, p95 3,62 s: bước chấm khoảng 1,75 s (panel Judge Duration, wall-clock đo bằng `performance.now()` quanh lời gọi chấm, gồm cả khởi động container và overhead của Docker), model khoảng 1,2 s (bảng `model_calls`). Khoảng nghỉ giữa hai job p50 15 ms, không có hai job nào chạy chồng nhau.
 - Vì vậy latency tỉ lệ với vị trí trong hàng đợi: bài đầu có kết quả sau khoảng 3 giây, bài cuối sau 253 giây; p50 126,9 s và p95 238,2 s gần bằng một nửa và toàn bộ thời gian drain.
 
 Các thành phần khác chưa bão hòa:
@@ -94,9 +94,9 @@ So với lần chạy local (mục cuối), mỗi job dài hơn khoảng 1,3 s d
 Commit [`6763e71`](https://github.com/2609-AWAD-23-3/leetkob/commit/6763e712d62feed8490abda2123f408f58171147): `deploy/compose.yml` chạy `worker` với `deploy.replicas: ${WORKER_REPLICAS:-2}`, thêm `WORKER_REPLICAS=2` vào `deploy/.env.example`.
 
 - **Vì sao chạy song song an toàn:** worker nhận job bằng `FOR UPDATE SKIP LOCKED` (`src/db/postgres/job-queue.ts`), nên hai worker không nhận trùng job. Ngân sách model khóa theo lab (`src/db/postgres/verdicts.ts`), nên chạy song song không vượt cost cap. Mỗi worker có id ngẫu nhiên và tên container sandbox ngẫu nhiên. Các panel hàng đợi và chi phí dùng `max(...)`, nên nhiều worker không làm số bị cộng đôi.
-- **Vì sao là 2:** bằng số vCPU. Mỗi job gồm khoảng 1,75 s chạy sandbox (tốn CPU) và khoảng 1,2 s chờ model (gần như không tốn CPU). Với 2 worker, sandbox của job này chạy trong lúc job kia chờ model. Dự kiến drain giảm còn khoảng một nửa (khoảng 130 s), p95 khoảng 120 s.
+- **Vì sao là 2:** bằng số vCPU. Mỗi job gồm khoảng 1,75 s wall-clock cho bước chấm và khoảng 1,2 s chờ model (gần như không tốn CPU). Với 2 worker, bước chấm của job này có thể chạy trong lúc job kia chờ model. Giả thuyết: drain giảm còn khoảng một nửa (khoảng 130 s), p95 khoảng 120 s. Mục 2 kiểm giả thuyết này.
 - **Vì sao không nhiều hơn:** mỗi sandbox chạy với `--cpus 1`, còn VPS có 2 vCPU và phải chạy cả API, Postgres, Caddy. Chạy nhiều sandbox hơn số CPU làm các sandbox tranh CPU; giới hạn wall time (gấp 3 lần CPU time) khi đó có thể biến bài đúng thành TLE.
-- **Trần của VPS này:** 80 bài × khoảng 1,75 s CPU trong sandbox ≈ 140 giây CPU, chia cho 2 vCPU thì tối thiểu khoảng 70 giây mới chấm hết, dù có bao nhiêu worker. Muốn p95 dưới 60 giây với 80 bài dồn trong 2 giây thì phải thêm CPU (VM lớn hơn hoặc máy worker riêng). Lúc đó mới đáng làm tự scale số worker theo độ sâu hàng đợi; trên một VM 2 vCPU, tăng worker lúc cao điểm không thêm năng lực.
+- **Giả thuyết về trần của VPS này (chưa kiểm):** nếu phần lớn 1,75 s của bước chấm là CPU thì 80 bài cần khoảng 140 CPU-giây, chia cho 2 vCPU là khoảng 70 giây, và thêm worker sẽ không đưa drain xuống dưới mức đó. Số 1,75 s là wall-clock, có thể gồm thời gian chờ và overhead của Docker, nên con số 70 giây và kết luận "cần thêm CPU để p95 dưới 60 giây" chỉ là giả thuyết. Lần chạy lại ở mục 2 sẽ lấy mẫu CPU của VPS (`docker stats` và tải CPU) để kiểm. Tự scale số worker theo độ sâu hàng đợi chỉ đáng làm nếu lần đo đó cho thấy CPU chưa phải giới hạn, hoặc khi có thêm máy để scale ra.
 - **SLO 60 giây:** là SLO nhóm chọn ở ADR 0004 cho tiêu chí 3, không phải yêu cầu của tiêu chí 4. Với 80 bài dồn cùng lúc, SLO này bị vi phạm và alert `SubmissionResultSLOBurn` đã fire đúng như thiết kế (ảnh 5).
 
 ### 1.7 Nếu lần chạy của người chấm khác số ở đây
@@ -106,7 +106,7 @@ Commit [`6763e71`](https://github.com/2609-AWAD-23-3/leetkob/commit/6763e712d62f
 
 ## 2. Lần chạy lại sau khi deploy 2 worker
 
-Chưa chạy: chờ PR của mục 1.6 merge và deploy. Sẽ ghi ngày giờ, commit, output và so sánh với mục 1.
+Chưa chạy: chờ PR của mục 1.6 merge và deploy. Sẽ ghi ngày giờ, commit, số container `worker` đang chạy, output (gồm verdict theo loại, đặc biệt TLE), p95, queue drain, mẫu CPU của VPS trong lúc chạy, và so sánh với mục 1.
 
 ## 3. Các lần chạy trước
 
