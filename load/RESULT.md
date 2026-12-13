@@ -1,6 +1,6 @@
 # Load test result — PA05-T08
 
-Kết quả load test 80 submissions trên deployment công khai. Lần chạy chính thức ở mục 1. Thay đổi vì thành phần bão hòa ở mục 1.6; lần chạy lại sau khi deploy thay đổi đó ở mục 2. Lần chạy local trước đó giữ ở cuối file để đối chiếu.
+Kết quả load test 80 submissions trên deployment công khai. Lần chạy chính thức với một worker ở mục 1. Thay đổi vì thành phần bão hòa ở mục 1.6. Lần chạy lại sau khi deploy 2 worker ở mục 2; đây là số đo của bản đang chạy trên production. Lần chạy local trước đó giữ ở cuối file để đối chiếu.
 
 ## 1. Lần chạy chính thức — production, 2026-12-13 06:51:32Z (13:51 giờ VN)
 
@@ -94,19 +94,80 @@ So với lần chạy local (mục cuối), mỗi job dài hơn khoảng 1,3 s d
 Commit [`6763e71`](https://github.com/2609-AWAD-23-3/leetkob/commit/6763e712d62feed8490abda2123f408f58171147): `deploy/compose.yml` chạy `worker` với `deploy.replicas: ${WORKER_REPLICAS:-2}`, thêm `WORKER_REPLICAS=2` vào `deploy/.env.example`.
 
 - **Vì sao chạy song song an toàn:** worker nhận job bằng `FOR UPDATE SKIP LOCKED` (`src/db/postgres/job-queue.ts`), nên hai worker không nhận trùng job. Ngân sách model khóa theo lab (`src/db/postgres/verdicts.ts`), nên chạy song song không vượt cost cap. Mỗi worker có id ngẫu nhiên và tên container sandbox ngẫu nhiên. Các panel hàng đợi và chi phí dùng `max(...)`, nên nhiều worker không làm số bị cộng đôi.
-- **Vì sao là 2:** bằng số vCPU. Mỗi job gồm khoảng 1,75 s wall-clock cho bước chấm và khoảng 1,2 s chờ model (gần như không tốn CPU). Với 2 worker, bước chấm của job này có thể chạy trong lúc job kia chờ model. Giả thuyết: drain giảm còn khoảng một nửa (khoảng 130 s), p95 khoảng 120 s. Mục 2 kiểm giả thuyết này.
+- **Vì sao là 2:** bằng số vCPU. Mỗi job gồm khoảng 1,75 s wall-clock cho bước chấm và khoảng 1,2 s chờ model (gần như không tốn CPU). Với 2 worker, bước chấm của job này có thể chạy trong lúc job kia chờ model. Giả thuyết: drain giảm còn khoảng một nửa (khoảng 130 s), p95 khoảng 120 s. Kết quả ở mục 2: drain 161,4 s, p95 148,1 s, giảm khoảng 37%.
 - **Vì sao không nhiều hơn:** mỗi sandbox chạy với `--cpus 1`, còn VPS có 2 vCPU và phải chạy cả API, Postgres, Caddy. Chạy nhiều sandbox hơn số CPU làm các sandbox tranh CPU; giới hạn wall time (gấp 3 lần CPU time) khi đó có thể biến bài đúng thành TLE.
-- **Giả thuyết về trần của VPS này (chưa kiểm):** nếu phần lớn 1,75 s của bước chấm là CPU thì 80 bài cần khoảng 140 CPU-giây, chia cho 2 vCPU là khoảng 70 giây, và thêm worker sẽ không đưa drain xuống dưới mức đó. Số 1,75 s là wall-clock, có thể gồm thời gian chờ và overhead của Docker, nên con số 70 giây và kết luận "cần thêm CPU để p95 dưới 60 giây" chỉ là giả thuyết. Lần chạy lại ở mục 2 sẽ lấy mẫu CPU của VPS (`docker stats` và tải CPU) để kiểm. Tự scale số worker theo độ sâu hàng đợi chỉ đáng làm nếu lần đo đó cho thấy CPU chưa phải giới hạn, hoặc khi có thêm máy để scale ra.
+- **Giả thuyết về trần của VPS này (chưa kiểm chứng):** nếu phần lớn 1,75 s của bước chấm là CPU thì 80 bài cần khoảng 140 CPU-giây, chia cho 2 vCPU là khoảng 70 giây, và thêm worker sẽ không đưa drain xuống dưới mức đó. Số 1,75 s là wall-clock, có thể gồm thời gian chờ và overhead của Docker, nên con số 70 giây và kết luận "cần thêm CPU để p95 dưới 60 giây" chỉ là giả thuyết. Lần chạy lại ở mục 2 sẽ lấy mẫu CPU của VPS (`docker stats` và tải CPU) để kiểm. Tự scale số worker theo độ sâu hàng đợi chỉ đáng làm nếu lần đo đó cho thấy CPU chưa phải giới hạn, hoặc khi có thêm máy để scale ra. Lần chạy ở mục 2 chỉ đo CPU tổng của VPS, chưa đo CPU-time từng bài, nên chưa kiểm chứng được mốc này (xem mục 2.3).
 - **SLO 60 giây:** là SLO nhóm chọn ở ADR 0004 cho tiêu chí 3, không phải yêu cầu của tiêu chí 4. Với 80 bài dồn cùng lúc, SLO này bị vi phạm và alert `SubmissionResultSLOBurn` đã fire đúng như thiết kế (ảnh 5).
 
 ### 1.7 Nếu lần chạy của người chấm khác số ở đây
 
-- Nếu production đã chạy 2 worker (sau khi deploy mục 1.6), p95 dự kiến thấp hơn con số ở mục 1 khoảng một nửa. Số đo sau khi deploy ở mục 2.
+- Production hiện chạy 2 worker (từ commit `cbcf792`). Số đo để so với lần chạy của người chấm là mục 2: p95 148,1 s, drain 161,4 s.
 - Nếu người chấm chạy khi lab khác cũng đang có bài chờ, bài của load test xếp sau các bài đó trong cùng hàng đợi, nên p95 cao hơn tương ứng.
 
-## 2. Lần chạy lại sau khi deploy 2 worker
+## 2. Lần chạy lại sau khi deploy 2 worker — production, 2026-12-13 07:58:22Z (14:58 giờ VN)
 
-Chưa chạy: chờ PR của mục 1.6 merge và deploy. Sẽ ghi ngày giờ, commit, số container `worker` đang chạy, output (gồm verdict theo loại, đặc biệt TLE), p95, queue drain, mẫu CPU của VPS trong lúc chạy, và so sánh với mục 1.
+| Mục         | Giá trị                                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base URL    | `https://app.flytest.io.vn`                                                                                                                                                  |
+| Commit chạy | `cbcf7922a61252587d02fb21ac864e05eb5bb7fb` (merge của PR #151; `/version` trả đúng hash này, build 07:44:20Z)                                                                |
+| Worker      | 2 container (`leetkob-prod-worker-1`, `leetkob-prod-worker-2`, xác nhận bằng `docker compose ps` trước khi chạy); `deploy/.env` không đặt `WORKER_REPLICAS`, dùng mặc định 2 |
+| Lệnh        | Như mục 1.1, chỉ đổi `LOAD_LABEL=rerun 2 workers 13/12` và tên file output                                                                                                   |
+| Lab         | `c7234bac-b07d-47e9-aa94-e1a4dc03c05d`, profile `model`                                                                                                                      |
+| Kết quả     | 80/80 được nhận, 80/80 có kết quả cuối, **AC=80, không TLE**, 0 bài tạo hai lần, 0 5xx, 0 429                                                                                |
+
+### 2.1 Output
+
+Bản đầy đủ ở [rerun-2-workers-2026-12-13.txt](../docs/evidence/PA05/T08/rerun-2-workers-2026-12-13.txt).
+
+```text
+LeeTKOB load test — rerun 2 workers 13/12
+base URL           https://app.flytest.io.vn
+server version     cbcf7922a61252587d02fb21ac864e05eb5bb7fb
+lab                c7234bac-b07d-47e9-aa94-e1a4dc03c05d (model)
+started            2026-12-13T07:58:22.874Z
+students           80, first attempts sent within 1.998s
+accepted           80/80
+final result       80/80 (judged=80)
+judge verdicts     AC=80
+failed (by status) none
+responses          201=80; 5xx=0
+retries            0 (replayed responses: 0)
+replay same key    80/80 returned the same submission (80 marked Idempotent-Replayed, 0 different, 0 other status)
+created twice      0 students (0 extra rows; server lists 80 rows)
+latency submit->final  p50=77.2s p95=148.1s max=159.4s
+queue drain        161.4s from first submit, 159.3s after last accepted
+reached the model  80 submissions (80 model verdicts, 80 hard-rule verdicts)
+model cost         unavailable: the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it
+```
+
+Model (bảng `model_calls`): 80 lần gọi, 80/80 có request id, `outcome=ok`, 97.920 token vào, 5.563 token ra, **0,012574 USD**; latency p50 1.150 ms, p95 1.448 ms.
+
+### 2.2 So sánh với mục 1
+
+| Số đo                        | 1 worker (mục 1) | 2 worker (mục 2)                   | Thay đổi    |
+| ---------------------------- | ---------------- | ---------------------------------- | ----------- |
+| Latency p50                  | 126,9 s          | 77,2 s                             | −39%        |
+| Latency p95                  | 238,2 s          | 148,1 s                            | −38%        |
+| Queue drain (từ bài đầu)     | 255,3 s          | 161,4 s                            | −37%        |
+| Thời gian một job, p50 / p95 | 3,09 s / 3,62 s  | 3,80 s / 5,71 s                    | +23% / +58% |
+| Throughput                   | 0,32 job/s       | 0,50 job/s                         | ×1,57       |
+| Mỗi worker bận               | 99,5%            | 99,6% và 99,5%                     |             |
+| CPU cả VPS trong lúc drain   | không đo         | p50 52%, p95 59%, max 70% (38 mẫu) |             |
+| Sandbox chạy cùng lúc        | 1                | tối đa 2                           |             |
+| Verdict                      | AC=80            | AC=80                              | không TLE   |
+| Chi phí model                | 0,012536 USD     | 0,012574 USD                       |             |
+
+Nguồn: [worker-jobs-rerun-2-workers.txt](../docs/evidence/PA05/T08/worker-jobs-rerun-2-workers.txt) (log `job.claimed`/`job.completed` của cả hai worker) và [sampler-rerun-2-workers.txt](../docs/evidence/PA05/T08/sampler-rerun-2-workers.txt) (lấy mẫu `/proc/stat`, `docker ps`, `docker stats` mỗi khoảng 3 giây; thống kê CPU dùng 38 mẫu từ 07:58:39Z tới 08:01:16Z, tức mọi mẫu nằm giữa lần claim đầu 07:58:37.779Z và lần hoàn thành cuối 08:01:19.005Z, percentile theo nearest-rank). Ảnh dashboard: [hàng đợi](../docs/evidence/PA05/T08/screens/rerun-01-queue.jpg) (queue depth 80 rồi giảm, oldest job age khoảng 1 phút, Judge Duration p50 khoảng 3,3–3,6 s), [SLO và chi phí](../docs/evidence/PA05/T08/screens/rerun-02-slo-spend.jpg) (SLO 68,8%).
+
+### 2.3 Kết luận
+
+- **Thay đổi có tác dụng:** drain và p95 giảm khoảng 37–38%, không sinh TLE sai, chi phí không đổi.
+- **Không giảm được một nửa** như giả thuyết ở mục 1.6, vì mỗi job chậm đi: p50 từ 3,09 s lên 3,80 s, p95 từ 3,62 s lên 5,71 s. Latency gọi model gần như không đổi (p50 1,15 s), nên phần chậm đi nằm ở bước chấm, khi hai sandbox chạy cùng lúc.
+- **Quan sát về CPU:** trong lúc drain, CPU tổng của VPS ở p50 52%, p95 59%, cao nhất 70% (một mẫu); load average lên tới 4,9. Tức là CPU tổng chưa bão hòa trong khi mỗi bước chấm chậm đi.
+- **Mốc 70 giây ở mục 1.6 vẫn chưa kiểm chứng:** lần chạy này không đo CPU-time của từng bài, cũng không đo CPU khi tăng số worker, nên chưa xác nhận hay bác được mốc đó.
+- **Giả thuyết cần đo tách:** phần chậm đi có thể do chờ ở Docker (khởi động và dọn container sandbox, hai worker dùng chung một Docker daemon) hoặc I/O. Muốn kiểm cần đo riêng thời gian khởi động container và CPU-time trong mỗi job.
+- **Thành phần bão hòa vẫn là judge worker:** cả hai worker bận khoảng 99,5%, hàng đợi luôn có job chờ. CPU, memory (mỗi worker dưới 80 MiB) và model chưa bão hòa.
+- **Bước tiếp theo nếu cần nhanh hơn:** đo tách như trên, rồi mới thử 3 worker (`WORKER_REPLICAS=3`) và đo lại verdict (TLE), thời gian một job và CPU; hoặc đo thời gian khởi động container trong một job để biết phần chờ Docker lớn tới đâu. Nhóm giữ 2 worker cho bản nộp vì đã đo và không có TLE.
 
 ## 3. Các lần chạy trước
 
@@ -259,8 +320,3 @@ Kết luận tạm: với một worker, thời gian drain xấp xỉ 80 nhân th
 - **Chi phí:** `unavailable`. API không trả chi phí, và local không có Prometheus/Grafana.
 - **429:** lần này không gặp 429 (giới hạn nộp bài là 10 request/phút mỗi sinh viên, giới hạn login là 120/phút mỗi IP). Đường retry được kiểm bằng unit test (`tests/unit/load-test.test.mjs`) và replay check: 80/80 request gửi lại cùng key nhận về cùng submission id, kèm `Idempotent-Replayed: true`, và server vẫn chỉ có 80 dòng.
 - Máy dev là Windows và Docker Desktop, đồng thời có một cụm kind khác đang chạy. Thời gian tuyệt đối vì vậy không đại diện cho VM production.
-
-## Việc còn lại
-
-- [ ] Deploy `WORKER_REPLICAS=2` lên production (Phúc), xác nhận `docker compose ps` có 2 container `worker`.
-- [ ] Chạy lại cùng lệnh ở mục 1.1, ghi kết quả vào mục 2 và cập nhật `PA5.md`.

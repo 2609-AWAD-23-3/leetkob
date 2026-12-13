@@ -52,3 +52,21 @@
 | --- | --- |
 | Load test chính thức, profile `model`, `https://app.flytest.io.vn` | 80/80 kết quả cuối, 0 trùng, 0 5xx, drain 255,3 s ([official-run-2026-12-13.txt](official-run-2026-12-13.txt)) |
 | `docker compose --env-file <file giả> -f deploy/compose.yml config` | `replicas: 2` mặc định, `replicas: 1` khi đặt `WORKER_REPLICAS=1` |
+
+## 2026-12-13 · Issue #72 · Lần chạy lại với 2 worker, kiểm giả thuyết CPU
+
+- **Tool:** Claude Code (lead session qua Orca), model Claude Opus 5.5 (`claude-opus-5-5`); Claude in Chrome để chụp dashboard; SSH chỉ đọc vào VPS để lấy log worker, `model_calls` và mẫu CPU.
+- **Asked for:** sau khi Phúc deploy `cbcf792`, Vỹ chạy lại load test; assistant xác nhận 2 container `worker`, lấy mẫu CPU trong lúc chạy theo góp ý review #151, ghi mục 2 của `load/RESULT.md` và cập nhật `PA5.md`.
+- **Kept:** lấy mẫu CPU bằng một script đọc `/proc/stat`, `docker ps` và `docker stats --no-stream` mỗi khoảng 3 giây, chạy trong 15 phút từ trước khi Vỹ bấm chạy; script nằm ở `/tmp` trên VPS, không sửa gì của deployment. Output lưu ở [sampler-rerun-2-workers.txt](sampler-rerun-2-workers.txt).
+- **Kept:** thời gian từng job lấy từ log `job.claimed`/`job.completed` của cả hai worker cho đúng lab ([worker-jobs-rerun-2-workers.txt](worker-jobs-rerun-2-workers.txt)); số đồng thời tối đa đếm từ log là 2.
+- **Changed:** `load/RESULT.md` thêm mục 2 (bảng so sánh 1 và 2 worker, kết luận), cập nhật mục 1.6 và 1.7 theo số đo mới, bỏ danh sách việc còn lại. `PA5.md` mục 4 thêm kết quả lần chạy lại.
+- **Rejected:** đổi sang 3 worker ngay trong lần này. CPU tổng chưa bão hòa (p95 59%, cao nhất 70%) nhưng chưa đo tách thời gian khởi động container và CPU-time từng bài; ghi thành bước tiếp theo thay vì đổi cấu hình khi chưa đo.
+- **Mistakes caught:** giả thuyết drain giảm một nửa ở mục 1.6 không đúng: mỗi job chậm thêm 23% ở p50 khi hai sandbox chạy cùng lúc, nên drain chỉ giảm 37%.
+- **Mistakes caught:** bản đầu của PR #152 ghi CPU cao nhất 59% và kết luận đã bác mốc 70 giây. Phúc chỉ ra trong review #152: bộ lọc thời gian của assistant bắt đầu từ 07:58:40 nên bỏ sót mẫu 07:58:39Z (70%) dù mẫu đó nằm trong khoảng drain; và chỉ đo CPU tổng thì chưa bác được mốc tính theo CPU-time từng bài. Đã tính lại 38 mẫu theo đúng khoảng claim đầu tới hoàn thành cuối (max 70%) và để mốc 70 giây ở trạng thái chưa kiểm chứng.
+- **By hand:** Phúc deploy; Vỹ chạy lại load test bằng mật khẩu tự nhập.
+
+### Kiểm thử
+
+| Lệnh hoặc kịch bản | Kết quả |
+| --- | --- |
+| Load test lần chạy lại, profile `model`, 2 worker, commit `cbcf792` | 80/80 kết quả cuối, AC=80, 0 trùng, 0 5xx, p95 148,1 s, drain 161,4 s ([rerun-2-workers-2026-12-13.txt](rerun-2-workers-2026-12-13.txt)) |
