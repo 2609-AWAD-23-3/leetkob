@@ -214,6 +214,12 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
           <PageColumns asideLabel="Bài nộp" aside={submissions}>
             {record?.published && points}
             <Panel title="Đề bài">
+              {visibleLab.contentChangedAt && (
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Cập nhật lần cuối{' '}
+                  <Timestamp iso={visibleLab.contentChangedAt} />
+                </p>
+              )}
               <Reading>{visibleLab.statement}</Reading>
             </Panel>
             <Constraints

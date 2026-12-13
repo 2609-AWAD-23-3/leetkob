@@ -6,7 +6,7 @@ Mục 0 là schema Postgres hiện hành, chốt ở PA05-T14 ([Issue #113](http
 
 **Thực hiện:** Vượng (vinny2707). **Reviewer:** Phúc (BHVPhuc). Contract nguồn: [classes.md](../contract/classes.md), [marks-appeals.md](../contract/marks-appeals.md), [review-queue.md](../contract/review-queue.md). Quy tắc database: [plan PA05 mục 2a](../plans/PA05.md).
 
-Migration nằm ở [src/db/migrations/](../../src/db/migrations/). Chỉ thêm migration mới. PA05 thêm `0009_jobs_trace_context` (T06), `0010_pa05_classes_appeals_marks` (T14) và `0011_lab_deadline_changes` (T05).
+Migration nằm ở [src/db/migrations/](../../src/db/migrations/). Chỉ thêm migration mới. PA05 thêm `0009_jobs_trace_context` (T06), `0010_pa05_classes_appeals_marks` (T14), `0011_lab_deadline_changes` và `0012_lab_content_changes` (T05).
 
 ### 0.1 Bảng và quan hệ
 
@@ -19,6 +19,8 @@ erDiagram
   labs ||--o{ lab_constraints : "có"
   labs ||--o{ lab_deadline_changes : "lịch sử gia hạn"
   users ||--o{ lab_deadline_changes : "TA gia hạn"
+  labs ||--o{ lab_content_changes : "lịch sử chỉnh sửa nội dung"
+  users ||--o{ lab_content_changes : "TA chỉnh sửa"
   labs ||--o{ submissions : "nhận"
   users ||--o{ submissions : "nộp"
   submissions ||--o{ jobs : "chấm bởi"
@@ -40,6 +42,7 @@ erDiagram
 | `sessions` | Phiên đăng nhập (chỉ lưu SHA-256 của token) | | 0001 |
 | `labs`, `lab_tests`, `lab_constraints` | Lab, test và ràng buộc kèm mức trừ | `deduction` trong (0, 10]; `model_cost_cap_usd` | 0001, 0007 |
 | `lab_deadline_changes` | Một lần TA gia hạn | PK `(lab_id, deadline)`, FK tới lab và TA, `deadline > previous_deadline` và `deadline > changed_at` | 0011 |
+| `lab_content_changes` | Một lần TA sửa đề, test hoặc ràng buộc | PK `(lab_id, revision)`, FK tới lab và người sửa, tên các trường đã thay đổi. Store ghi cùng transaction và dưới cùng khóa dòng của lab. | 0012 |
 | `submissions` | Một lần nộp | unique `(id, lab_id)` làm đích cho khoá ngoại ghép | 0001, 0005, **0010** |
 | `jobs` | Việc chấm trong queue | `trace_context` (W3C `traceparent`) | 0001, 0009 |
 | `verdicts` | Kết quả soát một constraint của một bài, kèm quyết định TA | unique `(submission_id, constraint_id)`; **khoá sau Publish** | 0001, 0006, 0008, **0010** |

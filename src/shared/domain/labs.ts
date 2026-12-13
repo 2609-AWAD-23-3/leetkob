@@ -52,6 +52,7 @@ export interface Lab {
   constraints: Constraint[];
   createdBy: string;
   createdAt: string;
+  contentChangedAt?: string;
 }
 
 export type LabSummary = Pick<
@@ -59,11 +60,13 @@ export type LabSummary = Pick<
   'id' | 'classId' | 'title' | 'opensAt' | 'deadline' | 'createdAt'
 >;
 
+export type LabContent = Pick<Lab, 'statement' | 'tests' | 'constraints'>;
+
 // opensAt is optional when creating a lab: without it the lab opens at createdAt.
 // modelCostCapUsd is optional: without it the lab uses DEFAULT_LAB_MODEL_COST_CAP_USD.
 export type NewLab = Omit<
   Lab,
-  'id' | 'createdAt' | 'opensAt' | 'modelCostCapUsd'
+  'id' | 'createdAt' | 'opensAt' | 'modelCostCapUsd' | 'contentChangedAt'
 > & {
   opensAt?: string | undefined;
   modelCostCapUsd?: number | undefined;

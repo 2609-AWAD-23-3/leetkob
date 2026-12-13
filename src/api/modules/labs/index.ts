@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import type { AuthStore } from '../../../db/auth-store.js';
 import {
   validateDeadlineExtension,
+  validateLabContentEdit,
   type LabStore,
 } from '../../../db/lab-store.js';
 import { normalizeLabKey } from '../../../db/lab-creation.js';
@@ -17,6 +18,9 @@ import { ProblemError } from '../../auth/problem-details.js';
 import type { ProblemDetails, ProblemSlug } from '../../auth/types.js';
 import { normalizeLabPayload, object, readLabPayload } from './input.js';
 import { registerUploadParsing } from '../../upload-parsing.js';
+
+const labContentPath = '/labs/:labId/content';
+const labDeadlinePath = '/labs/:labId/deadline';
 
 export interface LabsOptions {
   store: AuthStore & LabStore;
@@ -72,6 +76,7 @@ function detail(lab: Lab, role: User['role'], now: Date) {
     deadline,
     limits,
     constraints,
+    contentChangedAt,
   } = lab;
   return {
     id,
@@ -82,6 +87,7 @@ function detail(lab: Lab, role: User['role'], now: Date) {
     deadline,
     limits,
     constraints,
+    ...(contentChangedAt && { contentChangedAt }),
     phase,
   };
 }
@@ -109,8 +115,9 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
           'Authentication credentials are invalid or missing.',
         );
       const params = request.params as { classId?: string; labId?: string };
-      const deadlineRoute =
-        request.routeOptions.url === '/labs/:labId/deadline';
+      const taOnlyRoute =
+        request.routeOptions.url === labDeadlinePath ||
+        request.routeOptions.url === labContentPath;
       try {
         requireId(params.classId ?? params.labId, 'path ID');
       } catch (error) {
@@ -118,7 +125,7 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
       }
       if (
         user.role === 'admin' ||
-        ((request.method === 'POST' || deadlineRoute) && user.role !== 'TA')
+        ((request.method === 'POST' || taOnlyRoute) && user.role !== 'TA')
       )
         fail(403, 'forbidden', 'This role cannot access this lab operation.');
       if (
@@ -131,7 +138,7 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
         ))
       )
         fail(404, 'not-found', 'Class or lab not found.');
-      if (deadlineRoute) {
+      if (taOnlyRoute) {
         const lab = await options.store.getLabSummary(params.labId!);
         if (
           !lab ||
@@ -172,7 +179,7 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
           );
       }
       principals.set(request, user);
-      if (request.method !== 'POST' && !deadlineRoute)
+      if (request.method !== 'POST' && !taOnlyRoute)
         times.set(request, clock());
     });
     scope.post<{ Params: { classId: string } }>(
@@ -254,13 +261,68 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
       },
     );
     scope.get<{ Params: { labId: string } }>(
-      '/labs/:labId/deadline',
+      labContentPath,
+      async ({ params }) => {
+        const snapshot = await options.store.getLabContent(params.labId);
+        if (!snapshot) fail(404, 'not-found', 'Class or lab not found.');
+        return snapshot;
+      },
+    );
+    scope.patch<{ Params: { labId: string } }>(
+      labContentPath,
+      { bodyLimit: LAB_INPUT_LIMITS.requestBytes },
+      async (request) => {
+        let input;
+        try {
+          input = validateLabContentEdit(object(request.body, 'body'));
+        } catch (error) {
+          invalidInput(error);
+        }
+        const result = await options.store.editLabContent(
+          request.params.labId,
+          principals.get(request)!.id,
+          input,
+        );
+        switch (result.kind) {
+          case 'not-found':
+            fail(404, 'not-found', 'Class or lab not found.');
+          case 'published':
+            fail(
+              409,
+              'lab-content-published',
+              'A published lab cannot be edited.',
+            );
+          case 'has-submissions':
+            fail(
+              409,
+              'lab-content-has-submissions',
+              'A lab with submissions cannot be edited.',
+            );
+          case 'stale':
+            fail(
+              409,
+              'lab-content-stale',
+              'The lab content changed. Load the latest revision before editing.',
+            );
+          case 'constraint-locked':
+            fail(
+              409,
+              'lab-content-constraint-locked',
+              'New constraints and higher deductions are not allowed after the lab opens.',
+            );
+          case 'saved':
+            return { revision: result.revision };
+        }
+      },
+    );
+    scope.get<{ Params: { labId: string } }>(
+      labDeadlinePath,
       async ({ params }) => ({
         history: await options.store.listLabDeadlineChanges(params.labId),
       }),
     );
     scope.patch<{ Params: { labId: string } }>(
-      '/labs/:labId/deadline',
+      labDeadlinePath,
       { bodyLimit: 32 * 1024 },
       async (request) => {
         let input;

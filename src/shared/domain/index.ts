@@ -18,6 +18,7 @@ export {
 export type {
   Constraint,
   Lab,
+  LabContent,
   LabLimits,
   LabPhase,
   LabSummary,

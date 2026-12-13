@@ -1,6 +1,6 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { asProblem, localProblem, request } from '@/api';
 import type { NewLab, Problem, TaLab } from '@/api';
@@ -21,18 +21,15 @@ import {
   Textarea,
 } from '@/ui/field';
 
-type TestRow = {
-  key: string;
-  id: string;
-  input: string;
-  expectedOutput: string;
-};
-type ConstraintRow = {
-  key: string;
-  id: string;
-  text: string;
-  deduction: string;
-};
+import {
+  newConstraint,
+  newTest,
+  nextIndex,
+  Row,
+  type ConstraintRow,
+  type TestRow,
+} from './lab-content-fields';
+
 type Source = 'inline' | 'file';
 type Errors = Partial<Record<string, string>>;
 
@@ -41,24 +38,6 @@ const limits = {
   memory: { min: 64, max: 512 },
   cap: { min: 0, max: 100 },
 };
-
-function newTest(index: number): TestRow {
-  return {
-    key: crypto.randomUUID(),
-    id: `t${index}`,
-    input: '',
-    expectedOutput: '',
-  };
-}
-function newConstraint(index: number): ConstraintRow {
-  return { key: crypto.randomUUID(), id: `C${index}`, text: '', deduction: '' };
-}
-
-function nextIndex(ids: readonly string[], prefix: string) {
-  let index = ids.length + 1;
-  while (ids.includes(`${prefix}${index}`)) index += 1;
-  return index;
-}
 
 function inRange(value: string, { min, max }: { min: number; max: number }) {
   const number = Number(value);
@@ -617,36 +596,6 @@ function SourcePicker({
         { value: 'file', label: 'Tải tệp JSON' },
       ]}
     />
-  );
-}
-
-function Row({
-  label,
-  onRemove,
-  children,
-}: {
-  label: string;
-  onRemove: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <fieldset className="min-w-0 rounded-lg border border-border p-4">
-      <legend className="px-1 text-sm font-medium">{label}</legend>
-      <Stack>
-        {children}
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Trash2 className="icon" aria-hidden />}
-            aria-label={`Xoá ${label.toLowerCase()}`}
-            onClick={onRemove}
-          >
-            Xoá
-          </Button>
-        </div>
-      </Stack>
-    </fieldset>
   );
 }
 
