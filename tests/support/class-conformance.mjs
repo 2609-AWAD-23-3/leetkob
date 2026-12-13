@@ -90,6 +90,36 @@ export function defineClassConformance(label, makeFixture) {
     assert.equal((await store.listUsers()).length, 6);
   });
 
+  test(`${label}: contact updates keep unique student numbers and leave public users unchanged`, async () => {
+    const store = await open();
+    const first = await store.getUserProfile('student-1');
+    const second = await store.getUserProfile('student-2');
+    assert.equal(first.studentNumber, null);
+    assert.equal(second.studentNumber, null);
+    const results = await Promise.all([
+      store.updateUserContact('student-1', { studentNumber: '00123' }),
+      store.updateUserContact('student-2', { studentNumber: '00123' }),
+    ]);
+    assert.deepEqual(results.map(({ kind }) => kind).sort(), [
+      'student-number-conflict',
+      'updated',
+    ]);
+    const { user } = results.find(({ kind }) => kind === 'updated');
+    assert.equal(
+      (
+        await store.updateUserContact(user.id, {
+          email: 'student@example.test',
+        })
+      ).user.studentNumber,
+      '00123',
+    );
+    assert.equal('email' in (await store.getUser(user.id)), false);
+    assert.equal(
+      (await store.updateUserContact('ta-1', { studentNumber: '00456' })).kind,
+      'student-only',
+    );
+  });
+
   test(`${label}: createClass trims the name, generates a code and starts empty`, async () => {
     const store = await open();
     const created = await store.createClass({ name: '  CS101  ' });

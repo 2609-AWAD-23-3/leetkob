@@ -5,6 +5,11 @@ export type User = {
   displayName: string;
   role: Role;
 };
+export type AdminUser = User & { studentNumber?: string | null };
+export type AdminUserProfile = AdminUser & {
+  email: string | null;
+  studentNumber: string | null;
+};
 export type Membership = {
   userId: string;
   classId: string;

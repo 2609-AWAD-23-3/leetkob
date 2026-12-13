@@ -25,6 +25,11 @@ interface UserRow {
   role: User['role'];
 }
 
+interface UserProfileRow extends UserRow {
+  email: string | null;
+  student_number: string | null;
+}
+
 // One query shape for every class read, so counts never drift between endpoints.
 const CLASS_SELECT = `
   SELECT c.id, c.name, c.invite_code, c.created_at,
@@ -57,6 +62,14 @@ function toUser(row: UserRow): User {
     username: row.username,
     displayName: row.display_name,
     role: row.role,
+  };
+}
+
+function toUserProfile(row: UserProfileRow) {
+  return {
+    ...toUser(row),
+    email: row.email,
+    studentNumber: row.student_number,
   };
 }
 
@@ -143,12 +156,59 @@ export function createClassStore(ctx: PostgresContext): ClassStore {
 
     async listUsers(role) {
       await ctx.ready;
-      const { rows } = await pool.query<UserRow>(
-        `SELECT ${USER_COLUMNS} FROM users u
+      const { rows } = await pool.query<
+        UserRow & Pick<UserProfileRow, 'student_number'>
+      >(
+        `SELECT ${USER_COLUMNS}, u.student_number FROM users u
          WHERE $1::text IS NULL OR u.role = $1 ${USER_ORDER}`,
         [role ?? null],
       );
-      return rows.map(toUser);
+      return rows.map((row) => ({
+        ...toUser(row),
+        ...(row.student_number ? { studentNumber: row.student_number } : {}),
+      }));
+    },
+
+    async getUserProfile(userId) {
+      await ctx.ready;
+      const { rows } = await pool.query<UserProfileRow>(
+        `SELECT ${USER_COLUMNS}, u.email, u.student_number FROM users u WHERE u.id = $1`,
+        [userId],
+      );
+      return rows[0] && toUserProfile(rows[0]);
+    },
+
+    async updateUserContact(userId, { email, studentNumber }) {
+      await ctx.ready;
+      try {
+        const { rows } = await pool.query<UserProfileRow>(
+          `UPDATE users u SET
+             email = CASE WHEN $2::boolean THEN $3::text ELSE u.email END,
+             student_number = CASE WHEN $4::boolean THEN $5::text ELSE u.student_number END
+           WHERE u.id = $1 AND ($5::text IS NULL OR u.role = 'student')
+           RETURNING ${USER_COLUMNS}, u.email, u.student_number`,
+          [
+            userId,
+            email !== undefined,
+            email ?? null,
+            studentNumber !== undefined,
+            studentNumber ?? null,
+          ],
+        );
+        if (rows[0]) return { kind: 'updated', user: toUserProfile(rows[0]) };
+        const exists = await pool.query('SELECT 1 FROM users WHERE id = $1', [
+          userId,
+        ]);
+        return { kind: exists.rowCount ? 'student-only' : 'not-found' };
+      } catch (error) {
+        const { code, constraint } = (error ?? {}) as {
+          code?: string;
+          constraint?: string;
+        };
+        if (code === '23505' && constraint === 'users_student_number_key')
+          return { kind: 'student-number-conflict' };
+        throw error;
+      }
     },
 
     async createClass(input) {

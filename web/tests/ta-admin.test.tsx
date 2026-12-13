@@ -549,8 +549,10 @@ it.each([
   { role: 'admin', path: '/appeals/appeal-1' },
   { role: 'admin', path: '/classes/lop-1/labs/new' },
   { role: 'student', path: '/ta-accounts' },
+  { role: 'student', path: '/users' },
   { role: 'student', path: '/labs/lab-1/appeals' },
   { role: 'TA', path: '/ta-accounts' },
+  { role: 'TA', path: '/users' },
 ] as const)(
   '$role mở $path: trang 403, không gọi API của màn đó',
   async ({ role, path }) => {
@@ -573,7 +575,7 @@ it.each([
 it('admin tạo tài khoản TA: kiểm mật khẩu trước, gửi role TA, hiện lỗi conflict', async () => {
   let users: unknown[] = [];
   const { sent } = signedIn('admin', {
-    'GET /admin/users?role=TA': () => Response.json({ users }),
+    'GET /admin/users': () => Response.json({ users }),
     'POST /admin/users': (init) => {
       if (body(init).username === 'ta.trung')
         return problem(409, 'conflict', 'Username already exists');
@@ -624,6 +626,122 @@ it('admin tạo tài khoản TA: kiểm mật khẩu trước, gửi role TA, hi
     displayName: 'TA Trùng',
     password: 'mat-khau-du-dai-15',
     role: 'TA',
+  });
+});
+
+it('admin lọc TA và sinh viên, rồi đặt lại mật khẩu đúng tài khoản', async () => {
+  const ta = {
+    id: 'ta-1',
+    username: 'ta.anh',
+    displayName: 'Trợ giảng Anh',
+    role: 'TA',
+  };
+  const student = {
+    id: 'sv-1',
+    username: 'sv.ha',
+    displayName: 'Đỗ Hà',
+    role: 'student',
+  };
+  const admin = {
+    id: 'admin-1',
+    username: 'admin.root',
+    displayName: 'Admin Root',
+    role: 'admin',
+  };
+  const { sent } = signedIn('admin', {
+    'GET /admin/users': () => Response.json({ users: [ta, student, admin] }),
+    'POST /admin/users/ta-1/password': () =>
+      new Response(null, { status: 204 }),
+    'POST /admin/users/sv-1/password': () =>
+      new Response(null, { status: 204 }),
+  });
+  at('/users');
+  const user = userEvent.setup();
+  const table = await screen.findByRole('table', { name: 'Người dùng' });
+  expect(within(table).getByText('ta.anh')).toBeVisible();
+  expect(within(table).getByText('sv.ha')).toBeVisible();
+  expect(within(table).queryByText('admin.root')).not.toBeInTheDocument();
+
+  const search = screen.getByRole('searchbox', { name: 'Tìm người dùng' });
+  const role = screen.getByRole('combobox', { name: 'Vai trò' });
+  await user.type(search, 'do ha');
+  expect(within(table).getByText('sv.ha')).toBeVisible();
+  expect(within(table).queryByText('ta.anh')).not.toBeInTheDocument();
+  await user.selectOptions(role, 'TA');
+  expect(screen.getByText('Không tìm thấy người dùng phù hợp')).toBeVisible();
+  await user.clear(search);
+  await user.type(search, 'TA.ANH');
+  expect(screen.getByText('ta.anh')).toBeVisible();
+
+  for (const account of [ta, student]) {
+    await user.clear(search);
+    await user.selectOptions(role, account.role);
+    const other = account === ta ? student : ta;
+    expect(screen.queryByText(other.username)).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: `Đặt lại mật khẩu của ${account.displayName}`,
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(account.username);
+    await user.type(
+      within(dialog).getByLabelText('Mật khẩu'),
+      'mat-khau-du-dai-15',
+    );
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Đặt mật khẩu' }),
+    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    const requests = sent('POST', `/admin/users/${account.id}/password`);
+    expect(requests).toHaveLength(1);
+    expect(body(requests[0]?.[1])).toEqual({ password: 'mat-khau-du-dai-15' });
+  }
+});
+
+it('admin tìm theo MSSV và chỉ gửi thông tin liên hệ đã sửa', async () => {
+  let profile = {
+    id: 'sv-1',
+    username: 'sv.ha',
+    displayName: 'Đỗ Hà',
+    role: 'student',
+    studentNumber: '00123',
+    email: null,
+  };
+  const { sent } = signedIn('admin', {
+    'GET /admin/users': () => Response.json({ users: [profile] }),
+    'GET /admin/users/sv-1': () =>
+      Response.json({
+        user: profile,
+        classes: [{ id: 'lop-1', name: 'Lớp 1' }],
+      }),
+    'PATCH /admin/users/sv-1': (init) => {
+      profile = { ...profile, ...body(init) };
+      return Response.json({ user: profile });
+    },
+  });
+  at('/users');
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByRole('searchbox', { name: 'Tìm người dùng' }),
+    '00123',
+  );
+  await user.click(await screen.findByRole('link', { name: 'Đỗ Hà' }));
+  expect(await screen.findByRole('heading', { name: 'Đỗ Hà' })).toBeVisible();
+  expect(screen.getByText('00123')).toBeVisible();
+  expect(
+    within(screen.getByRole('main')).getByRole('link', { name: 'Lớp 1' }),
+  ).toHaveAttribute('href', '/app/classes/lop-1');
+  await user.click(screen.getByRole('button', { name: 'Sửa thông tin' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.type(
+    within(dialog).getByLabelText(/Email liên hệ/),
+    'sv@example.test',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+  expect(await screen.findByText('sv@example.test')).toBeVisible();
+  expect(body(sent('PATCH', '/admin/users/sv-1')[0]?.[1])).toEqual({
+    email: 'sv@example.test',
   });
 });
 

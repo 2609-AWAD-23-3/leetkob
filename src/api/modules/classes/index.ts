@@ -4,6 +4,7 @@ import {
   normalizeClassName,
   type AccountRole,
   type ClassStore,
+  type UserContact,
 } from '../../../db/class-store.js';
 import { isValidId } from '../../../db/validation.js';
 import {
@@ -104,6 +105,54 @@ function readNewUser(body: unknown): {
     errors.push({ pointer: '/role', detail: 'Role must be TA or student.' });
   if (errors.length) invalid(errors);
   return { username, password, displayName, role: role as AccountRole };
+}
+
+function readUserContact(body: unknown): Partial<UserContact> {
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    invalid([{ pointer: '', detail: 'A JSON object is required.' }]);
+  const changes: Partial<UserContact> = {};
+  const errors: ValidationIssue[] = [];
+  const entries = Object.entries(body);
+  if (entries.length === 0)
+    invalid([{ pointer: '', detail: 'Provide email or studentNumber.' }]);
+  for (const [field, value] of entries) {
+    if (field !== 'email' && field !== 'studentNumber') {
+      errors.push({ pointer: `/${field}`, detail: 'Unknown field.' });
+      continue;
+    }
+    if (
+      value !== null &&
+      (typeof value !== 'string' || !value.isWellFormed())
+    ) {
+      errors.push({
+        pointer: `/${field}`,
+        detail: 'A string or null is required.',
+      });
+      continue;
+    }
+    const trimmed = value?.trim() || null;
+    const normalized =
+      field === 'studentNumber' ? (trimmed?.toUpperCase() ?? null) : trimmed;
+    if (
+      normalized !== null &&
+      (field === 'email'
+        ? normalized.length > 254 ||
+          !/^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+\.[^\s@\p{Cc}]+$/u.test(normalized)
+        : !/^[A-Z0-9][A-Z0-9-]{0,31}$/.test(normalized))
+    ) {
+      errors.push({
+        pointer: `/${field}`,
+        detail:
+          field === 'email'
+            ? 'Invalid contact email.'
+            : 'Use 1–32 letters, digits or hyphens, starting with a letter or digit.',
+      });
+      continue;
+    }
+    changes[field] = normalized;
+  }
+  if (errors.length) invalid(errors);
+  return changes;
 }
 
 // Students never see the invite code or the member counts.
@@ -244,6 +293,45 @@ export function createClassesModule(
         invalid([{ parameter: 'role', detail: 'Role must be TA or student.' }]);
       return { users: await store.listUsers(role) };
     });
+
+    scope.get<{ Params: { userId: string } }>(
+      '/admin/users/:userId',
+      routeOptions,
+      async ({ params: { userId } }) => {
+        const user = await store.getUserProfile(userId);
+        if (!user) fail(404, 'not-found', 'User not found.');
+        const classes = (await store.listClassesForUser(userId)).map(
+          ({ id, name }) => ({ id, name }),
+        );
+        return { user, classes };
+      },
+    );
+
+    scope.patch<{ Params: { userId: string } }>(
+      '/admin/users/:userId',
+      routeOptions,
+      async (request) => {
+        const result = await store.updateUserContact(
+          request.params.userId,
+          readUserContact(request.body),
+        );
+        switch (result.kind) {
+          case 'not-found':
+            fail(404, 'not-found', 'User not found.');
+          case 'student-only':
+            invalid([
+              {
+                pointer: '/studentNumber',
+                detail: 'Only students can have a student number.',
+              },
+            ]);
+          case 'student-number-conflict':
+            fail(409, 'conflict', 'Student number is already in use.');
+          case 'updated':
+            return { user: result.user };
+        }
+      },
+    );
 
     scope.post('/admin/classes', routeOptions, async (request, reply) => {
       const value = readObject(request.body, ['name']);

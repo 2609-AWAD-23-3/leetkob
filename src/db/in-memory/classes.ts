@@ -11,8 +11,17 @@ import {
   requireId,
   toPublicUser,
   type Context,
+  type SeedUser,
   type StoredClass,
 } from './state.js';
+
+function toUserProfile(user: SeedUser) {
+  return {
+    ...toPublicUser(user),
+    email: user.email ?? null,
+    studentNumber: user.studentNumber ?? null,
+  };
+}
 
 function byCreated(a: ClassDetails, b: ClassDetails): number {
   return a.createdAt === b.createdAt
@@ -86,8 +95,34 @@ export function createClassStore(ctx: Context): ClassStore {
     async listUsers(role) {
       return [...ctx.state.users.values()]
         .filter((user) => role === undefined || user.role === role)
-        .map(toPublicUser)
+        .map((user) => ({
+          ...toPublicUser(user),
+          ...(user.studentNumber ? { studentNumber: user.studentNumber } : {}),
+        }))
         .sort(byUsername);
+    },
+
+    async getUserProfile(userId) {
+      const user = ctx.state.users.get(userId);
+      return user && toUserProfile(user);
+    },
+
+    async updateUserContact(userId, { email, studentNumber }) {
+      const user = ctx.state.users.get(userId);
+      if (!user) return { kind: 'not-found' };
+      if (studentNumber && user.role !== 'student')
+        return { kind: 'student-only' };
+      if (
+        studentNumber &&
+        [...ctx.state.users.values()].some(
+          (other) =>
+            other.id !== userId && other.studentNumber === studentNumber,
+        )
+      )
+        return { kind: 'student-number-conflict' };
+      if (email !== undefined) user.email = email;
+      if (studentNumber !== undefined) user.studentNumber = studentNumber;
+      return { kind: 'updated', user: toUserProfile(user) };
     },
 
     async createClass(input) {

@@ -66,6 +66,8 @@ test('classes: role is checked before lookup, so 403 never reveals a class', asy
   const adminOnly = [
     ['POST', '/admin/users', { username: 'x', password: 'y' }],
     ['GET', '/admin/users'],
+    ['GET', '/admin/users/student-1'],
+    ['PATCH', '/admin/users/student-1', { studentNumber: '00123' }],
     ['POST', '/admin/classes', { name: 'C' }],
     ['GET', '/admin/classes'],
     ['POST', '/admin/classes/class-1/tas', { userId: 'ta-2' }],
@@ -448,7 +450,72 @@ test('classes: join is limited to 10 attempts per student per minute', async (t)
   );
 });
 
-test('classes: OpenAPI lists the 15 operations; examples run and error examples match', async (t) => {
+test('classes: contact details are optional, student numbers are unique and profile data stays scoped', async (t) => {
+  const h = await harness(t);
+  const path = '/admin/users/student-1';
+  const read = () => h.call('admin-1', 'GET', path);
+  const save = (url, body) => h.call('admin-1', 'PATCH', url, body);
+  const before = (await read()).json();
+  assert.equal(before.user.email, null);
+  assert.equal(before.user.studentNumber, null);
+  assert.ok(before.classes.length > 0);
+  assert.deepEqual(Object.keys(before.classes[0]).sort(), ['id', 'name']);
+
+  const saved = await save(path, {
+    email: ' contact@example.test ',
+    studentNumber: ' 001a ',
+  });
+  assert.equal(saved.statusCode, 200, saved.body);
+  assert.equal(saved.json().user.studentNumber, '001A');
+  assert.equal((await read()).json().user.email, 'contact@example.test');
+  assertProblem(
+    await save('/admin/users/student-2', { studentNumber: '001A' }),
+    409,
+    'conflict',
+  );
+  assertProblem(
+    await save('/admin/users/ta-1', { studentNumber: '0042' }),
+    400,
+    'validation',
+  );
+  assertProblem(await save(path, { email: 'invalid' }), 400, 'validation');
+
+  const adminList = (await h.call('admin-1', 'GET', '/admin/users')).json()
+    .users;
+  assert.equal(
+    adminList.find(({ id }) => id === 'student-1').studentNumber,
+    '001A',
+  );
+  assert.equal(
+    adminList.some((user) => 'email' in user),
+    false,
+  );
+  const { user } = (await h.call('student-1', 'GET', '/auth/me')).json();
+  assert.equal('email' in user || 'studentNumber' in user, false);
+  const { users: roster } = (
+    await h.call('ta-1', 'GET', '/classes/class-1/students')
+  ).json();
+  assert.equal(
+    roster.some((entry) => 'email' in entry || 'studentNumber' in entry),
+    false,
+  );
+
+  assert.equal(
+    (await save(path, { email: null })).json().user.studentNumber,
+    '001A',
+  );
+  assert.equal(
+    (await save(path, { studentNumber: ' ' })).json().user.studentNumber,
+    null,
+  );
+  assert.equal(
+    (await save('/admin/users/student-2', { studentNumber: '001A' }))
+      .statusCode,
+    200,
+  );
+});
+
+test('classes: OpenAPI lists account and class operations; examples run and error examples match', async (t) => {
   const h = await harness(t);
   const spec = (await h.app.inject('/docs/json')).json();
   const operations = Object.entries(spec.paths)
@@ -466,10 +533,12 @@ test('classes: OpenAPI lists the 15 operations; examples run and error examples 
     'GET /admin/classes',
     'GET /admin/classes/{classId}/tas',
     'GET /admin/users',
+    'GET /admin/users/{userId}',
     'GET /classes',
     'GET /classes/{classId}',
     'GET /classes/{classId}/students',
     'PATCH /admin/classes/{classId}',
+    'PATCH /admin/users/{userId}',
     'POST /admin/classes',
     'POST /admin/classes/{classId}/invite-code',
     'POST /admin/classes/{classId}/tas',
