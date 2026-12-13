@@ -1,5 +1,5 @@
 import { ChevronLeft, MessageSquareWarning, Send } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
 import type { Appeal, ReviewQueue, TaLab } from '@/api';
@@ -40,6 +40,8 @@ export const taLabTabs = [
   'statement',
 ] as const;
 type Tab = (typeof taLabTabs)[number] | 'queue';
+const maxTimeoutMs = 2_147_483_647;
+const deadlineRetryDelays = [2_000, 4_000, 8_000, 16_000];
 
 export function TaLabPage() {
   const { labId = '', tab } = useParams();
@@ -54,6 +56,10 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
   const [submissionsRefresh, refreshSubmissions] = useState(0);
   const [appealsRefresh, refreshAppeals] = useState(0);
   const [contentRefresh, refreshContent] = useState(0);
+  const [deadlineCheck, setDeadlineCheck] = useState<{
+    deadline: number;
+    attempts: number;
+  }>();
   const queue = useResource<ReviewQueue>(
     `${labPath(labId)}/review-queue`,
     true,
@@ -111,6 +117,47 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
 
   const data =
     lab.resource.state === 'ready' ? lab.resource.data.lab : undefined;
+  const review =
+    queue.resource.state === 'ready' ? queue.resource.data : undefined;
+  const published =
+    review?.published === true || marks.sheet?.published === true;
+  const deadline = data && !published ? Date.parse(data.deadline) : NaN;
+  const closed = data?.phase === 'closed';
+  const attempts =
+    deadlineCheck?.deadline === deadline ? deadlineCheck.attempts : 0;
+
+  useEffect(() => {
+    if (!Number.isFinite(deadline) || lab.retrying) return;
+    if (closed) {
+      // Read the queue after the server confirms the deadline has passed.
+      if (attempts > 0) {
+        queue.retry();
+        setDeadlineCheck(undefined);
+      }
+      return;
+    }
+    const retryDelay = attempts === 0 ? 0 : deadlineRetryDelays[attempts - 1];
+    if (retryDelay === undefined) return;
+    let timer: number;
+    const schedule = () => {
+      const delay = Math.min(
+        maxTimeoutMs,
+        Math.max(retryDelay, deadline - Date.now()),
+      );
+      timer = window.setTimeout(() => {
+        if (Date.now() < deadline) {
+          schedule();
+          return;
+        }
+        // A new server deadline starts a new schedule with its own retry budget.
+        setDeadlineCheck({ deadline, attempts: attempts + 1 });
+        lab.retry();
+      }, delay);
+    };
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [deadline, closed, attempts, lab.retrying, lab.retry, queue.retry]);
+
   usePageTitle(data?.title ?? 'Lab');
   if (!data)
     return (
@@ -136,13 +183,9 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
       </>
     );
 
-  const review =
-    queue.resource.state === 'ready' ? queue.resource.data : undefined;
   const pendingAppeals =
     appeals.resource.state === 'ready' ? appeals.resource.data.appeals : [];
   const publicationKnown = review !== undefined || marks.sheet !== undefined;
-  const published =
-    review?.published === true || marks.sheet?.published === true;
   const counts = review && reviewCounts(review.state);
   const refreshError =
     lab.refreshError ??
