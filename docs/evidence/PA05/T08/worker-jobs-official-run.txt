@@ -1,0 +1,6 @@
+# Worker job timings, official load test 2026-12-13 (lab 0960b6d5-612a-45ff-9cfd-aa07f0a6f520)
+# Source: docker compose logs worker on the VPS, events job.claimed and job.completed for this lab (no code, no names).
+jobs claimed 80, completed 80, paired 80
+first claim 06:51:45.945Z, last completion 06:55:58.069Z, span 252.1s
+busy total 250.9s; per job p50 3.09s p95 3.62s max 4.22s min 2.56s
+gap between jobs p50 15ms max 30ms; overlapping jobs 0

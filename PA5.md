@@ -68,7 +68,18 @@ cd ~/leetkob
 
 ## 4. Load test 80 submissions (`PA05-T08`)
 
-- **Lệnh & kết quả:** _(cập nhật từ `load/RESULT.md` ở T08)_.
+- **Lệnh** (chạy trong container không mount, chỉ cần base URL và mật khẩu chung của tài khoản `pa5.load01`–`pa5.load80` và `pa5.load.ta`):
+
+  ```bash
+  docker build -t leetkob-load load
+  read -rs LOAD_PASSWORD && export LOAD_PASSWORD
+  docker run --rm -e LOAD_BASE_URL=https://app.flytest.io.vn -e LOAD_PASSWORD \
+    -e "LOAD_LABEL=<nhãn lần chạy>" leetkob-load
+  ```
+
+  Tùy chọn: `LOAD_PROMETHEUS_URL` và `LOAD_PROMETHEUS_AUTHORIZATION` (Prometheus chỉ đọc) cùng `LOAD_COST_METRIC=leetkob_lab_model_spend_usd_USD` để script tự đọc chi phí model. Các biến khác ở [`load/README.md`](load/README.md).
+
+- **Kết quả:** [`load/RESULT.md`](load/RESULT.md). Lần chạy chính thức 13/12/2026 trên commit `13dd03d`: 80/80 có kết quả cuối, 0 trùng, 0 5xx, p50 126,9 s, p95 238,2 s, drain 255,3 s, 80 bài tới model với chi phí 0,0125 USD. Thành phần bão hòa đầu tiên là judge worker (một worker, một job một lúc); thay đổi vì điều đó là chạy 2 worker (`WORKER_REPLICAS`).
 
 ---
 

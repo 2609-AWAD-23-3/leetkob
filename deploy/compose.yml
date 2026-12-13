@@ -68,6 +68,13 @@ services:
       context: ..
       dockerfile: docker/worker.Dockerfile
     restart: unless-stopped
+    # PA05-T08: one worker judges one job at a time, so 80 submissions queued
+    # for 255 s on the official load test. Jobs are claimed with
+    # FOR UPDATE SKIP LOCKED and the lab budget is locked per lab, so replicas
+    # are safe. Keep this at or below the VM's CPU count: each sandbox may use
+    # one CPU, and oversubscribing turns slow runs into false TLE verdicts.
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
     depends_on:
       postgres:
         condition: service_healthy
