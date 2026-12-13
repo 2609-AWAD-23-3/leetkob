@@ -1,0 +1,81 @@
+# Post-mortem PA05-T09 — Hàng đợi chấm vượt SLO trong đợt 80 bài nộp
+
+## 1. Tóm tắt
+
+Ngày 13/12/2026, nhóm chạy load test T08 trên production ở bản `13dd03d` với một judge worker. 80 tài khoản thử gửi lượt nộp đầu trong 1,999 giây vào cùng một lab. API nhận đủ bài, nhưng các bài cuối phải chờ chấm hơn bốn phút. Grafana ghi nhận `SubmissionResultSLOBurn` chuyển sang **Firing** lúc 13:55 GMT+7. [Output lần đầu][before] · [Lịch sử alert][alert-history]
+
+## 2. Ảnh hưởng
+
+Trong lab thử, 80/80 bài được nhận và đều đạt kết quả cuối `AC`. Có 0 bài trùng, 0 HTTP 429 và 0 HTTP 5xx. Từ lượt gửi đầu đến lúc client thấy kết quả, p50 là **126,9 giây**, p95 **238,2 giây** và max **253,4 giây**. Hàng đợi xử lý hết sau **255,3 giây** tính từ lúc gửi bài đầu. Ảnh hưởng đo được là thời gian chờ kết quả của nhóm tài khoản thử. Đợt này chưa đo riêng độ trễ của các lab khác. [Output lần đầu][before] · [Phân tích T08, mục 1][report-before]
+
+## 3. Timeline
+
+Mọi mốc dưới đây thuộc ngày **13/12/2026, GMT+7 (UTC+07:00)**. Các mốc có chữ “khoảng” được đọc từ đồ thị.
+
+| Giờ GMT+7                 | Sự kiện                                                                                                                        | Bằng chứng                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| 13:51:32                  | Script bắt đầu trên `13dd03d`, sau đó gửi 80 lượt nộp đầu trong 1,999 giây.                                                    | [Output lần đầu][before]                                              |
+| 13:51:45.945              | Worker duy nhất nhận job đầu tiên của lab thử.                                                                                 | [Log worker lần đầu][worker-before]                                   |
+| Khoảng 13:53              | Dashboard ghi nhận khoảng 63 job trong hàng đợi và `SubmissionResultSLOBurn` chuyển sang Pending.                              | [Ảnh hàng đợi][queue-peak] · [Báo cáo T08, mục 1.4][dashboard-before] |
+| 13:55:00                  | `SubmissionResultSLOBurn` chuyển sang Firing. `QueueStuck` chuyển sang Pending. Tuổi job chưa xong lâu nhất lên khoảng 3 phút. | [Lịch sử alert][alert-history] · [Ảnh tuổi job][oldest-job]           |
+| 13:55:58.069              | Worker hoàn tất job cuối. Output client ghi 80/80 kết quả cuối.                                                                | [Log worker lần đầu][worker-before] · [Output lần đầu][before]        |
+| 14:10:10 / 14:28:32       | Commit cấu hình 2 worker được tạo, sau đó PR #151 được merge vào `develop`. Đây là thời gian ghi trong hai commit Git.         | [Commit cấu hình][fix] · [Merge commit][deploy-commit]                |
+| 14:44                     | Phúc triển khai bản `cbcf792`. Log ghi build lúc 14:44:20 và xác nhận API trả đúng commit. Sau deploy có 2 worker đang chạy.   | [Bằng chứng deploy][deploy-proof] · [Bàn giao cho Vỹ][handoff]        |
+| 14:58:22.874–15:01:19.005 | Vỹ chạy lại trên bản 2 worker. Worker hoàn tất 80 job, kết quả cuối là 80 AC.                                                  | [Output chạy lại][after] · [Log 2 worker][worker-after]               |
+| 15:18:47                  | Báo cáo và bằng chứng của lần chạy lại được merge qua PR #152. Đây là thời gian trong merge commit.                            | [Merge commit của báo cáo][report-commit]                             |
+
+## 4. Phát hiện
+
+Dashboard cho thấy queue depth tăng cùng với tuổi job chưa xong lâu nhất. `SubmissionResultSLOBurn` dựa trên tỷ lệ bài chấm xong trong 60 giây: nó đánh giá cửa sổ 10 phút, cần ít nhất 5 kết quả và giữ điều kiện dưới 95% trong 2 phút trước khi báo. SLO của nhóm là **95% trong vòng 60 giây trên cửa sổ 7 ngày**. [ADR 0004][slo] · [Cấu hình alert][rules]
+
+Ở đợt này, cảnh báo dựa trên kết quả đã hoàn tất bật lúc 13:55. `QueueStuck` yêu cầu job chưa xong lâu nhất vượt 120 giây liên tục trong 5 phút nên chỉ đi tới Pending trong đợt dồn ngắn. Queue depth và tuổi job trên dashboard cho thấy bài đang chờ ngay khi đợt chấm còn diễn ra. [Lịch sử alert][alert-history] · [Ảnh tuổi job][oldest-job] · [Báo cáo T08, mục 1.4][dashboard-before]
+
+## 5. Nguyên nhân gốc
+
+API đưa 80 bài vào hàng đợi trong gần 2 giây, trong khi một worker chỉ nhận job kế tiếp sau khi xử lý xong job hiện tại. Log ghép đủ 80 cặp `job.claimed` và `job.completed`. Worker bận **250,9 trên 252,1 giây (99,5%)**, không có job nào chạy chồng và khoảng trống giữa hai job chỉ **15 ms ở p50**. Mỗi job mất **3,09 giây ở p50**. Chênh lệch giữa tốc độ nhận và tốc độ chấm khiến các bài đến sau phải chờ, dù API vẫn trả 201 và 80 lần gọi model đều thành công. [Log worker lần đầu][worker-before] · [Báo cáo T08, mục 1.3–1.5][model-before]
+
+Bằng chứng chỉ ra năng suất xử lý của một worker là giới hạn đầu tiên trong đợt chạy. Lần đầu chưa lấy mẫu CPU của VPS. Ở lần chạy 2 worker, CPU tổng có p95 59% và cao nhất 70% trên 38 mẫu. Dữ liệu này chưa tách được CPU-time của từng bài khỏi thời gian chờ Docker hoặc I/O. Mốc 70 giây vẫn là giả thuyết. [Log 2 worker][worker-after] · [Kết luận T08, mục 2.3][report-after]
+
+## 6. Bản sửa
+
+PR #151 đặt Compose chạy mặc định **2 worker**. Phúc deploy bản merge `cbcf792` và kiểm tra cả hai container. Lần chạy lại ghi nhận mỗi worker hoàn tất 40 job, tối đa 2 job chạy song song. [PR #151][pr151] · [Bằng chứng deploy][deploy-proof] · [Log 2 worker][worker-after]
+
+| Số đo từ load test           | 1 worker   | 2 worker                |
+| ---------------------------- | ---------- | ----------------------- |
+| p95 đến kết quả cuối         | 238,2 giây | 148,1 giây (giảm 37,8%) |
+| Thời gian xử lý hết hàng đợi | 255,3 giây | 161,4 giây (giảm 36,8%) |
+| Kết quả cuối                 | 80/80 AC   | 80/80 AC                |
+| Bài trùng / HTTP 5xx / TLE   | 0 / 0 / 0  | 0 / 0 / 0               |
+
+Hai worker rút ngắn thời gian chờ trong lần chạy lại. p95 vẫn cao hơn mốc 60 giây và lần chạy này chưa cho thấy SLO đã được khôi phục. Cả hai kết quả là số đo của từng đợt tải trên hai phiên bản production, không suy rộng thành bảo đảm hiệu năng. [Báo cáo so sánh][comparison] · [PR #152][pr152]
+
+## 7. Follow-up
+
+| Hành động                                                                                                                                                                                                                                                       | Người phụ trách          | Trạng thái                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| Chạy lại cùng profile 80 bài sau deploy. Đối chiếu số kết quả cuối, bài trùng, lỗi 5xx, TLE, p95 và drain với lần đầu.                                                                                                                                          | Vỹ chạy, Phúc kiểm chứng | **Đã xong** · [Kết quả][after] · [Review xác minh][verification] · [Issue #72][t08] |
+| Đánh giá một cảnh báo sớm dựa trên tuổi job chưa xong và độ sâu hàng đợi. Đối chiếu dữ liệu đợt 80 bài để chọn ngưỡng sớm hơn `QueueStuck`. Nếu thử rule trong staging, ghi hai mốc cảnh báo sớm và `SubmissionResultSLOBurn` để kiểm xem báo sớm được bao lâu. | Phúc                     | **Đề xuất** · [Metric và alert hiện có][rules]                                      |
+
+[before]: ../evidence/PA05/T08/official-run-2026-12-13.txt
+[after]: ../evidence/PA05/T08/rerun-2-workers-2026-12-13.txt
+[worker-before]: ../evidence/PA05/T08/worker-jobs-official-run.txt
+[worker-after]: ../evidence/PA05/T08/worker-jobs-rerun-2-workers.txt
+[queue-peak]: ../evidence/PA05/T08/screens/official-01-queue-peak.jpg
+[oldest-job]: ../evidence/PA05/T08/screens/official-02-oldest-job-age.jpg
+[alert-history]: ../evidence/PA05/T08/screens/official-05-alert-history.jpg
+[slo]: ../architecture/decisions/0004-observability-and-slo.md#slo-và-alert
+[rules]: ../../ops/grafana/alerts.json
+[deploy-proof]: ../evidence/PA05/T09/deploy-verification.txt
+[report-before]: ../../load/RESULT.md
+[dashboard-before]: ../../load/RESULT.md#14-dashboard-trong-lúc-chạy
+[model-before]: ../../load/RESULT.md#13-model-và-chi-phí
+[comparison]: ../../load/RESULT.md#22-so-sánh-với-mục-1
+[report-after]: ../../load/RESULT.md#23-kết-luận
+[fix]: https://github.com/2609-AWAD-23-3/leetkob/commit/6763e712d62feed8490abda2123f408f58171147
+[deploy-commit]: https://github.com/2609-AWAD-23-3/leetkob/commit/cbcf7922a61252587d02fb21ac864e05eb5bb7fb
+[report-commit]: https://github.com/2609-AWAD-23-3/leetkob/commit/02ed87ed817a479faee47fd9898db5bc9edc8991
+[pr151]: https://github.com/2609-AWAD-23-3/leetkob/pull/151
+[pr152]: https://github.com/2609-AWAD-23-3/leetkob/pull/152
+[handoff]: https://github.com/2609-AWAD-23-3/leetkob/issues/72#issuecomment-7668552770
+[verification]: https://github.com/2609-AWAD-23-3/leetkob/pull/152#pullrequestreview-6318740615
+[t08]: https://github.com/2609-AWAD-23-3/leetkob/issues/72

@@ -85,7 +85,7 @@ cd ~/leetkob
 
 ## 5. Incident Post-mortem (`PA05-T09`)
 
-- **Báo cáo sự cố:** _(cập nhật link `docs/postmortem/<YYYY-MM-DD>-<slug>.md` ở T09)_.
+- **Báo cáo sự cố:** [Hàng đợi chấm vượt SLO trong đợt load test 80 bài](docs/postmortem/2026-12-13-judge-queue-slo.md).
 
 ---
 

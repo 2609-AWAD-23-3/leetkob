@@ -1,0 +1,15 @@
+PA05-T09 — Xác minh deploy bản 2 worker ngày 2026-12-13
+Nguồn: log deploy PR #151 trên VPS và kết quả kiểm tra sau deploy qua SSH.
+Các mốc bên dưới dùng UTC (cộng 7 giờ để đổi sang giờ Việt Nam).
+
+Backup trước khi đổi container: backup-20261213T074436Z-cbcf792.sql
+Verified API /health (verifyVersion=1, commit=cbcf7922a61252587d02fb21ac864e05eb5bb7fb, tag=null, builtAt=2026-12-13T07:44:20Z)
+
+Kiểm tra sau deploy:
+GET /health: HTTP 200
+GET /app/: HTTP 200
+GET /version: commit cbcf7922a61252587d02fb21ac864e05eb5bb7fb, Cache-Control: no-store
+leetkob-prod-worker-1: running, restarts=0
+leetkob-prod-worker-2: running, restarts=0
+
+Bàn giao chạy lại: https://github.com/2609-AWAD-23-3/leetkob/issues/72#issuecomment-7668552770
