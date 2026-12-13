@@ -26,3 +26,12 @@
 - **Changed:** Đối chiếu Grafana History để bổ sung lúc hai alert về Normal. Đọc lại `load/lib.mjs` rồi ghi rõ thời gian drain được đo ở client.
 - **Rejected:** Cách ghi cũ gộp lúc worker xử lý xong backlog với lúc client thấy đủ kết quả. Mốc log worker và số đo của script được ghi riêng.
 - **By hand:** Phúc yêu cầu cập nhật PR. Codex kiểm bằng chứng, sửa báo cáo và chạy kiểm tra.
+
+## 2026-12-13 — Đính kèm bằng chứng alert về Normal
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** Phúc nhờ rà soát PR #154 và xử lý góp ý mới của Vượng.
+- **Kept:** Mốc 14:06 GMT+7 và cách đo thời gian drain trong báo cáo.
+- **Changed:** Mở chi tiết sự kiện trong Grafana History, trích đúng lúc `SubmissionResultSLOBurn` chuyển từ Alerting sang Normal rồi dẫn bản trích từ timeline.
+- **Rejected:** Chỉ dẫn link Grafana trong dòng 14:06 vì reviewer cần đăng nhập để mở.
+- **By hand:** Phúc yêu cầu cập nhật và đăng kết quả review. Codex đối chiếu sự kiện, chuẩn hóa giờ UTC và kiểm tra đường dẫn bằng chứng.
