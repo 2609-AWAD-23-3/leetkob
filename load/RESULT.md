@@ -1,8 +1,116 @@
 # Load test result — PA05-T08
 
-> **BẢN NHÁP — LOCAL RUN, KHÔNG PHẢI LẦN CHẠY CHÍNH THỨC.** Đây là lần chạy đầu tiên trên stack dựng ở máy dev, không phải deployment public. Lần chạy chính thức sẽ dùng URL public sau khi Phúc deploy bản PA05 (T06/T07). Các mục TODO ở cuối file.
+Kết quả load test 80 submissions trên deployment công khai. Lần chạy chính thức ở mục 1. Thay đổi vì thành phần bão hòa ở mục 1.6; lần chạy lại sau khi deploy thay đổi đó ở mục 2. Lần chạy local trước đó giữ ở cuối file để đối chiếu.
 
-## Lần chạy 1 — local, 2026-12-09 18:02:25Z (01:02 ngày 10/12 giờ VN)
+## 1. Lần chạy chính thức — production, 2026-12-13 06:51:32Z (13:51 giờ VN)
+
+| Mục         | Giá trị                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| Base URL    | `https://app.flytest.io.vn`                                                                                           |
+| Commit chạy | `13dd03def285c3e10e37721d61e31bbf752d5665` (`/version` trả đúng hash này)                                             |
+| Profile lab | `model`: một ràng buộc semantic, nên mỗi bài AC đi qua sandbox, hard rules rồi tới model                              |
+| Hạ tầng     | VPS 2 vCPU, 3,8 GB RAM; Docker Compose gồm `api`, **một** `worker`, `postgres`, `caddy`                               |
+| Lab         | `0960b6d5-612a-45ff-9cfd-aa07f0a6f520`, tạo mới bởi script                                                            |
+| Kết quả     | 80/80 được nhận, 80/80 có kết quả cuối (`judged`, AC), 0 bài tạo hai lần, 0 response 5xx, 0 lần 429, drain 255,3 giây |
+
+### 1.1 Lệnh chính xác
+
+Chạy trong Git Bash trên máy của Vỹ. Mật khẩu chung của 81 tài khoản load test được nhập ẩn, không ghi vào file hay lịch sử lệnh:
+
+```bash
+docker build -t leetkob-load load
+read -rs LOAD_PASSWORD && export LOAD_PASSWORD
+docker run --rm -e LOAD_BASE_URL=https://app.flytest.io.vn -e LOAD_PASSWORD \
+  -e LOAD_COST_METRIC=leetkob_lab_model_spend_usd_USD \
+  -e "LOAD_LABEL=official run 13/12" leetkob-load | tee load/run-2026-12-13.txt
+```
+
+Container không mount gì, chỉ có network. `LOAD_COST_METRIC` chỉ có tác dụng khi có thêm `LOAD_PROMETHEUS_URL`; lần này không có URL đó, xem mục 1.3.
+
+### 1.2 Output
+
+Bản đầy đủ (gồm JSON) ở [official-run-2026-12-13.txt](../docs/evidence/PA05/T08/official-run-2026-12-13.txt).
+
+```text
+LeeTKOB load test — official run 13/12
+base URL           https://app.flytest.io.vn
+server version     13dd03def285c3e10e37721d61e31bbf752d5665
+lab                0960b6d5-612a-45ff-9cfd-aa07f0a6f520 (model)
+started            2026-12-13T06:51:32.406Z
+students           80, first attempts sent within 1.999s
+accepted           80/80
+final result       80/80 (judged=80)
+judge verdicts     AC=80
+failed (by status) none
+responses          201=80; 5xx=0
+retries            0 (replayed responses: 0)
+replay same key    80/80 returned the same submission (80 marked Idempotent-Replayed, 0 different, 0 other status)
+created twice      0 students (0 extra rows; server lists 80 rows)
+latency submit->final  p50=126.9s p95=238.2s max=253.4s
+queue drain        255.3s from first submit, 253.3s after last accepted
+reached the model  80 submissions (80 model verdicts, 80 hard-rule verdicts)
+model cost         unavailable: the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it
+```
+
+### 1.3 Model và chi phí
+
+Script báo `model cost unavailable` vì API công khai không trả chi phí và lần chạy không có URL Prometheus chỉ đọc. Chi phí đọc từ hai nguồn khác, khớp nhau:
+
+- Bảng `model_calls` trên production (đọc qua SSH, chỉ đếm và cộng): 80 lần gọi `claude-haiku-5-5`, 80/80 có request id của provider, `outcome=ok` cả 80. Tổng 97.920 token vào, 5.488 token ra, **0,012536 USD**. Latency mỗi lần gọi p50 1.222 ms, p95 1.340 ms.
+- Panel "Model Spend vs Lab Cost Cap (USD)" trên dashboard: series `spend 0960b6d5-…` của lab này, nằm rất xa cap 1 USD (ảnh 3 bên dưới).
+
+Không bài nào bị `cost_cap` hay `unsure`: script đếm 80 model verdict và 80 hard-rule verdict.
+
+### 1.4 Dashboard trong lúc chạy
+
+Dashboard T06 "LeeTKOB PA05 Observability & SLO" trên Grafana Cloud, khung 15 phút, giờ VN:
+
+| Ảnh                                                                   | Nội dung                                                                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [1](../docs/evidence/PA05/T08/screens/official-01-queue-peak.jpg)     | 13:53: Queue depth lên khoảng 63 job, request rate tăng, Judge Duration p50 khoảng 1,75 s và p95 khoảng 2,4 s             |
+| [2](../docs/evidence/PA05/T08/screens/official-02-oldest-job-age.jpg) | 13:55: queue còn khoảng 25 job, oldest unfinished job age lên khoảng 3 phút                                               |
+| [3](../docs/evidence/PA05/T08/screens/official-03-spend-slo.jpg)      | Model Spend theo lab và cap 1 USD; SLO "% submissions judged ≤ 60s" xuống 85,7%                                           |
+| [4](../docs/evidence/PA05/T08/screens/official-04-slo-30.jpg)         | SLO xuống 30% khi các bài cuối hàng đợi có kết quả                                                                        |
+| [5](../docs/evidence/PA05/T08/screens/official-05-alert-history.jpg)  | Alert history: `SubmissionResultSLOBurn` Pending 13:53 → **Firing 13:55**; `QueueStuck` Pending 13:55 rồi về Normal 13:57 |
+
+### 1.5 Thành phần bão hòa đầu tiên: judge worker (1 worker, 1 job một lúc)
+
+Bằng chứng chính là log `job.claimed`/`job.completed` của worker cho lab này ([worker-jobs-official-run.txt](../docs/evidence/PA05/T08/worker-jobs-official-run.txt)):
+
+- 80 bài được nhận trong 2 giây (`submitted_at` từ 06:51:45.857Z tới 06:51:47.858Z). Worker nhận job đầu lúc 06:51:45.945Z và xong job thứ 80 lúc 06:55:58.069Z, tức 252,1 giây.
+- Tổng thời gian bận là 250,9 giây trên 252,1 giây (99,5%). Mỗi job mất p50 3,09 s, p95 3,62 s: sandbox và hard rules khoảng 1,75 s (panel Judge Duration), model khoảng 1,2 s (bảng `model_calls`). Khoảng nghỉ giữa hai job p50 15 ms, không có hai job nào chạy chồng nhau.
+- Vì vậy latency tỉ lệ với vị trí trong hàng đợi: bài đầu có kết quả sau khoảng 3 giây, bài cuối sau 253 giây; p50 126,9 s và p95 238,2 s gần bằng một nửa và toàn bộ thời gian drain.
+
+Các thành phần khác chưa bão hòa:
+
+- **Intake (API):** 80/80 nhận ngay với 201, không 429, không 5xx; 80 stream SSE mở đủ và đưa cả 80 kết quả về.
+- **Model:** 80/80 lần gọi `ok`, latency ổn định (p95 1,34 s), không lỗi rate limit, chi phí rất xa cap.
+- **CPU và memory của VPS:** worker chỉ chạy một sandbox một lúc, mỗi sandbox tối đa 1 CPU và 256 MB, nên lần chạy này chỉ dùng tới khoảng một nửa CPU. Lần này không lấy mẫu CPU trên VPS; nhận định dựa trên cấu hình sandbox và việc job không chạy chồng nhau.
+
+So với lần chạy local (mục cuối), mỗi job dài hơn khoảng 1,3 s do có bước gọi model, nên drain dài gấp khoảng 1,9 lần (255 s so với 133 s).
+
+### 1.6 Thay đổi vì điều đó
+
+Commit [`6763e71`](https://github.com/2609-AWAD-23-3/leetkob/commit/6763e712d62feed8490abda2123f408f58171147): `deploy/compose.yml` chạy `worker` với `deploy.replicas: ${WORKER_REPLICAS:-2}`, thêm `WORKER_REPLICAS=2` vào `deploy/.env.example`.
+
+- **Vì sao chạy song song an toàn:** worker nhận job bằng `FOR UPDATE SKIP LOCKED` (`src/db/postgres/job-queue.ts`), nên hai worker không nhận trùng job. Ngân sách model khóa theo lab (`src/db/postgres/verdicts.ts`), nên chạy song song không vượt cost cap. Mỗi worker có id ngẫu nhiên và tên container sandbox ngẫu nhiên. Các panel hàng đợi và chi phí dùng `max(...)`, nên nhiều worker không làm số bị cộng đôi.
+- **Vì sao là 2:** bằng số vCPU. Mỗi job gồm khoảng 1,75 s chạy sandbox (tốn CPU) và khoảng 1,2 s chờ model (gần như không tốn CPU). Với 2 worker, sandbox của job này chạy trong lúc job kia chờ model. Dự kiến drain giảm còn khoảng một nửa (khoảng 130 s), p95 khoảng 120 s.
+- **Vì sao không nhiều hơn:** mỗi sandbox chạy với `--cpus 1`, còn VPS có 2 vCPU và phải chạy cả API, Postgres, Caddy. Chạy nhiều sandbox hơn số CPU làm các sandbox tranh CPU; giới hạn wall time (gấp 3 lần CPU time) khi đó có thể biến bài đúng thành TLE.
+- **Trần của VPS này:** 80 bài × khoảng 1,75 s CPU trong sandbox ≈ 140 giây CPU, chia cho 2 vCPU thì tối thiểu khoảng 70 giây mới chấm hết, dù có bao nhiêu worker. Muốn p95 dưới 60 giây với 80 bài dồn trong 2 giây thì phải thêm CPU (VM lớn hơn hoặc máy worker riêng). Lúc đó mới đáng làm tự scale số worker theo độ sâu hàng đợi; trên một VM 2 vCPU, tăng worker lúc cao điểm không thêm năng lực.
+- **SLO 60 giây:** là SLO nhóm chọn ở ADR 0004 cho tiêu chí 3, không phải yêu cầu của tiêu chí 4. Với 80 bài dồn cùng lúc, SLO này bị vi phạm và alert `SubmissionResultSLOBurn` đã fire đúng như thiết kế (ảnh 5).
+
+### 1.7 Nếu lần chạy của người chấm khác số ở đây
+
+- Nếu production đã chạy 2 worker (sau khi deploy mục 1.6), p95 dự kiến thấp hơn con số ở mục 1 khoảng một nửa. Số đo sau khi deploy ở mục 2.
+- Nếu người chấm chạy khi lab khác cũng đang có bài chờ, bài của load test xếp sau các bài đó trong cùng hàng đợi, nên p95 cao hơn tương ứng.
+
+## 2. Lần chạy lại sau khi deploy 2 worker
+
+Chưa chạy: chờ PR của mục 1.6 merge và deploy. Sẽ ghi ngày giờ, commit, output và so sánh với mục 1.
+
+## 3. Các lần chạy trước
+
+### Lần chạy 1 — local (bản nháp), 2026-12-09 18:02:25Z (01:02 ngày 10/12 giờ VN)
 
 | Mục         | Giá trị                                                                                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,7 +120,7 @@
 | Profile lab | `hard-rules`: máy dev không có model key, xem "Giới hạn"                                                                                                                   |
 | Kết quả     | 80/80 được nhận, 80/80 có kết quả cuối (`judged`, AC), 0 bài tạo hai lần, 0 response 5xx, exit 0                                                                           |
 
-### Stack
+#### Stack
 
 - Postgres 17 (`postgres:17-alpine`, container riêng `127.0.0.1:5434`, giới hạn 512 MiB), DB mới; `scripts/db-migrate.mjs` áp 10 migration tới `0010`.
 - Tài khoản: `scripts/seed-load.mjs --confirm-load-seed` với `DEPLOY_LOAD_PASSWORD` sinh ngẫu nhiên cho máy local (không ghi ra file trong repo), kết quả `81 added`.
@@ -20,7 +128,7 @@
 - Sandbox: image `leetkob-sandbox:pa03` build từ `docker/sandbox.Dockerfile`, worker gọi qua Docker như production. `npm run test:sandbox` chạy ngay trước lần đo: 16/16 pass, gồm M1–M9 ([sandbox-m1-m9.txt](../docs/evidence/PA05/T08/sandbox-m1-m9.txt)).
 - Trước lần đo có hai lần smoke 2 sinh viên trên cùng DB. Mỗi lần smoke tạo lab riêng, nên không tính vào lab được đo.
 
-### Lệnh chính xác
+#### Lệnh chính xác
 
 ```bash
 docker build -t leetkob-load load
@@ -29,7 +137,7 @@ docker run --rm -e LOAD_BASE_URL=http://host.docker.internal:3108 -e LOAD_PASSWO
   -e LOAD_LAB_PROFILE=hard-rules -e "LOAD_LABEL=local run, not the official run" leetkob-load
 ```
 
-### Output đầy đủ
+#### Output đầy đủ
 
 stderr (tiến độ), rồi stdout (report). Bản gốc nằm ở [local-run-2026-12-09.txt](../docs/evidence/PA05/T08/local-run-2026-12-09.txt).
 
@@ -134,7 +242,7 @@ model cost         unavailable: the public API does not expose model spend; set 
 }
 ```
 
-### Thành phần bão hòa đầu tiên: judge worker (1 worker, 1 job một lúc)
+#### Thành phần bão hòa đầu tiên: judge worker (1 worker, 1 job một lúc)
 
 Bằng chứng ([worker-jobs-local-run.txt](../docs/evidence/PA05/T08/worker-jobs-local-run.txt), log `job.claimed`/`job.completed` của worker):
 
@@ -143,19 +251,16 @@ Bằng chứng ([worker-jobs-local-run.txt](../docs/evidence/PA05/T08/worker-job
 - Phía intake không bão hòa: 80 request nhận xong trong 2.5 giây, toàn bộ 201, không 429, không 5xx. 80 stream SSE mở đủ và đưa kết quả về cho cả 80 bài.
 - Postgres lấy mẫu mỗi khoảng 3 giây ([sampler-local-run.txt](../docs/evidence/PA05/T08/sampler-local-run.txt)): CPU cao nhất 16%, bộ nhớ dưới 75 MiB / 512 MiB. Không lần lấy mẫu nào thấy quá 1 container sandbox cùng lúc, đúng với một worker chấm tuần tự.
 
-Kết luận tạm: với một worker, thời gian drain xấp xỉ 80 nhân thời gian một job. Khi có model, mỗi job còn cộng thêm thời gian gọi model, nên drain trên production sẽ dài hơn con số local. Việc cần quyết sau lần chạy chính thức là chạy nhiều worker (worker đã dùng lease nên chạy song song được) và giới hạn bao nhiêu worker để không vượt CPU/RAM của VM hay rate limit của model. Chưa có commit nào sửa vì điểm bão hòa này.
+Kết luận tạm: với một worker, thời gian drain xấp xỉ 80 nhân thời gian một job. Khi có model, mỗi job còn cộng thêm thời gian gọi model, nên drain trên production sẽ dài hơn con số local. Việc cần quyết sau lần chạy chính thức là chạy nhiều worker (worker đã dùng lease nên chạy song song được) và giới hạn bao nhiêu worker để không vượt CPU/RAM của VM hay rate limit của model. Lúc đó chưa có commit nào sửa vì điểm bão hòa này; thay đổi sau lần chạy chính thức ở mục 1.6.
 
-### Giới hạn của lần chạy này
+#### Giới hạn của lần chạy này
 
 - **Không gọi model:** máy dev không có model key, và client model luôn gọi `https://api.anthropic.com`. Worker bắt buộc phải có `MODEL_API_KEY` mới khởi động, nên lần chạy dùng giá trị giữ chỗ `local-placeholder-no-model-call`, không phải key. Lab profile `hard-rules` chỉ có ràng buộc ban list, nên worker bỏ qua bước model (`modelCallSkipped`) và không có request nào ra ngoài. Report vì vậy ghi "reached the model: 0" và 80 hard-rule verdict, và file journal model call (`WORKER_MODEL_CALL_JOURNAL_PATH`) không được tạo. Số bài tới model và chi phí thật phải lấy từ lần chạy chính thức với profile `model`.
 - **Chi phí:** `unavailable`. API không trả chi phí, và local không có Prometheus/Grafana.
 - **429:** lần này không gặp 429 (giới hạn nộp bài là 10 request/phút mỗi sinh viên, giới hạn login là 120/phút mỗi IP). Đường retry được kiểm bằng unit test (`tests/unit/load-test.test.mjs`) và replay check: 80/80 request gửi lại cùng key nhận về cùng submission id, kèm `Idempotent-Replayed: true`, và server vẫn chỉ có 80 dòng.
 - Máy dev là Windows và Docker Desktop, đồng thời có một cụm kind khác đang chạy. Thời gian tuyệt đối vì vậy không đại diện cho VM production.
 
-## TODO cho lần chạy chính thức
+## Việc còn lại
 
-- [ ] Phúc deploy bản PA05 (T06/T07) và seed tài khoản load trên production (lệnh ở [README.md](README.md#production-phúc-chạy-sau-khi-deploy-bản-pa05)).
-- [ ] Chạy với URL public, `LOAD_LAB_PROFILE=model`, có `LOAD_PROMETHEUS_URL` nếu T06 cấp quyền read-only, rồi ghi ngày giờ, URL, commit và output đầy đủ.
-- [ ] Screenshot dashboard T06 chụp trong lúc chạy.
-- [ ] Thành phần bão hòa đầu tiên trên production, kèm commit đã sửa vì điều đó.
-- [ ] Ghi lệnh chính xác vào `PA5.md`.
+- [ ] Deploy `WORKER_REPLICAS=2` lên production (Phúc), xác nhận `docker compose ps` có 2 container `worker`.
+- [ ] Chạy lại cùng lệnh ở mục 1.1, ghi kết quả vào mục 2 và cập nhật `PA5.md`.
