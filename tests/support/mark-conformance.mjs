@@ -285,6 +285,8 @@ export function defineMarkConformance(label, makeFixture) {
       {
         studentId: 'student-1',
         displayName: 'Student One',
+        username: 'student1',
+        studentNumber: null,
         submissionId: one.id,
         score: 10,
         deductionCount: 0,
@@ -296,6 +298,8 @@ export function defineMarkConformance(label, makeFixture) {
       {
         studentId: 'student-2',
         displayName: 'Student Two',
+        username: 'student2',
+        studentNumber: null,
         submissionId: two.id,
         score: 3,
         deductionCount: 2,

@@ -543,6 +543,83 @@ it('bảng điểm: một dòng mỗi sinh viên, điểm sửa và điểm tr�
   expect(table.getAllByRole('row')).toHaveLength(4);
 });
 
+it('bảng điểm chỉ cho tải Excel và CSV sau Publish bằng phiên TA', async () => {
+  let published = false;
+  let downloadedName = '';
+  const createUrl = vi.fn(() => 'blob:marks-csv');
+  const revokeUrl = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static override createObjectURL = createUrl;
+      static override revokeObjectURL = revokeUrl;
+    },
+  );
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      downloadedName = this.download;
+    });
+  try {
+    const stream = labStream();
+    const path = '/labs/lab-1/marks/export';
+    const { sent } = signedIn('TA', {
+      'GET /labs/lab-1/events': stream.response,
+      'GET /labs/lab-1/marks': () => Response.json(sheet(published)),
+      [`GET ${path}.csv`]: () =>
+        new Response('\uFEFFMSSV,Họ tên,Username,Điểm\r\n', {
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="bang-diem-lab-1.csv"',
+          },
+        }),
+      [`GET ${path}.xlsx`]: () =>
+        new Response(new Uint8Array([80, 75, 3, 4]), {
+          headers: {
+            'Content-Type':
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition':
+              'attachment; filename="bang-diem-lab-1.xlsx"',
+          },
+        }),
+    });
+    at('/labs/lab-1/marks');
+    await screen.findByRole('table', { name: 'Bảng điểm' });
+    expect(screen.queryByRole('button', { name: 'Xuất bảng điểm' })).toBeNull();
+    expect(sent('GET', `${path}.xlsx`)).toHaveLength(0);
+    expect(sent('GET', `${path}.csv`)).toHaveLength(0);
+    published = true;
+    stream.send('published');
+    const user = userEvent.setup();
+    for (const [format, label] of [
+      ['xlsx', 'Excel (.xlsx)'],
+      ['csv', 'CSV (.csv)'],
+    ] as const) {
+      await user.click(
+        await screen.findByRole('button', { name: 'Xuất bảng điểm' }),
+      );
+      expect(screen.getAllByRole('menuitem')[0]).toHaveTextContent(
+        'Excel (.xlsx)',
+      );
+      await user.click(screen.getByRole('menuitem', { name: label }));
+      await waitFor(() =>
+        expect(downloadedName).toBe(`bang-diem-lab-1.${format}`),
+      );
+      expect(
+        new Headers(sent('GET', `${path}.${format}`)[0]?.[1]?.headers).get(
+          'Authorization',
+        ),
+      ).toBe('Bearer fixture');
+    }
+    expect(createUrl).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(revokeUrl).toHaveBeenCalledWith('blob:marks-csv'),
+    );
+  } finally {
+    click.mockRestore();
+  }
+});
+
 it.each([
   { role: 'admin', path: '/labs/lab-1/marks' },
   { role: 'admin', path: '/review-items/item-1' },

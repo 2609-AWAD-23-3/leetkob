@@ -124,6 +124,8 @@ export function createMarkStore(ctx: Context): MarkStore {
           return {
             studentId: user.id,
             displayName: user.displayName,
+            username: user.username,
+            studentNumber: user.studentNumber ?? null,
             submissionId: mark.submissionId,
             score: published ? mark.score : null,
             ...summarizeDeductions(mark.deductions),
