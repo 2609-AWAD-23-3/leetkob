@@ -124,6 +124,8 @@ export function createMarkStore(ctx: Context): MarkStore {
           return {
             studentId: user.id,
             displayName: user.displayName,
+            username: user.username,
+            studentNumber: user.studentNumber ?? null,
             submissionId: mark.submissionId,
             score: published ? mark.score : null,
             ...summarizeDeductions(mark.deductions),
@@ -193,6 +195,35 @@ export function createMarkStore(ctx: Context): MarkStore {
               : 1,
         )
         .map(toAppeal);
+    },
+
+    async listTaAppeals(taId, status) {
+      return [...ctx.state.appeals.values()]
+        .filter(
+          (appeal) =>
+            appeal.status === status &&
+            ctx.state.memberships.get(
+              key(taId, ctx.state.labs.get(appeal.labId)!.classId),
+            )?.role === 'TA',
+        )
+        .sort((a, b) => {
+          const left = `${a.createdAt}/${a.id}`;
+          const right = `${b.createdAt}/${b.id}`;
+          return left < right ? -1 : left > right ? 1 : 0;
+        })
+        .map((appeal) => {
+          const lab = ctx.state.labs.get(appeal.labId)!;
+          const student = ctx.state.users.get(
+            ctx.state.submissions.get(appeal.submissionId)!.studentId,
+          )!;
+          return {
+            ...toAppeal(appeal),
+            labTitle: lab.title,
+            classId: lab.classId,
+            className: ctx.state.classes.get(lab.classId)!.name,
+            student: { id: student.id, displayName: student.displayName },
+          };
+        });
     },
 
     async decideAppeal({ appealId, taId, decision, reason }) {

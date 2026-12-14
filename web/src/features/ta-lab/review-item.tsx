@@ -1,8 +1,13 @@
-import { Check, X } from 'lucide-react';
+import { Check, ChevronLeft, X } from 'lucide-react';
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { asProblem, localProblem, request } from '@/api';
-import type { Problem, ReviewItem, ReviewQueue } from '@/api';
+import type {
+  Problem,
+  ReviewHistoryEntry,
+  ReviewItem,
+  ReviewQueue,
+} from '@/api';
 import { useResource } from '@/api/use-resource';
 import { Badge, DecisionBadge } from '@/components/badges';
 import { DecisionCard } from '@/components/decision-card';
@@ -22,7 +27,6 @@ import { formatNumber } from '@/lib/format';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { labPath, useLabMarks } from './data';
-import { DetailBack } from './detail-back';
 import { EvidenceCodeView } from './evidence-code-view';
 
 type Detail = { item: ReviewItem; code: string };
@@ -30,13 +34,14 @@ const MAX_EVIDENCE_LINES = 50; // docs/contract/review-queue.md
 
 export function ReviewItemPage() {
   const { itemId = '' } = useParams();
-  const [search] = useSearchParams();
-  const all = search.get('from') === 'all';
-  return <ReviewItemView key={itemId} itemId={itemId} all={all} />;
+  return <ReviewItemView key={itemId} itemId={itemId} />;
 }
 
-function ReviewItemView({ itemId, all }: { itemId: string; all: boolean }) {
+function ReviewItemView({ itemId }: { itemId: string }) {
+  const [search] = useSearchParams();
+  const all = search.get('from') === 'all';
   const [selectedId, setSelectedId] = useState(itemId);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
   const detail = useResource<Detail>(
     `/review-items/${encodeURIComponent(itemId)}`,
   );
@@ -56,10 +61,23 @@ function ReviewItemView({ itemId, all }: { itemId: string; all: boolean }) {
   const marks = useLabMarks(labId, !item);
   const name = item ? marks.name(item.studentId) : '';
   usePageTitle(item ? `Review · ${name}` : 'Chi tiết review');
+  const returnLab = item?.labId ?? search.get('lab');
+  const filter = search.get('filter');
+  const returnSearch = filter ? `?${new URLSearchParams({ filter })}` : '';
+  const returnPath = returnLab
+    ? labPath(returnLab, all ? 'all' : undefined) + returnSearch
+    : '/';
   const back = (
-    <DetailBack
-      fallback={item ? labPath(labId, all ? 'all' : undefined) : '/'}
-    />
+    <Button
+      asChild
+      size="sm"
+      variant="outline"
+      icon={<ChevronLeft className="icon" aria-hidden />}
+    >
+      <Link to={returnPath} replace>
+        Quay lại
+      </Link>
+    </Button>
   );
 
   if (detail.resource.state !== 'ready' || !item)
@@ -124,9 +142,99 @@ function ReviewItemView({ itemId, all }: { itemId: string; all: boolean }) {
         saved={() => {
           detail.retry();
           list.retry();
+          setHistoryRefresh((count) => count + 1);
         }}
       />
+      <DecisionHistory
+        key={selected.id}
+        itemId={selected.id}
+        refreshKey={historyRefresh}
+      />
     </Stack>
+  );
+}
+
+function DecisionHistory({
+  itemId,
+  refreshKey,
+}: {
+  itemId: string;
+  refreshKey: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const { resource, retry } = useResource<{ history: ReviewHistoryEntry[] }>(
+    `/review-items/${encodeURIComponent(itemId)}/history`,
+    true,
+    open ? undefined : null,
+    { refreshKey, queueRefresh: true },
+  );
+  return (
+    <Panel
+      title="Lịch sử quyết định"
+      side={
+        <Button
+          size="sm"
+          variant="outline"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Thu gọn' : 'Xem lịch sử'}
+        </Button>
+      }
+      flush={!open}
+    >
+      {open && resource.state === 'loading' && (
+        <Loading label="Đang tải lịch sử" />
+      )}
+      {open && resource.state === 'error' && (
+        <ProblemAlert
+          problem={resource.problem}
+          action={
+            <Button size="sm" variant="outline" onClick={retry}>
+              Thử lại
+            </Button>
+          }
+        />
+      )}
+      {open &&
+        resource.state === 'ready' &&
+        (resource.data.history.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Chưa có quyết định nào được ghi lại.
+          </p>
+        ) : (
+          <ol className="divide-y">
+            {resource.data.history.map((entry, index) => (
+              <li
+                key={`${entry.changedAt}:${index}`}
+                className="space-y-2 py-3 first:pt-0 last:pb-0"
+              >
+                <Cluster className="text-sm">
+                  <span className="font-medium">
+                    {entry.changedByDisplayName ?? entry.changedBy}
+                  </span>
+                  <Timestamp iso={entry.changedAt} />
+                  <DecisionBadge decision={entry.previous} />
+                  <span className="text-muted-foreground">→</span>
+                  <DecisionBadge decision={entry.next} />
+                </Cluster>
+                {entry.evidence.length > 0 && (
+                  <ul
+                    aria-label="Bằng chứng sau thay đổi"
+                    className="space-y-1 text-sm"
+                  >
+                    {entry.evidence.map(({ line, text }) => (
+                      <li className="wrap-anywhere" key={line}>
+                        Dòng {line} <code>{text}</code>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ol>
+        ))}
+    </Panel>
   );
 }
 

@@ -24,6 +24,7 @@ import type {
   ProblemSlug,
   ValidationIssue,
 } from '../../auth/types.js';
+import { renderLabMarksCsv, renderLabMarksXlsx } from './export.js';
 
 // PA05-T03: published marks, mark adjustments and appeals
 // (docs/contract/marks-appeals.md). FAQ-08, FAQ-11 to FAQ-14.
@@ -89,17 +90,49 @@ function readObject(
 const REASON_DETAIL =
   '1-2000 characters with at least one non-space character.';
 
+const exportFormats = {
+  csv: { contentType: 'text/csv; charset=utf-8', render: renderLabMarksCsv },
+  xlsx: {
+    contentType:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    render: renderLabMarksXlsx,
+  },
+} as const;
+
 // Which roles may call each route; everything else is 403 before any lookup.
 const ROLES: Readonly<Record<string, readonly User['role'][]>> = {
   '/labs/:labId/marks/mine': ['student'],
   '/labs/:labId/marks': ['TA'],
+  '/labs/:labId/marks/export.csv': ['TA'],
+  '/labs/:labId/marks/export.xlsx': ['TA'],
   '/submissions/:submissionId/mark': ['TA', 'student'],
   '/submissions/:submissionId/mark-adjustments': ['TA'],
   '/submissions/:submissionId/appeals': ['student'],
   '/labs/:labId/appeals': ['TA'],
+  '/ta/appeals': ['TA'],
   '/appeals/:appealId': ['TA', 'student'],
   '/appeals/:appealId/decision': ['TA'],
 };
+
+function readAppealStatus(query: unknown): AppealStatus | undefined {
+  const { status, ...rest } = query as Record<string, unknown>;
+  const errors: ValidationIssue[] = Object.keys(rest).map((name) => ({
+    parameter: name,
+    detail: 'Unknown parameter.',
+  }));
+  if (
+    status !== undefined &&
+    status !== 'pending' &&
+    status !== 'accepted' &&
+    status !== 'rejected'
+  )
+    errors.push({
+      parameter: 'status',
+      detail: 'One of pending, accepted, rejected.',
+    });
+  if (errors.length) invalid(errors);
+  return status as AppealStatus | undefined;
+}
 
 export function createMarksModule(options: MarksOptions): FastifyPluginAsync {
   return async (scope) => {
@@ -205,9 +238,39 @@ export function createMarksModule(options: MarksOptions): FastifyPluginAsync {
         appealDeadline: publication
           ? appealDeadline(publication.publishedAt)
           : null,
-        marks: await store.listLabMarks(labId),
+        marks: (await store.listLabMarks(labId))?.map(
+          ({ username: _username, studentNumber: _studentNumber, ...row }) =>
+            row,
+        ),
       };
     });
+
+    for (const [extension, { contentType, render }] of Object.entries(
+      exportFormats,
+    ))
+      scope.get(
+        `/labs/:labId/marks/export.${extension}`,
+        async (request, reply) => {
+          const { labId } = request.params as { labId: string };
+          await visibleLab(caller(request), labId);
+          if (!(await store.getPublication(labId)))
+            fail(
+              409,
+              'lab-not-published',
+              'Export is available after Publish.',
+            );
+          const rows = await store.listLabMarks(labId);
+          if (!rows) return labNotFound();
+          const file = await render(rows);
+          return reply
+            .type(contentType)
+            .header(
+              'Content-Disposition',
+              `attachment; filename="bang-diem-${labId}.${extension}"`,
+            )
+            .send(file);
+        },
+      );
 
     scope.get('/submissions/:submissionId/mark', async (request) => {
       const user = caller(request);
@@ -348,29 +411,20 @@ export function createMarksModule(options: MarksOptions): FastifyPluginAsync {
     scope.get('/labs/:labId/appeals', async (request) => {
       const { labId } = request.params as { labId: string };
       await visibleLab(caller(request), labId);
-      const { status, ...rest } = request.query as Record<string, unknown>;
-      const errors: ValidationIssue[] = Object.keys(rest).map((name) => ({
-        parameter: name,
-        detail: 'Unknown parameter.',
-      }));
-      if (
-        status !== undefined &&
-        status !== 'pending' &&
-        status !== 'accepted' &&
-        status !== 'rejected'
-      )
-        errors.push({
-          parameter: 'status',
-          detail: 'One of pending, accepted, rejected.',
-        });
-      if (errors.length) invalid(errors);
       return {
         appeals: await store.listLabAppeals(
           labId,
-          status as AppealStatus | undefined,
+          readAppealStatus(request.query),
         ),
       };
     });
+
+    scope.get('/ta/appeals', async (request) => ({
+      appeals: await store.listTaAppeals(
+        caller(request).id,
+        readAppealStatus(request.query) ?? 'pending',
+      ),
+    }));
 
     scope.get('/appeals/:appealId', async (request) => {
       const { appealId } = request.params as { appealId: string };

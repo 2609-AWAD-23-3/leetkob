@@ -17,21 +17,27 @@ The login request example selector includes student, TA, admin and the student c
 | POST /auth/register | `{ username, password, displayName }` | 201 `{ user }` |
 | POST /auth/login | `{ username, password }` | 200 `{ accessToken, tokenType: "Bearer", expiresAt, user }` |
 | GET /auth/me | Authorization: Bearer token | 200 `{ user, memberships }` |
+| PATCH /auth/me | TA or student Bearer token and `{ displayName?, email? }` | 200 `{ user }` with the updated profile |
+| POST /auth/change-password | TA or student Bearer token and `{ currentPassword, newPassword }` | 204, empty body |
 | POST /auth/logout | Authorization: Bearer token | 204, empty body |
 
 Public user: `{ id, username, displayName, role }`. Membership: `{ userId, classId, role }`. Never return password/hash. All auth responses use `Cache-Control: no-store`. No session is created by registration; role is always `student`, memberships initially empty.
 
 ### Validation
 
-Body must be a JSON object containing exactly the required string fields, without extra properties. Username uses ECMAScript trim, then lowercase; the result must match `[a-z0-9._-]{3,32}`. Uniqueness is enforced atomically on the normalized username, including preexisting accounts.
+Bodies must be JSON objects with the documented fields and no extra properties. Username uses ECMAScript trim, then lowercase; the result must match `[a-z0-9._-]{3,32}`. Uniqueness is enforced atomically on the normalized username, including preexisting accounts.
 
-Registration password: 15–128 Unicode code points; login password: 1–128. Password must be well-formed Unicode (no unpaired surrogates); invalid input returns 400 rather than being repaired during UTF-8 encoding. Password is neither trimmed, Unicode-normalized nor truncated. No mandatory character categories. Display name is trimmed and must have 1–100 Unicode code points, well-formed Unicode and no NUL (U+0000). The same display-name rules apply at the Store boundary. Valid Vietnamese text and emoji are supported. Each auth route has an 8192-byte body limit. JSON parsing and transport errors precede handlers; body validation precedes Store access and rate limiting.
+Registration password: 15–128 Unicode code points; login password: 1–128. Password must be well-formed Unicode (no unpaired surrogates); invalid input returns 400 rather than being repaired during UTF-8 encoding. Password is neither trimmed, Unicode-normalized nor truncated. No mandatory character categories. Display name is trimmed and must have 1–100 Unicode code points, well-formed Unicode and no NUL (U+0000). The same display-name rules apply at the Store boundary. Valid Vietnamese text and emoji are supported. Each auth route has an 8192-byte body limit. JSON parsing and transport errors precede handlers. Registration and login validate the body before Store access and rate limiting. The self-service writes check the caller and role before validating fields.
 
 ### Sessions and authorization
 
 Login generates 32 cryptographically random bytes encoded as unpadded canonical base64url (43 characters). Only SHA-256(token) is persisted. Every login creates a separate session with absolute 12-hour expiration; `now >= expiresAt` is invalid, activity does not extend it. Keep token private and use HTTPS outside local development. Never put credentials in URLs or logs.
 
-Only `Authorization: Bearer <token>` supplies identity. Missing/malformed/unknown/expired credentials on `/me` return 401. Logout requires a well-formed token, deletes that session and returns 204 even if it is already unknown/expired; other sessions survive. `/me` returns current user and memberships, not a frozen role embedded in a token, and does not expose session expiration.
+Only `Authorization: Bearer <token>` supplies identity. Missing, malformed, unknown or expired credentials for profile and password operations return 401. Logout requires a well-formed token, deletes that session and returns 204 even if it is already unknown or expired. Other sessions survive logout. `GET /auth/me` loads the current user and memberships and omits session expiration.
+
+For both profile responses, `user` includes the caller's contact `email` when set. `PATCH /auth/me` requires at least one editable field. The usual display name validation applies. Email is trimmed and validated as a contact address up to 254 characters. Send `null` or a blank string to clear it. Omitted fields retain their values. Email is not a login identifier. Username, role and student number cannot be edited here.
+
+Password change requires the existing password (1–128 Unicode code points) and a different new password (15–128), with the same character rules as registration. An incorrect current password returns `403 forbidden`. Attempts share the login rate limits. Success updates the password and revokes every session of that account, including the requesting session, before returning `204`. A login that verified the old password cannot create a session after the change takes effect. Admin callers receive `403` for the two self-service writes. The existing admin reset endpoint has its own authorization.
 
 Future lab/submission routes use helpers checking principal role **and** current class membership, plus student ownership where relevant. Admin is not automatically a TA of every class. Client role/userId/classId never establish identity or membership.
 

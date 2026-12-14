@@ -66,12 +66,91 @@ export function addReviewOpenApi(
   const nullableString = { type: 'string', nullable: true };
 
   if (options.reviewQueue) {
+    const blockerIds = {
+      submissionId: { type: 'string' },
+      studentId: { type: 'string' },
+    };
+    const decision = { type: 'string', enum: ['pass', 'violation'] };
     document.tags!.push({
       name: 'Review queue',
       description:
         'TA của lớp duyệt từng bài × ràng buộc trước khi Publish. Student không bao giờ nhận verdict trước Publish (FAQ-08); chọn violation phải chỉ dòng code (FAQ-09).',
     });
     Object.assign(document.components!.schemas!, {
+      ReviewBlocker: {
+        oneOf: [
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind', 'submissionId', 'studentId'],
+            properties: {
+              ...blockerIds,
+              kind: { type: 'string', enum: ['queued', 'judging', 'failed'] },
+            },
+          },
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: ['kind', 'submissionId', 'studentId', 'constraintId'],
+            properties: {
+              ...blockerIds,
+              kind: { type: 'string', enum: ['missing-verdict'] },
+              constraintId: { type: 'string' },
+            },
+          },
+          {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'kind',
+              'submissionId',
+              'studentId',
+              'constraintId',
+              'reviewItemId',
+            ],
+            properties: {
+              ...blockerIds,
+              kind: { type: 'string', enum: ['pending-review'] },
+              constraintId: { type: 'string' },
+              reviewItemId: { type: 'string' },
+            },
+          },
+        ],
+      },
+      ReviewHistoryEntry: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'itemId',
+          'originalVerdict',
+          'changedBy',
+          'changedByDisplayName',
+          'changedAt',
+          'previous',
+          'next',
+          'evidence',
+        ],
+        properties: {
+          itemId: { type: 'string' },
+          originalVerdict: {
+            type: 'string',
+            enum: ['pass', 'violation', 'unsure'],
+          },
+          changedBy: { type: 'string' },
+          changedByDisplayName: nullableString,
+          changedAt: { type: 'string', format: 'date-time' },
+          previous: {
+            ...decision,
+            nullable: true,
+            enum: [...decision.enum, null],
+          },
+          next: decision,
+          evidence: {
+            ...evidence,
+            description: 'TA evidence immediately after this decision.',
+          },
+        },
+      },
       ReviewState: {
         type: 'object',
         required: [
@@ -199,6 +278,8 @@ export function addReviewOpenApi(
               'publishedAt',
               'state',
               'items',
+              'beforeDeadline',
+              'blockers',
             ],
             properties: {
               labId: { type: 'string' },
@@ -207,6 +288,17 @@ export function addReviewOpenApi(
               publishedAt: { ...nullableString, format: 'date-time' },
               state: ref('ReviewState'),
               items: { type: 'array', items: ref('ReviewItem') },
+              beforeDeadline: {
+                type: 'boolean',
+                description:
+                  'Whether the deadline is still in the future. False after Publish.',
+              },
+              blockers: {
+                type: 'array',
+                items: ref('ReviewBlocker'),
+                description:
+                  'Unfinished counted work and pending TA decisions. Empty after Publish.',
+              },
             },
           }),
         },
@@ -247,6 +339,28 @@ export function addReviewOpenApi(
             type: 'object',
             required: ['item', 'code'],
             properties: { item: ref('ReviewItem'), code: { type: 'string' } },
+          }),
+        },
+      },
+    };
+    document.paths['/review-items/{itemId}/history'] = {
+      get: {
+        tags: ['Review queue'],
+        operationId: 'getReviewDecisionHistory',
+        summary: 'Lịch sử quyết định của TA cho một mục review',
+        description:
+          'Chỉ TA của lớp. Đọc được cả sau Publish. Các mục được sắp theo thứ tự ghi.',
+        security,
+        parameters: [id('itemId', 'replace-with-item-id')],
+        responses: {
+          ...reviewErrors,
+          200: json('Decision history, oldest first.', {
+            type: 'object',
+            required: ['itemId', 'history'],
+            properties: {
+              itemId: { type: 'string' },
+              history: { type: 'array', items: ref('ReviewHistoryEntry') },
+            },
           }),
         },
       },

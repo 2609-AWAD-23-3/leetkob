@@ -212,7 +212,7 @@ function buildProcessEvaluator(
   config: WorkerProcessConfig,
   store: Pick<
     Store,
-    | 'getUser'
+    | 'getUserProfile'
     | 'getSubmission'
     | 'reserveLabModelBudget'
     | 'releaseLabModelBudget'

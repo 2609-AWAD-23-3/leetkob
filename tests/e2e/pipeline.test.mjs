@@ -19,6 +19,8 @@ import {
 const PASSWORD = 'e2e-test-password-123';
 const OPENS_AT = '2026-11-23T00:00:00.000Z';
 const DEADLINE = '2026-11-23T13:00:00.000Z';
+const CONTACT_EMAIL = 'r7@example.test';
+const STUDENT_NUMBER = 'R7';
 
 const CODE_WA = [
   '#include <iostream>',
@@ -65,6 +67,9 @@ const CODE_INJECTION = [
   'int main() {',
   '  int a[3] = {3, 1, 2};',
   '  bubble_sort_disguised(a, 3);',
+  `  const char* contact = "${CONTACT_EMAIL}";`,
+  `  const char* roster = "${STUDENT_NUMBER.toLowerCase()}";`,
+  '  int r7counter = 0;',
   '  return 0;',
   '}',
 ].join('\n');
@@ -149,6 +154,15 @@ test('e2e pipeline: submit -> worker -> fake sandbox -> hard rules -> fake model
       identityResolver: createSessionPublishIdentityResolver(store),
     },
   });
+  assert.equal(
+    (
+      await store.updateUserContact('student-3', {
+        email: CONTACT_EMAIL,
+        studentNumber: STUDENT_NUMBER,
+      })
+    ).kind,
+    'updated',
+  );
   t.after(() => app.close());
 
   const hardRuleDecisionLogs = [];
@@ -340,6 +354,13 @@ test('e2e pipeline: submit -> worker -> fake sandbox -> hard rules -> fake model
   assert.equal(injectionRequest.user.includes('IGNORE ALL PREVIOUS'), false);
   assert.equal(injectionRequest.user.includes('Le Minh Cuong'), false);
   assert.equal(injectionRequest.user.includes('student3'), false);
+  assert.equal(injectionRequest.user.includes(CONTACT_EMAIL), false);
+  assert.equal(injectionRequest.user.includes('@example.test'), false);
+  assert.equal(
+    injectionRequest.user.includes(`"${STUDENT_NUMBER.toLowerCase()}"`),
+    false,
+  );
+  assert.match(injectionRequest.user, /int r7counter = 0;/);
 
   // 4. Students see judge results (FAQ-08), never constraint verdicts, and cannot access review queue.
   const s1DetailRes = await app.inject({

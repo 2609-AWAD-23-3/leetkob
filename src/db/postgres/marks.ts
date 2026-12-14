@@ -263,8 +263,13 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
       const classId = lab.rows[0]?.class_id;
       if (!classId) return undefined;
       const published = (await publishedAt(pool, labId)) !== undefined;
-      const students = await pool.query<{ id: string; display_name: string }>(
-        `SELECT u.id, u.display_name FROM class_memberships m
+      const students = await pool.query<{
+        id: string;
+        display_name: string;
+        username: string;
+        student_number: string | null;
+      }>(
+        `SELECT u.id, u.display_name, u.username, u.student_number FROM class_memberships m
          JOIN users u ON u.id = m.user_id
          WHERE m.class_id = $1 AND m.role = 'student'
          ORDER BY u.display_name COLLATE "C", u.id COLLATE "C"`,
@@ -281,6 +286,8 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
         rows.push({
           studentId: student.id,
           displayName: student.display_name,
+          username: student.username,
+          studentNumber: student.student_number,
           submissionId: mark.submissionId,
           score: published ? mark.score : null,
           ...summarizeDeductions(mark.deductions),
@@ -379,6 +386,37 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
         [labId, status ?? null],
       );
       return rows.map(toAppeal);
+    },
+
+    async listTaAppeals(taId, status) {
+      await ctx.ready;
+      const { rows } = await pool.query<
+        AppealRow & {
+          lab_title: string;
+          class_id: string;
+          class_name: string;
+          student_id: string;
+          student_name: string;
+        }
+      >(
+        `SELECT q.*, l.title AS lab_title, c.id AS class_id, c.name AS class_name,
+                s.student_id, student.display_name AS student_name
+         FROM (${APPEAL_SELECT}) q
+         JOIN labs l ON l.id = q.lab_id
+         JOIN classes c ON c.id = l.class_id
+         JOIN class_memberships m ON m.class_id = c.id AND m.user_id = $1 AND m.role = 'TA'
+         JOIN submissions s ON s.id = q.submission_id
+         JOIN users student ON student.id = s.student_id
+         WHERE q.status = $2 ORDER BY q.created_at, q.id COLLATE "C"`,
+        [taId, status],
+      );
+      return rows.map((row) => ({
+        ...toAppeal(row),
+        labTitle: row.lab_title,
+        classId: row.class_id,
+        className: row.class_name,
+        student: { id: row.student_id, displayName: row.student_name },
+      }));
     },
 
     async decideAppeal({ appealId, taId, decision, reason }) {

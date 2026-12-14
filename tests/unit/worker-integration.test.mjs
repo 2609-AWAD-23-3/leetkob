@@ -271,9 +271,10 @@ test('createStoreIdentityResolver resolves user displayName, parts and username,
     code: 'int main() {}',
   });
   const ids = await resolveIdentity(sub);
-  assert.ok(ids.includes('Nguyen Van An'));
-  assert.ok(ids.includes('student1'));
-  assert.ok(ids.includes('Nguyen'));
+  assert.equal(ids.kind, 'student');
+  assert.ok(ids.parts.includes('Nguyen Van An'));
+  assert.ok(ids.parts.includes('student1'));
+  assert.ok(ids.parts.includes('Nguyen'));
 
   const missingIds = await resolveIdentity({
     ...sub,

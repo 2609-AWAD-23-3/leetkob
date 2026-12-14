@@ -1,7 +1,7 @@
 import { CheckCheck, ChevronRight } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
-import type { ReviewItem, ReviewQueue } from '@/api';
+import type { ReviewBlocker, ReviewItem, ReviewQueue } from '@/api';
 import type { useResource } from '@/api/use-resource';
 import { useResource as useApi } from '@/api/use-resource';
 import { Badge } from '@/components/badges';
@@ -11,7 +11,7 @@ import { ProblemAlert } from '@/components/problem-alert';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
 import { Button } from '@/ui/button';
-import { detailNavigation, labPath, reviewCounts, useLabMarks } from '../data';
+import { enc, labPath, reviewCounts, useLabMarks } from '../data';
 
 type Filter = 'all' | 'undecided' | 'violation' | 'unsure' | 'pass';
 type StudentRow = {
@@ -30,8 +30,79 @@ const matches = (filter: Filter, item: ReviewItem) =>
   filter === 'all' ||
   (filter === 'undecided' ? item.taDecision === null : item.verdict === filter);
 
-function itemLink(item: ReviewItem, all: boolean) {
-  return `/review-items/${encodeURIComponent(item.id)}${all ? '?from=all' : ''}`;
+function itemLink(itemId: string, labId: string, filter: Filter, all = false) {
+  const search = new URLSearchParams({ lab: labId });
+  if (all) search.set('from', 'all');
+  if (filter !== 'all') search.set('filter', filter);
+  return `/review-items/${enc(itemId)}?${search}`;
+}
+
+const blockerLabels: Record<ReviewBlocker['kind'], string> = {
+  queued: 'Đang chờ chấm',
+  judging: 'Đang chấm',
+  failed: 'Chấm lỗi',
+  'missing-verdict': 'Thiếu verdict',
+  'pending-review': 'Chờ TA quyết định',
+};
+
+function QueueBlockers({
+  review,
+  name,
+  filter,
+}: {
+  review: ReviewQueue;
+  name: (studentId: string) => string;
+  filter: Filter;
+}) {
+  const blockers = review.blockers ?? [];
+  return (
+    <div className="space-y-2 border-b px-5 py-3 text-sm">
+      {review.beforeDeadline && (
+        <p className="text-muted-foreground">
+          Còn trong hạn nộp. Có thể Publish sau khi lab đóng và xử lý xong các
+          mục bên dưới.
+        </p>
+      )}
+      {blockers.length > 0 && (
+        <details>
+          <summary className="w-fit cursor-pointer font-medium">
+            Mục đang chặn Publish ({blockers.length})
+          </summary>
+          <ul className="mt-2 divide-y">
+            {blockers.map((blocker) => (
+              <li
+                key={`${blocker.submissionId}:${blocker.kind}:${'constraintId' in blocker ? blocker.constraintId : ''}`}
+                className="flex flex-wrap justify-between gap-2 py-2"
+              >
+                <span className="wrap-anywhere">
+                  <span className="font-medium">{name(blocker.studentId)}</span>
+                  {' · '}
+                  {blockerLabels[blocker.kind]}
+                  {'constraintId' in blocker && (
+                    <>
+                      {' '}
+                      · <code>{blocker.constraintId}</code>
+                    </>
+                  )}
+                </span>
+                {blocker.kind === 'pending-review' && (
+                  <Link
+                    className="underline"
+                    to={itemLink(blocker.reviewItemId, review.labId, filter)}
+                  >
+                    Mở review{' '}
+                    <span className="sr-only">
+                      {name(blocker.studentId)} {blocker.constraintId}
+                    </span>
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
 }
 
 export function QueueTab({
@@ -174,7 +245,7 @@ export function QueueTab({
           variant="outline"
           aria-label={`Mở bài của ${marks.name(studentId)}`}
         >
-          <Link to={itemLink(firstVisible, all)} state={detailNavigation}>
+          <Link to={itemLink(firstVisible.id, labId, filter, all)}>
             Mở bài <ChevronRight className="icon" aria-hidden />
           </Link>
         </Button>
@@ -242,7 +313,9 @@ export function QueueTab({
       footer={
         all
           ? 'Gồm cả các pass không được lấy mẫu. Đổi quyết định được tới khi Publish.'
-          : review && reviewCounts(review.state).unjudged > 0
+          : review &&
+              !review.blockers?.length &&
+              reviewCounts(review.state).unjudged > 0
             ? `${reviewCounts(review.state).unjudged} bài chưa chấm xong. Mẫu 10% pass được chọn sau hạn nộp, khi mọi bài được tính đã chấm xong.`
             : review && !review.state.samplingReady
               ? 'Mẫu 10% pass được chọn sau hạn nộp, khi mọi bài được tính đã chấm xong.'
@@ -258,6 +331,12 @@ export function QueueTab({
           />
         </div>
       )}
+      {!all &&
+        review &&
+        !review.published &&
+        (review.beforeDeadline || Boolean(review.blockers?.length)) && (
+          <QueueBlockers review={review} name={marks.name} filter={filter} />
+        )}
       <Cluster className="border-b px-5 py-3" role="group" aria-label="Lọc mục">
         {filters.map(({ id, label }) => (
           <Button

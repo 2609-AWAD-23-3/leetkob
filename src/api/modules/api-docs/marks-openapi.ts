@@ -154,6 +154,27 @@ export function addMarksOpenApi(document: Document): void {
       ? { allOf: [schema], nullable: true }
       : { ...schema, nullable: true };
   const nullableString: Schema = { type: 'string', nullable: true };
+  const appealProperties = {
+    id: { type: 'string' as const },
+    submissionId: { type: 'string' as const },
+    labId: { type: 'string' as const },
+    constraintId: { type: 'string' as const },
+    explanation: text,
+    status: {
+      type: 'string' as const,
+      enum: ['pending', 'accepted', 'rejected'],
+    },
+    createdAt: time,
+    decidedBy: nullable(ref('MarkActor')),
+    decidedAt: nullable(time),
+    decisionReason: nullable(text),
+  };
+  const taAppealContext = {
+    classId: { type: 'string' as const },
+    className: { type: 'string' as const },
+    labTitle: { type: 'string' as const },
+    student: ref('MarkActor'),
+  };
 
   document.tags!.push({
     name: 'Marks',
@@ -171,19 +192,17 @@ export function addMarksOpenApi(document: Document): void {
       type: 'object',
       additionalProperties: false,
       required: Object.keys(appealExample),
-      properties: {
-        id: { type: 'string' },
-        submissionId: { type: 'string' },
-        labId: { type: 'string' },
-        constraintId: { type: 'string' },
-        explanation: text,
-        status: { type: 'string', enum: ['pending', 'accepted', 'rejected'] },
-        createdAt: time,
-        decidedBy: nullable(ref('MarkActor')),
-        decidedAt: nullable(time),
-        decisionReason: nullable(text),
-      },
+      properties: appealProperties,
       example: appealExample,
+    },
+    TaAppeal: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        ...Object.keys(appealProperties),
+        ...Object.keys(taAppealContext),
+      ],
+      properties: { ...appealProperties, ...taAppealContext },
     },
     Deduction: {
       type: 'object',
@@ -430,6 +449,82 @@ export function addMarksOpenApi(document: Document): void {
       },
     },
   };
+  document.paths!['/labs/{labId}/marks/export.csv'] = {
+    get: {
+      tags: ['Marks'],
+      operationId: 'exportLabMarksCsv',
+      summary: 'Tải bảng điểm CSV của lab sau Publish',
+      description:
+        'Chỉ TA phụ trách lớp. Một dòng mỗi sinh viên. Cột MSSV và điểm để trống lần lượt khi chưa có mã hoặc không có bài được tính.',
+      security,
+      parameters: [path('labId', 'lab-sort')],
+      responses: {
+        200: {
+          description: 'UTF-8 CSV with a BOM and CRLF line endings.',
+          headers: {
+            ...noStore,
+            'Content-Disposition': {
+              schema: { type: 'string' },
+              example: 'attachment; filename="bang-diem-lab-sort.csv"',
+            },
+          },
+          content: {
+            'text/csv': {
+              schema: { type: 'string' },
+              example:
+                'MSSV,Họ tên,Username,Điểm\r\n"QA001","Sinh viên Demo","student.demo",8.5\r\n',
+            },
+          },
+        },
+        400: validation,
+        ...common,
+        404: labNotFound,
+        409: error(
+          409,
+          'lab-not-published',
+          'Export is available after Publish.',
+        ),
+      },
+    },
+  };
+  document.paths!['/labs/{labId}/marks/export.xlsx'] = {
+    get: {
+      tags: ['Marks'],
+      operationId: 'exportLabMarksXlsx',
+      summary: 'Tải bảng điểm Excel của lab sau Publish',
+      description:
+        'Chỉ TA phụ trách lớp. MSSV là văn bản, điểm là số và được lấy từ bảng điểm tại lúc xuất.',
+      security,
+      parameters: [path('labId', 'lab-sort')],
+      responses: {
+        200: {
+          description:
+            'An Excel workbook with one sheet, a frozen header row and filters.',
+          headers: {
+            ...noStore,
+            'Content-Disposition': {
+              schema: { type: 'string' },
+              example: 'attachment; filename="bang-diem-lab-sort.xlsx"',
+            },
+          },
+          content: {
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+              {
+                schema: { type: 'string', format: 'binary' },
+              },
+          },
+        },
+        400: validation,
+        ...common,
+        404: labNotFound,
+        409: error(
+          409,
+          'lab-not-published',
+          'Export is available after Publish.',
+        ),
+      },
+    },
+  };
   document.paths!['/submissions/{submissionId}/mark'] = {
     get: {
       tags: ['Marks'],
@@ -586,6 +681,52 @@ export function addMarksOpenApi(document: Document): void {
         400: validation,
         ...common,
         404: labNotFound,
+      },
+    },
+  };
+  document.paths!['/ta/appeals'] = {
+    get: {
+      tags: ['Marks'],
+      operationId: 'listTaAppeals',
+      summary: 'Khiếu nại theo các lớp TA đang phụ trách',
+      security,
+      parameters: [
+        {
+          name: 'status',
+          in: 'query',
+          schema: {
+            type: 'string',
+            enum: ['pending', 'accepted', 'rejected'],
+            default: 'pending',
+          },
+        },
+      ],
+      responses: {
+        200: json(
+          'Oldest first, across the assigned classes.',
+          {
+            type: 'object',
+            required: ['appeals'],
+            properties: { appeals: { type: 'array', items: ref('TaAppeal') } },
+          },
+          {
+            appeals: [
+              {
+                ...appealExample,
+                status: 'pending',
+                decidedBy: null,
+                decidedAt: null,
+                decisionReason: null,
+                classId: 'class-1',
+                className: 'Class 1',
+                labTitle: 'Sorting',
+                student: { id: 'student-1', displayName: 'Student One' },
+              },
+            ],
+          },
+        ),
+        400: validation,
+        ...common,
       },
     },
   };

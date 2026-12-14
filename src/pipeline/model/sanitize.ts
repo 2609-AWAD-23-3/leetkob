@@ -312,6 +312,7 @@ export const hasUsableIdentity = (identity: readonly string[]): boolean =>
 export const redactIdentity = (
   text: string,
   identity: readonly string[],
+  studentNumber?: string,
 ): string => {
   const unique = new Map<string, string>();
   for (const raw of identity) {
@@ -322,8 +323,18 @@ export const redactIdentity = (
   const strong = [...unique.values()].filter((v) => !isGuardedVariant(v));
   const guarded = [...unique.values()].filter(isGuardedVariant);
   let result = text;
+  if (studentNumber && studentNumber.length > GUARDED_MAX_LENGTH)
+    strong.push(studentNumber);
   if (strong.length > 0) {
     result = result.replace(buildPattern(strong), IDENTITY_PLACEHOLDER);
+  }
+  if (studentNumber && studentNumber.length <= GUARDED_MAX_LENGTH) {
+    // Short IDs can also occur in unrelated words and language keywords.
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeRegExp(studentNumber)}(?![\\p{L}\\p{N}])`,
+      'giu',
+    );
+    result = result.replace(pattern, IDENTITY_PLACEHOLDER);
   }
   if (guarded.length > 0) {
     result = result.replace(
@@ -342,4 +353,5 @@ export const redactIdentity = (
 export const sanitizeCode = (
   code: string,
   identity: readonly string[],
-): string => redactIdentity(stripComments(code), identity);
+  studentNumber?: string,
+): string => redactIdentity(stripComments(code), identity, studentNumber);

@@ -7,5 +7,6 @@ export const apiRoots = [
   'labs',
   'review-items',
   'submissions',
+  'ta',
   'version',
 ] as const;

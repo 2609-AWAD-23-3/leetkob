@@ -9,6 +9,7 @@ import {
 import { isValidId } from '../../../db/validation.js';
 import {
   isValidDisplayName,
+  isValidContactEmail,
   isValidNewPassword,
   isValidUsername,
   normalizeUsername,
@@ -131,14 +132,11 @@ function readUserContact(body: unknown): Partial<UserContact> {
       continue;
     }
     const trimmed = value?.trim() || null;
-    const normalized =
-      field === 'studentNumber' ? (trimmed?.toUpperCase() ?? null) : trimmed;
     if (
-      normalized !== null &&
+      trimmed !== null &&
       (field === 'email'
-        ? normalized.length > 254 ||
-          !/^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+\.[^\s@\p{Cc}]+$/u.test(normalized)
-        : !/^[A-Z0-9][A-Z0-9-]{0,31}$/.test(normalized))
+        ? !isValidContactEmail(trimmed)
+        : !/^[A-Za-z0-9][A-Za-z0-9-]{0,31}$/.test(trimmed))
     ) {
       errors.push({
         pointer: `/${field}`,
@@ -149,6 +147,8 @@ function readUserContact(body: unknown): Partial<UserContact> {
       });
       continue;
     }
+    const normalized =
+      field === 'studentNumber' ? (trimmed?.toUpperCase() ?? null) : trimmed;
     changes[field] = normalized;
   }
   if (errors.length) invalid(errors);

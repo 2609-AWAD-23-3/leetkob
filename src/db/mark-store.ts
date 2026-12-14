@@ -28,6 +28,13 @@ export interface Appeal {
   decisionReason: string | null;
 }
 
+export interface TaAppealRow extends Appeal {
+  labTitle: string;
+  classId: string;
+  className: string;
+  student: MarkActor;
+}
+
 export interface Deduction {
   constraintId: string;
   constraintText: string;
@@ -68,6 +75,11 @@ export interface LabMarkRow {
   pendingAppealCount: number;
   acceptedAppealCount: number;
   rejectedAppealCount: number;
+}
+
+export interface LabMarkRosterRow extends LabMarkRow {
+  username: string;
+  studentNumber: string | null;
 }
 
 // Where a submission belongs, for authorization in the API.
@@ -115,7 +127,7 @@ export interface MarkStore {
     submissionId: string,
   ): Promise<SubmissionPlace | undefined>;
   // One row per student member of the lab's class, by display name.
-  listLabMarks(labId: string): Promise<LabMarkRow[] | undefined>;
+  listLabMarks(labId: string): Promise<LabMarkRosterRow[] | undefined>;
   // Steps 4-9 of the appeal check order, in one transaction that locks the
   // submission. The caller has checked session, role and ownership. The
   // deadline and createdAt use the clock read on entry, before waiting for
@@ -128,6 +140,7 @@ export interface MarkStore {
   getAppeal(appealId: string): Promise<AppealPlace | undefined>;
   // Oldest first.
   listLabAppeals(labId: string, status?: AppealStatus): Promise<Appeal[]>;
+  listTaAppeals(taId: string, status: AppealStatus): Promise<TaAppealRow[]>;
   decideAppeal(input: {
     appealId: string;
     taId: string;

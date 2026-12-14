@@ -78,12 +78,16 @@ One item per (counted Accepted submission, constraint) pair.
   "classId": "class-1",
   "published": false,
   "publishedAt": null,
+  "beforeDeadline": false,
+  "blockers": [ { "kind": "pending-review", "submissionId": "sub-1", "studentId": "student-1", "constraintId": "c1", "reviewItemId": "verdict-1" } ],
   "state": { "queueItemCount": 3, "passDecisionCount": 0, "violationDecisionCount": 0, "pendingCount": 3, "samplingReady": true },
   "items": [ { "id": "…", "verdict": "violation", "evidence": [{ "line": 4, "text": "  std::sort(a, a + 3);" }], "deduction": 3, "taDecision": null, "…": "…" } ]
 }
 ```
 
 Items are ordered by counted submission, then by constraint order of the lab. The list never contains the code.
+
+`beforeDeadline` uses the server clock. Each `blockers` row has `submissionId`, `studentId` and `kind`. An unfinished counted submission has kind `queued`, `judging` or `failed`. `missing-verdict` includes the missing `constraintId`. `pending-review` includes both `constraintId` and `reviewItemId`. Only mandatory queue items without a TA decision produce a pending review blocker. The deadline is reported separately from these rows. After Publish, `beforeDeadline` is false and `blockers` is empty. The Publish rules are defined in [publish.md](publish.md).
 
 ### `GET /labs/{labId}/review-items`
 
@@ -92,6 +96,12 @@ Items are ordered by counted submission, then by constraint order of the lab. Th
 ### `GET /review-items/{itemId}`
 
 `200 { "item": ReviewItem, "code": "<whole submitted code>" }` (FAQ-09). Includes unsampled passes; excludes verdicts of replaced submissions.
+
+### `GET /review-items/{itemId}/history`
+
+`200 { itemId, history }`, ordered by when each change was recorded. Available before and after Publish to a TA of the class, using the same item visibility as the detail endpoint. An item without decision changes has an empty history.
+
+Each entry includes `itemId`, `originalVerdict`, `previous` (null for the first decision), `next`, `changedBy`, `changedByDisplayName`, `changedAt` and `evidence` after the change. The display name comes from the actor's current account and may be null.
 
 ### `POST /review-items/{itemId}/decision`
 
