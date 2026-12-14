@@ -70,3 +70,24 @@
 | Lệnh hoặc kịch bản | Kết quả |
 | --- | --- |
 | Load test lần chạy lại, profile `model`, 2 worker, commit `cbcf792` | 80/80 kết quả cuối, AC=80, 0 trùng, 0 5xx, p95 148,1 s, drain 161,4 s ([rerun-2-workers-2026-12-13.txt](rerun-2-workers-2026-12-13.txt)) |
+
+## 2026-12-14 · Review trước tag `pa5` · Load script báo đạt sai và chi phí đếm đôi
+
+- **Tool:** OpenAI Codex (`gpt-6.3-astra`, effort xhigh) làm worker qua Orca; lead Claude Code (`claude-opus-5-5`) review diff và commit.
+- **Asked for:** review độc lập toàn bộ file của `release/pa5`, rồi sửa phần load script mà review tìm ra.
+- **Mistakes caught:** chạy nguyên script với fetch giả, 80 người, mỗi lần có một 429:
+  - cả 80 bài `failed` mà script vẫn báo 80/80 có kết quả cuối, exit 0;
+  - replay trả 500 mà script vẫn báo 0 lỗi 5xx;
+  - TA nhận 403 khi liệt kê bài mà script vẫn báo 0 bài trùng.
+- **Mistakes caught:** query chi phí dùng `sum` trên các series. Khi có 2 worker cùng báo gauge của một lab, kết quả gấp đôi (0,025072 thay vì 0,012536 USD với hai gauge giả).
+- **Changed:**
+  - Chỉ bài `judged` được tính là có kết quả.
+  - Mọi pha đếm lỗi theo HTTP status.
+  - Số bài trùng và thời gian drain ghi `null` khi không xác minh được.
+  - Kiểm cửa sổ gửi 10 giây; dùng một hạn chung 900 giây tính từ lúc khởi động.
+  - Exit code 1 khi kết quả không đạt.
+  - Query chi phí dùng `max by (lab_id)`, có fallback tên metric như dashboard #166, đọc lại tối đa 3 lần khi Prometheus trả rỗng.
+- **Checks:**
+  - 11 test trọng tâm và 2 test biên đỏ trên mã gốc, xanh sau khi sửa.
+  - `npm test` 762 pass. Lint, format-check, type-check, build đều exit 0.
+- **By hand:** Vỹ duyệt danh sách lỗi cần sửa trước tag. Token Prometheus chỉ đọc cho người chấm do Phúc cấp, ghi trong `ACCESS.md`.

@@ -612,3 +612,18 @@ Tool: OpenAI Codex CLI làm worker qua Orca theo [mục P3 trong review của Ph
 Changed: Catalog giữ danh sách gần nhất khi tải nền hoặc thử lại gặp lỗi. Trang Lớp học và trang lớp hiện thông báo gọn có tên lớp và nút **Thử lại** gọi `retryLabs`. Lượt tải thành công cập nhật danh sách và bỏ thông báo. Lỗi ở lượt đầu vẫn hiện khung lỗi.
 Rejected: Hai test mới ban đầu lấy vùng `main` trước khi phiên đăng nhập tải xong. Codex sửa setup để chờ tiêu đề **Lớp học** rồi mới kiểm nội dung.
 By hand: Trên mã gốc, ca 503 khi tab hiện lại trượt vì mất link lab trong sidebar, còn ca lỗi lần đầu đạt (exit 1 chung). Sau bản sửa, ca hồi quy kiểm danh sách ở cả hai nơi và đếm đúng ba request gồm lượt đầu, lượt tải nền và lượt thử lại. Với Node `24.22.1`, `npx vitest run --testTimeout=15000` đạt 123/123 ở cả hai lượt mặc định và `TZ=Asia/Ho_Chi_Minh` (exit 0). Lint, typecheck, build trong `web/`, Prettier trên các file web đổi và `git diff --check` exit 0. Build cảnh báo chunk chính 511,52 kB. `npm run format-check` ở repo root exit 1 do sáu file `prototype/` ngoài phạm vi.
+
+## 2026-12-14 — Trạng thái hạn nộp nhất quán sau deadline
+
+Tool: OpenAI Codex (`gpt-6.3-astra`, effort xhigh) làm worker qua Orca; lead Claude Code (`claude-opus-5-5`) review diff, xem ảnh và commit.
+Asked for: sửa lỗi lượt walkthrough 2 ghi nhận: sau hạn, tab TA hiện "Đã đóng" nhưng dòng đếm vẫn ghi "còn dưới 1 phút"; review cũng thấy nút nộp của sinh viên có thể vẫn bật.
+Changed:
+- Nhãn, dòng gợi ý và nút nộp dùng chung `effectiveLabPhase`.
+- Đồng hồ phút tự đánh thức đúng mốc hạn và khi quay lại tab.
+- Sinh viên đọc lại lab khi chạm hạn.
+- Sidebar và danh sách lớp không còn hiện thời gian còn lại khi lab đã đóng.
+Rejected: chỉ sửa màn chi tiết. Test tái hiện cùng lỗi ở sidebar và danh sách lớp khi server đóng trước đồng hồ máy.
+Checks:
+- 4 test Vitest với fake timer (`TZ=Asia/Ho_Chi_Minh`) đỏ trên mã gốc, xanh sau khi sửa.
+- Web 149 test pass.
+- Ảnh fixture local sau hạn: TA và sinh viên đều hiện "Đã đóng" và "vừa đóng", nút "Nộp bài" bị khoá. Ảnh để ngoài repo.

@@ -36,8 +36,7 @@ function LabLinks({ labs, now }: { labs: readonly LabSummary[]; now: number }) {
     <ul className="flex flex-col gap-0.5">
       {labs.map((lab) => {
         const phase = labDisplayPhase(lab.phase, lab.deadline, now);
-        const hint =
-          phase === 'draft' ? null : formatDeadlineHint(lab.deadline, now);
+        const hint = formatDeadlineHint(lab.deadline, now, phase);
         const progress = labProgress(lab, false);
         const detail = [
           lab.title,

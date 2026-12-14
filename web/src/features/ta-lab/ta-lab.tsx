@@ -15,6 +15,8 @@ import {
   Loading,
   Timestamp,
 } from '@/components/status';
+import { effectiveLabPhase } from '@/lib/lab-phase';
+import { useMinuteClock } from '@/lib/minute-clock';
 import { usePageTitle } from '@/lib/page-title';
 import { Button } from '@/ui/button';
 import { PageTabs } from '@/ui/tabs';
@@ -122,6 +124,7 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
   const published =
     review?.published === true || marks.sheet?.published === true;
   const deadline = data && !published ? Date.parse(data.deadline) : NaN;
+  const now = useMinuteClock(data?.deadline);
   const closed = data?.phase === 'closed';
   const attempts =
     deadlineCheck?.deadline === deadline ? deadlineCheck.attempts : 0;
@@ -183,6 +186,9 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
       </>
     );
 
+  const phase = published
+    ? 'closed'
+    : effectiveLabPhase(data.phase, data.deadline, now);
   const pendingAppeals =
     appeals.resource.state === 'ready' ? appeals.resource.data.appeals : [];
   const publicationKnown = review !== undefined || marks.sheet !== undefined;
@@ -200,9 +206,9 @@ function TaLabView({ labId, tab }: { labId: string; tab: Tab }) {
         reserveMeta
         meta={
           <>
-            <PhaseBadge phase={data.phase} deadline={data.deadline} />
+            <PhaseBadge phase={phase} deadline={data.deadline} />
             <Meta label="Hạn nộp">
-              <DeadlineHint deadline={data.deadline} phase={data.phase} />
+              <DeadlineHint deadline={data.deadline} phase={phase} />
             </Meta>
             {review &&
               (published && review.publishedAt ? (

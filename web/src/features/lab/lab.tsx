@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Lab, MyMark, Role } from '@/api';
 import { useCatalog } from '@/api/catalog';
+import { useRefreshOnFocus } from '@/api/use-refresh';
 import { useResource } from '@/api/use-resource';
 import { PhaseBadge } from '@/components/badges';
 import {
@@ -16,7 +17,7 @@ import {
 import { ErrorScreen } from '@/components/error-screen';
 import { Timestamp } from '@/components/status';
 import { formatDeadlineHint, formatNumber } from '@/lib/format';
-import { labDisplayPhase } from '@/lib/lab-phase';
+import { effectiveLabPhase, labDisplayPhase } from '@/lib/lab-phase';
 import { useMinuteClock } from '@/lib/minute-clock';
 import { usePageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
@@ -104,7 +105,15 @@ export function LabPage({ role }: { role: Role }) {
 
 function LabPageView({ labId, role }: { labId: string; role: Role }) {
   const labPath = `/labs/${encodeURIComponent(labId)}`;
-  const { resource, retry, retrying } = useResource<{ lab: Lab }>(labPath);
+  const { resource, retry, retrying } = useResource<{ lab: Lab }>(
+    labPath,
+    true,
+    undefined,
+    {
+      keepDataOnRefreshError: true,
+      queueRefresh: true,
+    },
+  );
   const lab = resource.state === 'ready' ? resource.data.lab : undefined;
   const student = lab !== undefined && role === 'student';
   const { classes, invalidateLabs } = useCatalog();
@@ -123,8 +132,25 @@ function LabPageView({ labId, role }: { labId: string; role: Role }) {
   });
   const record =
     marks.resource.state === 'ready' ? marks.resource.data : undefined;
+  const now = useMinuteClock(lab?.deadline);
+  const phase =
+    lab &&
+    (record?.published
+      ? 'closed'
+      : effectiveLabPhase(lab.phase, lab.deadline, now));
   const visibleLab =
-    lab && record?.published ? { ...lab, phase: 'closed' as const } : lab;
+    lab && phase && phase !== lab.phase ? { ...lab, phase } : lab;
+  // Extensions have no submission event. Recheck at the old deadline and on return.
+  useRefreshOnFocus(retry);
+  const elapsed = student && !record?.published && phase === 'closed';
+  useEffect(() => {
+    if (!elapsed) return;
+    if (lab?.phase === 'open') retry();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') retry();
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [elapsed, lab?.phase, lab?.deadline, retry]);
   const owner = classes.find(
     ({ list }) =>
       list.state === 'ready' && list.labs.some(({ id }) => id === labId),
@@ -298,7 +324,7 @@ function LabSkeleton() {
 function LabMeta({ lab }: { lab: Lab }) {
   const now = useMinuteClock();
   const phase = labDisplayPhase(lab.phase, lab.deadline, now);
-  const hint = phase === 'draft' ? null : formatDeadlineHint(lab.deadline, now);
+  const hint = formatDeadlineHint(lab.deadline, now, phase);
   return (
     <dl className="lab-facts">
       <div>

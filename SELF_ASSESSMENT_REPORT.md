@@ -26,6 +26,8 @@ Tên file nộp: `23120328-23120409-23120410_100.zip`.
 
 - Với 80 bài dồn trong 2 giây, p95 vẫn là 148 giây, vượt SLO 60 giây nhóm tự đặt. Chưa đo tách CPU-time từng bài và thời gian khởi động container, nên chưa biết thêm worker thứ ba có giúp được không.
 - Follow-up rule cảnh báo sớm theo tuổi job (post-mortem mục 7) chưa chạy trên staging.
-- Journal chi phí model của G4 nằm trong bộ nhớ worker: worker restart khi còn entry chưa ghi thì reservation đó mất ([Issue #110](https://github.com/2609-AWAD-23-3/leetkob/issues/110)).
+- Khi worker khởi động lại, các bản ghi chưa lưu trong journal G4 ở RAM bị mất. Reservation vẫn nằm trong DB đến khi hết lease ([Issue #110](https://github.com/2609-AWAD-23-3/leetkob/issues/110)).
+- G4 giữ chỗ theo chi phí ước lượng. Nếu chi phí thực tế cao hơn, tổng chi có thể vượt cap một khoản nhỏ.
+- Chưa xử lý hết các tình huống hiếm khi gỡ sinh viên đang nộp bài, đặt lại mật khẩu trong lúc đăng nhập, gỡ TA đang Publish hoặc xử lý khiếu nại đúng mốc hết hạn.
 - Appeal không reopen được (theo FAQ-14); TA sửa quyết định sai bằng chỉnh điểm có lý do.
 - CI eval gate và production dùng chung spend limit 5 USD/tháng của một workspace.

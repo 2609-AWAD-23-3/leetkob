@@ -6,9 +6,14 @@
 // Usage: see load/README.md.
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import {
+  DEFAULT_COST_METRIC,
   FINAL_STATUSES,
+  countStatus,
+  costQuery,
+  passed,
   buildReport,
   formatReport,
   modelReach,
@@ -16,6 +21,7 @@ import {
   retryDecision,
 } from './lib.mjs';
 
+const started = Date.now();
 const { values: args } = parseArgs({
   options: {
     'base-url': { type: 'string' },
@@ -59,13 +65,13 @@ const config = {
     'LOAD_TIMEOUT_MS',
     900_000,
     10_000,
-    3_600_000,
+    900_000,
   ),
   pollMs: intSetting('', 'LOAD_POLL_MS', 30_000, 1_000, 600_000),
   modelCostCapUsd: process.env.LOAD_MODEL_COST_CAP_USD,
   prometheusUrl: (process.env.LOAD_PROMETHEUS_URL ?? '').replace(/\/+$/, ''),
   prometheusAuth: process.env.LOAD_PROMETHEUS_AUTHORIZATION ?? '',
-  costMetric: process.env.LOAD_COST_METRIC || 'leetkob_lab_model_spend_usd',
+  costMetric: process.env.LOAD_COST_METRIC || DEFAULT_COST_METRIC,
   jsonOut: setting('json-out', 'LOAD_JSON_OUT', ''),
   replayCheck: process.env.LOAD_REPLAY_CHECK !== '0',
   label: setting('label', 'LOAD_LABEL', 'load run'),
@@ -81,17 +87,42 @@ function fail(message) {
   console.error(`load: ${message}`);
   process.exit(2);
 }
-const started = Date.now();
 function log(message) {
   const t = ((Date.now() - started) / 1000).toFixed(1).padStart(7);
   console.error(`[${t}s] ${message}`);
 }
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const budget = new AbortController();
+const { signal } = budget;
+const responsesByPhase = {};
+const sleep = (ms, until = signal) => delay(ms, undefined, { signal: until });
+
+// Record each HTTP attempt, including recovered errors, before reading the body.
+async function trackedFetch(phase, url, options) {
+  signal.throwIfAborted();
+  const counts = (responsesByPhase[phase] ??= {});
+  try {
+    const response = await fetch(url, options);
+    countStatus(counts, response.status);
+    return response;
+  } catch (error) {
+    if (
+      !options.signal.aborted ||
+      options.signal.reason?.name === 'TimeoutError'
+    )
+      countStatus(counts, 0);
+    throw error;
+  }
+}
 
 // ---- HTTP ----------------------------------------------------------------
 
 /** One request; status 0 means the request never got a response. */
-async function request(method, path, { token, body, headers = {} } = {}) {
+async function request(
+  phase,
+  method,
+  path,
+  { token, body, headers = {}, until = signal, timeoutMs = 60_000 } = {},
+) {
   const init = {
     method,
     headers: {
@@ -101,10 +132,14 @@ async function request(method, path, { token, body, headers = {} } = {}) {
       ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.any([until, AbortSignal.timeout(timeoutMs)]),
   };
   try {
-    const response = await fetch(config.baseUrl + path, init);
+    const response = await trackedFetch(
+      phase,
+      phase === 'cost' ? path : config.baseUrl + path,
+      init,
+    );
     const text = await response.text();
     let json = null;
     try {
@@ -114,6 +149,7 @@ async function request(method, path, { token, body, headers = {} } = {}) {
     }
     return { status: response.status, headers: response.headers, json };
   } catch (error) {
+    signal.throwIfAborted();
     return { status: 0, headers: new Headers(), json: null, error };
   }
 }
@@ -138,12 +174,10 @@ async function withRetry(label, send) {
 
 async function login(username, password) {
   const res = await withRetry(`login ${username}`, () =>
-    request('POST', '/auth/login', { body: { username, password } }),
+    request('login', 'POST', '/auth/login', { body: { username, password } }),
   );
   if (res.status !== 200 || !res.json?.accessToken)
-    throw new Error(
-      `login ${username} failed with ${res.status || 'network error'}`,
-    );
+    return { failureStatus: res.status };
   return { token: res.json.accessToken, userId: res.json.user?.id };
 }
 
@@ -197,11 +231,16 @@ async function createLab(taToken) {
   const key = randomUUID();
   const body = labPayload();
   const res = await withRetry('create lab', () =>
-    request('POST', `/classes/${encodeURIComponent(config.classId)}/labs`, {
-      token: taToken,
-      body,
-      headers: { 'idempotency-key': key },
-    }),
+    request(
+      'createLab',
+      'POST',
+      `/classes/${encodeURIComponent(config.classId)}/labs`,
+      {
+        token: taToken,
+        body,
+        headers: { 'idempotency-key': key },
+      },
+    ),
   );
   if (res.status !== 201 || !res.json?.lab?.id)
     throw new Error(`create lab failed with ${res.status || 'network error'}`);
@@ -220,18 +259,18 @@ function openStream(record, labId, onSummary) {
   const ready = new Promise((resolve) => (resolveReady = resolve));
   const run = async () => {
     try {
-      const response = await fetch(
+      const response = await trackedFetch(
+        'sse',
         `${config.baseUrl}/labs/${encodeURIComponent(labId)}/submissions/mine/events`,
         {
           headers: {
             accept: 'text/event-stream',
             authorization: `Bearer ${record.token}`,
           },
-          signal: controller.signal,
+          signal: AbortSignal.any([signal, controller.signal]),
         },
       );
       if (response.status !== 200 || !response.body) {
-        record.sseStatus = response.status;
         resolveReady(false);
         return;
       }
@@ -254,9 +293,8 @@ function openStream(record, labId, onSummary) {
           } else if (event === 'submission') onSummary(payload, 'sse');
         }
       }
-      record.sseClosed = true;
     } catch {
-      if (!controller.signal.aborted) record.sseClosed = true;
+      // Polling recovers dropped streams.
     } finally {
       resolveReady(false);
     }
@@ -274,74 +312,66 @@ async function readCost(labId) {
       reason:
         'the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it',
     };
-  const query = `sum(${config.costMetric}{lab_id="${labId}"})`;
-  try {
-    const res = await fetch(
-      `${config.prometheusUrl}/api/v1/query?query=${encodeURIComponent(query)}`,
-      {
-        headers: config.prometheusAuth
-          ? { authorization: config.prometheusAuth }
-          : {},
-        signal: AbortSignal.timeout(20_000),
-      },
-    );
-    const json = await res.json().catch(() => null);
-    const value = json?.data?.result?.[0]?.value?.[1];
-    if (res.status !== 200 || value === undefined)
+  const query = costQuery(labId, config.costMetric);
+  const url = `${config.prometheusUrl}/api/v1/query?query=${encodeURIComponent(query)}`;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const { status, json } = await request('cost', 'GET', url, {
+      headers: config.prometheusAuth
+        ? { authorization: config.prometheusAuth }
+        : {},
+      timeoutMs: 20_000,
+    });
+    if (status !== 200 || !Array.isArray(json?.data?.result))
       return {
         available: false,
-        reason: `metrics query returned ${res.status}${value === undefined ? ' with no series' : ''}`,
+        reason: `metrics query failed (status ${status || 'network error'})`,
         query,
       };
-    return {
-      available: true,
-      usd: Number(value),
-      source: `Prometheus ${config.costMetric}`,
-      query,
-    };
-  } catch (error) {
-    return {
-      available: false,
-      reason: `metrics query failed: ${error?.name ?? 'error'}`,
-      query,
-    };
+    const series = json.data.result;
+    if (series.length) {
+      const value = series[0]?.value?.[1];
+      if (
+        typeof value !== 'string' ||
+        !value.trim() ||
+        !Number.isFinite(Number(value)) ||
+        Number(value) < 0
+      )
+        return { available: false, reason: 'invalid metrics sample', query };
+      return {
+        available: true,
+        usd: Number(value),
+        source: 'Prometheus',
+        query,
+      };
+    }
+    if (attempt < 3) await sleep(20_000);
   }
+  return {
+    available: false,
+    reason: 'no series after 3 metrics queries',
+    query,
+  };
 }
 
 // ---- run -----------------------------------------------------------------
 
-async function main() {
-  const version = await request('GET', '/version');
-  const versionText =
+async function run(state) {
+  const { records, meta, streams, replays } = state;
+  const version = await request('version', 'GET', '/version');
+  meta.version =
     version.status === 200 && version.json
       ? [version.json.commit, version.json.tag].filter(Boolean).join(' ')
       : null;
-  log(`server version: ${versionText ?? `unavailable (${version.status})`}`);
+  log(`server version: ${meta.version ?? `unavailable (${version.status})`}`);
 
   const ta = await login(config.taUsername, config.taPassword);
+  if (!ta.token)
+    throw new Error(
+      `TA login failed with ${ta.failureStatus || 'network error'}`,
+    );
   const labId = config.labId || (await createLab(ta.token));
+  meta.labId = labId;
   log(`${config.labId ? 'using' : 'created'} lab ${labId} (${config.profile})`);
-
-  const records = Array.from({ length: config.students }, (_, i) => ({
-    student: `${config.studentPrefix}${String(i + 1).padStart(2, '0')}`,
-    token: null,
-    userId: null,
-    firstSentAt: null,
-    lastSentAt: null,
-    acceptedAt: null,
-    finalAt: null,
-    finalStatus: null,
-    finalSource: null,
-    verdict: null,
-    attempts: 0,
-    statuses: [],
-    failureStatus: null,
-    submissionIds: [],
-    replayed: 0,
-    sseStatus: null,
-    sseClosed: false,
-    key: null,
-  }));
 
   // Log in before the burst: the 10-second window covers submits only.
   log(`logging in ${records.length} students`);
@@ -349,17 +379,16 @@ async function main() {
     await Promise.all(
       records.slice(i, i + 10).map(async (r) => {
         const session = await login(r.student, config.password);
-        r.token = session.token;
-        r.userId = session.userId;
+        Object.assign(r, session);
       }),
     );
 
+  const signedIn = records.filter((r) => r.token);
   let finished = 0;
   // Set once every submit has its final answer; until then "all accepted are
   // final" would be judged against a partial count.
   let burstDone = false;
-  let resolveAll;
-  const allFinal = new Promise((resolve) => (resolveAll = resolve));
+  const polling = new AbortController();
   const onSummary = (record) => (summary, source) => {
     if (
       record.finalAt !== null ||
@@ -376,19 +405,20 @@ async function main() {
       burstDone &&
       finished === records.filter((r) => r.acceptedAt !== null).length
     )
-      resolveAll();
+      polling.abort();
   };
 
-  const streams = records.map((r) => openStream(r, labId, onSummary(r)));
-  let readyTimer;
+  for (const r of signedIn) streams.push(openStream(r, labId, onSummary(r)));
+  const readyTimeout = new AbortController();
   const ready = await Promise.race([
     Promise.all(streams.map((s) => s.ready)),
-    new Promise((resolve) => {
-      readyTimer = setTimeout(() => resolve(null), 30_000);
-    }),
+    sleep(30_000, AbortSignal.any([signal, readyTimeout.signal])).then(
+      () => null,
+    ),
   ]);
-  clearTimeout(readyTimer);
+  readyTimeout.abort();
   const open = ready ? ready.filter(Boolean).length : 0;
+  meta.sseStreamsOpen = open;
   log(`SSE streams open: ${open}/${records.length}`);
 
   // The burst: first attempts spread evenly over spreadMs (< 10 s).
@@ -396,7 +426,7 @@ async function main() {
   const step = records.length > 1 ? config.spreadMs / (records.length - 1) : 0;
   log(`sending ${records.length} submissions over ${config.spreadMs}ms`);
   await Promise.all(
-    records.map(async (r, i) => {
+    signedIn.map(async (r, i) => {
       await sleep(Math.max(0, t0 + i * step - Date.now()));
       const key = randomUUID();
       r.key = key;
@@ -406,6 +436,7 @@ async function main() {
         if (r.firstSentAt === null) r.firstSentAt = now;
         r.lastSentAt = now;
         const response = await request(
+          'submit',
           'POST',
           `/labs/${encodeURIComponent(labId)}/submissions`,
           {
@@ -414,7 +445,6 @@ async function main() {
             headers: { 'idempotency-key': key },
           },
         );
-        r.statuses.push(response.status);
         const id = response.json?.submission?.id;
         if (response.status === 201 && id && !r.submissionIds.includes(id))
           r.submissionIds.push(id);
@@ -430,71 +460,58 @@ async function main() {
     }),
   );
   const accepted = records.filter((r) => r.acceptedAt !== null).length;
-  const sentTimes = records.map((r) => r.firstSentAt);
-  log(
-    `accepted ${accepted}/${records.length}; first attempts spanned ${((Math.max(...sentTimes) - Math.min(...sentTimes)) / 1000).toFixed(2)}s`,
-  );
   burstDone = true;
-  if (finished === accepted) resolveAll();
-
-  // Safety net for dropped streams: read the submission like a reload would.
-  let polling = true;
-  const poller = (async () => {
-    while (polling) {
-      await sleep(config.pollMs);
-      if (!polling) break;
+  const untilFinal = AbortSignal.any([signal, polling.signal]);
+  if (finished === accepted) polling.abort();
+  try {
+    while (!untilFinal.aborted) {
+      await sleep(config.pollMs, untilFinal);
       const pending = records.filter(
         (r) => r.acceptedAt !== null && r.finalAt === null,
       );
       log(`waiting: ${finished}/${accepted} final, ${pending.length} pending`);
       for (const r of pending) {
-        // Stop once every result is in: do not wait on the remaining reads.
-        if (!polling) break;
+        if (untilFinal.aborted) break;
         const res = await request(
+          'poll',
           'GET',
           `/submissions/${encodeURIComponent(r.submissionIds[0])}`,
-          { token: r.token },
+          { token: r.token, until: untilFinal },
         );
         if (res.status === 200 && res.json?.submission)
           onSummary(r)(res.json.submission, 'poll');
       }
     }
-  })();
-
-  let deadline;
-  const timedOut = await Promise.race([
-    allFinal.then(() => false),
-    new Promise((resolve) => {
-      deadline = setTimeout(() => resolve(true), config.timeoutMs);
-    }),
-  ]);
-  // A pending timer would keep the process alive after the report.
-  clearTimeout(deadline);
-  polling = false;
-  for (const s of streams) s.close();
-  log(
-    timedOut
-      ? 'timed out waiting for final results'
-      : 'all accepted submissions are final',
-  );
-  await poller.catch(() => {});
+  } catch (error) {
+    if (!polling.signal.aborted) throw error;
+  } finally {
+    for (const stream of streams) stream.close();
+  }
+  signal.throwIfAborted();
 
   // Replay check: send each accepted request once more with the same key, as
   // a client would after a lost response. The server must answer with the
   // same submission; the row count below shows whether it made a new one.
-  const replays = [];
-  if (config.replayCheck)
+  if (replays)
     await Promise.all(
       records
         .filter((r) => r.acceptedAt !== null)
         .map(async (r) => {
           const res = await withRetry(`replay ${r.student}`, () =>
-            request('POST', `/labs/${encodeURIComponent(labId)}/submissions`, {
-              token: r.token,
-              body: { code: SOLUTION },
-              headers: { 'idempotency-key': r.key },
-            }),
+            request(
+              'replay',
+              'POST',
+              `/labs/${encodeURIComponent(labId)}/submissions`,
+              {
+                token: r.token,
+                body: { code: SOLUTION },
+                headers: { 'idempotency-key': r.key },
+              },
+            ),
           );
+          const id = res.json?.submission?.id;
+          if (res.status === 201 && id && !r.submissionIds.includes(id))
+            r.submissionIds.push(id);
           replays.push({
             status: res.status,
             replayed: res.headers.get('idempotent-replayed') === 'true',
@@ -511,12 +528,13 @@ async function main() {
   do {
     const res = await withRetry('list submissions', () =>
       request(
+        'list',
         'GET',
         `/labs/${encodeURIComponent(labId)}/submissions?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
         { token: ta.token },
       ),
     );
-    if (res.status !== 200) {
+    if (res.status !== 200 || !Array.isArray(res.json?.submissions)) {
       listOk = false;
       log(`TA submission list failed with ${res.status}`);
       break;
@@ -529,12 +547,22 @@ async function main() {
     cursor = res.json.nextCursor ?? null;
   } while (cursor);
 
+  if (
+    listOk &&
+    records.every(
+      (r) =>
+        r.acceptedAt === null ||
+        listed.get(r.student)?.includes(r.submissionIds[0]),
+    )
+  )
+    state.listed = listed;
   const items = await request(
+    'review',
     'GET',
     `/labs/${encodeURIComponent(labId)}/review-items`,
     { token: ta.token },
   );
-  const model =
+  state.model =
     items.status === 200 && Array.isArray(items.json?.items)
       ? {
           available: true,
@@ -545,43 +573,71 @@ async function main() {
           available: false,
           reason: `review items returned ${items.status}`,
         };
-  const cost = await readCost(labId);
+  state.cost = await readCost(labId);
+}
 
-  const report = buildReport({
+async function main() {
+  // One budget from startup through all verification, including waits and retries.
+  // Leave five seconds for the report before the grader's 15-minute cutoff.
+  const timer = setTimeout(
+    () => budget.abort(),
+    Math.max(0, started + config.timeoutMs - 5_000 - Date.now()),
+  );
+  const records = Array.from({ length: config.students }, (_, i) => ({
+    student: `${config.studentPrefix}${String(i + 1).padStart(2, '0')}`,
+    token: null,
+    userId: null,
+    firstSentAt: null,
+    lastSentAt: null,
+    acceptedAt: null,
+    finalAt: null,
+    finalStatus: null,
+    finalSource: null,
+    verdict: null,
+    attempts: 0,
+    failureStatus: null,
+    submissionIds: [],
+    replayed: 0,
+    key: null,
+  }));
+  const state = {
     records,
-    listed: listOk ? listed : null,
-    model,
-    cost,
-    replays: config.replayCheck ? replays : null,
+    streams: [],
+    responsesByPhase,
+    listed: null,
+    model: { available: false, reason: 'review items not read' },
+    cost: { available: false, reason: 'cost not read' },
+    replays: config.replayCheck ? [] : null,
     startedAt: started,
-    timedOut,
     meta: {
       label: config.label,
       baseUrl: config.baseUrl,
-      version: versionText,
-      labId,
+      labId: config.labId || null,
       labProfile: config.profile,
       spreadMs: config.spreadMs,
-      sseStreamsOpen: open,
-      finalSeenVia: records.reduce((acc, r) => {
-        if (r.finalSource) acc[r.finalSource] = (acc[r.finalSource] ?? 0) + 1;
-        return acc;
-      }, {}),
+      sseStreamsOpen: 0,
     },
-  });
+  };
+  try {
+    await run(state);
+  } catch (error) {
+    state.error = signal.aborted ? 'time budget exhausted' : error.message;
+  } finally {
+    clearTimeout(timer);
+    for (const stream of state.streams) stream.close();
+  }
+  state.meta.finalSeenVia = records.reduce((acc, r) => {
+    if (r.finalSource) acc[r.finalSource] = (acc[r.finalSource] ?? 0) + 1;
+    return acc;
+  }, {});
+  const report = buildReport({ ...state, timedOut: signal.aborted });
   console.log(formatReport(report));
   console.log('--- JSON ---');
   console.log(JSON.stringify(report, null, 2));
   if (config.jsonOut)
     await writeFile(config.jsonOut, `${JSON.stringify(report, null, 2)}\n`);
 
-  const ok =
-    report.accepted === report.students &&
-    report.withFinalResult === report.accepted &&
-    report.duplicates.studentsWithMoreThanOne === 0 &&
-    report.responses5xx === 0 &&
-    !timedOut;
-  process.exitCode = ok ? 0 : 1;
+  process.exitCode = passed(report) ? 0 : 1;
 }
 
 main().catch((error) => {

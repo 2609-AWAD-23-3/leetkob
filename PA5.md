@@ -33,7 +33,7 @@ Chi tiết đầy đủ (gồm backup Postgres và diễn tập migration `0010`
 ```bash
 cd ~/leetkob
 git fetch --tags origin
-git checkout develop   # hoặc: git checkout --detach pa5
+git checkout --detach pa5
 ./deploy/deploy.sh
 ```
 
@@ -70,9 +70,9 @@ Công cụ: OpenTelemetry SDK trong `leetkob-api` và `leetkob-worker`, gửi qu
   {service_name=~"leetkob-api|leetkob-worker"} | submissionId="<submission id>"
   ```
 
-  Log là JSON có `level`, `time`, `service`, `submissionId`, `requestId`, `traceId`; header xác thực, body request, mật khẩu, token, API key và code bài nộp bị redact ([`src/observability/logger.ts`](src/observability/logger.ts)); log đã grep trên production không chứa key, tên hay MSSV ([Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70#issuecomment-7667707186)).
+  Log JSON có `level`, `time` và `service`. Khi có span đang hoạt động, logger thêm `trace_id` và `span_id`. OTLP giữ nguyên tên thuộc tính `submissionId` để lọc log của một bài nộp. Chỉ log API có `requestId`. Header xác thực, body request, mật khẩu, token, API key và code bài nộp bị redact ([`src/observability/logger.ts`](src/observability/logger.ts)); log đã grep trên production không chứa key, tên hay MSSV ([Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70#issuecomment-7667707186)).
 
-- **Mở trace:** lấy `traceId` trong log rồi mở bằng Tempo. Trace đi từ HTTP request qua `queue.wait` vào worker (`job.process`), `sandbox.judge`, hard rules, `model.call` (thuộc tính `gen_ai.request.model`, token vào/ra, `leetkob.cost_usd`) tới `verdict.persist`. Ví dụ đã kiểm: submission `454315a1-d34d-43b0-b2d0-5546c68925ad`, 3 log line, trace 62 span ([Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70#issuecomment-7667707186)).
+- **Mở trace:** lấy `trace_id` trong log rồi mở bằng Tempo. Trace đi từ HTTP request qua `queue.wait` vào worker (`job.process`), `sandbox.judge`, hard rules, `model.call` (thuộc tính `gen_ai.request.model`, token vào/ra, `leetkob.cost_usd`) tới `verdict.persist`. Ví dụ đã kiểm: submission `454315a1-d34d-43b0-b2d0-5546c68925ad`, 3 log line, trace 62 span ([Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70#issuecomment-7667707186)).
 - **SLO:** 95% submission có judge result cuối (`judged`) trong 60 giây kể từ lúc server nhận bài, cửa sổ 7 ngày; bài `failed` tính là xấu. Metric `leetkob_submission_result_latency_seconds` (có bucket `le="60"`). 60 giây là con số nhóm chọn ([ADR 0004](docs/architecture/decisions/0004-observability-and-slo.md#slo-và-alert)).
 - **Alert** ([`ops/grafana/alerts.json`](ops/grafana/alerts.json)):
   - `SubmissionResultSLOBurn`: trong 10 phút có ít nhất 5 submission và dưới 95% đạt judge result trong 60 giây, giữ 2 phút rồi fire.
@@ -83,16 +83,19 @@ Công cụ: OpenTelemetry SDK trong `leetkob-api` và `leetkob-worker`, gửi qu
 
 ## 4. Load test 80 submissions (`PA05-T08`)
 
-- **Lệnh** (chạy trong container không mount, chỉ cần base URL và mật khẩu chung của tài khoản `pa5.load01`–`pa5.load80` và `pa5.load.ta`):
+- **Chạy trong container** không mount thư mục. Nhập lần lượt mật khẩu chung của `pa5.load01`–`pa5.load80` và `pa5.load.ta`, `LOAD_PROMETHEUS_URL` và `LOAD_PROMETHEUS_AUTHORIZATION` từ `ACCESS.md`. Phúc sẽ cấp token Prometheus chỉ đọc.
 
   ```bash
   docker build -t leetkob-load load
   read -rs LOAD_PASSWORD && export LOAD_PASSWORD
+  read -rs LOAD_PROMETHEUS_URL && export LOAD_PROMETHEUS_URL
+  read -rs LOAD_PROMETHEUS_AUTHORIZATION && export LOAD_PROMETHEUS_AUTHORIZATION
   docker run --rm -e LOAD_BASE_URL=https://app.flytest.io.vn -e LOAD_PASSWORD \
+    -e LOAD_PROMETHEUS_URL -e LOAD_PROMETHEUS_AUTHORIZATION \
     -e "LOAD_LABEL=<nhãn lần chạy>" leetkob-load
   ```
 
-  Tùy chọn: `LOAD_PROMETHEUS_URL` và `LOAD_PROMETHEUS_AUTHORIZATION` (Prometheus chỉ đọc) cùng `LOAD_COST_METRIC=leetkob_lab_model_spend_usd_USD` để script tự đọc chi phí model. Các biến khác ở [`load/README.md`](load/README.md).
+  Script mặc định đọc `leetkob_lab_model_spend_usd_USD`, dùng tên không có hậu tố `_USD` nếu cần và lấy `max by (lab_id)` để tránh cộng trùng giữa các worker. Nếu bỏ qua Prometheus, báo cáo ghi chi phí `unavailable`. Các biến khác ở [`load/README.md`](load/README.md).
 
 - **Kết quả:** [`load/RESULT.md`](load/RESULT.md). Lần chạy chính thức 13/12/2026 trên commit `13dd03d`: 80/80 có kết quả cuối, 0 trùng, 0 5xx, p50 126,9 s, p95 238,2 s, drain 255,3 s, 80 bài tới model với chi phí 0,0125 USD. Thành phần bão hòa đầu tiên là judge worker (một worker, một job một lúc); thay đổi vì điều đó là chạy 2 worker (`WORKER_REPLICAS`, commit `6763e71`). Lần chạy lại trên commit `cbcf792` với 2 worker: 80/80, AC=80 không TLE, 0 trùng, 0 5xx, p50 77,2 s, p95 148,1 s, drain 161,4 s (giảm khoảng 37%), CPU tổng của VPS p95 59%, cao nhất 70%.
 
@@ -117,7 +120,7 @@ Nguồn: [LeeTKOB FAQ](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md
 | [FAQ-04](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-04) | Bài không Accepted không được soát ràng buộc và không vào review queue.                                                                                                                                |
 | [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) | TA sửa đề, test và ràng buộc khi lab chưa có bài nộp; từ lúc lab mở, thêm ràng buộc hoặc tăng mức trừ bị API chặn ([#155](https://github.com/2609-AWAD-23-3/leetkob/pull/155)).                        |
 | [FAQ-08](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-08) | Trước Publish sinh viên chỉ thấy kết quả chấm test; điểm và khoản trừ chỉ hiện sau Publish.                                                                                                            |
-| [FAQ-11](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-11) | Điểm = 10 − tổng khoản trừ của các vi phạm TA xác nhận.                                                                                                                                                |
+| [FAQ-11](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-11) | Bài AC được tính `max(0, 10 − tổng khoản trừ của các vi phạm TA xác nhận)`. Bài không AC nhận 0 điểm.                                                                                                  |
 | [FAQ-12](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-12) | Publish là cuối cùng, không unpublish; chỉnh điểm sau Publish lưu ai, khi nào, vì sao.                                                                                                                 |
 | [FAQ-13](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-13) | Chỉ appeal khoản trừ, mỗi khoản một lần, trong 7 ngày sau Publish; appeal trước Publish nhận `409 appeal-before-publish`.                                                                              |
 | [FAQ-14](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-14) | Không reopen appeal: quyết định là cuối cùng, appeal lần hai nhận `409 appeal-already-exists`. Bước 5 của walkthrough vì vậy không có reopen; TA sửa quyết định sai bằng chỉnh điểm có lý do (FAQ-12). |

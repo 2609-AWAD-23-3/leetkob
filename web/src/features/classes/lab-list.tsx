@@ -23,7 +23,7 @@ function LabRow({
   now: number;
 }) {
   const phase = labDisplayPhase(lab.phase, lab.deadline, now);
-  const hint = phase === 'draft' ? null : formatDeadlineHint(lab.deadline, now);
+  const hint = formatDeadlineHint(lab.deadline, now, phase);
   const progress = labProgress(lab, phase === 'closed');
   const link = (
     <Link
@@ -216,7 +216,7 @@ export function NearestDeadline({
             urgent && 'text-phase-closing-foreground',
           )}
         >
-          {formatDeadlineHint(lab.deadline, now)}
+          {formatDeadlineHint(lab.deadline, now, lab.phase)}
         </span>
         <span className="text-sm text-muted-foreground">
           <Timestamp iso={lab.deadline} precision="minute" />
