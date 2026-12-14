@@ -263,8 +263,13 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
       const classId = lab.rows[0]?.class_id;
       if (!classId) return undefined;
       const published = (await publishedAt(pool, labId)) !== undefined;
-      const students = await pool.query<{ id: string; display_name: string }>(
-        `SELECT u.id, u.display_name FROM class_memberships m
+      const students = await pool.query<{
+        id: string;
+        display_name: string;
+        username: string;
+        student_number: string | null;
+      }>(
+        `SELECT u.id, u.display_name, u.username, u.student_number FROM class_memberships m
          JOIN users u ON u.id = m.user_id
          WHERE m.class_id = $1 AND m.role = 'student'
          ORDER BY u.display_name COLLATE "C", u.id COLLATE "C"`,
@@ -281,6 +286,8 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
         rows.push({
           studentId: student.id,
           displayName: student.display_name,
+          username: student.username,
+          studentNumber: student.student_number,
           submissionId: mark.submissionId,
           score: published ? mark.score : null,
           ...summarizeDeductions(mark.deductions),

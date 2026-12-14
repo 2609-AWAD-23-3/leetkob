@@ -124,6 +124,49 @@ export async function request<T>(
   }
 }
 
+const spreadsheetTypes = {
+  csv: 'text/csv',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+} as const;
+export type SpreadsheetFormat = keyof typeof spreadsheetTypes;
+
+export async function downloadSpreadsheet(
+  path: string,
+  format: SpreadsheetFormat,
+): Promise<void> {
+  const type = spreadsheetTypes[format];
+  const response = await requestResponse(
+    path,
+    {},
+    `${type}, application/problem+json`,
+  );
+  const filename =
+    /^attachment;\s*filename="([A-Za-z0-9_-]+\.(?:csv|xlsx))"$/i.exec(
+      response.headers.get('Content-Disposition') ?? '',
+    )?.[1];
+  if (
+    response.headers.get('Content-Type')?.split(';')[0]?.trim() !== type ||
+    !filename?.toLowerCase().endsWith(`.${format}`)
+  )
+    throw localProblem(
+      'internal',
+      'Máy chủ không trả đúng định dạng bảng điểm.',
+      response.status,
+    );
+
+  const objectUrl = URL.createObjectURL(await response.blob());
+  const download = document.createElement('a');
+  download.href = objectUrl;
+  download.download = filename;
+  document.body.append(download);
+  try {
+    download.click();
+  } finally {
+    download.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  }
+}
+
 export async function openEventStream(path: string, signal: AbortSignal) {
   const response = await requestResponse(path, { signal }, 'text/event-stream');
   if (

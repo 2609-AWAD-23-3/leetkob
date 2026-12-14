@@ -157,12 +157,31 @@ Codex kiểm tra trên thay đổi local từ `4b1a9a9` bằng Chromium và API 
 
 `npm --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` thoát 0, 130 test pass. Web lint, typecheck, build và root format-check thoát 0.
 
+### 2026-12-14 — Rà lại giao diện TA trên QA local
+
+Ảnh 25–26 ghi nhận bảng điểm chỉ hiện menu xuất Excel/CSV sau Publish trong [PR #169](https://github.com/2609-AWAD-23-3/leetkob/pull/169). Ảnh 27–36 chụp trên bản QA có các thay đổi của [PR #170](https://github.com/2609-AWAD-23-3/leetkob/pull/170), gồm Mọi verdict, Quay lại giữ bộ lọc, hồ sơ TA, các mục chặn Publish, lịch sử review và hộp thư khiếu nại.
+
+Codex thao tác bằng Computer Use trên bản local dựa trên `3665996` có thay đổi chưa commit. Web chạy tại `127.0.0.1:5185` với Fastify dùng store in-memory và dữ liệu QA riêng. Lượt này kiểm tra giao diện và điều hướng, chưa tải lại tệp xuất hay gửi thay đổi hồ sơ, mật khẩu hoặc quyết định review.
+
+| Màn hình | Kết quả quan sát | Ảnh |
+| --- | --- | --- |
+| Bảng điểm | Lab đã Publish có nút **Xuất bảng điểm**, mở menu **Excel (.xlsx)** và **CSV (.csv)**. Lab chưa Publish chưa có nút xuất. | [25 — Menu xuất](screens/25-ta-menu-xuat-excel-csv.jpg), [26 — Bảng điểm chưa Publish](screens/26-ta-bang-diem-chua-publish.jpg) |
+| Mọi verdict | Lab QA có 4 verdict, gồm 2 `pass` và 2 `violation`. Tab hiển thị cả `pass` ngoài mẫu review. | [27 — Mọi verdict](screens/27-ta-moi-verdict.jpg) |
+| Quay lại từ chi tiết review | Chọn lọc `pass` trong **Mọi verdict**, mở Student One rồi bấm **Quay lại**. URL trở về `/app/labs/qa-t15-ready/all?filter=pass`, bộ lọc vẫn được chọn và hàng sinh viên chỉ có `violation` được lọc khỏi bảng. | [28 — Chi tiết review](screens/28-ta-chi-tiet-review-quay-lai.jpg), [29 — Quay lại với bộ lọc pass](screens/29-ta-quay-lai-giu-bo-loc.jpg) |
+| Hồ sơ TA | Mục **Tài khoản của tôi** hiển thị username `qa.ta1`, vai trò TA và các thao tác **Sửa thông tin**, **Đổi mật khẩu**. Đã mở và hủy form sửa thông tin. | [30 — Tài khoản TA](screens/30-ta-tai-khoan-cua-toi.jpg), [31 — Form sửa hồ sơ](screens/31-ta-form-sua-ho-so.jpg) |
+| Review queue và chi tiết review | Hàng chờ liệt kê 3 mục chặn Publish, gồm 1 bài chấm lỗi và 2 mục chờ TA. Lưu `violation` khi thiếu dòng bằng chứng hiện nhắc chọn ít nhất một dòng. Review đã Publish hiện trạng thái khóa và mở được lịch sử. | [32 — Mục chặn Publish](screens/32-ta-review-queue-blocker.jpg), [35 — Thiếu dòng bằng chứng](screens/35-ta-review-thieu-dong-bang-chung.jpg), [36 — Lịch sử sau Publish](screens/36-ta-lich-su-review-sau-publish.jpg) |
+| Khiếu nại | Inbox hiển thị khiếu nại chờ xử lý của hai lớp QA. Chi tiết khiếu nại đã chấp nhận hiển thị lý do bằng tiếng Việt đúng dấu. | [33 — Inbox của TA](screens/33-ta-khieu-nai-cac-lop.jpg), [34 — Chi tiết đã quyết định](screens/34-ta-chi-tiet-khieu-nai-da-quyet.jpg) |
+
+Trạng thái hiển thị đếm ngược sau hạn tiếp tục theo dõi tại [PR #168](https://github.com/2609-AWAD-23-3/leetkob/pull/168).
+
+**Kiểm tra tệp xuất.** Từ menu ở ảnh 25, TA tải `bang-diem-qa-inbox-b.xlsx` và `bang-diem-qa-inbox-b.csv`. Mở lại workbook tải về bằng ExcelJS và đọc trực tiếp thuộc tính sheet **Bảng điểm**. Độ rộng cột MSSV, Họ tên, Username và Điểm lần lượt là 18, 42, 36 và 12 đơn vị Excel. Dòng tiêu đề cao 28 pt, dòng dữ liệu QA cao 22 pt. Cột Họ tên bật xuống dòng, tiêu đề được cố định và vùng lọc là `A1:D2`. CSV có UTF-8 BOM, dấu tiếng Việt và cùng dữ liệu với workbook. Điểm 8 của sinh viên QA khớp với bảng điểm trên ảnh 25.
+
 ## Lệch với Issue và contract
 
 - Danh sách bài nộp và verdict lấy tên sinh viên từ `GET /labs/{labId}/marks`, vì review queue chỉ có `studentId` (T13, khoảng trống thiết kế 3).
 - Đổi mã mời luôn gọi `POST /admin/classes/{classId}/invite-code`, kể cả với TA; contract cho TA của lớp dùng endpoint này.
 
-## Giới hạn
+## Giới hạn ghi nhận trong walkthrough ban đầu
 
 - **Giao diện TA tải lại khi quay về tab.** Backend SSE cho TA đã merge ở [PR T10 #156](https://github.com/2609-AWAD-23-3/leetkob/pull/156). Phần nối UI theo dõi ở [issue T10 #74](https://github.com/2609-AWAD-23-3/leetkob/issues/74).
 - Breadcrumb ở trang chi tiết review và khiếu nại chỉ hiện nhãn, chưa có tên lớp và lab.

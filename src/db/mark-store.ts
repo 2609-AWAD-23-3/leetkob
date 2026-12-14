@@ -70,6 +70,11 @@ export interface LabMarkRow {
   rejectedAppealCount: number;
 }
 
+export interface LabMarkRosterRow extends LabMarkRow {
+  username: string;
+  studentNumber: string | null;
+}
+
 // Where a submission belongs, for authorization in the API.
 export interface SubmissionPlace {
   submissionId: string;
@@ -115,7 +120,7 @@ export interface MarkStore {
     submissionId: string,
   ): Promise<SubmissionPlace | undefined>;
   // One row per student member of the lab's class, by display name.
-  listLabMarks(labId: string): Promise<LabMarkRow[] | undefined>;
+  listLabMarks(labId: string): Promise<LabMarkRosterRow[] | undefined>;
   // Steps 4-9 of the appeal check order, in one transaction that locks the
   // submission. The caller has checked session, role and ownership. The
   // deadline and createdAt use the clock read on entry, before waiting for

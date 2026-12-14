@@ -430,6 +430,82 @@ export function addMarksOpenApi(document: Document): void {
       },
     },
   };
+  document.paths!['/labs/{labId}/marks/export.csv'] = {
+    get: {
+      tags: ['Marks'],
+      operationId: 'exportLabMarksCsv',
+      summary: 'Tải bảng điểm CSV của lab sau Publish',
+      description:
+        'Chỉ TA phụ trách lớp. Một dòng mỗi sinh viên. Cột MSSV và điểm để trống lần lượt khi chưa có mã hoặc không có bài được tính.',
+      security,
+      parameters: [path('labId', 'lab-sort')],
+      responses: {
+        200: {
+          description: 'UTF-8 CSV with a BOM and CRLF line endings.',
+          headers: {
+            ...noStore,
+            'Content-Disposition': {
+              schema: { type: 'string' },
+              example: 'attachment; filename="bang-diem-lab-sort.csv"',
+            },
+          },
+          content: {
+            'text/csv': {
+              schema: { type: 'string' },
+              example:
+                'MSSV,Họ tên,Username,Điểm\r\n"QA001","Sinh viên Demo","student.demo",8.5\r\n',
+            },
+          },
+        },
+        400: validation,
+        ...common,
+        404: labNotFound,
+        409: error(
+          409,
+          'lab-not-published',
+          'Export is available after Publish.',
+        ),
+      },
+    },
+  };
+  document.paths!['/labs/{labId}/marks/export.xlsx'] = {
+    get: {
+      tags: ['Marks'],
+      operationId: 'exportLabMarksXlsx',
+      summary: 'Tải bảng điểm Excel của lab sau Publish',
+      description:
+        'Chỉ TA phụ trách lớp. MSSV là văn bản, điểm là số và được lấy từ bảng điểm tại lúc xuất.',
+      security,
+      parameters: [path('labId', 'lab-sort')],
+      responses: {
+        200: {
+          description:
+            'An Excel workbook with one sheet, a frozen header row and filters.',
+          headers: {
+            ...noStore,
+            'Content-Disposition': {
+              schema: { type: 'string' },
+              example: 'attachment; filename="bang-diem-lab-sort.xlsx"',
+            },
+          },
+          content: {
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+              {
+                schema: { type: 'string', format: 'binary' },
+              },
+          },
+        },
+        400: validation,
+        ...common,
+        404: labNotFound,
+        409: error(
+          409,
+          'lab-not-published',
+          'Export is available after Publish.',
+        ),
+      },
+    },
+  };
   document.paths!['/submissions/{submissionId}/mark'] = {
     get: {
       tags: ['Marks'],

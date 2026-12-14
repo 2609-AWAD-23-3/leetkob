@@ -128,3 +128,15 @@ OpenAI Codex xử lý góp ý P2 của Phúc trên nền `761f2d6aa374816b0aafa4
 - **Rejected:** Bản đầu áp dụng điều kiện chưa có bài nộp và chưa Publish cho mọi thay đổi ràng buộc. Đối chiếu [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) phát hiện các thao tác thêm ràng buộc hoặc tăng mức trừ từ lúc mở lab vẫn phải bị chặn. Đã sửa API, thêm test ở đúng thời điểm mở và thêm nhãn cập nhật cuối trên đề bài.
 - **Kiểm tra:** Contract lab 16 test, 2 test PostgreSQL tập trung và 2 test giao diện tập trung đều thoát 0. Kiểm tra trên Chromium với API local in-memory xác nhận lưu thay đổi, hiện lịch sử và giải thích khi lab có bài nộp bị khóa. `npm test` thoát 0 với 748 pass và 4 suite PostgreSQL được chạy riêng. Lint, type-check, format-check, web build và kiểm tra diff đạt.
 - **Lượt chạy đầy đủ:** `npm run test:db` thoát 0 với 176 pass. Lượt Vitest mặc định chạy cùng các bộ kiểm tra khác thoát 1 với 122 pass và 8 lỗi chờ UI hoặc timeout. Chạy lại bằng `npm --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` thoát 0 với 130 pass.
+
+## 2026-12-14 — Chụp lại giao diện TA
+
+OpenAI Codex dùng Computer Use để thao tác trên bản local dựa trên `3665996` với các thay đổi chưa commit và dữ liệu QA trong bộ nhớ. Ảnh 25–36 ghi nhận menu Excel/CSV theo trạng thái Publish, tab Mọi verdict, bộ lọc khi quay lại, hồ sơ TA, mục chặn Publish, khiếu nại và chi tiết review. Lượt này kiểm UI bằng trình duyệt và cập nhật biên bản. Chưa tải lại tệp xuất, gửi thay đổi hồ sơ hoặc chạy lại bộ test ứng dụng.
+
+`npm.cmd run format-check` và `git diff --check` thoát 0. Kiểm tra liên kết tìm thấy đủ 36 ảnh được tham chiếu và mở được cả 12 ảnh JPEG mới.
+
+## 2026-12-14 — Kiểm lại tệp xuất bảng điểm
+
+OpenAI Codex tải Excel và CSV từ bảng điểm QA bằng Computer Use, đọc lại workbook với ExcelJS và đối chiếu từng cột với CSV. So sánh đầu tiên dùng sai username và MSSV của fixture. Sau khi lấy dữ liệu từ cả hai tệp, kết quả trùng nhau và điểm khớp giao diện. Ghi lại kích thước dòng và cột trong [biên bản](README.md).
+
+Nhánh export được tách từ `develop` tại `f8ff5ee`. Test contract ban đầu tham chiếu API sửa hồ sơ trong checkout QA. Test trên nhánh riêng phát hiện lỗi này và thiếu import ExcelJS. Đã chuyển dữ liệu liên hệ vào fixture và bổ sung import. `npm.cmd test` thoát 0 với 755 pass và 4 nhóm PostgreSQL chạy riêng. Nhóm PostgreSQL Bảng điểm có 14/14 pass. Lượt test web đầu có hai lỗi chờ tiêu đề ở màn sinh viên. Chạy lại `npm.cmd --prefix web test -- --maxWorkers=1 --testTimeout=15000` với `TZ=Asia/Ho_Chi_Minh` cho 146/146 pass. Lint, type check, format-check, web build và `git diff --check` đều thoát 0.

@@ -79,6 +79,8 @@ Scores and deductions are JSON numbers with at most two decimal places. `score` 
 | --- | --- | --- |
 | `GET /labs/{labId}/marks/mine` | student member | `200 { labId, published: false }` before Publish; `200 { labId, published: true, publishedAt, appealDeadline, mark }` after |
 | `GET /labs/{labId}/marks` | TA of the class | `200 { labId, published, publishedAt, appealDeadline, marks: [{ studentId, displayName, submissionId, score, deductionCount, deductionTotal, pendingAppealCount, acceptedAppealCount, rejectedAppealCount }] }`, one row per student member, ordered by display name. Before Publish `score` is `null` |
+| `GET /labs/{labId}/marks/export.csv` | TA of the class, after Publish | `200 text/csv; charset=utf-8`, attachment `bang-diem-{labId}.csv` |
+| `GET /labs/{labId}/marks/export.xlsx` | TA of the class, after Publish | `200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, attachment `bang-diem-{labId}.xlsx` |
 | `GET /submissions/{submissionId}/mark` | TA of the class; or the owner student after Publish | `200 { mark }` |
 | `POST /submissions/{submissionId}/mark-adjustments` | TA of the class | Body `{ score, reason }`. `201 { mark }` with a new `adjustment` event |
 | `POST /submissions/{submissionId}/appeals` | owner student | Body `{ constraintId, explanation }`. `201 { appeal }`, `Location: /appeals/{id}` |
@@ -89,6 +91,16 @@ Scores and deductions are JSON numbers with at most two decimal places. `score` 
 `deductionCount` counts active deductions. `deductionTotal` sums their points and rounds to two decimals. The total can exceed 10 points. An accepted appeal removes its deduction from that total and contributes to `acceptedAppealCount`. A rejected appeal keeps its deduction active. Manual adjustments contribute to `score` through the mark history.
 
 `appealDeadline = publishedAt + 7 × 24 hours`. An appeal received at or after it is late. Time comes from the server clock when the request arrives, as for submissions.
+
+### Marks export
+
+The export uses the marks sheet's current roster, row order and score calculation, including accepted appeals and manual adjustments recorded by the time each mark is read. The header is `MSSV,Họ tên,Username,Điểm`. A missing MSSV or a student without a counted submission gets an empty cell. A counted submission graded zero exports `0`. Scores use a decimal point. Email and source code are excluded. A class with no students yields the header only.
+
+The comma-separated file uses a UTF-8 BOM, CRLF and quoted text fields. A single quote is prepended to text that could otherwise be interpreted as a spreadsheet formula. Import MSSV as text when using a spreadsheet that automatically parses numeric cells and strips leading zeros.
+
+The XLSX workbook has one sheet named `Bảng điểm` with the same columns and row order. MSSV, names and usernames are text cells. Score is a numeric cell displayed with two decimal places. Missing values are blank cells. The header row is styled, frozen and filterable. Column widths and row heights are set in the workbook, and long names wrap.
+
+Both endpoints check session, role and current class assignment before checking publication. They return `401 unauthenticated` without a valid session, `403 forbidden` for an admin or student, `404 not-found` for a TA outside the lab's class or a missing lab, and `409 lab-not-published` for an assigned TA before Publish. Every response uses `Cache-Control: no-store`.
 
 ### Check order for `POST /submissions/{submissionId}/appeals`
 

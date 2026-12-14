@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
+import ExcelJS from 'exceljs';
 import { createApp } from '../../dist/api/app.js';
 import {
   createInMemoryStore,
@@ -23,7 +24,7 @@ const AC = {
 };
 const CODE = 'int main() {}';
 
-async function harness(t) {
+async function harness(t, { csvRoster = false } = {}) {
   let now = Date.parse(START);
   const clock = () => new Date(now);
   const seed = createStoreSeed();
@@ -40,6 +41,26 @@ async function harness(t) {
     classId: 'class-2',
     role: 'student',
   });
+  if (csvRoster) {
+    const student = seed.users.find(({ id }) => id === 'student-1');
+    Object.assign(student, {
+      displayName: 'Nguyễn, "An"',
+      studentNumber: '00123',
+      email: 'private@example.test',
+    });
+    seed.users.push({
+      id: 'student-4',
+      username: 'student4',
+      displayName: '=1+1',
+      role: 'student',
+      passwordHash: 'test-hash-student4',
+    });
+    seed.memberships.push({
+      userId: 'student-4',
+      classId: 'class-1',
+      role: 'student',
+    });
+  }
   let next = 0;
   const { store } = createInMemoryStore({
     seed,
@@ -642,7 +663,135 @@ test('marks: the TA adjusts a published mark with a reason; history keeps the ol
   );
 });
 
-test('marks: OpenAPI lists the 8 operations; examples run and error examples match', async (t) => {
+test('marks exports CSV and XLSX only for the assigned TA after Publish, with current scores and protected text', async (t) => {
+  const h = await harness(t, { csvRoster: true });
+  const path = `/labs/${LAB}/marks/export.csv`;
+  const csv = (user = 'ta-1') => h.call(user, 'GET', path);
+  const xlsxPath = `/labs/${LAB}/marks/export.xlsx`;
+  for (const url of [path, xlsxPath]) {
+    assertProblem(await h.call(undefined, 'GET', url), 401, 'unauthenticated');
+    assertProblem(await h.call('student-1', 'GET', url), 403, 'forbidden');
+    assertProblem(await h.call('admin-1', 'GET', url), 403, 'forbidden');
+    assertProblem(await h.call('ta-2', 'GET', url), 404, 'not-found');
+    assertProblem(
+      await h.call('ta-1', 'GET', url.replace(LAB, 'missing')),
+      404,
+      'not-found',
+    );
+    assertProblem(await h.call('ta-1', 'GET', url), 409, 'lab-not-published');
+  }
+  await h.publish();
+  assertProblem(await csv('ta-2'), 404, 'not-found');
+  assertProblem(await h.call('ta-2', 'GET', xlsxPath), 404, 'not-found');
+
+  const exported = await csv();
+  assert.equal(exported.statusCode, 200, exported.body);
+  assert.equal(exported.headers['content-type'], 'text/csv; charset=utf-8');
+  assert.equal(exported.headers['cache-control'], 'no-store');
+  assert.equal(
+    exported.headers['content-disposition'],
+    'attachment; filename="bang-diem-lab-sort.csv"',
+  );
+  const initial = [
+    '\uFEFFMSSV,Họ tên,Username,Điểm',
+    `"","'=1+1","student4",`,
+    '"00123","Nguyễn, ""An""","student1",10',
+    '"","Student Two","student2",3',
+    '',
+  ].join('\r\n');
+  assert.equal(exported.body, initial);
+  const xlsx = async () => {
+    const response = await h.call('ta-1', 'GET', xlsxPath);
+    assert.equal(response.statusCode, 200);
+    assert.equal(
+      response.headers['content-type'],
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    assert.equal(response.headers['cache-control'], 'no-store');
+    assert.equal(
+      response.headers['content-disposition'],
+      'attachment; filename="bang-diem-lab-sort.xlsx"',
+    );
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(response.rawPayload);
+    assert.equal(book.worksheets.length, 1);
+    const sheet = book.getWorksheet('Bảng điểm');
+    assert.ok(sheet);
+    return sheet;
+  };
+  const sheet = await xlsx();
+  assert.deepEqual(sheet.getRow(1).values.slice(1), [
+    'MSSV',
+    'Họ tên',
+    'Username',
+    'Điểm',
+  ]);
+  assert.equal(sheet.getRow(1).font.bold, true);
+  assert.equal(sheet.getRow(1).height, 28);
+  assert.equal(sheet.getRow(3).height, 22);
+  assert.deepEqual(
+    sheet.columns.map(({ width }) => width),
+    [18, 42, 36, 12],
+  );
+  assert.equal(sheet.views[0].ySplit, 1);
+  assert.equal(sheet.autoFilter, 'A1:D4');
+  assert.equal(sheet.getCell('B2').type, ExcelJS.ValueType.String);
+  assert.equal(sheet.getCell('B2').value, '=1+1');
+  assert.equal(sheet.getCell('A3').value, '00123');
+  assert.equal(sheet.getCell('B3').value, 'Nguyễn, "An"');
+  assert.equal(sheet.getCell('D3').value, 10);
+  assert.equal(sheet.getCell('D3').numFmt, '0.00');
+  assert.equal(sheet.getCell('D2').value, null);
+  assert.equal(sheet.getCell('A4').value, null);
+  assert.equal(sheet.getCell('D4').value, 3);
+  const { marks } = (await h.call('ta-1', 'GET', `/labs/${LAB}/marks`)).json();
+  assert.equal(
+    marks.some((row) => 'username' in row || 'studentNumber' in row),
+    false,
+  );
+
+  const appeal = await h.call(
+    'student-2',
+    'POST',
+    `/submissions/${h.two.id}/appeals`,
+    appealBody('c1'),
+  );
+  assert.equal(appeal.statusCode, 201, appeal.body);
+  const decision = await h.call(
+    'ta-1',
+    'POST',
+    `/appeals/${appeal.json().appeal.id}/decision`,
+    {
+      decision: 'accepted',
+      reason: 'The deduction should be removed.',
+    },
+  );
+  assert.equal(decision.statusCode, 200, decision.body);
+  assert.equal(
+    (await csv()).body,
+    initial.replace('"student2",3', '"student2",6'),
+  );
+  assert.equal((await xlsx()).getCell('D4').value, 6);
+  for (const score of [8.5, 0]) {
+    const adjusted = await h.call(
+      'ta-1',
+      'POST',
+      `/submissions/${h.two.id}/mark-adjustments`,
+      {
+        score,
+        reason: 'Adjust the published mark.',
+      },
+    );
+    assert.equal(adjusted.statusCode, 201, adjusted.body);
+    assert.equal(
+      (await csv()).body,
+      initial.replace('"student2",3', `"student2",${score}`),
+    );
+    assert.equal((await xlsx()).getCell('D4').value, score);
+  }
+});
+
+test('marks: OpenAPI lists the operations; examples run and error examples match', async (t) => {
   const h = await harness(t);
   const spec = (await h.app.inject('/docs/json')).json();
   const operations = Object.entries(spec.paths)
@@ -654,6 +803,8 @@ test('marks: OpenAPI lists the 8 operations; examples run and error examples mat
     'GET /appeals/{appealId}',
     'GET /labs/{labId}/appeals',
     'GET /labs/{labId}/marks',
+    'GET /labs/{labId}/marks/export.csv',
+    'GET /labs/{labId}/marks/export.xlsx',
     'GET /labs/{labId}/marks/mine',
     'GET /submissions/{submissionId}/mark',
     'POST /appeals/{appealId}/decision',
@@ -668,6 +819,27 @@ test('marks: OpenAPI lists the 8 operations; examples run and error examples mat
       operation,
     );
   }
+  const csv = spec.paths['/labs/{labId}/marks/export.csv'].get.responses;
+  const xlsx = spec.paths['/labs/{labId}/marks/export.xlsx'].get.responses;
+  assert.equal(
+    xlsx[200].content[
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    ].schema.format,
+    'binary',
+  );
+  assert.match(
+    xlsx[409].content['application/problem+json'].example.type,
+    /lab-not-published$/,
+  );
+  assert.equal(csv[200].content['text/csv'].schema.type, 'string');
+  assert.equal(
+    csv[200].headers['Content-Disposition'].example,
+    'attachment; filename="bang-diem-lab-sort.csv"',
+  );
+  assert.match(
+    csv[409].content['application/problem+json'].example.type,
+    /lab-not-published$/,
+  );
   assert.deepEqual(
     Object.keys(spec.components.schemas.Deduction.properties).sort(),
     [
