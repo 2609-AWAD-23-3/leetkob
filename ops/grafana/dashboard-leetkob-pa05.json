@@ -140,12 +140,12 @@
         {
           "refId": "A",
           "legendFormat": "spend {{lab_id}}",
-          "expr": "max by (lab_id) (leetkob_lab_model_spend_usd)"
+          "expr": "max by (lab_id) (leetkob_lab_model_spend_usd_USD) or max by (lab_id) (leetkob_lab_model_spend_usd)"
         },
         {
           "refId": "B",
           "legendFormat": "cap {{lab_id}}",
-          "expr": "max by (lab_id) (leetkob_lab_model_cap_usd)"
+          "expr": "max by (lab_id) (leetkob_lab_model_cap_usd_USD) or max by (lab_id) (leetkob_lab_model_cap_usd)"
         }
       ],
       "fieldConfig": {
