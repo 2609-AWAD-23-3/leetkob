@@ -6,7 +6,7 @@ Mục 0 là schema Postgres hiện hành, chốt ở PA05-T14 ([Issue #113](http
 
 **Thực hiện:** Vượng (vinny2707). **Reviewer:** Phúc (BHVPhuc). Contract nguồn: [classes.md](../contract/classes.md), [marks-appeals.md](../contract/marks-appeals.md), [review-queue.md](../contract/review-queue.md). Quy tắc database: [plan PA05 mục 2a](../plans/PA05.md).
 
-Migration nằm ở [src/db/migrations/](../../src/db/migrations/). Chỉ thêm migration mới. PA05 thêm `0009_jobs_trace_context` (T06), `0010_pa05_classes_appeals_marks` (T14), `0011_lab_deadline_changes` và `0012_lab_content_changes` (T05).
+Migration nằm ở [src/db/migrations/](../../src/db/migrations/). Chỉ thêm migration mới. PA05 thêm `0009_jobs_trace_context` (T06), `0010_pa05_classes_appeals_marks` (T14), `0011_lab_deadline_changes` và `0012_lab_content_changes` (T05), cùng `0013_user_contact_details` (#167).
 
 ### 0.1 Bảng và quan hệ
 
@@ -36,7 +36,7 @@ erDiagram
 
 | Bảng | Một dòng là | Khoá và ràng buộc chính | Từ |
 | --- | --- | --- | --- |
-| `users` | Tài khoản `admin`, `TA` hoặc `student` | `username` unique sau khi chuẩn hoá | 0001, 0003 |
+| `users` | Tài khoản `admin`, `TA` hoặc `student` | `username` unique sau khi chuẩn hoá. `email` là thông tin liên hệ tùy chọn. `student_number` là MSSV tùy chọn, chỉ dành cho sinh viên và unique khi được đặt. | 0001, 0003, 0013 |
 | `classes` | Lớp | `invite_code` 8 ký tự trong `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, unique, not null; `name` 1–100 ký tự sau trim; `created_at` | 0001, **0010** |
 | `class_memberships` | Một người trong một lớp với vai trò `TA` hoặc `student` | PK `(user_id, class_id)`; index `(class_id, role)` | 0001, **0010** |
 | `sessions` | Phiên đăng nhập (chỉ lưu SHA-256 của token) | | 0001 |

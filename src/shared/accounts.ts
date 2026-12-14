@@ -35,6 +35,13 @@ export function isValidDisplayName(value: string): boolean {
   );
 }
 
+export function isValidContactEmail(value: string): boolean {
+  return (
+    value.length <= 254 &&
+    /^[^\s@\p{Cc}]+@[^.\s@\p{Cc}]+(?:\.[^.\s@\p{Cc}]+)+$/u.test(value)
+  );
+}
+
 export function validateAccount(input: {
   username: string;
   displayName: string;

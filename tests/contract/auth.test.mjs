@@ -3,7 +3,15 @@ import test from 'node:test';
 import { createApp } from '../../dist/api/app.js';
 import { createInMemoryStore } from '../../dist/db/index.js';
 import { hashSessionToken } from '../../dist/api/auth/session.js';
-import { assertAuthFlow } from '../support/auth-flow.mjs';
+import {
+  assertAuthFlow,
+  assertSelfServiceFlow,
+} from '../support/auth-flow.mjs';
+
+test('self-service auth updates only the caller profile and revokes every session on password change', async (t) => {
+  const { store } = createInMemoryStore();
+  await assertSelfServiceFlow(store, t);
+});
 
 test('auth contract: malformed Unicode passwords and invalid display text return 400', async (t) => {
   const { store } = createInMemoryStore();

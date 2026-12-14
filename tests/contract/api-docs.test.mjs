@@ -9,7 +9,7 @@ import {
 } from '../../dist/db/seeds/demo-accounts.js';
 import { passwords } from '../../dist/shared/passwords.js';
 
-test('API docs serve local Swagger UI, assets and the four active auth operations', async (t) => {
+test('API docs serve local Swagger UI, assets and the active auth operations', async (t) => {
   const { store } = createInMemoryStore();
   const app = createApp({ auth: { store } });
   t.after(() => app.close());
@@ -36,6 +36,7 @@ test('API docs serve local Swagger UI, assets and the four active auth operation
   assert.equal(spec.openapi, '3.0.3');
   assert.equal(spec.servers[0].url, '/');
   assert.deepEqual(Object.keys(spec.paths).sort(), [
+    '/auth/change-password',
     '/auth/login',
     '/auth/logout',
     '/auth/me',
@@ -44,6 +45,18 @@ test('API docs serve local Swagger UI, assets and the four active auth operation
   for (const path of ['/auth/register', '/auth/login'])
     assert.deepEqual(spec.paths[path].post.security, []);
   assert.deepEqual(spec.paths['/auth/me'].get.security, [{ bearerAuth: [] }]);
+  assert.deepEqual(spec.paths['/auth/me'].patch.security, [{ bearerAuth: [] }]);
+  assert.deepEqual(spec.paths['/auth/change-password'].post.security, [
+    { bearerAuth: [] },
+  ]);
+  assert.equal(
+    spec.components.schemas.OwnProfileInput.additionalProperties,
+    false,
+  );
+  assert.deepEqual(spec.components.schemas.ChangePasswordInput.required, [
+    'currentPassword',
+    'newPassword',
+  ]);
   assert.deepEqual(spec.paths['/auth/logout'].post.security, [
     { bearerAuth: [] },
   ]);

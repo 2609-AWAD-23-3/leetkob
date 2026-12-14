@@ -138,7 +138,11 @@ export const createSemanticEvaluator = (
       await deps.getIdentity(context.submission),
     );
     const originalLines = splitLines(context.submission.code);
-    const sanitized = sanitizeCode(context.submission.code, identity.parts);
+    const sanitized = sanitizeCode(
+      context.submission.code,
+      identity.parts,
+      identity.studentNumber,
+    );
     const sanitizedLines = splitLines(sanitized);
     const prompt = buildPrompt({
       statement: context.lab.statement,

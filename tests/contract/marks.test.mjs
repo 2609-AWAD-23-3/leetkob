@@ -93,9 +93,9 @@ async function harness(t, { csvRoster = false } = {}) {
       headers: user ? headers[user] : {},
       ...(payload === undefined ? {} : { payload }),
     });
-  const judge = async (studentId, values) => {
+  const judge = async (studentId, values, labId = LAB) => {
     const submission = await store.submit({
-      labId: LAB,
+      labId,
       studentId,
       code: CODE,
     });
@@ -124,18 +124,18 @@ async function harness(t, { csvRoster = false } = {}) {
   // Walkthrough steps 2-3: student-1 complies, student-2 violates both.
   const one = await judge('student-1', { c1: 'pass', c2: 'pass' });
   const two = await judge('student-2', { c1: 'violation', c2: 'violation' });
-  const publish = async () => {
+  const publish = async (labId = LAB, taId = 'ta-1') => {
     now = Date.parse(FIXTURE_DEADLINE);
-    for (const item of await store.listReviewQueue(LAB))
+    for (const item of await store.listReviewQueue(labId))
       if (item.verdict === 'violation')
         await store.decide({
           itemId: item.id,
           decision: 'violation',
-          taId: 'ta-1',
+          taId,
         });
-    await store.confirmPasses({ labId: LAB, taId: 'ta-1' });
+    await store.confirmPasses({ labId, taId });
     assert.equal(
-      (await store.publishLab({ labId: LAB, publishedBy: 'ta-1' })).kind,
+      (await store.publishLab({ labId, publishedBy: taId })).kind,
       'published',
     );
   };
@@ -146,6 +146,7 @@ async function harness(t, { csvRoster = false } = {}) {
     one,
     two,
     publish,
+    judge,
     set: (iso) => {
       now = Date.parse(iso);
     },
@@ -795,6 +796,7 @@ test('marks: OpenAPI lists the operations; examples run and error examples match
   const h = await harness(t);
   const spec = (await h.app.inject('/docs/json')).json();
   const operations = Object.entries(spec.paths)
+    .filter(([path]) => path !== '/ta/appeals')
     .flatMap(([path, item]) =>
       Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
     )
@@ -901,4 +903,111 @@ test('marks: OpenAPI lists the operations; examples run and error examples match
   );
   assert.equal(adjusted.statusCode, 201, adjusted.body);
   assert.equal(adjusted.json().mark.score, 8.5);
+});
+
+test('TA appeals inbox spans assigned labs, scopes by membership and defaults to pending', async (t) => {
+  const h = await harness(t);
+  const { statement, deadline, limits, tests, constraints } =
+    await h.store.getLab(LAB);
+  const content = { statement, deadline, limits, tests, constraints };
+  const secondLab = await h.store.createLab({
+    ...content,
+    title: 'Second lab',
+    classId: 'class-1',
+    createdBy: 'ta-1',
+  });
+  const externalLab = await h.store.createLab({
+    ...content,
+    title: 'Other class lab',
+    classId: 'class-2',
+    createdBy: 'ta-2',
+  });
+  const second = await h.judge(
+    'student-2',
+    { c1: 'violation', c2: 'pass' },
+    secondLab.id,
+  );
+  const external = await h.judge(
+    'student-3',
+    { c1: 'violation', c2: 'pass' },
+    externalLab.id,
+  );
+  await h.publish();
+  await h.publish(secondLab.id);
+  await h.publish(externalLab.id, 'ta-2');
+  const create = async (user, submission) => {
+    const response = await h.call(
+      user,
+      'POST',
+      `/submissions/${submission.id}/appeals`,
+      appealBody(),
+    );
+    assert.equal(response.statusCode, 201, response.body);
+    return response.json().appeal;
+  };
+  const older = await create('student-2', h.two);
+  h.set('2026-11-09T15:01:00.000Z');
+  const newer = await create('student-2', second);
+  const unrelated = await create('student-3', external);
+  const spec = (await h.app.inject('/docs/json')).json();
+  assert.deepEqual(spec.paths['/ta/appeals'].get.security, [
+    { bearerAuth: [] },
+  ]);
+  const inbox = (ta, query = '') => h.call(ta, 'GET', '/ta/appeals' + query);
+  const result = await inbox('ta-1');
+  assert.equal(result.statusCode, 200, result.body);
+  assert.deepEqual(
+    result
+      .json()
+      .appeals.map(({ id, classId, className, labTitle, student }) => ({
+        id,
+        classId,
+        className,
+        labTitle,
+        student,
+      })),
+    [
+      {
+        id: older.id,
+        classId: 'class-1',
+        className: 'Class 1',
+        labTitle: 'Sort an array',
+        student: { id: 'student-2', displayName: 'Student Two' },
+      },
+      {
+        id: newer.id,
+        classId: 'class-1',
+        className: 'Class 1',
+        labTitle: 'Second lab',
+        student: { id: 'student-2', displayName: 'Student Two' },
+      },
+    ],
+  );
+  assert.deepEqual(
+    (await inbox('ta-2')).json().appeals.map(({ id }) => id),
+    [unrelated.id],
+  );
+  assert.equal((await inbox('admin-1')).statusCode, 403);
+  assert.equal((await inbox('student-2')).statusCode, 403);
+  assert.equal((await inbox('ta-1', '?status=unknown')).statusCode, 400);
+  const decided = await h.call(
+    'ta-1',
+    'POST',
+    `/appeals/${older.id}/decision`,
+    {
+      decision: 'rejected',
+      reason: 'The code calls the library.',
+    },
+  );
+  assert.equal(decided.statusCode, 200, decided.body);
+  assert.deepEqual(
+    (await inbox('ta-1', '?status=rejected'))
+      .json()
+      .appeals.map(({ id }) => id),
+    [older.id],
+  );
+  assert.deepEqual(
+    (await inbox('ta-1', '?status=pending')).json().appeals.map(({ id }) => id),
+    [newer.id],
+  );
 });

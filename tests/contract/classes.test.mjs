@@ -479,6 +479,16 @@ test('classes: contact details are optional, student numbers are unique and prof
     'validation',
   );
   assertProblem(await save(path, { email: 'invalid' }), 400, 'validation');
+  assertProblem(
+    await save(path, { email: 'student@example..test' }),
+    400,
+    'validation',
+  );
+  assertProblem(
+    await save(path, { studentNumber: ' ß123 ' }),
+    400,
+    'validation',
+  );
 
   const adminList = (await h.call('admin-1', 'GET', '/admin/users')).json()
     .users;
@@ -491,7 +501,10 @@ test('classes: contact details are optional, student numbers are unique and prof
     false,
   );
   const { user } = (await h.call('student-1', 'GET', '/auth/me')).json();
-  assert.equal('email' in user || 'studentNumber' in user, false);
+  assert.equal(user.email, 'contact@example.test');
+  assert.equal('studentNumber' in user, false);
+  const other = (await h.call('student-2', 'GET', '/auth/me')).json();
+  assert.equal('email' in other.user, false);
   const { users: roster } = (
     await h.call('ta-1', 'GET', '/classes/class-1/students')
   ).json();
@@ -512,6 +525,57 @@ test('classes: contact details are optional, student numbers are unique and prof
     (await save('/admin/users/student-2', { studentNumber: '001A' }))
       .statusCode,
     200,
+  );
+});
+
+test('self-service auth: TA can update profile and password while the admin uses admin operations', async (t) => {
+  const h = await harness(t);
+  const currentPassword = 'existing ta test password';
+  const newPassword = 'replacement ta test password';
+  const input = { currentPassword, newPassword };
+  const profile = { displayName: 'TA Updated' };
+  assertProblem(
+    await h.call('admin-1', 'PATCH', '/auth/me', profile),
+    403,
+    'forbidden',
+  );
+  assertProblem(
+    await h.call('admin-1', 'POST', '/auth/change-password', input),
+    403,
+    'forbidden',
+  );
+  assert.equal(
+    (
+      await h.call('admin-1', 'POST', '/admin/users/ta-1/password', {
+        password: currentPassword,
+      })
+    ).statusCode,
+    204,
+  );
+  const login = await h.call(undefined, 'POST', '/auth/login', {
+    username: 'ta1',
+    password: currentPassword,
+  });
+  assert.equal(login.statusCode, 200, login.body);
+  const headers = { authorization: 'Bearer ' + login.json().accessToken };
+  const updated = await h.app.inject({
+    method: 'PATCH',
+    url: '/auth/me',
+    payload: profile,
+    headers,
+  });
+  assert.equal(updated.statusCode, 200, updated.body);
+  assert.equal(updated.json().user.displayName, profile.displayName);
+  const changed = await h.app.inject({
+    method: 'POST',
+    url: '/auth/change-password',
+    payload: input,
+    headers,
+  });
+  assert.equal(changed.statusCode, 204, changed.body);
+  assert.equal(
+    (await h.app.inject({ url: '/auth/me', headers })).statusCode,
+    401,
   );
 });
 

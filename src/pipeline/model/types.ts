@@ -64,7 +64,11 @@ export type SemanticEvaluator = (
  * Mảng chuỗi (dạng cũ của T08) được hiểu là `student`.
  */
 export type PromptIdentity =
-  | { readonly kind: 'student'; readonly parts: readonly string[] }
+  | {
+      readonly kind: 'student';
+      readonly parts: readonly string[];
+      readonly studentNumber?: string;
+    }
   | { readonly kind: 'none'; readonly reason: 'dataset' };
 
 /** Ghi lại prompt đã được che danh tính sinh viên hay vốn không có danh tính. */

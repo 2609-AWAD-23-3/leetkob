@@ -75,6 +75,8 @@ Scores and deductions are JSON numbers with at most two decimal places. `score` 
 
 ## 4. Endpoints
 
+The TA inbox uses `pending` when the status is omitted and also accepts `accepted` and `rejected`. Other values return `400 validation`. Each row extends `Appeal` with `classId`, `className`, `labTitle` and `student: { id, displayName }`. An empty inbox returns `{ appeals: [] }`.
+
 | Method and path | Caller | Success |
 | --- | --- | --- |
 | `GET /labs/{labId}/marks/mine` | student member | `200 { labId, published: false }` before Publish; `200 { labId, published: true, publishedAt, appealDeadline, mark }` after |
@@ -85,6 +87,7 @@ Scores and deductions are JSON numbers with at most two decimal places. `score` 
 | `POST /submissions/{submissionId}/mark-adjustments` | TA of the class | Body `{ score, reason }`. `201 { mark }` with a new `adjustment` event |
 | `POST /submissions/{submissionId}/appeals` | owner student | Body `{ constraintId, explanation }`. `201 { appeal }`, `Location: /appeals/{id}` |
 | `GET /labs/{labId}/appeals?status=pending` | TA of the class | `200 { appeals }`, oldest first; `status` optional |
+| `GET /ta/appeals?status=pending` | TA | `200 { appeals }` across currently assigned classes, oldest first with ID as tie-breaker |
 | `GET /appeals/{appealId}` | TA of the class; or the owner student | `200 { appeal }` |
 | `POST /appeals/{appealId}/decision` | TA of the class | Body `{ decision: "accepted" \| "rejected", reason }`. `200 { appeal, mark }` |
 

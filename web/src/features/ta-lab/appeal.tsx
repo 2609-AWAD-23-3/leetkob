@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
 import type { Appeal } from '@/api';
 import { useResource } from '@/api/use-resource';
@@ -32,6 +32,7 @@ export function AppealPage() {
 }
 
 function AppealView({ appealId }: { appealId: string }) {
+  const [search] = useSearchParams();
   const appeal = useResource<{ appeal: Appeal }>(`/appeals/${enc(appealId)}`);
   const data =
     appeal.resource.state === 'ready' ? appeal.resource.data.appeal : undefined;
@@ -46,9 +47,18 @@ function AppealView({ appealId }: { appealId: string }) {
   const [errors, setErrors] = useState<{ decision?: string; reason?: string }>(
     {},
   );
-  const back = (
-    <DetailBack fallback={data ? labPath(data.labId, 'appeals') : '/'} />
-  );
+  const inboxFilter = search.get('status');
+  const inbox =
+    inboxFilter === 'accepted' || inboxFilter === 'rejected'
+      ? `/ta/appeals?status=${inboxFilter}`
+      : '/ta/appeals';
+  const fallback =
+    search.get('from') === 'inbox'
+      ? inbox
+      : data
+        ? labPath(data.labId, 'appeals')
+        : '/';
+  const back = <DetailBack fallback={fallback} />;
 
   if (!data || appeal.resource.state !== 'ready')
     return (

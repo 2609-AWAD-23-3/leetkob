@@ -90,22 +90,19 @@ function SessionRoutes() {
     useSession();
   const location = useLocation();
   const toast = useToast();
-  const shownNotice = useRef<'logout' | 'expired' | undefined>(undefined);
+  const shownNotice = useRef<typeof endReason>(undefined);
   useEffect(() => {
     if (token) {
       shownNotice.current = undefined;
       return;
     }
     if (location.pathname !== '/login' || leaving) return;
-    const notice =
-      endReason === 'logout'
-        ? 'logout'
-        : sessionExpired()
-          ? 'expired'
-          : undefined;
+    const notice = endReason ?? (sessionExpired() ? 'expired' : undefined);
     if (!notice || shownNotice.current === notice) return;
     shownNotice.current = notice;
     if (notice === 'logout') toast('Đã đăng xuất');
+    else if (notice === 'password-changed')
+      toast('Đã đổi mật khẩu. Hãy đăng nhập lại.');
     else toast(localProblem('unauthenticated', 'Phiên đăng nhập đã hết', 401));
   }, [endReason, leaving, location.pathname, toast, token]);
   if (location.pathname === '/login')
@@ -133,9 +130,12 @@ function SessionRoutes() {
       <Navigate
         to="/login"
         replace
-        {...(endReason !== 'logout' && {
-          state: { from: location.pathname + location.search + location.hash },
-        })}
+        {...(endReason !== 'logout' &&
+          endReason !== 'password-changed' && {
+            state: {
+              from: location.pathname + location.search + location.hash,
+            },
+          })}
       />
     );
   if (resource.state === 'loading')

@@ -10,7 +10,10 @@ import { createReviewStore } from '../../dist/db/postgres/reviews.js';
 import { createSubmissionStore } from '../../dist/db/postgres/submissions.js';
 import { defineHumanGate } from '../support/human-gate.mjs';
 import { defineStoreConformance } from '../support/store-conformance.mjs';
-import { assertAuthFlow } from '../support/auth-flow.mjs';
+import {
+  assertAuthFlow,
+  assertSelfServiceFlow,
+} from '../support/auth-flow.mjs';
 import {
   createDemoAccounts,
   seedDemoAccounts,
@@ -22,6 +25,11 @@ import { randomUUID } from 'node:crypto';
 import { defineLabConformance } from '../support/lab-conformance.mjs';
 import { defineClassConformance } from '../support/class-conformance.mjs';
 import { defineMarkConformance } from '../support/mark-conformance.mjs';
+import {
+  AFTER_DEADLINE,
+  LAB,
+  reviewHarness,
+} from '../support/review-queue.mjs';
 import { newLab, LAB_KEY, LAB_NOW } from '../support/labs.mjs';
 import { EventEmitter, on } from 'node:events';
 import {
@@ -77,6 +85,39 @@ if (!url) {
   defineSubmissionConformance('postgres submissions', (options) =>
     makeFixture(options),
   );
+
+  test('postgres review queue reports a missing verdict separately from pending decisions', async (t) => {
+    const h = await reviewHarness(t, { makeStore: makeFixture });
+    const pool = createPool(url, schemas.at(-1));
+    t.after(() => pool.end());
+    const { merge } = await h.seedQueue();
+    await pool.query(
+      'DELETE FROM verdicts WHERE submission_id = $1 AND constraint_id = $2',
+      [merge.id, 'c2'],
+    );
+    h.setTime(AFTER_DEADLINE);
+    const response = await h.queue();
+    assert.equal(response.statusCode, 200, response.body);
+    const { blockers, state } = response.json();
+    assert.deepEqual(
+      blockers.filter(({ kind }) => kind === 'missing-verdict'),
+      [
+        {
+          kind: 'missing-verdict',
+          submissionId: merge.id,
+          studentId: 'student-2',
+          constraintId: 'c2',
+        },
+      ],
+    );
+    assert.equal(
+      blockers.filter(({ kind }) => kind === 'pending-review').length,
+      2,
+    );
+    assert.equal(state.pendingCount, 3);
+    assert.equal(state.samplingReady, false);
+    assert.equal((await h.publish(undefined, LAB)).statusCode, 409);
+  });
 
   test('postgres realtime publishes committed submission, TA and mark notifications across stores', async (t) => {
     const schema = `${run}_realtime`;
@@ -782,6 +823,11 @@ if (!url) {
     } finally {
       await pool.end();
     }
+  });
+
+  test('postgres auth: self-service profile and password change', async (t) => {
+    const { store } = makeFixture({});
+    await assertSelfServiceFlow(store, t);
   });
 
   test('postgres auth: seed is repeatable, concurrent-safe and preserves credentials', async (t) => {

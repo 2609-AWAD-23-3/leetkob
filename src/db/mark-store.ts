@@ -28,6 +28,13 @@ export interface Appeal {
   decisionReason: string | null;
 }
 
+export interface TaAppealRow extends Appeal {
+  labTitle: string;
+  classId: string;
+  className: string;
+  student: MarkActor;
+}
+
 export interface Deduction {
   constraintId: string;
   constraintText: string;
@@ -133,6 +140,7 @@ export interface MarkStore {
   getAppeal(appealId: string): Promise<AppealPlace | undefined>;
   // Oldest first.
   listLabAppeals(labId: string, status?: AppealStatus): Promise<Appeal[]>;
+  listTaAppeals(taId: string, status: AppealStatus): Promise<TaAppealRow[]>;
   decideAppeal(input: {
     appealId: string;
     taId: string;

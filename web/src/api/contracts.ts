@@ -15,7 +15,8 @@ export type Membership = {
   classId: string;
   role: 'student' | 'TA';
 };
-export type Me = { user: User; memberships: Membership[] };
+export type OwnProfile = User & { email?: string };
+export type Me = { user: OwnProfile; memberships: Membership[] };
 export type Login = {
   accessToken: string;
   tokenType: 'Bearer';
@@ -223,6 +224,21 @@ export type ReviewState = {
   pendingCount: number;
   samplingReady: boolean;
 };
+export type ReviewBlocker = { submissionId: string; studentId: string } & (
+  | { kind: 'queued' | 'judging' | 'failed' }
+  | { kind: 'missing-verdict'; constraintId: string }
+  | { kind: 'pending-review'; constraintId: string; reviewItemId: string }
+);
+export type ReviewHistoryEntry = {
+  originalVerdict: ReviewVerdict;
+  itemId: string;
+  changedBy: string;
+  changedByDisplayName: string | null;
+  changedAt: string;
+  previous: ReviewItem['taDecision'];
+  next: NonNullable<ReviewItem['taDecision']>;
+  evidence: ReviewItem['taEvidence'];
+};
 export type ReviewQueue = {
   labId: string;
   classId: string;
@@ -230,6 +246,8 @@ export type ReviewQueue = {
   publishedAt: string | null;
   state: ReviewState;
   items: ReviewItem[];
+  beforeDeadline: boolean;
+  blockers: ReviewBlocker[];
 };
 export type LabPublication = {
   labId: string;

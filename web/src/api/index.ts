@@ -9,7 +9,7 @@ export type * from './contracts';
 const tokenKey = 'leetkob.session';
 const expiredKey = 'leetkob.sessionExpired';
 const subscribers = new Set<() => void>();
-type SessionEndReason = 'expired' | 'logout';
+type SessionEndReason = 'expired' | 'logout' | 'password-changed';
 let endReason: SessionEndReason | undefined;
 
 export function readToken(): string | null {

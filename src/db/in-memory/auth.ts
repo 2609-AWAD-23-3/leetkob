@@ -1,5 +1,9 @@
 import type { AuthStore } from '../auth-store.js';
-import { normalizeUsername, validateAccount } from '../../shared/accounts.js';
+import {
+  isValidDisplayName,
+  normalizeUsername,
+  validateAccount,
+} from '../../shared/accounts.js';
 import {
   clone,
   key,
@@ -7,7 +11,15 @@ import {
   requireTimestamp,
   toPublicUser,
   type Context,
+  type SeedUser,
 } from './state.js';
+
+function toOwnProfile(user: SeedUser) {
+  return {
+    ...toPublicUser(user),
+    ...(user.email ? { email: user.email } : {}),
+  };
+}
 
 export function createAuthStore(ctx: Context): AuthStore {
   return {
@@ -39,13 +51,62 @@ export function createAuthStore(ctx: Context): AuthStore {
       return user ? toPublicUser(user) : undefined;
     },
 
-    async createSession({ tokenHash, userId, expiresAt }) {
+    async getOwnProfile(userId) {
+      const user = ctx.state.users.get(userId);
+      return user && toOwnProfile(user);
+    },
+
+    async updateOwnProfile(userId, { displayName, email }) {
+      if (displayName !== undefined && !isValidDisplayName(displayName))
+        throw new TypeError('Invalid display name');
+      const user = ctx.state.users.get(userId);
+      if (!user || user.role === 'admin') return undefined;
+      if (displayName !== undefined) user.displayName = displayName;
+      if (email !== undefined) user.email = email;
+      return toOwnProfile(user);
+    },
+
+    async changeOwnPassword({
+      userId,
+      tokenHash,
+      expectedPasswordHash,
+      passwordHash,
+    }) {
+      const user = ctx.state.users.get(userId);
+      const session = ctx.state.sessions.get(tokenHash);
+      if (
+        !user ||
+        user.role === 'admin' ||
+        user.passwordHash !== expectedPasswordHash ||
+        session?.userId !== userId ||
+        Date.parse(session.expiresAt) <= ctx.nowMs()
+      )
+        return false;
+      user.passwordHash = passwordHash;
+      for (const [hash, entry] of ctx.state.sessions)
+        if (entry.userId === userId) ctx.state.sessions.delete(hash);
+      return true;
+    },
+
+    async createSession({
+      tokenHash,
+      userId,
+      expiresAt,
+      expectedPasswordHash,
+    }) {
       if (typeof tokenHash !== 'string' || tokenHash.length === 0)
         throw new TypeError('tokenHash must be a nonempty string');
       requireId(userId, 'userId');
       requireTimestamp(expiresAt, 'expiresAt');
-      if (!ctx.state.users.has(userId)) throw new TypeError('Unknown user');
+      const user = ctx.state.users.get(userId);
+      if (!user) throw new TypeError('Unknown user');
+      if (
+        expectedPasswordHash !== undefined &&
+        user.passwordHash !== expectedPasswordHash
+      )
+        return false;
       ctx.state.sessions.set(tokenHash, { userId, expiresAt });
+      return true;
     },
 
     async getSessionUser(tokenHash) {
