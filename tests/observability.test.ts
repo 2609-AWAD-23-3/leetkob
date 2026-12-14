@@ -374,6 +374,51 @@ test('PA06 D1: hard-rule-only lab skips semantic model call and logs modelCallSk
   assert.deepEqual(hardRuleLog.decidedByHardRule, ['c1']);
 });
 
+test('API access logs use the route template and omit query and path values', async (t) => {
+  logExporter.reset();
+  const buf = createLineBuffer();
+  const app = createApp({
+    logger: {
+      ...createLoggerOptions({ service: 'leetkob-api' }),
+      stream: createOtelLogStream('leetkob-api', buf.stream),
+    },
+  });
+  t.after(() => app.close());
+  app.get('/student-log-check/:id', async () => ({ ok: true }));
+
+  const response = await app.inject({
+    url: '/student-log-check/fixture-path-mssv?studentNumber=fixture-query-mssv',
+  });
+  assert.equal(response.statusCode, 200);
+  const missing = await app.inject({
+    url: '/missing?studentNumber=fixture-404-query-mssv',
+  });
+  assert.equal(missing.statusCode, 404);
+  await logProcessor.forceFlush();
+
+  const incoming = buf.parseAll().find((log) => log.msg === 'incoming request');
+  assert.deepEqual(incoming?.req, {
+    method: 'GET',
+    url: '/student-log-check/:id',
+  });
+  const stdout = buf.lines.join('\n');
+  const otlp = JSON.stringify(
+    logExporter.getFinishedLogRecords().map((record) => ({
+      body: record.body,
+      attributes: record.attributes,
+    })),
+  );
+  assert.ok(otlp.includes('/student-log-check/:id'));
+  for (const value of [
+    'fixture-path-mssv',
+    'fixture-query-mssv',
+    'fixture-404-query-mssv',
+  ]) {
+    assert.ok(!stdout.includes(value));
+    assert.ok(!otlp.includes(value));
+  }
+});
+
 test('structured logger redacts secrets, code, prompts, and student PII', async () => {
   logExporter.reset();
   const buf = createLineBuffer();
@@ -394,9 +439,13 @@ test('structured logger redacts secrets, code, prompts, and student PII', async 
       username: 'secret_student_username',
       displayName: 'Nguyen Van Secret',
       mssv: '22120999',
+      studentNumber: 'fixture-camel-mssv',
+      student_number: 'fixture-snake-mssv',
       email: 'secret.student@hcmus.edu.vn',
       nested: {
         token: 'nested-secret-token',
+        studentNumber: 'fixture-nested-camel-mssv',
+        student_number: 'fixture-nested-snake-mssv',
         modelOutput: 'raw model output',
       },
     },
@@ -422,6 +471,10 @@ test('structured logger redacts secrets, code, prompts, and student PII', async 
     'secret_student_username',
     'Nguyen Van Secret',
     '22120999',
+    'fixture-camel-mssv',
+    'fixture-snake-mssv',
+    'fixture-nested-camel-mssv',
+    'fixture-nested-snake-mssv',
     'secret.student@hcmus.edu.vn',
     'nested-secret-token',
     'raw model output',

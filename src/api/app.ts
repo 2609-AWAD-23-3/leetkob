@@ -1,6 +1,10 @@
 import { trace } from '@opentelemetry/api';
-import Fastify from 'fastify';
-import type { FastifyLoggerOptions, FastifyPluginAsync } from 'fastify';
+import Fastify, { LogController } from 'fastify';
+import type {
+  FastifyLoggerOptions,
+  FastifyPluginAsync,
+  FastifyRequest,
+} from 'fastify';
 import { loadBuildVersion, type BuildVersion } from '../shared/config.js';
 import {
   createLoggerOptions,
@@ -51,6 +55,13 @@ export interface AppOptions {
   modules?: Partial<AppModules>;
 }
 
+class AccessLogController extends LogController {
+  override routeNotFound(request: FastifyRequest) {
+    // Fastify's default message includes the raw URL, bypassing serializers.
+    if (!this.isLogDisabled(request)) request.log.info('Route not found');
+  }
+}
+
 // Construction only: caller owns ready/listen/close. Importing never opens a socket.
 // Module replacement is a programmatic composition seam, never an HTTP option.
 export function createApp(options: AppOptions = {}) {
@@ -68,7 +79,17 @@ export function createApp(options: AppOptions = {}) {
         }
       : options.logger || false;
   const app = Fastify({
-    logger: loggerConfig,
+    logger: loggerConfig && {
+      ...loggerConfig,
+      serializers: {
+        ...loggerConfig.serializers,
+        req: (request: FastifyRequest) => ({
+          method: request.method,
+          url: request.routeOptions?.url ?? '<unmatched>',
+        }),
+      },
+    },
+    logController: new AccessLogController(),
     trustProxy,
   });
 
@@ -80,7 +101,7 @@ export function createApp(options: AppOptions = {}) {
   });
 
   app.addHook('onResponse', async (request, reply) => {
-    const route = request.routeOptions.url ?? request.url.split('?')[0] ?? '/';
+    const route = request.routeOptions.url ?? '<unmatched>';
     recordHttpRequestDuration({
       method: request.method,
       route,

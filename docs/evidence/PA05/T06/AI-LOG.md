@@ -31,6 +31,13 @@ Rejected: Không load sẵn SDK ở module top-level chỉ để tiện viết t
 Mistakes caught: Lúc đầu gắn SDK thẳng vào luồng import chính khiến kể cả khi tắt OTLP vẫn tốn hơn 2 giây khởi động và làm test config chạy chậm/lỗi; tách lazy-load ở `6777621` thì hết.
 By hand: Chạy lại bộ test local kiểm chứng khởi động không còn kéo SDK.
 
+## 2026-12-15 — Rà log trước khi chốt PA05
+
+Tool: OpenAI Codex.
+Asked for: Sửa log API để không lộ MSSV và ghi lại quyết định hard rule của worker.
+Changed: Che hai tên trường MSSV và dùng mẫu route trong access log. Fastify có log riêng cho 404 nên đổi thông điệp đó để bỏ URL thô. Truyền logger vào evaluator qua worker CLI.
+Checks: Chạy trên nhánh từ cca8252. npm test có 761 pass, 4 skip và 0 fail. Test log dùng MSSV giả và xem cả JSON lẫn OTLP trong bộ nhớ. Test CLI dùng judge mô phỏng, không gọi model thật.
+
 ## Việc còn lại cho T06 (làm sau khi deploy `pa5` lên VPS)
 
 Phần nối Grafana Cloud thật, tạo tài khoản Viewer ghi vào `ACCESS.md` và bằng chứng fire alert thật trên VPS sẽ được cập nhật tiếp vào file này sau khi chạy live.

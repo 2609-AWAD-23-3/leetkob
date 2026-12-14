@@ -41,6 +41,8 @@ export const REDACTED_LOG_PATHS: string[] = [
   'studentName',
   'email',
   'mssv',
+  'studentNumber',
+  'student_number',
   '*.authorization',
   '*.token',
   '*.accessToken',
@@ -63,6 +65,8 @@ export const REDACTED_LOG_PATHS: string[] = [
   '*.studentName',
   '*.email',
   '*.mssv',
+  '*.studentNumber',
+  '*.student_number',
 ];
 
 const SEVERITY_BY_LABEL: Record<string, SeverityNumber> = {

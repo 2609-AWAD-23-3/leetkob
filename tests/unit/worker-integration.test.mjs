@@ -10,6 +10,8 @@ import {
   ModelConfigError,
   ModelProviderError,
 } from '../../dist/pipeline/model/index.js';
+import { createLogger } from '../../dist/observability/index.js';
+import { buildProcessEvaluator } from '../../dist/worker/cli.js';
 import {
   buildSandboxDockerArgs,
   FIXED_COMPILE_MEMORY_LIMIT_MB,
@@ -548,6 +550,37 @@ test('createDefaultSubmissionEvaluator reports hard rules decisionLog with model
   assert.equal(decisions[0]?.submissionId, sub.id);
   assert.equal(decisions[0]?.decisionLog[0]?.route, 'hard_rule');
   assert.equal(decisions[0]?.decisionLog[0]?.modelCalled, false);
+});
+
+test('worker CLI evaluator logs hard rules and whether the model was skipped', async () => {
+  const { clock } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const submission = await store.submit({
+    labId: 'lab-sort',
+    studentId: 'student-1',
+    code: '#include <algorithm>\nint main() { int a[2]={2,1}; std::sort(a,a+2); }',
+  });
+  const logs = [];
+  const logger = createLogger({
+    service: 'leetkob-worker',
+    destination: { write: (line) => void logs.push(JSON.parse(line)) },
+  });
+  const config = loadWorkerProcessConfig({
+    DATABASE_URL: 'postgres://localhost/fixture',
+    WORKER_ALLOW_SIMULATED_JUDGE: '1',
+    WORKER_SIMULATE_JUDGE_VERDICT: 'AC',
+  });
+  const worker = createQueueWorker({
+    store,
+    clock,
+    evaluator: buildProcessEvaluator(config, store, logger),
+  });
+
+  await worker.runOnce();
+
+  const event = logs.find((log) => log.event === 'hard_rules.evaluated');
+  assert.equal(event?.submissionId, submission.id);
+  assert.equal(event?.modelCallSkipped, true);
 });
 
 test('loadWorkerProcessConfig requires MODEL_API_KEY in default real mode and reads sandbox/backoff options', () => {
