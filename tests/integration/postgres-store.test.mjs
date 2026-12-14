@@ -975,6 +975,7 @@ if (!url) {
         '0010_pa05_classes_appeals_marks',
         '0011_lab_deadline_changes',
         '0012_lab_content_changes',
+        '0013_user_contact_details',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -1061,6 +1062,7 @@ if (!url) {
           '0010_pa05_classes_appeals_marks',
           '0011_lab_deadline_changes',
           '0012_lab_content_changes',
+          '0013_user_contact_details',
         ],
       );
     } finally {

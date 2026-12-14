@@ -30,6 +30,8 @@ import {
 
 export interface SeedUser extends User {
   passwordHash: string;
+  email?: string | null;
+  studentNumber?: string | null;
 }
 
 // Accounts, classes and labs to start from. Submissions, jobs and verdicts

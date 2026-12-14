@@ -42,6 +42,8 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 | --- | --- | --- | --- |
 | `POST /admin/users` | admin | `{ username, password, displayName, role: "TA" \| "student" }` | `201 { user }` |
 | `GET /admin/users?role=TA` | admin | `role` optional, `TA` or `student` | `200 { users }`, ordered by username, no pagination |
+| `GET /admin/users/{userId}` | admin | — | `200 { user, classes }`. `user` includes `email` and `studentNumber` (nullable). `classes` contains `{ id, name }` for each membership. |
+| `PATCH /admin/users/{userId}` | admin | `{ email?: string \| null, studentNumber?: string \| null }`, at least one field | `200 { user }`. Omitted fields keep their current values. |
 | `POST /admin/users/{userId}/password` | admin | `{ password }` | `204`; every session of that user ends. `403 forbidden` for an admin account |
 | `POST /admin/classes` | admin | `{ name }` | `201 { class }`, `Location: /classes/{id}`; invite code generated |
 | `GET /admin/classes` | admin | — | `200 { classes }` |
@@ -57,6 +59,8 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 | `POST /classes/join` | student | `{ inviteCode }` (case-insensitive, spaces trimmed) | `201 { class }`; joining a class already joined returns `200` with the same body |
 
 - `POST /admin/users` follows the username and password rules of `POST /auth/register`. Creating an `admin` through the API is not allowed (`400 validation`): admins come from the seed only.
+- Email is optional contact information, limited to 254 characters and trimmed. It has no authentication, verification or recovery semantics. MSSV (`studentNumber`) is an optional unique student identifier, trimmed and uppercased. It starts with an ASCII letter or digit and can contain up to 32 letters, digits or hyphens. Leading zeroes are retained. Use `null` or blank text to clear either field. Setting a nonempty MSSV on a non-student returns `400 validation`; a duplicate returns `409 conflict`.
+- The admin user list includes `studentNumber` when present, for search. Email is returned only by admin profile operations. Both values are absent from login, `/auth/me`, and class rosters.
 - `POST /classes/join` is limited to 10 attempts per student per minute, using the same fixed-window limiter as submissions; over the limit: `429 rate-limited` with `Retry-After`. This stops guessing invite codes. An attempt is counted after the body is validated and before the code is looked up: every well-formed attempt counts, whether the code exists or not, while a malformed body gets `400 validation` without being counted, since it cannot test a code.
 - `POST /admin/users/{userId}/password`, `GET /admin/classes/{classId}/tas`, `PATCH /admin/classes/{classId}`, `GET /classes/{classId}/students` and `DELETE /classes/{classId}/students/{userId}` were added in PA05-T02 (backward-compatible, version 1) so the screens of T05 can show and remove the TAs and students of a class, fix a mistyped class name without creating a second class, and let a TA or student who forgot their password sign in again without editing the database.
 - After a student is removed, their next request to that class or its labs gets the same answer as a student of another class. They can join again with the current invite code.

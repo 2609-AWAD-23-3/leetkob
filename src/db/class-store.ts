@@ -2,6 +2,16 @@ import type { ClassDetails, User } from '../shared/domain/index.js';
 
 export type AccountRole = 'TA' | 'student';
 
+export type UserContact = {
+  email: string | null;
+  studentNumber: string | null;
+};
+export type UserProfile = User & UserContact;
+export type AdminUser = User & { studentNumber?: string };
+export type UpdateUserContactResult =
+  | { kind: 'updated'; user: UserProfile }
+  | { kind: 'not-found' | 'student-only' | 'student-number-conflict' };
+
 export type AssignTaResult =
   | { kind: 'assigned' | 'already-assigned' }
   | { kind: 'class-not-found' | 'user-not-found' | 'not-a-ta' };
@@ -32,7 +42,12 @@ export interface ClassStore {
     passwordHash: string,
   ): Promise<{ kind: 'reset' | 'not-found' | 'is-admin' }>;
   // Ordered by username; every role when role is omitted.
-  listUsers(role?: AccountRole): Promise<User[]>;
+  listUsers(role?: AccountRole): Promise<AdminUser[]>;
+  getUserProfile(userId: string): Promise<UserProfile | undefined>;
+  updateUserContact(
+    userId: string,
+    change: Partial<UserContact>,
+  ): Promise<UpdateUserContactResult>;
   // Name is trimmed and must be 1-100 characters; a new invite code is generated.
   createClass(input: { name: string }): Promise<ClassDetails>;
   // undefined when the class does not exist; code, members and labs stay.

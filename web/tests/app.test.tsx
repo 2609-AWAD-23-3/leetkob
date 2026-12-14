@@ -210,7 +210,9 @@ it('route khác vai trò trả 403 và không gọi API lab với admin', async 
     within(path).getByText('Không có quyền xem trang này'),
   ).toHaveAttribute('aria-current', 'page');
   expect(within(path).queryByText('Lab')).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Tài khoản TA' })).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: 'Quản lý người dùng' }),
+  ).toBeVisible();
   expect(
     screen.queryByRole('link', { name: 'Vào lớp' }),
   ).not.toBeInTheDocument();
@@ -431,7 +433,7 @@ it('sidebar thu mở được bằng nút và Ctrl B, giữ cây lớp theo role
     within(sidebar).queryByRole('link', { name: 'Vào lớp' }),
   ).not.toBeInTheDocument();
   expect(
-    within(sidebar).queryByRole('link', { name: 'Tài khoản TA' }),
+    within(sidebar).queryByRole('link', { name: 'Quản lý người dùng' }),
   ).not.toBeInTheDocument();
   fireEvent.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -2156,7 +2158,7 @@ it.each([
     expect(await within(notices()).findByText('Đã đăng xuất')).toBeVisible();
     loginAs('admin');
     expect(
-      await screen.findByRole('link', { name: 'Tài khoản TA' }),
+      await screen.findByRole('link', { name: 'Quản lý người dùng' }),
     ).toBeVisible();
     expect(screen.getByTestId('route').textContent).toBe('/');
     expect(

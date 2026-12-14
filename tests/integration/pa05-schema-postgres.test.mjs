@@ -648,6 +648,7 @@ if (!url) {
         '0010_pa05_classes_appeals_marks',
         '0011_lab_deadline_changes',
         '0012_lab_content_changes',
+        '0013_user_contact_details',
       ]);
       const { rows } = await old.query(
         `SELECT id, name, invite_code FROM classes ORDER BY id`,
