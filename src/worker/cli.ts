@@ -3,6 +3,7 @@ import type { Store } from '../db/index.js';
 import type { PostgresStoreOptions } from '../db/postgres/index.js';
 import {
   createLogger,
+  type Logger,
   loadTelemetryConfig,
   updateLabSpendMetricsSnapshot,
   updateQueueMetricsSnapshot,
@@ -208,7 +209,7 @@ export function loadWorkerProcessConfig(
   };
 }
 
-function buildProcessEvaluator(
+export function buildProcessEvaluator(
   config: WorkerProcessConfig,
   store: Pick<
     Store,
@@ -217,6 +218,7 @@ function buildProcessEvaluator(
     | 'reserveLabModelBudget'
     | 'releaseLabModelBudget'
   >,
+  logger: Logger,
 ): SubmissionEvaluator {
   const realEvaluator =
     config.modelConfig !== undefined
@@ -232,6 +234,7 @@ function buildProcessEvaluator(
           }),
           labBudgetStore: store,
           budgetLeaseMs: config.leaseMs,
+          logger,
         })
       : null;
 
@@ -241,6 +244,7 @@ function buildProcessEvaluator(
           judgeSubmission: createSimulatedJudgeSubmission(
             config.simulateJudgeVerdict,
           ),
+          logger,
         })
       : null;
 
@@ -343,7 +347,7 @@ export async function runWorkerProcess(
       pollIntervalMs: config.pollIntervalMs,
       retryBackoffMs: config.retryBackoffMs,
       modelCallJournalPath: config.modelCallJournalPath,
-      evaluator: buildProcessEvaluator(config, store),
+      evaluator: buildProcessEvaluator(config, store, logger),
       logger,
       onError: (error) => {
         logger.error(
