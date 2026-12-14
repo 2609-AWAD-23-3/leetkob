@@ -159,6 +159,8 @@ Codex kiểm tra trên thay đổi local từ `4b1a9a9` bằng Chromium và API 
 
 ### 2026-12-14 — Rà lại giao diện TA trên QA local
 
+Ảnh 25–26 ghi nhận bảng điểm chỉ hiện menu xuất Excel/CSV sau Publish trong [PR #169](https://github.com/2609-AWAD-23-3/leetkob/pull/169). Ảnh 27–36 chụp trên bản QA có các thay đổi của [PR #170](https://github.com/2609-AWAD-23-3/leetkob/pull/170), gồm Mọi verdict, Quay lại giữ bộ lọc, hồ sơ TA, các mục chặn Publish, lịch sử review và hộp thư khiếu nại.
+
 Codex thao tác bằng Computer Use trên bản local dựa trên `3665996` có thay đổi chưa commit. Web chạy tại `127.0.0.1:5185` với Fastify dùng store in-memory và dữ liệu QA riêng. Lượt này kiểm tra giao diện và điều hướng, chưa tải lại tệp xuất hay gửi thay đổi hồ sơ, mật khẩu hoặc quyết định review.
 
 | Màn hình | Kết quả quan sát | Ảnh |
