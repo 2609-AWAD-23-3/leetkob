@@ -118,7 +118,7 @@ export function addClassesOpenApi(document: Document): void {
     type: 'string',
     pattern: '^[A-Z0-9][A-Z0-9-]{0,31}$',
   };
-  const contactFields = {
+  const normalizedContactFields = {
     email: {
       type: 'string' as const,
       format: 'email',
@@ -172,13 +172,27 @@ export function addClassesOpenApi(document: Document): void {
         'email',
         'studentNumber',
       ],
-      properties: { ...userProperties, ...contactFields },
+      properties: { ...userProperties, ...normalizedContactFields },
     },
     UserContactUpdate: {
       type: 'object',
       additionalProperties: false,
       minProperties: 1,
-      properties: contactFields,
+      properties: {
+        email: {
+          type: 'string',
+          nullable: true,
+          description:
+            'Email liên hệ hợp lệ, tối đa 254 ký tự sau khi bỏ khoảng trắng ở hai đầu. Dùng null hoặc chuỗi trống để xóa.',
+        },
+        studentNumber: {
+          type: 'string',
+          nullable: true,
+          pattern: '^\\s*(?:[A-Za-z0-9][A-Za-z0-9-]{0,31})?\\s*$',
+          description:
+            'Chỉ dành cho sinh viên. Server bỏ khoảng trắng ở hai đầu và chuyển mã sang chữ hoa. Dùng null hoặc chuỗi trống để xóa.',
+        },
+      },
     },
     ClassTaContact: {
       type: 'object',

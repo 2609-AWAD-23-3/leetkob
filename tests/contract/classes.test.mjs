@@ -515,6 +515,47 @@ test('classes: contact details are optional, student numbers are unique and prof
   );
 });
 
+test('classes: PATCH contact documents raw input and returns normalized contact details', async (t) => {
+  const h = await harness(t);
+  const spec = (await h.app.inject('/docs/json')).json();
+  const patch = spec.paths['/admin/users/{userId}'].patch;
+  const schemas = spec.components.schemas;
+  const request =
+    schemas[
+      patch.requestBody.content['application/json'].schema.$ref
+        .split('/')
+        .at(-1)
+    ];
+  const response = schemas.AdminUserProfile;
+
+  assert.equal(request.properties.email.type, 'string');
+  assert.equal(request.properties.email.nullable, true);
+  assert.equal(request.properties.email.format, undefined);
+  assert.equal(request.properties.email.maxLength, undefined);
+  assert.equal(response.properties.email.format, 'email');
+  const inputNumber = new RegExp(request.properties.studentNumber.pattern);
+  const outputNumber = new RegExp(response.properties.studentNumber.pattern);
+  for (const value of [' 001ab ', '', '   ']) assert.match(value, inputNumber);
+  assert.doesNotMatch('001ab', outputNumber);
+  assert.doesNotMatch('', outputNumber);
+  assert.match('001AB', outputNumber);
+
+  const save = (body) =>
+    h.call('admin-1', 'PATCH', '/admin/users/student-1', body);
+  const updated = await save({
+    email: ' student@example.test ',
+    studentNumber: ' 001ab ',
+  });
+  assert.equal(updated.statusCode, 200, updated.body);
+  assert.equal(updated.json().user.email, 'student@example.test');
+  assert.equal(updated.json().user.studentNumber, '001AB');
+
+  const cleared = await save({ email: '', studentNumber: '' });
+  assert.equal(cleared.statusCode, 200, cleared.body);
+  assert.equal(cleared.json().user.email, null);
+  assert.equal(cleared.json().user.studentNumber, null);
+});
+
 test('classes: OpenAPI lists account and class operations; examples run and error examples match', async (t) => {
   const h = await harness(t);
   const spec = (await h.app.inject('/docs/json')).json();
