@@ -417,8 +417,8 @@ function AssignTa({ info, changed }: { info: ClassInfo; changed: () => void }) {
           tas.resource.state === 'ready' && options.length === 0 ? (
             <>
               Chưa có tài khoản TA. Tạo ở{' '}
-              <Link className="underline" to="/ta-accounts">
-                Tài khoản TA
+              <Link className="underline" to="/users">
+                Quản lý người dùng
               </Link>
               .
             </>

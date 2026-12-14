@@ -114,6 +114,32 @@ export function addClassesOpenApi(document: Document): void {
   const security = [{ bearerAuth: [] }];
   const classes = { type: 'array' as const, items: ref('ClassDetails') };
   const users = { type: 'array' as const, items: ref('User') };
+  const studentNumber: Schema = {
+    type: 'string',
+    pattern: '^[A-Z0-9][A-Z0-9-]{0,31}$',
+  };
+  const normalizedContactFields = {
+    email: {
+      type: 'string' as const,
+      format: 'email',
+      maxLength: 254,
+      nullable: true,
+    },
+    studentNumber: {
+      ...studentNumber,
+      nullable: true,
+      description: 'Chỉ dành cho sinh viên. Mã được chuẩn hóa thành chữ hoa.',
+    },
+  };
+  const userSchema = document.components?.schemas?.User;
+  if (!userSchema || !('properties' in userSchema) || !userSchema.properties)
+    throw new TypeError('User schema is required for the admin API');
+  const userProperties = userSchema.properties;
+  const userProfileBody = {
+    type: 'object' as const,
+    required: ['user'],
+    properties: { user: ref('AdminUserProfile') },
+  };
   const tas = { type: 'array' as const, items: ref('ClassTaContact') };
 
   document.tags!.push(
@@ -129,6 +155,45 @@ export function addClassesOpenApi(document: Document): void {
     },
   );
   Object.assign(document.components!.schemas!, {
+    AdminUserSummary: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', 'username', 'displayName', 'role'],
+      properties: { ...userProperties, studentNumber },
+    },
+    AdminUserProfile: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'id',
+        'username',
+        'displayName',
+        'role',
+        'email',
+        'studentNumber',
+      ],
+      properties: { ...userProperties, ...normalizedContactFields },
+    },
+    UserContactUpdate: {
+      type: 'object',
+      additionalProperties: false,
+      minProperties: 1,
+      properties: {
+        email: {
+          type: 'string',
+          nullable: true,
+          description:
+            'Email liên hệ hợp lệ, tối đa 254 ký tự sau khi bỏ khoảng trắng ở hai đầu. Dùng null hoặc chuỗi trống để xóa.',
+        },
+        studentNumber: {
+          type: 'string',
+          nullable: true,
+          pattern: '^\\s*(?:[A-Za-z0-9][A-Za-z0-9-]{0,31})?\\s*$',
+          description:
+            'Chỉ dành cho sinh viên. Server bỏ khoảng trắng ở hai đầu và chuyển mã sang chữ hoa. Dùng null hoặc chuỗi trống để xóa.',
+        },
+      },
+    },
     ClassTaContact: {
       type: 'object',
       additionalProperties: false,
@@ -240,11 +305,68 @@ export function addClassesOpenApi(document: Document): void {
       responses: {
         200: json(
           'Ordered by username, no pagination.',
-          { type: 'object', required: ['users'], properties: { users } },
+          {
+            type: 'object',
+            required: ['users'],
+            properties: {
+              users: { type: 'array', items: ref('AdminUserSummary') },
+            },
+          },
           { users: [userExample] },
         ),
         400: validation,
         ...common,
+      },
+    },
+  };
+
+  document.paths!['/admin/users/{userId}'] = {
+    get: {
+      tags: ['Admin'],
+      operationId: 'getUserProfile',
+      summary: 'Xem chi tiết tài khoản và các lớp của người dùng',
+      security,
+      parameters: [path('userId', 'student-1')],
+      responses: {
+        200: json('Thông tin tài khoản và các lớp của người dùng.', {
+          ...userProfileBody,
+          required: ['user', 'classes'],
+          properties: {
+            ...userProfileBody.properties,
+            classes: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['id', 'name'],
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' },
+                },
+              },
+            },
+          },
+        }),
+        400: validation,
+        ...common,
+        404: error(404, 'not-found', 'User not found.'),
+      },
+    },
+    patch: {
+      tags: ['Admin'],
+      operationId: 'updateUserContact',
+      summary: 'Cập nhật email liên hệ hoặc MSSV',
+      security,
+      parameters: [path('userId', 'student-1')],
+      requestBody: body(ref('UserContactUpdate'), {
+        email: 'student@example.test',
+        studentNumber: '00123',
+      }),
+      responses: {
+        200: json('Thông tin tài khoản đã cập nhật.', userProfileBody),
+        400: validation,
+        ...common,
+        404: error(404, 'not-found', 'User not found.'),
+        409: error(409, 'conflict', 'Student number is already in use.'),
       },
     },
   };

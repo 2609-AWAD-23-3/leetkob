@@ -1,6 +1,7 @@
 import { BookOpen, KeyRound, UsersRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { lazy } from 'react';
+import { Navigate } from 'react-router-dom';
 import type { Role } from '@/api';
 import { ErrorPage } from '@/features/errors/error-page';
 
@@ -24,9 +25,14 @@ const StaffClassPage = lazy(() =>
     default: StaffClassPage,
   })),
 );
-const TaAccountsPage = lazy(() =>
-  import('@/features/staff/ta-accounts').then(({ TaAccountsPage }) => ({
-    default: TaAccountsPage,
+const UserManagementPage = lazy(() =>
+  import('@/features/staff/user-management').then(({ UserManagementPage }) => ({
+    default: UserManagementPage,
+  })),
+);
+const UserProfilePage = lazy(() =>
+  import('@/features/staff/user-management').then(({ UserProfilePage }) => ({
+    default: UserProfilePage,
   })),
 );
 const loadTaLab = () => import('@/features/ta-lab/ta-lab');
@@ -119,10 +125,21 @@ export const appRoutes: readonly AppRoute[] = [
     page: () => <JoinPage />,
   },
   {
+    path: '/users',
+    roles: ['admin'],
+    menu: { label: 'Quản lý người dùng', icon: UsersRound },
+    page: () => <UserManagementPage />,
+  },
+  {
+    path: '/users/:userId',
+    roles: ['admin'],
+    breadcrumb: 'Thông tin tài khoản',
+    page: () => <UserProfilePage />,
+  },
+  {
     path: '/ta-accounts',
     roles: ['admin'],
-    menu: { label: 'Tài khoản TA', icon: UsersRound },
-    page: () => <TaAccountsPage />,
+    page: () => <Navigate to="/users" replace />,
   },
   { path: '*', page: () => <ErrorPage status={404} /> },
 ];
