@@ -381,6 +381,37 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
       return rows.map(toAppeal);
     },
 
+    async listTaAppeals(taId, status) {
+      await ctx.ready;
+      const { rows } = await pool.query<
+        AppealRow & {
+          lab_title: string;
+          class_id: string;
+          class_name: string;
+          student_id: string;
+          student_name: string;
+        }
+      >(
+        `SELECT q.*, l.title AS lab_title, c.id AS class_id, c.name AS class_name,
+                s.student_id, student.display_name AS student_name
+         FROM (${APPEAL_SELECT}) q
+         JOIN labs l ON l.id = q.lab_id
+         JOIN classes c ON c.id = l.class_id
+         JOIN class_memberships m ON m.class_id = c.id AND m.user_id = $1 AND m.role = 'TA'
+         JOIN submissions s ON s.id = q.submission_id
+         JOIN users student ON student.id = s.student_id
+         WHERE q.status = $2 ORDER BY q.created_at, q.id COLLATE "C"`,
+        [taId, status],
+      );
+      return rows.map((row) => ({
+        ...toAppeal(row),
+        labTitle: row.lab_title,
+        classId: row.class_id,
+        className: row.class_name,
+        student: { id: row.student_id, displayName: row.student_name },
+      }));
+    },
+
     async decideAppeal({ appealId, taId, decision, reason }) {
       requireReason(reason, 'reason');
       if (decision !== 'accepted' && decision !== 'rejected')

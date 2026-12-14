@@ -9,7 +9,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
-import { saveToken } from '@/api';
+import { readToken, saveToken } from '@/api';
 import type {
   Appeal,
   ClassInfo,
@@ -18,6 +18,7 @@ import type {
   LabDeadlineChange,
   LabMarks,
   Mark,
+  OwnProfile,
   ReviewItem,
   ReviewQueue,
   Role,
@@ -89,6 +90,8 @@ const queue = (published = false): ReviewQueue => ({
   classId: 'lop-1',
   published,
   publishedAt: published ? '2026-12-02T01:00:00.000Z' : null,
+  beforeDeadline: false,
+  blockers: [],
   state: {
     queueItemCount: 2,
     passDecisionCount: 0,
@@ -265,6 +268,197 @@ function at(path: string) {
 
 const body = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+it.each(['student', 'TA'] as const)(
+  'tài khoản %s: cập nhật hồ sơ và đăng nhập lại sau khi đổi mật khẩu',
+  async (role) => {
+    let profile: OwnProfile = {
+      id: 'u1',
+      username: 'user',
+      displayName: 'Người dùng',
+      role,
+      email: 'old@example.test',
+    };
+    let passwordAttempts = 0;
+    const { sent } = signedIn(role, {
+      'GET /auth/me': () => Response.json({ user: profile, memberships: [] }),
+      'PATCH /auth/me': (init) => {
+        expect(body(init)).toEqual({ displayName: 'Tên mới', email: null });
+        profile = {
+          id: profile.id,
+          username: profile.username,
+          role,
+          displayName: 'Tên mới',
+        };
+        return Response.json({ user: profile });
+      },
+      'POST /auth/change-password': (init) => {
+        expect(body(init)).toEqual({
+          currentPassword: 'current test password',
+          newPassword: 'new test password 123',
+        });
+        return ++passwordAttempts === 1
+          ? problem(403, 'forbidden', 'Current password is incorrect.')
+          : new Response(null, { status: 204 });
+      },
+    });
+    at('/account');
+    await screen.findByRole('heading', { name: 'Tài khoản của tôi' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sửa thông tin' }));
+    const edit = await screen.findByRole('dialog', {
+      name: 'Sửa thông tin cá nhân',
+    });
+    const name = within(edit).getByLabelText('Tên hiển thị');
+    const email = within(edit).getByLabelText(/Email liên hệ/);
+    await user.clear(name);
+    await user.type(name, 'Tên mới');
+    await user.clear(email);
+    await user.click(
+      within(edit).getByRole('button', { name: 'Lưu thông tin' }),
+    );
+    expect(
+      await screen.findByText('Tên mới', { selector: 'dd' }),
+    ).toBeVisible();
+    expect(screen.getByText('Chưa có')).toBeVisible();
+    expect(sent('PATCH', '/auth/me')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    const change = await screen.findByRole('dialog', { name: 'Đổi mật khẩu' });
+    await user.type(
+      within(change).getByLabelText('Mật khẩu hiện tại'),
+      'current test password',
+    );
+    await user.type(
+      within(change).getByLabelText('Mật khẩu mới', { exact: true }),
+      'new test password 123',
+    );
+    const confirmation = within(change).getByLabelText('Nhập lại mật khẩu mới');
+    await user.type(confirmation, 'does not match');
+    const save = within(change).getByRole('button', { name: 'Lưu mật khẩu' });
+    await user.click(save);
+    expect(
+      await within(change).findByText('Mật khẩu xác nhận chưa khớp.'),
+    ).toBeVisible();
+    expect(sent('POST', '/auth/change-password')).toHaveLength(0);
+    await user.clear(confirmation);
+    await user.type(confirmation, 'new test password 123');
+    await user.click(save);
+    expect(
+      await within(change).findByText('Mật khẩu hiện tại không đúng.'),
+    ).toBeVisible();
+    expect(readToken()).toBe('fixture');
+    await user.click(save);
+    expect(
+      await screen.findByText('Đã đổi mật khẩu. Hãy đăng nhập lại.'),
+    ).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: 'Đăng nhập' }),
+    ).toBeVisible();
+    expect(readToken()).toBeNull();
+  },
+);
+
+it('TA: lọc hộp thư khiếu nại theo trạng thái và mở chi tiết từ lớp khác', async () => {
+  const inboxAppeal = {
+    ...appeal,
+    classId: 'lop-2',
+    className: 'Lớp 2',
+    labTitle: 'Lab lớp 2',
+    student: { id: 's1', displayName: 'Sinh viên A' },
+  };
+  const { sent } = signedIn('TA', {
+    'GET /ta/appeals?status=pending': () =>
+      Response.json({ appeals: [inboxAppeal] }),
+    'GET /ta/appeals?status=accepted': () => Response.json({ appeals: [] }),
+    'GET /appeals/appeal-1': () => Response.json({ appeal }),
+  });
+  at('/ta/appeals');
+  expect(
+    await screen.findByRole('row', { name: /Sinh viên A.*Lab lớp 2/ }),
+  ).toBeVisible();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Đã chấp nhận' }));
+  expect(
+    await screen.findByText('Chưa có khiếu nại ở trạng thái này'),
+  ).toBeVisible();
+  expect(sent('GET', '/ta/appeals?status=accepted')).toHaveLength(1);
+  await user.click(screen.getByRole('button', { name: 'Chờ quyết định' }));
+  await user.click(
+    await screen.findByRole('link', {
+      name: 'Mở khiếu nại C1 của Sinh viên A',
+    }),
+  );
+  await screen.findByRole('link', { name: 'Khiếu nại của lab' });
+  const back = screen.getByRole('link', { name: 'Quay lại' });
+  expect(back).toHaveAttribute('href', '/app/ta/appeals');
+  await user.click(back);
+  expect(
+    await screen.findByRole('heading', { name: 'Khiếu nại các lớp' }),
+  ).toBeVisible();
+});
+
+it('TA: hàng chờ nêu bài chấm lỗi, thiếu verdict và đọc lịch sử của mục đã Publish', async () => {
+  let published = false;
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () =>
+      Response.json({
+        ...queue(published),
+        blockers: published
+          ? []
+          : [
+              { kind: 'failed', submissionId: 'sub-failed', studentId: 's2' },
+              {
+                kind: 'missing-verdict',
+                submissionId: 'sub-missing',
+                studentId: 's2',
+                constraintId: 'C2',
+              },
+              {
+                kind: 'pending-review',
+                submissionId: 'sub-1',
+                studentId: 's1',
+                constraintId: 'C1',
+                reviewItemId: 'item-1',
+              },
+            ],
+      }),
+    'GET /review-items/item-1': () => Response.json({ item: item({}), code }),
+    'GET /review-items/item-1/history': () =>
+      Response.json({
+        itemId: 'item-1',
+        history: [
+          {
+            itemId: 'item-1',
+            originalVerdict: 'violation',
+            previous: 'pass',
+            next: 'violation',
+            changedBy: 'ta-1',
+            changedByDisplayName: 'TA kiểm bài',
+            changedAt: appeal.createdAt,
+            evidence: [{ line: 1, text: '#include <map>' }],
+          },
+        ],
+      }),
+  });
+  at('/labs/lab-1');
+  const user = userEvent.setup();
+  await user.click(await screen.findByText('Mục đang chặn Publish (3)'));
+  expect(screen.getByText(/Chấm lỗi/)).toBeVisible();
+  expect(screen.getByText(/Thiếu verdict/)).toBeVisible();
+  published = true;
+  await user.click(
+    screen.getByRole('link', { name: 'Mở review Sinh viên A C1' }),
+  );
+  expect(sent('GET', '/review-items/item-1/history')).toHaveLength(0);
+  await user.click(await screen.findByRole('button', { name: 'Xem lịch sử' }));
+  expect(await screen.findByText('TA kiểm bài')).toBeVisible();
+  expect(
+    within(
+      screen.getByRole('list', { name: 'Bằng chứng sau thay đổi' }),
+    ).getByText('Dòng 1'),
+  ).toBeVisible();
+});
 
 it('đề bài: sửa nội dung lab, cập nhật bản đọc và hiện lịch sử chỉnh sửa', async () => {
   const path = '/labs/lab-1/content';
@@ -1341,7 +1535,7 @@ it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () =
   expect(
     within(queueChecks).queryByRole('button', { name: /^C2 / }),
   ).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+  await user.click(screen.getByRole('link', { name: 'Quay lại' }));
   await screen.findByRole('table', { name: 'Review queue' });
   expect(screen.getByRole('button', { name: /^violation / })).toHaveAttribute(
     'aria-pressed',
@@ -1359,6 +1553,7 @@ it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () =
     'max',
     '2',
   );
+  await user.click(screen.getByRole('button', { name: /^violation / }));
   await user.click(
     within(allStudentChecks).getByRole('link', {
       name: 'Mở bài của Sinh viên A',
@@ -1382,10 +1577,61 @@ it('mở một bài theo sinh viên và quay lại đúng tab gốc', async () =
     expect(sent('POST', '/review-items/item-3/decision')).toHaveLength(1),
   );
   expect(sent('POST', '/review-items/item-1/decision')).toHaveLength(0);
-  await user.click(screen.getByRole('button', { name: 'Quay lại' }));
+  await user.click(screen.getByRole('link', { name: 'Quay lại' }));
   expect(
     await screen.findByRole('table', { name: 'Mọi verdict' }),
   ).toBeVisible();
+  expect(screen.getByRole('button', { name: /^violation / })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+it('quay lại từ lịch sử review khi trang chi tiết được mở mà không có mục trước trong lịch sử duyệt', async () => {
+  const reviewed = item({ taDecision: 'pass', reviewedAt: appeal.createdAt });
+  signedIn('TA', {
+    'GET /review-items/item-1': () => Response.json({ item: reviewed, code }),
+    'GET /review-items/item-1/history': () =>
+      Response.json({
+        history: [
+          {
+            itemId: reviewed.id,
+            originalVerdict: reviewed.verdict,
+            previous: null,
+            next: 'pass',
+            changedBy: 'ta-1',
+            changedByDisplayName: 'TA kiểm bài',
+            changedAt: appeal.createdAt,
+            evidence: [],
+          },
+        ],
+      }),
+  });
+  render(
+    <MemoryRouter
+      basename="/app/"
+      initialEntries={[
+        {
+          pathname: '/app/review-items/item-1',
+          search: '?lab=lab-1&filter=violation',
+          state: { taDetail: true },
+        },
+      ]}
+    >
+      <App />
+    </MemoryRouter>,
+  );
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Xem lịch sử' }));
+  expect(await screen.findByText('TA kiểm bài')).toBeVisible();
+  await user.click(screen.getByText('Quay lại', { selector: 'button, a' }));
+  expect(
+    await screen.findByRole('table', { name: 'Review queue' }),
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: /^violation / })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 it('quay lại từng bước từ khiếu nại trong chi tiết điểm đến bảng điểm', async () => {

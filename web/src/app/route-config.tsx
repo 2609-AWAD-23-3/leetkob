@@ -1,4 +1,9 @@
-import { BookOpen, KeyRound, UsersRound } from 'lucide-react';
+import {
+  BookOpen,
+  KeyRound,
+  MessageSquareWarning,
+  UsersRound,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { lazy } from 'react';
 import { Navigate } from 'react-router-dom';
@@ -52,6 +57,16 @@ const ReviewItemPage = lazy(() =>
 const AppealPage = lazy(() =>
   import('@/features/ta-lab/appeal').then(({ AppealPage }) => ({
     default: AppealPage,
+  })),
+);
+const TaAppealInboxPage = lazy(() =>
+  import('@/features/ta-lab/appeal-inbox').then(({ TaAppealInboxPage }) => ({
+    default: TaAppealInboxPage,
+  })),
+);
+const AccountPage = lazy(() =>
+  import('@/features/auth/account').then(({ AccountPage }) => ({
+    default: AccountPage,
   })),
 );
 const MarkPage = lazy(() =>
@@ -117,6 +132,19 @@ export const appRoutes: readonly AppRoute[] = [
     roles: ['TA'],
     breadcrumb: 'Khiếu nại',
     page: () => <AppealPage />,
+  },
+  {
+    path: '/ta/appeals',
+    roles: ['TA'],
+    menu: { label: 'Khiếu nại các lớp', icon: MessageSquareWarning },
+    breadcrumb: 'Khiếu nại',
+    page: () => <TaAppealInboxPage />,
+  },
+  {
+    path: '/account',
+    roles: ['student', 'TA'],
+    breadcrumb: 'Tài khoản của tôi',
+    page: () => <AccountPage />,
   },
   {
     path: '/join',

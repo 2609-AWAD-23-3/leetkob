@@ -154,6 +154,27 @@ export function addMarksOpenApi(document: Document): void {
       ? { allOf: [schema], nullable: true }
       : { ...schema, nullable: true };
   const nullableString: Schema = { type: 'string', nullable: true };
+  const appealProperties = {
+    id: { type: 'string' as const },
+    submissionId: { type: 'string' as const },
+    labId: { type: 'string' as const },
+    constraintId: { type: 'string' as const },
+    explanation: text,
+    status: {
+      type: 'string' as const,
+      enum: ['pending', 'accepted', 'rejected'],
+    },
+    createdAt: time,
+    decidedBy: nullable(ref('MarkActor')),
+    decidedAt: nullable(time),
+    decisionReason: nullable(text),
+  };
+  const taAppealContext = {
+    classId: { type: 'string' as const },
+    className: { type: 'string' as const },
+    labTitle: { type: 'string' as const },
+    student: ref('MarkActor'),
+  };
 
   document.tags!.push({
     name: 'Marks',
@@ -171,19 +192,17 @@ export function addMarksOpenApi(document: Document): void {
       type: 'object',
       additionalProperties: false,
       required: Object.keys(appealExample),
-      properties: {
-        id: { type: 'string' },
-        submissionId: { type: 'string' },
-        labId: { type: 'string' },
-        constraintId: { type: 'string' },
-        explanation: text,
-        status: { type: 'string', enum: ['pending', 'accepted', 'rejected'] },
-        createdAt: time,
-        decidedBy: nullable(ref('MarkActor')),
-        decidedAt: nullable(time),
-        decisionReason: nullable(text),
-      },
+      properties: appealProperties,
       example: appealExample,
+    },
+    TaAppeal: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        ...Object.keys(appealProperties),
+        ...Object.keys(taAppealContext),
+      ],
+      properties: { ...appealProperties, ...taAppealContext },
     },
     Deduction: {
       type: 'object',
@@ -586,6 +605,52 @@ export function addMarksOpenApi(document: Document): void {
         400: validation,
         ...common,
         404: labNotFound,
+      },
+    },
+  };
+  document.paths!['/ta/appeals'] = {
+    get: {
+      tags: ['Marks'],
+      operationId: 'listTaAppeals',
+      summary: 'Khiếu nại theo các lớp TA đang phụ trách',
+      security,
+      parameters: [
+        {
+          name: 'status',
+          in: 'query',
+          schema: {
+            type: 'string',
+            enum: ['pending', 'accepted', 'rejected'],
+            default: 'pending',
+          },
+        },
+      ],
+      responses: {
+        200: json(
+          'Oldest first, across the assigned classes.',
+          {
+            type: 'object',
+            required: ['appeals'],
+            properties: { appeals: { type: 'array', items: ref('TaAppeal') } },
+          },
+          {
+            appeals: [
+              {
+                ...appealExample,
+                status: 'pending',
+                decidedBy: null,
+                decidedAt: null,
+                decisionReason: null,
+                classId: 'class-1',
+                className: 'Class 1',
+                labTitle: 'Sorting',
+                student: { id: 'student-1', displayName: 'Student One' },
+              },
+            ],
+          },
+        ),
+        400: validation,
+        ...common,
       },
     },
   };

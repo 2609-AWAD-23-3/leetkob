@@ -223,6 +223,8 @@ export function createReviewQueueModule(
           publishedAt: publication?.publishedAt ?? null,
           state: stateDto(snapshot.state),
           items: snapshot.items.map(itemDto),
+          beforeDeadline: !publication && snapshot.beforeDeadline,
+          blockers: publication ? [] : snapshot.blockers,
         };
       },
     );
@@ -251,6 +253,32 @@ export function createReviewQueueModule(
         const submission = await store.getSubmission(item.submissionId);
         if (!submission) return notFound();
         return { item: itemDto(item), code: submission.code };
+      },
+    );
+
+    scope.get<{ Params: { itemId: string } }>(
+      '/review-items/:itemId/history',
+      async (request) => {
+        const { item } = await itemForTa(
+          principals.get(request)!,
+          request.params.itemId,
+        );
+        const entries = await store.listDecisionLog(item.id);
+        const names = new Map(
+          await Promise.all(
+            [...new Set(entries.map((entry) => entry.changedBy))].map(
+              async (id) =>
+                [id, (await store.getUser(id))?.displayName ?? null] as const,
+            ),
+          ),
+        );
+        return {
+          itemId: item.id,
+          history: entries.map((entry) => ({
+            ...entry,
+            changedByDisplayName: names.get(entry.changedBy) ?? null,
+          })),
+        };
       },
     );
 

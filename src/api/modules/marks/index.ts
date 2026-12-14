@@ -97,9 +97,30 @@ const ROLES: Readonly<Record<string, readonly User['role'][]>> = {
   '/submissions/:submissionId/mark-adjustments': ['TA'],
   '/submissions/:submissionId/appeals': ['student'],
   '/labs/:labId/appeals': ['TA'],
+  '/ta/appeals': ['TA'],
   '/appeals/:appealId': ['TA', 'student'],
   '/appeals/:appealId/decision': ['TA'],
 };
+
+function readAppealStatus(query: unknown): AppealStatus | undefined {
+  const { status, ...rest } = query as Record<string, unknown>;
+  const errors: ValidationIssue[] = Object.keys(rest).map((name) => ({
+    parameter: name,
+    detail: 'Unknown parameter.',
+  }));
+  if (
+    status !== undefined &&
+    status !== 'pending' &&
+    status !== 'accepted' &&
+    status !== 'rejected'
+  )
+    errors.push({
+      parameter: 'status',
+      detail: 'One of pending, accepted, rejected.',
+    });
+  if (errors.length) invalid(errors);
+  return status as AppealStatus | undefined;
+}
 
 export function createMarksModule(options: MarksOptions): FastifyPluginAsync {
   return async (scope) => {
@@ -348,29 +369,20 @@ export function createMarksModule(options: MarksOptions): FastifyPluginAsync {
     scope.get('/labs/:labId/appeals', async (request) => {
       const { labId } = request.params as { labId: string };
       await visibleLab(caller(request), labId);
-      const { status, ...rest } = request.query as Record<string, unknown>;
-      const errors: ValidationIssue[] = Object.keys(rest).map((name) => ({
-        parameter: name,
-        detail: 'Unknown parameter.',
-      }));
-      if (
-        status !== undefined &&
-        status !== 'pending' &&
-        status !== 'accepted' &&
-        status !== 'rejected'
-      )
-        errors.push({
-          parameter: 'status',
-          detail: 'One of pending, accepted, rejected.',
-        });
-      if (errors.length) invalid(errors);
       return {
         appeals: await store.listLabAppeals(
           labId,
-          status as AppealStatus | undefined,
+          readAppealStatus(request.query),
         ),
       };
     });
+
+    scope.get('/ta/appeals', async (request) => ({
+      appeals: await store.listTaAppeals(
+        caller(request).id,
+        readAppealStatus(request.query) ?? 'pending',
+      ),
+    }));
 
     scope.get('/appeals/:appealId', async (request) => {
       const { appealId } = request.params as { appealId: string };

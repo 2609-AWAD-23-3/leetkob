@@ -5,7 +5,11 @@ import type {
   TaDecision,
 } from '../../shared/domain/index.js';
 import type { PublicationStore } from '../publication-store.js';
-import type { ReviewStore } from '../review-store.js';
+import {
+  pendingReviewBlockers,
+  type ReviewBlocker,
+  type ReviewStore,
+} from '../review-store.js';
 import {
   decisionFingerprint,
   requiredItems,
@@ -204,7 +208,13 @@ async function snapshot(ctx: PostgresContext, db: Queryable, labId: string) {
   ).rows[0];
   if (!lab) return undefined;
   const counted = (
-    await db.query<Record<string, unknown>>(COUNTED_SUBMISSIONS_SQL, [labId])
+    await db.query<{
+      id: string;
+      student_id: string;
+      status: 'queued' | 'judging' | 'failed' | 'judged';
+      code: string;
+      judge_result: { verdict?: string } | null;
+    }>(COUNTED_SUBMISSIONS_SQL, [labId])
   ).rows;
   const constraints = (
     await db.query(
@@ -235,19 +245,25 @@ async function snapshot(ctx: PostgresContext, db: Queryable, labId: string) {
     }
   }
   const all = rows.map(toReviewItem);
-  let unfinished = 0;
+  const unfinished: ReviewBlocker[] = [];
   for (const s of counted) {
-    if (s.status !== 'judged') unfinished++;
-    else if ((s.judge_result as { verdict?: string } | null)?.verdict === 'AC')
-      unfinished += constraints.filter(
-        (c) =>
+    const entry = { submissionId: s.id, studentId: s.student_id };
+    if (s.status !== 'judged') unfinished.push({ ...entry, kind: s.status });
+    else if (s.judge_result?.verdict === 'AC')
+      for (const c of constraints)
+        if (
           !rows.some(
             (v) => v.submission_id === s.id && v.constraint_id === c.id,
-          ),
-      ).length;
+          )
+        )
+          unfinished.push({
+            ...entry,
+            kind: 'missing-verdict',
+            constraintId: c.id,
+          });
   }
-  const samplingReady =
-    ctx.nowMs() >= lab.deadline.getTime() && unfinished === 0;
+  const beforeDeadline = ctx.nowMs() < lab.deadline.getTime();
+  const samplingReady = !beforeDeadline && unfinished.length === 0;
   const fingerprint = reviewFingerprint([
     constraints,
     counted.map(({ id, code, status, judge_result }) => ({
@@ -311,9 +327,14 @@ async function snapshot(ctx: PostgresContext, db: Queryable, labId: string) {
     queueItemCount: items.length,
     passDecisionCount: pass,
     violationDecisionCount: violation,
-    pendingCount: items.length - pass - violation + unfinished,
+    pendingCount: items.length - pass - violation + unfinished.length,
   };
-  return { state, items };
+  return {
+    state,
+    items,
+    beforeDeadline,
+    blockers: [...unfinished, ...pendingReviewBlockers(items)],
+  };
 }
 
 function toPublication(row: Record<string, unknown>): Publication {

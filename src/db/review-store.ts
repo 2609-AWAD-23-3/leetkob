@@ -9,6 +9,28 @@ import type { ReviewState } from './types.js';
 export interface ReviewSnapshot {
   state: ReviewState;
   items: ReviewItem[];
+  beforeDeadline: boolean;
+  blockers: ReviewBlocker[];
+}
+
+export type ReviewBlocker = { submissionId: string; studentId: string } & (
+  | { kind: 'queued' | 'judging' | 'failed' }
+  | { kind: 'missing-verdict'; constraintId: string }
+  | { kind: 'pending-review'; reviewItemId: string; constraintId: string }
+);
+
+export function pendingReviewBlockers(
+  items: readonly ReviewItem[],
+): ReviewBlocker[] {
+  return items
+    .filter((item) => item.taDecision === null)
+    .map((item) => ({
+      kind: 'pending-review',
+      submissionId: item.submissionId,
+      studentId: item.studentId,
+      reviewItemId: item.id,
+      constraintId: item.constraintId,
+    }));
 }
 
 // Mandatory queue versus all verdicts of counted, Accepted submissions.

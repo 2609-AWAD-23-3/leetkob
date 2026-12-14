@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LogOut } from 'lucide-react';
+import { ChevronsUpDown, LogOut, UserRound } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -151,6 +151,17 @@ export function AppSidebar({
             sideOffset={8}
             className="raised-surface z-50 min-w-44 rounded-lg p-1 text-sm"
           >
+            {user.role !== 'admin' && (
+              <DropdownMenu.Item
+                asChild
+                className="menu-option flex cursor-pointer items-center gap-2 px-3 py-2"
+              >
+                <Link to="/account">
+                  <UserRound className="icon" aria-hidden />
+                  Tài khoản của tôi
+                </Link>
+              </DropdownMenu.Item>
+            )}
             <DropdownMenu.Item
               disabled={leaving}
               onSelect={logout}

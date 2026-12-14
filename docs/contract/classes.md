@@ -34,14 +34,14 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 
 ### User (admin view)
 
-`{ id, username, displayName, role }` as in [auth.md](auth.md). Never the password hash or sessions.
+`{ id, username, displayName, role }` as in [auth.md](auth.md). The admin list may also include `studentNumber` for students who have one. The detailed admin profile includes nullable `studentNumber` and `email`. Password hashes and sessions remain private.
 
 ## 4. Endpoints
 
 | Method and path | Caller | Request | Success |
 | --- | --- | --- | --- |
 | `POST /admin/users` | admin | `{ username, password, displayName, role: "TA" \| "student" }` | `201 { user }` |
-| `GET /admin/users?role=TA` | admin | `role` optional, `TA` or `student` | `200 { users }`, ordered by username, no pagination |
+| `GET /admin/users?role=TA` | admin | `role` optional, `TA` or `student` | `200 { users }`, ordered by username, no pagination. Each student may include `studentNumber`. |
 | `GET /admin/users/{userId}` | admin | — | `200 { user, classes }`. `user` includes `email` and `studentNumber` (nullable). `classes` contains `{ id, name }` for each membership. |
 | `PATCH /admin/users/{userId}` | admin | `{ email?: string \| null, studentNumber?: string \| null }`, at least one field | `200 { user }`. Omitted fields keep their current values. |
 | `POST /admin/users/{userId}/password` | admin | `{ password }` | `204`; every session of that user ends. `403 forbidden` for an admin account |
@@ -59,8 +59,8 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 | `POST /classes/join` | student | `{ inviteCode }` (case-insensitive, spaces trimmed) | `201 { class }`; joining a class already joined returns `200` with the same body |
 
 - `POST /admin/users` follows the username and password rules of `POST /auth/register`. Creating an `admin` through the API is not allowed (`400 validation`): admins come from the seed only.
-- Email is optional contact information, limited to 254 characters and trimmed. It has no authentication, verification or recovery semantics. MSSV (`studentNumber`) is an optional unique student identifier, trimmed and uppercased. It starts with an ASCII letter or digit and can contain up to 32 letters, digits or hyphens. Leading zeroes are retained. Use `null` or blank text to clear either field. Setting a nonempty MSSV on a non-student returns `400 validation`; a duplicate returns `409 conflict`.
-- The admin user list includes `studentNumber` when present, for search. Email is returned only by admin profile operations. Both values are absent from login, `/auth/me`, and class rosters.
+- Email is optional contact information, limited to 254 characters and trimmed. Domain labels must be nonempty. It has no authentication, verification or recovery semantics. MSSV (`studentNumber`) is an optional unique student identifier. The trimmed input starts with an ASCII letter or digit and contains up to 32 ASCII letters, digits or hyphens. Valid ASCII letters are uppercased and leading zeroes are retained. Use `null` or blank text to clear either field. Setting a nonempty MSSV on a non-student returns `400 validation`; a duplicate returns `409 conflict`.
+- The admin user list includes `studentNumber` when present, for search. Admin profile operations can return contact email, and a user can read their own email through `/auth/me`. Student number is absent from `/auth/me`. Both fields are absent from login and class rosters.
 - `POST /classes/join` is limited to 10 attempts per student per minute, using the same fixed-window limiter as submissions; over the limit: `429 rate-limited` with `Retry-After`. This stops guessing invite codes. An attempt is counted after the body is validated and before the code is looked up: every well-formed attempt counts, whether the code exists or not, while a malformed body gets `400 validation` without being counted, since it cannot test a code.
 - `POST /admin/users/{userId}/password`, `GET /admin/classes/{classId}/tas`, `PATCH /admin/classes/{classId}`, `GET /classes/{classId}/students` and `DELETE /classes/{classId}/students/{userId}` were added in PA05-T02 (backward-compatible, version 1) so the screens of T05 can show and remove the TAs and students of a class, fix a mistyped class name without creating a second class, and let a TA or student who forgot their password sign in again without editing the database.
 - After a student is removed, their next request to that class or its labs gets the same answer as a student of another class. They can join again with the current invite code.
@@ -86,7 +86,7 @@ Written in PA05-T01 ([Issue #65](https://github.com/2609-AWAD-23-3/leetkob/issue
 - **Admin creates TA accounts through the API.** `ACCESS.md` needs a TA and a TA of another class without editing the database by hand (T02 review checklist). Self-registration stays student-only.
 - **Rotating the invite code does not remove members.**
 - **A student can be removed only before their first submission in the class.** Removal is for a wrong join. Once a student has submitted, the submission is part of the review queue, marks and appeals of a lab; removing the student would leave a graded submission from someone outside the class. Considered: removing anyway and keeping the submissions (marks and queue would disagree on who is in the class), deleting their submissions (destroys evidence and logs).
-- **Admin resets a password; it never reads one.** The new password follows the rules of `POST /auth/register` and is stored only as a hash. Every session of the user ends in the same transaction, so whoever held the old password is signed out. Admin passwords are not reset through the API: admins come from the seed, whose passwords come from the deployment environment. Considered: a self-service reset by email (the system stores no email addresses), account locking (needs a migration and a change to login and session checks; left for later).
+- **Admin password reset.** The new password follows the rules of `POST /auth/register` and is stored only as a hash. Every session of the user ends in the same transaction. Admin passwords come from the deployment environment during seeding. Email serves as contact information. TA and student accounts can change their own password with their existing password through [the auth API](auth.md).
 - **Renaming keeps everything else.** A class has no delete endpoint: a class with labs and submissions must not disappear, and a wrong name is fixed with `PATCH`.
 
 ## 7. Versions
