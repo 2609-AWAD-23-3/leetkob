@@ -305,14 +305,18 @@ function openStream(record, labId, onSummary) {
 
 // ---- metrics (optional) --------------------------------------------------
 
-async function readCost(labId) {
+async function readCost(labId, lastFinalAt) {
   if (!config.prometheusUrl)
     return {
       available: false,
       reason:
         'the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it',
     };
-  const query = costQuery(labId, config.costMetric);
+  if (lastFinalAt === null)
+    return { available: false, reason: 'no final submission observed' };
+  // The worker polls lab spend every 15s (src/worker/cli.ts). An export
+  // immediately after judging can still contain the previous snapshot.
+  const query = costQuery(labId, lastFinalAt + 15_000, config.costMetric);
   const url = `${config.prometheusUrl}/api/v1/query?query=${encodeURIComponent(query)}`;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const { status, json } = await request('cost', 'GET', url, {
@@ -348,7 +352,7 @@ async function readCost(labId) {
   }
   return {
     available: false,
-    reason: 'no series after 3 metrics queries',
+    reason: 'no series after 3 metrics queries (missing or stale samples)',
     query,
   };
 }
@@ -385,6 +389,7 @@ async function run(state) {
 
   const signedIn = records.filter((r) => r.token);
   let finished = 0;
+  let lastFinalAt = null;
   // Set once every submit has its final answer; until then "all accepted are
   // final" would be judged against a partial count.
   let burstDone = false;
@@ -397,6 +402,7 @@ async function run(state) {
     )
       return;
     record.finalAt = Date.now();
+    lastFinalAt = record.finalAt;
     record.finalStatus = summary.status;
     record.finalSource = source;
     record.verdict = summary.verdict ?? summary.judgeResult?.verdict ?? null;
@@ -573,7 +579,7 @@ async function run(state) {
           available: false,
           reason: `review items returned ${items.status}`,
         };
-  state.cost = await readCost(labId);
+  state.cost = await readCost(labId, lastFinalAt);
 }
 
 async function main() {

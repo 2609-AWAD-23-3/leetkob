@@ -259,6 +259,9 @@ test('load window: 10 seconds is inclusive, missing attempts and 10001 ms fail',
 function fakeApi(scenario) {
   const rows = new Map();
   const keys = new Map();
+  const finalMs = 1_800_000_000_123;
+  let now = finalMs - 1_000;
+  Date.now = () => now;
   let costReads = 0;
   globalThis.fetch = async (url, init) => {
     const { pathname, searchParams } = new URL(url);
@@ -275,14 +278,25 @@ function fakeApi(scenario) {
     if (pathname === '/api/v1/query') {
       costReads++;
       const query = searchParams.get('query');
-      const values = [0.012536, 0.012536];
+      const stale =
+        scenario === 'always-stale' ||
+        (scenario === 'stale' && costReads === 1);
+      // Instant results carry the evaluation time even for an old gauge.
+      // Apply the query's timestamp filter to the underlying worker samples.
+      const evaluatedAt = finalMs / 1000 + 20 * costReads;
+      const sampledAt = stale ? finalMs / 1000 - 0.001 : evaluatedAt;
+      const cutoff = query.match(/timestamp\([^)]+\) >= ([\d.]+)/)?.[1];
+      const usd = stale ? 0.006268 : 0.012536;
+      const values = [usd, usd];
       const cost = query.includes('sum(')
         ? values[0] + values[1]
         : Math.max(...values);
       const empty =
-        scenario === 'empty' || (scenario === 'cost' && costReads === 1);
+        scenario === 'empty' ||
+        (scenario === 'cost' && costReads === 1) ||
+        (cutoff !== undefined && sampledAt < Number(cutoff));
       return reply({
-        data: { result: empty ? [] : [{ value: [1, String(cost)] }] },
+        data: { result: empty ? [] : [{ value: [evaluatedAt, String(cost)] }] },
       });
     }
     if (pathname !== '/labs/L/submissions')
@@ -306,6 +320,7 @@ function fakeApi(scenario) {
       status: scenario === 'failed' ? 'failed' : 'judged',
     };
     rows.set(studentId, submission);
+    if (rows.size === 80) now = finalMs;
     return reply({ submission }, 201, {
       'idempotent-replayed': String(replay),
     });
@@ -322,7 +337,7 @@ function runFixture(scenario) {
       `
     import timers from 'node:timers/promises';
     import { syncBuiltinESMExports } from 'node:module';
-    // The only 20s wait is the gap between empty Prometheus reads.
+    // Skip the 20s wait between Prometheus reads.
     const delay = timers.setTimeout;
     timers.setTimeout = (ms,...args) => delay(ms===20000?0:ms,...args);
     syncBuiltinESMExports();
@@ -381,11 +396,14 @@ test('load CLI: TA 403 leaves duplicates unknown and fails', () => {
   assert.match(text, /created twice\s+unknown/);
 });
 
-test('load cost: dashboard query prefers _USD with fallback and lab filter', () => {
+test('load cost: filter both gauges after the last result plus one worker refresh', () => {
   const { report } = runFixture('query');
+  const primary = 'leetkob_lab_model_spend_usd_USD{lab_id="L"}';
+  const fallback = 'leetkob_lab_model_spend_usd{lab_id="L"}';
   assert.equal(
     report.cost.query,
-    'max by (lab_id) (leetkob_lab_model_spend_usd_USD{lab_id="L"}) or max by (lab_id) (leetkob_lab_model_spend_usd{lab_id="L"})',
+    `max by (lab_id) (${primary} and timestamp(${primary}) >= 1800000015.123) or ` +
+      `max by (lab_id) (${fallback} and timestamp(${fallback}) >= 1800000015.123)`,
   );
 });
 
@@ -412,4 +430,22 @@ test('load cost: three empty responses leave spend unavailable', () => {
   assert.equal(report.cost.available, false);
   assert.match(report.cost.reason, /no series after 3/);
   assert.equal(report.responsesByPhase.cost[200], 3);
+});
+
+test('load cost: retry a pre-completion gauge even at a fresh query time', () => {
+  const { exit, report, text } = runFixture('stale');
+  assert.equal(exit, 0);
+  assert.equal(report.cost.available, true);
+  assert.equal(report.cost.usd, 0.012536);
+  assert.equal(report.responsesByPhase.cost[200], 2);
+  assert.match(text, /model cost\s+0\.012536 USD/);
+  assert.doesNotMatch(text, /0\.006268/);
+});
+
+test('load cost: three stale samples leave spend unavailable', () => {
+  const { report, text } = runFixture('always-stale');
+  assert.equal(report.cost.available, false);
+  assert.equal(report.cost.usd, undefined);
+  assert.equal(report.responsesByPhase.cost[200], 3);
+  assert.match(text, /model cost\s+unavailable/);
 });

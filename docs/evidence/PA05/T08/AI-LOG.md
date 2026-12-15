@@ -91,3 +91,11 @@
   - 11 test trọng tâm và 2 test biên đỏ trên mã gốc, xanh sau khi sửa.
   - `npm test` 762 pass. Lint, format-check, type-check, build đều exit 0.
 - **By hand:** Vỹ duyệt danh sách lỗi cần sửa trước tag. Token Prometheus chỉ đọc cho người chấm do Phúc cấp, ghi trong `ACCESS.md`.
+
+## 2026-12-15 · Mẫu chi phí cũ trong báo cáo load
+
+- **Tool** — OpenAI Codex, theo [review P2 của Phúc trên #168](https://github.com/2609-AWAD-23-3/leetkob/pull/168#pullrequestreview-6336061045).
+- **Mistake caught** — Trên `ca62796`, hai test hồi quy mới đều thất bại (exit 1). CLI nhận ngay 0,006268 USD dù mẫu sau là 0,012536 USD và vẫn báo có chi phí khi mọi mẫu đều cũ.
+- **Changed** — Lọc từng gauge bằng [`timestamp()`](https://prometheus.io/docs/prometheus/latest/querying/functions/#timestamp) trước khi lấy `max by (lab_id)`. Mốc lọc là lúc client thấy kết quả cuối cộng một chu kỳ đọc chi phí của worker (15 giây). Giữ hạn chung, tối đa 3 lần đọc cách nhau 20 giây.
+- **Rejected** — Dùng thời điểm đánh giá truy vấn để suy ra thời điểm thu mẫu. Fixture mô phỏng truy vấn mới trả dữ liệu cũ.
+- **Checks** — Trên nền `ca62796` với bản sửa P2, `node --test tests/unit/load-test.test.mjs` đạt 20/20. `npm test` đạt 764, bỏ qua 4, lỗi 0. Các lệnh này cùng `npm run lint`, `npm run type-check`, `npm run format-check` và `git diff --check` đều exit 0. Chỉ kiểm trên fixture, chưa chạy với Prometheus thật.

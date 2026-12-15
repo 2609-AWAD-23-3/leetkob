@@ -8,12 +8,17 @@ export const DEFAULT_COST_METRIC = 'leetkob_lab_model_spend_usd_USD';
 
 // Each replica exposes the same lab total. Match the dashboard's preference
 // for the Cloud metric, with the unsuffixed name for other OTLP exporters.
-export function costQuery(labId, metric = DEFAULT_COST_METRIC) {
+export function costQuery(labId, minSampleMs, metric = DEFAULT_COST_METRIC) {
   const alternate = metric.endsWith('_USD')
     ? metric.slice(0, -4)
     : metric + '_USD';
   return [metric, alternate]
-    .map((name) => `max by (lab_id) (${name}{lab_id=${JSON.stringify(labId)}})`)
+    .map((name) => {
+      const gauge = `${name}{lab_id=${JSON.stringify(labId)}}`;
+      // An instant query returns its evaluation time. Filter each raw sample
+      // before aggregation and keep the gauge value on the left of 'and'.
+      return `max by (lab_id) (${gauge} and timestamp(${gauge}) >= ${minSampleMs / 1000})`;
+    })
     .join(' or ');
 }
 
