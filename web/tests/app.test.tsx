@@ -1263,7 +1263,14 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
 });
 
-it('gom SSE dồn dập và chỉ tải lại danh sách lab của lớp đang xem', async () => {
+it('gom SSE dồn dập và chỉ tải lại danh sách lab của lớp đang xem', async ({
+  onTestFinished,
+}) => {
+  // The live indicator is only visible while the lab is accepting submissions.
+  vi.setSystemTime(Date.parse(deadline) - 86_400_000);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const stream = eventFixture();
   const row: SubmissionSummary = {
     id: 'submission-1',
@@ -2134,11 +2141,18 @@ it.each([
   ).not.toBeInTheDocument();
 });
 
-it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', async () => {
+it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', async ({
+  onTestFinished,
+}) => {
+  // An open response just past the local deadline triggers a second lab read.
+  vi.setSystemTime(Date.parse(deadline) + 1_000);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const response = vi
     .fn()
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
-    .mockResolvedValue(Response.json({ lab }));
+    .mockImplementation(async () => Response.json({ lab }));
   const fetch = signedIn({ labResponse: response });
   const from = '/labs/dem-tu?mode=reading#de-bai';
   at(from, true);
@@ -2157,6 +2171,7 @@ it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', 
     target: { value: 'fixture-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+  await waitFor(() => expect(response).toHaveBeenCalledTimes(3));
   expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
   expect(screen.getByTestId('route')).toHaveTextContent(from);
   expect(fetch.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(
