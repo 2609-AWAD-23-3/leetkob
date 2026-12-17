@@ -106,3 +106,5 @@ Kept: số chi phí lấy từ `load/RESULT.md` (metrics và `model_calls`), kh�
 Changed: link recording thêm ở commit ngay sau tag `pa5`, vì rubric yêu cầu quay sau khi tag.
 Rejected: mở PR riêng chỉ để tick checklist (Vỹ yêu cầu gộp vào PR của task); dời tag `pa5` lên commit có link recording.
 By hand: Vỹ chốt thứ tự đóng gói, quay recording, đóng zip và kèm `ACCESS.md`; Vượng review.
+
+Ngày 15/12, Codex kiểm tra `GET /version` và sửa mục 1 của `PA5.md` để phân biệt bản preview với các bước xác minh sau khi deploy `pa5`. [Nhật ký kiểm tra T11](docs/evidence/PA05/T11/AI-LOG.md) ghi kết quả và giới hạn kiểm chứng.

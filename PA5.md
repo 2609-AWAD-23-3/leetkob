@@ -11,7 +11,8 @@ Nguồn: [rubric PA05](docs/reference/PA05/README.md), [plan PA05](docs/plans/PA
 - **URL giao diện (SPA):** `https://app.flytest.io.vn/app/`
 - **URL API & Health:** `https://app.flytest.io.vn/health` (`200 {"status":"ok"}`)
 - **Version endpoint:** `GET https://app.flytest.io.vn/version` (không yêu cầu đăng nhập, `Cache-Control: no-store`), trả `{ commit, shortCommit, tag, builtAt }` từ Docker build args `BUILD_COMMIT`, `BUILD_TAG`, `BUILD_BUILT_AT`. Thiếu `BUILD_COMMIT` trả `commit: "unknown"` (coi là deploy hỏng). Footer trên mọi màn hình `web/` hiển thị `shortCommit` và `tag`.
-- **Commit / Tag đang chạy:** commit được tag `pa5`, deploy bằng `git checkout --detach pa5 && ./deploy/deploy.sh`. `GET /version` trả `"tag": "pa5"` và `commit` bằng `git rev-list -n 1 pa5`; footer hiện `shortCommit` và `pa5`. Deployment giữ chạy commit này tới hết thời gian chấm (23/12/2026, 22:00). Sau khi deploy tag, đối chiếu bằng `curl -s https://app.flytest.io.vn/version` và `git rev-list -n 1 pa5`; trước khi deploy tag, `/version` trả commit preview và `tag: null`.
+- **Commit / Tag đang chạy (preview).** Lúc 16:45:43 ngày 15/12/2026 (giờ Việt Nam, UTC+7), `GET /version` trả HTTP 200 với `commit: f36864c8517d9739aa1219d716315d809a504147`, `shortCommit: f36864c` và `tag: null`. Bản nộp `pa5` chưa được triển khai tại thời điểm kiểm tra.
+- **Sau khi deploy bản nộp theo mục 2.2**, chạy `curl -fsS https://app.flytest.io.vn/version`. Kiểm tra `tag` là `pa5`, `commit` trùng kết quả `git rev-list -n 1 pa5` và chân trang hiển thị đúng `shortCommit` cùng tag. Kiểm tra riêng bảng `schema_migrations` trên cơ sở dữ liệu triển khai có bản ghi `0013_user_contact_details`. Giữ bản đã xác minh trong suốt thời gian chấm theo [T07](https://github.com/2609-AWAD-23-3/leetkob/issues/71).
 
 ---
 
