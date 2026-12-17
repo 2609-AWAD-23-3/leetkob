@@ -4,6 +4,29 @@
 /** Submission statuses after which the worker never changes the row again. */
 export const FINAL_STATUSES = new Set(['judged', 'failed']);
 
+export const DEFAULT_COST_METRIC = 'leetkob_lab_model_spend_usd_USD';
+
+// Each replica exposes the same lab total. Match the dashboard's preference
+// for the Cloud metric, with the unsuffixed name for other OTLP exporters.
+export function costQuery(labId, minSampleMs, metric = DEFAULT_COST_METRIC) {
+  const alternate = metric.endsWith('_USD')
+    ? metric.slice(0, -4)
+    : metric + '_USD';
+  return [metric, alternate]
+    .map((name) => {
+      const gauge = `${name}{lab_id=${JSON.stringify(labId)}}`;
+      // An instant query returns its evaluation time. Filter each raw sample
+      // before aggregation and keep the gauge value on the left of 'and'.
+      return `max by (lab_id) (${gauge} and timestamp(${gauge}) >= ${minSampleMs / 1000})`;
+    })
+    .join(' or ');
+}
+
+export function countStatus(counts, status) {
+  const key = status === 0 ? 'network-error' : String(status);
+  counts[key] = (counts[key] ?? 0) + 1;
+}
+
 /** Unsure causes that mean the model was never asked (no provider request). */
 const NOT_SENT_CAUSES = new Set(['model_off', 'cost_cap']);
 
@@ -171,7 +194,7 @@ function round(value, digits = 1) {
  * the client clock; durations come out in seconds.
  *
  * Each record: { student, firstSentAt, lastSentAt, acceptedAt, finalAt,
- *   finalStatus, verdict, attempts, statuses: number[], failureStatus,
+ *   finalStatus, verdict, attempts, statuses?: number[], failureStatus,
  *   submissionIds: string[], replayed: number }
  */
 export function buildReport({
@@ -183,40 +206,49 @@ export function buildReport({
   startedAt,
   timedOut,
   replays = null,
+  responsesByPhase,
+  error = null,
 }) {
   const sent = records.map((r) => r.firstSentAt).filter(Number.isFinite);
   const firstSent = sent.length ? Math.min(...sent) : null;
   const lastFirstSent = sent.length ? Math.max(...sent) : null;
   const accepted = records.filter((r) => r.acceptedAt !== null);
   const final = accepted.filter((r) => r.finalAt !== null);
-  const latencies = final.map((r) => (r.finalAt - r.firstSentAt) / 1000);
+  const judged = final.filter((r) => r.finalStatus === 'judged');
+  const latencies = judged.map((r) => (r.finalAt - r.firstSentAt) / 1000);
+  const phases = responsesByPhase ?? { submit: {} };
+  if (!responsesByPhase)
+    for (const r of records)
+      for (const status of r.statuses ?? []) countStatus(phases.submit, status);
   const statusCounts = {};
-  for (const r of records)
-    for (const s of r.statuses) {
-      const key = s === 0 ? 'network-error' : String(s);
-      statusCounts[key] = (statusCounts[key] ?? 0) + 1;
-    }
+  for (const counts of Object.values(phases))
+    for (const [key, count] of Object.entries(counts))
+      statusCounts[key] = (statusCounts[key] ?? 0) + count;
   const failures = {};
-  for (const r of records)
-    if (r.acceptedAt === null) {
-      const key =
-        r.failureStatus === 0
-          ? 'network-error'
-          : String(r.failureStatus ?? 'unknown');
-      failures[key] = (failures[key] ?? 0) + 1;
-    }
+  for (const r of records) {
+    if (r.acceptedAt === null)
+      countStatus(
+        failures,
+        r.failureStatus ?? (r.firstSentAt === null ? 'not-sent' : 'unknown'),
+      );
+    else if (r.finalAt === null)
+      countStatus(failures, timedOut ? 'timeout' : 'pending');
+    else if (r.finalStatus !== 'judged') countStatus(failures, r.finalStatus);
+  }
   const finalStatuses = {};
   const verdicts = {};
   for (const r of final) {
     finalStatuses[r.finalStatus] = (finalStatuses[r.finalStatus] ?? 0) + 1;
+    if (r.finalStatus !== 'judged') continue;
     const v = r.verdict ?? 'none';
     verdicts[v] = (verdicts[v] ?? 0) + 1;
   }
   const returned = new Map(records.map((r) => [r.student, r.submissionIds]));
-  const duplicates = countDuplicates(listed ?? new Map(), returned);
-  const lastFinal = final.length
-    ? Math.max(...final.map((r) => r.finalAt))
-    : null;
+  const duplicates = listed ? countDuplicates(listed, returned) : null;
+  const lastFinal =
+    !timedOut && final.length && final.length === accepted.length
+      ? Math.max(...final.map((r) => r.finalAt))
+      : null;
   const lastAccepted = accepted.length
     ? Math.max(...accepted.map((r) => r.acceptedAt))
     : null;
@@ -225,30 +257,36 @@ export function buildReport({
     .reduce((n, [, c]) => n + c, 0);
   return {
     meta,
+    error,
     startedAt: new Date(startedAt).toISOString(),
     students: records.length,
     sendWindowSeconds:
       firstSent === null ? null : round((lastFirstSent - firstSent) / 1000, 3),
+    sendWindowOk:
+      sent.length === records.length && lastFirstSent - firstSent <= 10_000,
     accepted: accepted.length,
-    withFinalResult: final.length,
+    judged: judged.length,
+    withFinalResult: judged.length,
+    failed: finalStatuses.failed ?? 0,
     notFinalAtTimeout: accepted.length - final.length,
     timedOut,
     finalStatuses,
     judgeVerdicts: verdicts,
     failedByStatus: failures,
     responsesByStatus: statusCounts,
+    responsesByPhase: phases,
     responses5xx: fiveXx,
     retries: records.reduce((n, r) => n + Math.max(0, r.attempts - 1), 0),
     replayedResponses: records.reduce((n, r) => n + r.replayed, 0),
     duplicates: {
-      studentsWithMoreThanOne: duplicates.students,
-      extraSubmissions: duplicates.extraRows,
+      studentsWithMoreThanOne: duplicates?.students ?? null,
+      extraSubmissions: duplicates?.extraRows ?? null,
       serverRowsListed: listed
         ? [...listed.values()].reduce((n, ids) => n + ids.length, 0)
         : null,
     },
     latencySeconds: {
-      from: 'first submit attempt sent -> final status seen by the client',
+      from: 'first submit attempt sent -> judged status seen by the client',
       p50: round(percentile(latencies, 50)),
       p95: round(percentile(latencies, 95)),
       max: round(latencies.length ? Math.max(...latencies) : null),
@@ -269,6 +307,19 @@ export function buildReport({
   };
 }
 
+export function passed(report) {
+  return (
+    !report.error &&
+    !report.timedOut &&
+    report.sendWindowOk &&
+    report.judged === report.students &&
+    report.responses5xx === 0 &&
+    report.duplicates.studentsWithMoreThanOne === 0 &&
+    (!report.replayCheck ||
+      report.replayCheck.sameSubmission === report.accepted)
+  );
+}
+
 /** Plain-text summary of buildReport output, for humans and RESULT.md. */
 export function formatReport(report) {
   const kv = (obj) =>
@@ -280,21 +331,32 @@ export function formatReport(report) {
   const s = (v, unit = 's') => (v === null ? 'n/a' : `${v}${unit}`);
   const lines = [
     `LeeTKOB load test — ${report.meta.label}`,
+    ...(report.error ? [`run error          ${report.error}`] : []),
     `base URL           ${report.meta.baseUrl}`,
     `server version     ${report.meta.version ?? 'unavailable'}`,
     `lab                ${report.meta.labId} (${report.meta.labProfile})`,
     `started            ${report.startedAt}`,
     `students           ${report.students}, first attempts sent within ${s(report.sendWindowSeconds)}`,
+    ...(report.sendWindowOk
+      ? []
+      : ['WARNING: not all first attempts were sent within 10 seconds']),
     `accepted           ${report.accepted}/${report.students}`,
-    `final result       ${report.withFinalResult}/${report.accepted} (${kv(report.finalStatuses)})${report.timedOut ? ' — TIMED OUT' : ''}`,
+    `judge result       ${report.judged}/${report.students} judged, ${report.failed} failed, ${report.notFinalAtTimeout} pending${report.timedOut ? ' — TIMED OUT' : ''}`,
     `judge verdicts     ${kv(report.judgeVerdicts)}`,
     `failed (by status) ${kv(report.failedByStatus)}`,
     `responses          ${kv(report.responsesByStatus)}; 5xx=${report.responses5xx}`,
+    ...Object.entries(report.responsesByPhase).map(
+      ([name, counts]) => `  ${name}: ${kv(counts)}`,
+    ),
     `retries            ${report.retries} (replayed responses: ${report.replayedResponses})`,
     `replay same key    ${report.replayCheck === null ? 'skipped' : `${report.replayCheck.sameSubmission}/${report.replayCheck.sent} returned the same submission (${report.replayCheck.markedReplayed} marked Idempotent-Replayed, ${report.replayCheck.differentSubmission} different, ${report.replayCheck.otherStatus} other status)`}`,
-    `created twice      ${report.duplicates.studentsWithMoreThanOne} students (${report.duplicates.extraSubmissions} extra rows; server lists ${report.duplicates.serverRowsListed ?? 'n/a'} rows)`,
-    `latency submit->final  p50=${s(report.latencySeconds.p50)} p95=${s(report.latencySeconds.p95)} max=${s(report.latencySeconds.max)}`,
-    `queue drain        ${s(report.queueDrainSeconds.fromFirstSubmit)} from first submit, ${s(report.queueDrainSeconds.fromLastAccepted)} after last accepted`,
+    report.duplicates.studentsWithMoreThanOne === null
+      ? 'created twice      unknown (chưa xác định)'
+      : `created twice      ${report.duplicates.studentsWithMoreThanOne} students (${report.duplicates.extraSubmissions} extra rows; server lists ${report.duplicates.serverRowsListed ?? 'n/a'} rows)`,
+    `latency submit->judged  p50=${s(report.latencySeconds.p50)} p95=${s(report.latencySeconds.p95)} max=${s(report.latencySeconds.max)}`,
+    report.queueDrainSeconds.fromFirstSubmit === null
+      ? 'queue drain        unknown (chưa xác định)'
+      : `queue drain        ${s(report.queueDrainSeconds.fromFirstSubmit)} from first submit, ${s(report.queueDrainSeconds.fromLastAccepted)} after last accepted`,
     `reached the model  ${report.model.available ? `${report.model.submissions} submissions (${report.model.modelVerdicts} model verdicts, ${report.model.hardRuleVerdicts} hard-rule verdicts${Object.keys(report.model.notSent).length ? `, not sent: ${kv(report.model.notSent)}` : ''})` : `unavailable: ${report.model.reason}`}`,
     `model cost         ${report.cost.available ? `${report.cost.usd} USD (${report.cost.source})` : `unavailable: ${report.cost.reason}`}`,
   ];

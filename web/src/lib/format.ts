@@ -1,3 +1,5 @@
+import type { Phase } from '@/api';
+
 const timeZone = 'Asia/Ho_Chi_Minh';
 const clock = new Intl.DateTimeFormat('vi-VN', {
   timeZone,
@@ -48,8 +50,13 @@ const minuteMs = 60_000;
 const hourMs = 60 * minuteMs;
 export const dayMs = 24 * hourMs;
 
-export function formatDeadlineHint(iso: string, now: number) {
+export function formatDeadlineHint(
+  iso: string,
+  now: number,
+  phase?: Phase | 'closing',
+) {
   const remaining = Date.parse(iso) - now;
+  if (phase === 'draft' || (phase === 'closed' && remaining > 0)) return null;
   if (!Number.isFinite(remaining)) return null;
   const distance = Math.abs(remaining);
   if (distance < minuteMs) {

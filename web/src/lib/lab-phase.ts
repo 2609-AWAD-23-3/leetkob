@@ -1,10 +1,18 @@
 import type { LabSummary, Phase } from '@/api';
 import { dayMs } from './format';
 
+export function effectiveLabPhase(
+  phase: Phase,
+  deadline: string,
+  now: number,
+): Phase {
+  return phase === 'open' && Date.parse(deadline) <= now ? 'closed' : phase;
+}
+
 export function labDisplayPhase(phase: Phase, deadline: string, now: number) {
-  if (phase !== 'open') return phase;
+  const effective = effectiveLabPhase(phase, deadline, now);
+  if (effective !== 'open') return effective;
   const remaining = Date.parse(deadline) - now;
-  if (remaining <= 0) return 'closed';
   return remaining <= dayMs ? 'closing' : 'open';
 }
 

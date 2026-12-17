@@ -128,7 +128,7 @@ export function DeadlineHint({
   phase: Phase;
 }) {
   const now = useMinuteClock();
-  const hint = phase === 'draft' ? null : formatDeadlineHint(deadline, now);
+  const hint = formatDeadlineHint(deadline, now, phase);
   return (
     <span
       data-slot="deadline-hint"

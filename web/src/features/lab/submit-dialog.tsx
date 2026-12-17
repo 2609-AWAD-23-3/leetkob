@@ -8,6 +8,7 @@ import { Modal, ModalClose } from '@/components/modal';
 import { ProblemAlert } from '@/components/problem-alert';
 import { Timestamp } from '@/components/status';
 import { useToast } from '@/components/toast';
+import { effectiveLabPhase } from '@/lib/lab-phase';
 import { Button } from '@/ui/button';
 import { Field, FileField, Form, RadioGroup, Textarea } from '@/ui/field';
 import { Stack } from '@/ui/layout';
@@ -53,7 +54,11 @@ export function SubmitDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (
+      pending ||
+      effectiveLabPhase(lab.phase, lab.deadline, Date.now()) !== 'open'
+    )
+      return;
     const value = mode === 'paste' ? code : file;
     if (value === null || (typeof value === 'string' && !value.trim())) {
       setProblem(

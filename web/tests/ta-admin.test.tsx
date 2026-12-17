@@ -1821,6 +1821,32 @@ it('kết quả TA cập nhật tiến độ riêng và giữ verdict gốc khi 
   ).toBeVisible();
 });
 
+it('TA qua hạn thấy nhãn và gợi ý cùng đóng ngay khi server xác nhận', async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const end = Date.parse(lab.deadline);
+  vi.setSystemTime(end - 30_000);
+  signedIn('TA', {
+    'GET /labs/lab-1/events': labStream().response,
+    'GET /labs/lab-1': () =>
+      Response.json({
+        lab: { ...lab, phase: Date.now() >= end ? 'closed' : 'open' },
+      }),
+  });
+  at('/labs/lab-1');
+  const hint = () =>
+    screen.getByRole('main').querySelector('[data-slot="deadline-hint"]');
+  await vi.waitFor(() => expect(hint()).toHaveTextContent('còn dưới 1 phút'));
+  await act(() => vi.advanceTimersByTimeAsync(end - Date.now()));
+  expect(within(screen.getByRole('main')).getByText('Đã đóng')).toBeVisible();
+  expect(hint()).toHaveTextContent('vừa đóng');
+  expect(hint()).not.toHaveTextContent('còn');
+});
+
 it.for([
   { scenario: 'hai đồng hồ đồng bộ', skew: 0, extension: 0, afterDeadline: 0 },
   {

@@ -70,3 +70,32 @@
 | Lệnh hoặc kịch bản | Kết quả |
 | --- | --- |
 | Load test lần chạy lại, profile `model`, 2 worker, commit `cbcf792` | 80/80 kết quả cuối, AC=80, 0 trùng, 0 5xx, p95 148,1 s, drain 161,4 s ([rerun-2-workers-2026-12-13.txt](rerun-2-workers-2026-12-13.txt)) |
+
+## 2026-12-14 · Review trước tag `pa5` · Load script báo đạt sai và chi phí đếm đôi
+
+- **Tool:** OpenAI Codex (`gpt-6.3-astra`, effort xhigh) làm worker qua Orca; lead Claude Code (`claude-opus-5-5`) review diff và commit.
+- **Asked for:** review độc lập toàn bộ file của `release/pa5`, rồi sửa phần load script mà review tìm ra.
+- **Mistakes caught:** chạy nguyên script với fetch giả, 80 người, mỗi lần có một 429:
+  - cả 80 bài `failed` mà script vẫn báo 80/80 có kết quả cuối, exit 0;
+  - replay trả 500 mà script vẫn báo 0 lỗi 5xx;
+  - TA nhận 403 khi liệt kê bài mà script vẫn báo 0 bài trùng.
+- **Mistakes caught:** query chi phí dùng `sum` trên các series. Khi có 2 worker cùng báo gauge của một lab, kết quả gấp đôi (0,025072 thay vì 0,012536 USD với hai gauge giả).
+- **Changed:**
+  - Chỉ bài `judged` được tính là có kết quả.
+  - Mọi pha đếm lỗi theo HTTP status.
+  - Số bài trùng và thời gian drain ghi `null` khi không xác minh được.
+  - Kiểm cửa sổ gửi 10 giây; dùng một hạn chung 900 giây tính từ lúc khởi động.
+  - Exit code 1 khi kết quả không đạt.
+  - Query chi phí dùng `max by (lab_id)`, có fallback tên metric như dashboard #166, đọc lại tối đa 3 lần khi Prometheus trả rỗng.
+- **Checks:**
+  - 11 test trọng tâm và 2 test biên đỏ trên mã gốc, xanh sau khi sửa.
+  - `npm test` 762 pass. Lint, format-check, type-check, build đều exit 0.
+- **By hand:** Vỹ duyệt danh sách lỗi cần sửa trước tag. Token Prometheus chỉ đọc cho người chấm do Phúc cấp, ghi trong `ACCESS.md`.
+
+## 2026-12-15 · Mẫu chi phí cũ trong báo cáo load
+
+- **Tool** — OpenAI Codex, theo [review P2 của Phúc trên #168](https://github.com/2609-AWAD-23-3/leetkob/pull/168#pullrequestreview-6336061045).
+- **Mistake caught** — Trên `ca62796`, hai test hồi quy mới đều thất bại (exit 1). CLI nhận ngay 0,006268 USD dù mẫu sau là 0,012536 USD và vẫn báo có chi phí khi mọi mẫu đều cũ.
+- **Changed** — Lọc từng gauge bằng [`timestamp()`](https://prometheus.io/docs/prometheus/latest/querying/functions/#timestamp) trước khi lấy `max by (lab_id)`. Mốc lọc là lúc client thấy kết quả cuối cộng một chu kỳ đọc chi phí của worker (15 giây). Giữ hạn chung, tối đa 3 lần đọc cách nhau 20 giây.
+- **Rejected** — Dùng thời điểm đánh giá truy vấn để suy ra thời điểm thu mẫu. Fixture mô phỏng truy vấn mới trả dữ liệu cũ.
+- **Checks** — Trên nền `ca62796` với bản sửa P2, `node --test tests/unit/load-test.test.mjs` đạt 20/20. `npm test` đạt 764, bỏ qua 4, lỗi 0. Các lệnh này cùng `npm run lint`, `npm run type-check`, `npm run format-check` và `git diff --check` đều exit 0. Chỉ kiểm trên fixture, chưa chạy với Prometheus thật.

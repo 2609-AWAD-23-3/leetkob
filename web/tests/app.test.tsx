@@ -992,7 +992,96 @@ it('palette dùng mục do trang đăng ký và gỡ mục khi rời trang', asy
   ).not.toBeInTheDocument();
 });
 
-it('lab giữ khung, chỉ hiện panel khi DTO đã về', async () => {
+it('sinh viên qua hạn thì nút nộp tắt, gia hạn thì mở lại và đóng đúng hạn mới', async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  let end = Date.parse(deadline);
+  vi.setSystemTime(end - 30_000);
+  // The server may still say open when the local clock reaches the deadline.
+  signedIn({
+    labResponse: () =>
+      Response.json({ lab: { ...lab, deadline: new Date(end).toISOString() } }),
+  });
+  at('/labs/dem-tu');
+  const submit = () => screen.getByRole('button', { name: 'Nộp bài' });
+  const hint = () =>
+    screen.getByRole('main').querySelector('[data-slot="deadline-hint"]');
+  await vi.waitFor(() => expect(hint()).toHaveTextContent('còn dưới 1 phút'));
+  expect(submit()).not.toHaveAttribute('aria-disabled', 'true');
+  const assertClosed = () => {
+    expect(within(screen.getByRole('main')).getByText('Đã đóng')).toBeVisible();
+    expect(hint()).toHaveTextContent('vừa đóng');
+    expect(submit()).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(submit());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  };
+  await act(() => vi.advanceTimersByTimeAsync(end - Date.now()));
+  assertClosed();
+  end += 25_000;
+  await act(async () => {
+    fireEvent(document, new Event('visibilitychange'));
+  });
+  await vi.waitFor(() => expect(hint()).toHaveTextContent('còn dưới 1 phút'));
+  expect(submit()).not.toHaveAttribute('aria-disabled', 'true');
+  await act(() => vi.advanceTimersByTimeAsync(end - Date.now()));
+  assertClosed();
+});
+
+it('sinh viên thấy lab đóng theo server dù đồng hồ máy còn dưới một phút', async ({
+  onTestFinished,
+}) => {
+  vi.setSystemTime(Date.parse(deadline) - 30_000);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  signedIn({
+    labResponse: () => Response.json({ lab: { ...lab, phase: 'closed' } }),
+    labsResponse: () => Response.json({ labs: [{ ...lab, phase: 'closed' }] }),
+  });
+  at('/labs/dem-tu');
+  await screen.findByRole('heading', { name: 'Đếm từ' });
+  const main = screen.getByRole('main');
+  expect(await within(main).findByText('Đã đóng')).toBeVisible();
+  expect(
+    main.querySelector('[data-slot="deadline-hint"]'),
+  ).not.toHaveTextContent('còn');
+  expect(screen.getByRole('button', { name: 'Nộp bài' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+  const sidebar = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+  const link = await within(sidebar).findByRole('link', { name: lab.title });
+  expect(link).not.toHaveTextContent('còn dưới 1 phút');
+  expect(link.title).not.toContain('còn dưới 1 phút');
+});
+
+it('danh sách lớp ẩn thời gian còn lại theo server dù đồng hồ máy chậm', async ({
+  onTestFinished,
+}) => {
+  vi.setSystemTime(Date.parse(deadline) - 30_000);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  signedIn({
+    labsResponse: () => Response.json({ labs: [{ ...lab, phase: 'closed' }] }),
+  });
+  at('/');
+  const group = await screen.findByRole('region', { name: 'Đã đóng' });
+  expect(within(group).getByRole('link', { name: lab.title })).toBeVisible();
+  expect(group).not.toHaveTextContent('còn dưới 1 phút');
+});
+
+it('lab giữ khung, chỉ hiện panel khi DTO đã về', async ({
+  onTestFinished,
+}) => {
+  vi.setSystemTime(Date.parse(deadline) - 3_600_000);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let resolve!: (response: Response) => void;
   signedIn({
     labsResponse: () => Response.json({ labs: [] }),
@@ -1174,7 +1263,14 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
   expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
 });
 
-it('gom SSE dồn dập và chỉ tải lại danh sách lab của lớp đang xem', async () => {
+it('gom SSE dồn dập và chỉ tải lại danh sách lab của lớp đang xem', async ({
+  onTestFinished,
+}) => {
+  // The live indicator is only visible while the lab is accepting submissions.
+  vi.setSystemTime(Date.parse(deadline) - 86_400_000);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const stream = eventFixture();
   const row: SubmissionSummary = {
     id: 'submission-1',
@@ -2045,11 +2141,18 @@ it.each([
   ).not.toBeInTheDocument();
 });
 
-it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', async () => {
+it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', async ({
+  onTestFinished,
+}) => {
+  // An open response just past the local deadline triggers a second lab read.
+  vi.setSystemTime(Date.parse(deadline) + 1_000);
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const response = vi
     .fn()
     .mockResolvedValueOnce(new Response(null, { status: 401 }))
-    .mockResolvedValue(Response.json({ lab }));
+    .mockImplementation(async () => Response.json({ lab }));
   const fetch = signedIn({ labResponse: response });
   const from = '/labs/dem-tu?mode=reading#de-bai';
   at(from, true);
@@ -2068,6 +2171,7 @@ it('401 trở về đăng nhập và đăng nhập xong mở lại đúng lab', 
     target: { value: 'fixture-password' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+  await waitFor(() => expect(response).toHaveBeenCalledTimes(3));
   expect(await screen.findByRole('heading', { name: 'Đếm từ' })).toBeVisible();
   expect(screen.getByTestId('route')).toHaveTextContent(from);
   expect(fetch.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(
