@@ -38,6 +38,14 @@ Asked for: Sửa log API để không lộ MSSV và ghi lại quyết định ha
 Changed: Che hai tên trường MSSV và dùng mẫu route trong access log. Fastify có log riêng cho 404 nên đổi thông điệp đó để bỏ URL thô. Truyền logger vào evaluator qua worker CLI.
 Checks: Chạy trên nhánh từ cca8252. npm test có 761 pass, 4 skip và 0 fail. Test log dùng MSSV giả và xem cả JSON lẫn OTLP trong bộ nhớ. Test CLI dùng judge mô phỏng, không gọi model thật.
 
+## 18/12/2026 — Kiểm tra span HTTP trước khi chốt PA05
+
+- **Tool** — OpenAI Codex, theo [review của Phúc trên #172](https://github.com/2609-AWAD-23-3/leetkob/pull/172#pullrequestreview-6405105798).
+- **Lỗi tái hiện** — Trên `c7d37f2`, hai test HTTP 200 và 404 mới đều thất bại (exit 1). Span server chứa path và query của fixture, span client chứa URL đầy đủ. Test log của #171 chỉ kiểm tra stdout và OTLP log records.
+- **Changed** — Dùng chung cấu hình HTTP của ứng dụng và test. Loại `url.path`, `url.query` và `url.full` khi tạo span. Giữ liên kết trace API → worker. Không dựa vào danh sách tên tham số vì giá trị còn có thể nằm trong đường dẫn.
+- **Checks** — `MODEL_OFF=1 node --import tsx --test tests/observability.test.ts` đạt 10/10, exit 0. Trên bản sao `be99ef8` có bản sửa, `npm ci --ignore-scripts`, lint, type-check và format-check đạt. Bộ thu OTLP trên loopback nhận mã trạng thái và request ID mà không có giá trị URL giả. Chưa kiểm Grafana trên VPS.
+- **Giới hạn** — Hai lần `npm test` trên Windows đều exit 1 do `spawnSync ETIMEDOUT` trong test logger ở `auth-runtime.test.mjs`. Test đó qua khi chạy riêng. Cùng 62 tệp với `node --import tsx --test --test-concurrency=4 --test-reporter=tap` có 773 qua, 0 lỗi, 4 bỏ qua, exit 0. Giữ nguyên timeout và cấu hình CI.
+
 ## Việc còn lại cho T06 (làm sau khi deploy `pa5` lên VPS)
 
 Phần nối Grafana Cloud thật, tạo tài khoản Viewer ghi vào `ACCESS.md` và bằng chứng fire alert thật trên VPS sẽ được cập nhật tiếp vào file này sau khi chạy live.

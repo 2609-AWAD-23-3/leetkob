@@ -18,6 +18,20 @@ function buildSignalUrl(baseEndpoint: string, signalPath: string): string {
   return `${baseEndpoint}${signalPath}`;
 }
 
+export async function createHttpInstrumentation() {
+  const { HttpInstrumentation } =
+    await import('@opentelemetry/instrumentation-http');
+  return new HttpInstrumentation({
+    // Start hooks override the raw URL attributes before the SDK records them.
+    // Keep method, status and any route template, including on unmatched paths.
+    startIncomingSpanHook: () => ({
+      'url.path': undefined,
+      'url.query': undefined,
+    }),
+    startOutgoingSpanHook: () => ({ 'url.full': undefined }),
+  });
+}
+
 export async function initTelemetry(
   options: InitTelemetryOptions,
 ): Promise<TelemetryHandle> {
@@ -34,7 +48,7 @@ export async function initTelemetry(
     { OTLPMetricExporter },
     { OTLPTraceExporter },
     { FastifyInstrumentation },
-    { HttpInstrumentation },
+    httpInstrumentation,
     { PgInstrumentation },
     { defaultResource, resourceFromAttributes },
     { BatchLogRecordProcessor },
@@ -46,7 +60,7 @@ export async function initTelemetry(
     import('@opentelemetry/exporter-metrics-otlp-http'),
     import('@opentelemetry/exporter-trace-otlp-http'),
     import('@opentelemetry/instrumentation-fastify'),
-    import('@opentelemetry/instrumentation-http'),
+    createHttpInstrumentation(),
     import('@opentelemetry/instrumentation-pg'),
     import('@opentelemetry/resources'),
     import('@opentelemetry/sdk-logs'),
@@ -89,7 +103,7 @@ export async function initTelemetry(
       new BatchLogRecordProcessor({ exporter: logExporter }),
     ],
     instrumentations: [
-      new HttpInstrumentation(),
+      httpInstrumentation,
       new FastifyInstrumentation(),
       new PgInstrumentation(),
     ],

@@ -36,8 +36,12 @@ docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
   > ~/backups/pre-pa05-$(date -u +%Y%m%dT%H%M%SZ).sql
 ```
 
-### Bước 2 — Diễn tập migration `0009`–`0010` trên bản sao dữ liệu thật (hoàn tất checklist T14)
-Build trước image `api` mới (trong khi stack cũ vẫn đang phục vụ bình thường) để có mã nguồn migration mới nhất. Sau đó **chỉ định rõ một file backup cụ thể** và kiểm tra file đọc được, khác rỗng (tránh dùng wildcard `pre-pa05-*.sql` trực tiếp sau `<` vì Bash báo `ambiguous redirect` khi `~/backups/` có từ 2 file trở lên). Toàn bộ khối từ kiểm tra file, tạo DB tạm `leetkob_verify`, restore dump tới chạy thử migrate được bọc trong subshell `( set -euo pipefail; ... )` để dừng ngay nếu kiểm tra file hoặc `psql` restore thất bại (chỉ chạy migrate sau khi restore thành công mà không làm văng phiên SSH tương tác):
+### Bước 2 — Diễn tập migration đến `0013_user_contact_details` trên DB tạm
+
+Chọn đúng một file backup ở Bước 1. Image `api` chạy các [migration còn thiếu](../../src/db/migrations/index.ts) trên bản sao `leetkob_verify`, gồm cả `0011`–`0013` nếu bản sao mới ở `0010`. Chỉ dùng tên `leetkob_verify` cho DB tạm của lần diễn tập này.
+
+Sau khi restore, lưu dấu kiểm SHA-256 của một tài khoản có sẵn theo thứ tự ID. Sau migrate, kiểm tra bản ghi `0013_user_contact_details` và đối chiếu lại ID, tên đăng nhập, tên hiển thị, vai trò và mật khẩu đã băm của tài khoản đó. Không bật `set -x` hoặc in dữ liệu tài khoản. Nếu không có tài khoản mẫu, thiếu migration hoặc dữ liệu thay đổi, khối lệnh dừng trước khi xóa DB tạm. Dừng triển khai và kiểm tra nguyên nhân.
+
 ```bash
 ls -l ~/backups/pre-pa05-*.sql
 BACKUP_FILE="$HOME/backups/pre-pa05-<TIMESTAMP>.sql"
@@ -51,8 +55,22 @@ BACKUP_FILE="$HOME/backups/pre-pa05-<TIMESTAMP>.sql"
     sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;" -c "CREATE DATABASE leetkob_verify;"'
   docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
     sh -c 'psql -U "$POSTGRES_USER" -d leetkob_verify -v ON_ERROR_STOP=1 -q' < "$BACKUP_FILE"
+  verify_sql() {
+    docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
+      sh -c 'exec psql -XqAt -U "$POSTGRES_USER" -d leetkob_verify -v ON_ERROR_STOP=1 -c "$1"' sh "$1"
+  }
+  account_sql="SELECT encode(sha256(convert_to(
+    ROW(id, username, display_name, role, password_hash)::text, 'UTF8')), 'hex')
+    FROM users ORDER BY id LIMIT 1"
+  before=$(verify_sql "$account_sql")
+  test -n "$before"
   docker compose --env-file deploy/.env -f deploy/compose.yml run --rm --no-deps api \
     sh -c 'DATABASE_URL="${DATABASE_URL%/*}/leetkob_verify" node -e "import(\"./dist/db/postgres/index.js\").then(async ({ createPostgresStore }) => { const f = createPostgresStore({ connectionString: process.env.DATABASE_URL }); await f.ready; await f.store.close(); console.log(\"Migration verify OK\"); })"'
+  applied=$(verify_sql "SELECT count(*) FROM schema_migrations WHERE id = '0013_user_contact_details'")
+  test "$applied" = 1
+  after=$(verify_sql "$account_sql")
+  test "$after" = "$before"
+  echo '0013_user_contact_details OK, tài khoản cũ được giữ nguyên'
   docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
     sh -c 'psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS leetkob_verify;"'
 )
@@ -104,9 +122,10 @@ grep '^DEPLOY_LOAD_PASSWORD=' deploy/.env | \
      ```
    - Xác nhận header trả về `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store`, `X-Accel-Buffering: no`, **không có** `Content-Encoding: gzip/zstd`, nhận ngay `event: snapshot` và `: ping` sau ~15s.
 3. **Migration & Sandbox M1–M9:**
+   - Trên DB của bản đã deploy, đối chiếu danh sách bên dưới với [danh sách migration](../../src/db/migrations/index.ts). Phải có đúng một dòng `0013_user_contact_details` kèm `applied_at`. Nếu thiếu, dừng nghiệm thu và kiểm tra log khởi động API trước khi tiếp tục. Kết quả trên DB tạm chỉ chứng minh bước diễn tập.
    ```bash
    docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-     psql -U leetkob -d leetkob -c "SELECT id, applied_at FROM schema_migrations ORDER BY id;"
+     sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT id, applied_at FROM schema_migrations ORDER BY id;"'
    docker run --rm --network none --read-only --user 10001:10001 --entrypoint env leetkob-sandbox:pa03
    # Không được xuất hiện MODEL_API_KEY hoặc DATABASE_URL
    ```

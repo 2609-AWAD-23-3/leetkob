@@ -29,7 +29,7 @@ Nguồn: [rubric PA05](docs/reference/PA05/README.md), [plan PA05](docs/plans/PA
 
 ### 2.2. Lệnh deploy một bước
 
-Chi tiết đầy đủ (gồm backup Postgres và diễn tập migration `0010` trên bản sao dữ liệu trước khi migrate thật) xem tại [`docs/deploy/pa05-runbook.md`](docs/deploy/pa05-runbook.md):
+Trước khi triển khai, làm theo [runbook PA05](docs/deploy/pa05-runbook.md) để sao lưu Postgres, diễn tập đến migration `0013_user_contact_details` và kiểm tra một tài khoản cũ trên DB tạm.
 
 ```bash
 cd ~/leetkob
