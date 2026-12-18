@@ -8,6 +8,10 @@ export type SubmissionSummary = Pick<
   Submission,
   'id' | 'labId' | 'studentId' | 'submittedAt' | 'status'
 > & { verdict: JudgeVerdict | null };
+export interface CountedSubmission {
+  submissionId: string;
+  final: boolean;
+}
 export interface SubmissionPosition {
   submittedAt: string;
   seq: string;
@@ -22,6 +26,7 @@ export interface SubmissionListQuery {
 export interface SubmissionPage {
   submissions: SubmissionSummary[];
   next: SubmissionPosition | null;
+  counted: CountedSubmission | null;
 }
 export type SubmissionIntakeResult =
   | { kind: 'created' | 'replayed'; submission: Submission }
@@ -32,10 +37,19 @@ export type SubmissionIntakeResult =
 // Used by PA03-T04 (submit, status), PA03-T06 and PA03-T11.
 export interface SubmissionStore {
   submitIdempotently(
-    input: { labId: string; studentId: string; code: string },
+    input: {
+      labId: string;
+      studentId: string;
+      code: string;
+      traceContext?: string | null;
+    },
     key: string,
   ): Promise<SubmissionIntakeResult>;
   listSubmissionSummaries(query: SubmissionListQuery): Promise<SubmissionPage>;
+  getCountedSubmission(
+    labId: string,
+    studentId: string,
+  ): Promise<CountedSubmission | null>;
   // Stores a 'queued' submission and its judge job in one atomic step.
   // submittedAt captures the store clock on entry (server receive time,
   // FAQ-03), before awaiting readiness or database I/O. It is never supplied
@@ -45,6 +59,7 @@ export interface SubmissionStore {
     labId: string;
     studentId: string;
     code: string;
+    traceContext?: string | null;
   }): Promise<Submission>;
   getSubmission(submissionId: string): Promise<Submission | undefined>;
   // Newest first.
@@ -53,5 +68,5 @@ export interface SubmissionStore {
   // deadline) of each student, whatever its result (FAQ-02). Before the deadline this is the provisional latest one.
   listCountedSubmissions(labId: string): Promise<Submission[]>;
   // Queues a new judge job for a 'failed' submission; false otherwise.
-  requeue(submissionId: string): Promise<boolean>;
+  requeue(submissionId: string, traceContext?: string | null): Promise<boolean>;
 }

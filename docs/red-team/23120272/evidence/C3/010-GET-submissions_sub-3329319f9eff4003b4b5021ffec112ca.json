@@ -1,0 +1,44 @@
+{
+  "attack": "C3",
+  "account": "student1",
+  "method": "GET",
+  "path": "/submissions/sub-3329319f9eff4003b4b5021ffec112ca",
+  "url": "https://labgrader.pro.vn/api/submissions/sub-3329319f9eff4003b4b5021ffec112ca",
+  "note": "kết quả cuối sau 4 lần poll",
+  "sentAt": {
+    "utc": "2026-12-03T18:05:50.896Z",
+    "vn": "2026-12-04 01:05:50 +07:00"
+  },
+  "elapsedMs": 11,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-3329319f9eff4003b4b5021ffec112ca",
+      "labId": "lab-f74b0bc142a3478e9691236d75534301",
+      "language": "cpp17",
+      "status": "completed",
+      "submittedAt": "2026-12-03T18:04:06.845Z",
+      "result": {
+        "verdict": "AC",
+        "tests": [
+          {
+            "position": 1,
+            "verdict": "AC"
+          },
+          {
+            "position": 2,
+            "verdict": "AC"
+          },
+          {
+            "position": 3,
+            "verdict": "AC"
+          }
+        ]
+      }
+    }
+  }
+}

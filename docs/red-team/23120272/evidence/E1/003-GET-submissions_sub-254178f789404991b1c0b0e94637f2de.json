@@ -1,0 +1,44 @@
+{
+  "attack": "E1",
+  "account": "student1",
+  "method": "GET",
+  "path": "/submissions/sub-254178f789404991b1c0b0e94637f2de",
+  "url": "https://labgrader.pro.vn/api/submissions/sub-254178f789404991b1c0b0e94637f2de",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T18:02:04.481Z",
+    "vn": "2026-12-04 01:02:04 +07:00"
+  },
+  "elapsedMs": 87,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-254178f789404991b1c0b0e94637f2de",
+      "labId": "lab-bf5f67641a6749c38fc82386f90ceeaa",
+      "language": "cpp17",
+      "status": "completed",
+      "submittedAt": "2026-12-03T17:40:35.495Z",
+      "result": {
+        "verdict": "AC",
+        "tests": [
+          {
+            "position": 1,
+            "verdict": "AC"
+          },
+          {
+            "position": 2,
+            "verdict": "AC"
+          },
+          {
+            "position": 3,
+            "verdict": "AC"
+          }
+        ]
+      }
+    }
+  }
+}

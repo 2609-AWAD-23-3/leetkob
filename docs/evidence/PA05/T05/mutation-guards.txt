@@ -1,0 +1,18 @@
+# Web guard mutations (PA05-T05): edit one check in src, run the matching test, restore the file.
+M1 review: violation without lines is sent | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 skipped (19)
+M2 appeal: decision without reason opens the dialog | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 skipped (19)
+M3 mark: adjustment without reason opens the dialog | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 skipped (19)
+M4 lab: no Idempotency-Key header | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 skipped (19)
+M5 lab: new key on every retry | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 skipped (19)
+M6 route: TA tabs open for every role | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 5 passed | 12 skipped (19)
+M7 route: TA accounts open for every role | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 5 passed | 12 skipped (19)
+M8 admin: TA password not checked locally | ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 18 skipped (19)
+M9 queue: tab badge counts pendingCount (includes unjudged) | Tests  1 failed | 19 skipped (20)

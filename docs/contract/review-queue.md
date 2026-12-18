@@ -28,6 +28,7 @@ How this contract applies them:
 - Before the deadline or while any counted submission is `queued`, `judging`, `failed`, or missing a constraint verdict, `samplingReady` is false. Existing violation/unsure items can still be reviewed; passes remain accessible in the all-items view. Publish is refused before deadline or while the pipeline is unfinished.
 - At the first queue/state/confirmation/Publish access at or after the deadline with a complete population, the server samples without replacement using an injected RNG (production default `Math.random`). The selection is stored, not regenerated on reads, review changes or restart. Concurrent access shares a lab lock on Postgres.
 - A changed counted population or checker result invalidates the saved fingerprint; unfinished work removes the active sample, and completed work gets a new sample. Fingerprints exclude TA decisions. Unchanged verdict inputs keep their reviews; a replaced submission or newly generated verdict ID does not inherit a review. Each new TA decision stores an input fingerprint covering code, constraint text/deduction and checker result. Queue/state/Publish access resets affected decisions when that fingerprint changes, preserving historical audit entries. The current application only requeues failed submissions; T07 does not introduce a judged-submission rejudge API.
+- A deadline extension before Publish discards the saved sample. Sampling runs after the new deadline when the counted population is ready.
 - After Publish, reviews, new intake, requeue and completion of the counted submission are locked. An already-running job for an older, superseded submission may still finish and expose its judge status; it cannot change the counted submission, mandatory queue, sample or publication. The sample remains fixed. Any future rejudge feature must create fresh verdict records for changed inputs and use the same lab lock.
 - Unsampled passes need no TA confirmation to Publish. They remain available for voluntary inspection and correction, with the same authorization, evidence and audit rules.
 
@@ -77,12 +78,16 @@ One item per (counted Accepted submission, constraint) pair.
   "classId": "class-1",
   "published": false,
   "publishedAt": null,
+  "beforeDeadline": false,
+  "blockers": [ { "kind": "pending-review", "submissionId": "sub-1", "studentId": "student-1", "constraintId": "c1", "reviewItemId": "verdict-1" } ],
   "state": { "queueItemCount": 3, "passDecisionCount": 0, "violationDecisionCount": 0, "pendingCount": 3, "samplingReady": true },
   "items": [ { "id": "…", "verdict": "violation", "evidence": [{ "line": 4, "text": "  std::sort(a, a + 3);" }], "deduction": 3, "taDecision": null, "…": "…" } ]
 }
 ```
 
 Items are ordered by counted submission, then by constraint order of the lab. The list never contains the code.
+
+`beforeDeadline` uses the server clock. Each `blockers` row has `submissionId`, `studentId` and `kind`. An unfinished counted submission has kind `queued`, `judging` or `failed`. `missing-verdict` includes the missing `constraintId`. `pending-review` includes both `constraintId` and `reviewItemId`. Only mandatory queue items without a TA decision produce a pending review blocker. The deadline is reported separately from these rows. After Publish, `beforeDeadline` is false and `blockers` is empty. The Publish rules are defined in [publish.md](publish.md).
 
 ### `GET /labs/{labId}/review-items`
 
@@ -91,6 +96,12 @@ Items are ordered by counted submission, then by constraint order of the lab. Th
 ### `GET /review-items/{itemId}`
 
 `200 { "item": ReviewItem, "code": "<whole submitted code>" }` (FAQ-09). Includes unsampled passes; excludes verdicts of replaced submissions.
+
+### `GET /review-items/{itemId}/history`
+
+`200 { itemId, history }`, ordered by when each change was recorded. Available before and after Publish to a TA of the class, using the same item visibility as the detail endpoint. An item without decision changes has an empty history.
+
+Each entry includes `itemId`, `originalVerdict`, `previous` (null for the first decision), `next`, `changedBy`, `changedByDisplayName`, `changedAt` and `evidence` after the change. The display name comes from the actor's current account and may be null.
 
 ### `POST /review-items/{itemId}/decision`
 

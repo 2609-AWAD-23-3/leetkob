@@ -1,0 +1,382 @@
+# Host CPU sampler during the 2-worker rerun, UTC. host_cpu from /proc/stat over ~2 s; sandboxes = running containers outside the compose project; per-container lines from docker stats --no-stream.
+07:57:03 host_cpu=2% sandboxes=0 load=0.10
+leetkob-prod-worker-1 cpu=0.37% mem=54.16MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=60.83MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.55% mem=53.38MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.48% mem=57.02MiB / 3.766GiB
+07:57:07 host_cpu=4% sandboxes=0 load=0.10
+leetkob-prod-worker-1 cpu=0.41% mem=54.16MiB / 3.766GiB
+leetkob-prod-api-1 cpu=13.35% mem=60.9MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.41% mem=52.85MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.44% mem=57.03MiB / 3.766GiB
+07:57:11 host_cpu=5% sandboxes=0 load=0.09
+leetkob-prod-worker-1 cpu=0.28% mem=54.41MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=60.83MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.33% mem=53.09MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.42% mem=57.26MiB / 3.766GiB
+07:57:15 host_cpu=4% sandboxes=0 load=0.08
+leetkob-prod-worker-1 cpu=0.69% mem=54.16MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=60.83MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.83% mem=53.35MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=5.62% mem=57.28MiB / 3.766GiB
+07:57:19 host_cpu=5% sandboxes=0 load=0.07
+leetkob-prod-worker-1 cpu=0.34% mem=54.16MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.10% mem=61.07MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.40% mem=53.18MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.42% mem=57.51MiB / 3.766GiB
+07:57:24 host_cpu=4% sandboxes=0 load=0.07
+leetkob-prod-worker-1 cpu=0.55% mem=54.18MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.03% mem=61.1MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.52% mem=53.43MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.59% mem=57.13MiB / 3.766GiB
+07:57:28 host_cpu=4% sandboxes=0 load=0.07
+leetkob-prod-worker-1 cpu=0.27% mem=54.42MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.08% mem=61.12MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.32% mem=53.18MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.49% mem=57.39MiB / 3.766GiB
+07:57:32 host_cpu=4% sandboxes=0 load=0.06
+leetkob-prod-worker-1 cpu=0.45% mem=53.97MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.08% mem=61.13MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.54% mem=53.43MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.44% mem=57.3MiB / 3.766GiB
+07:57:36 host_cpu=3% sandboxes=0 load=0.06
+leetkob-prod-worker-1 cpu=0.42% mem=54.18MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=60.88MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.44% mem=53.42MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.48% mem=57.23MiB / 3.766GiB
+07:57:40 host_cpu=6% sandboxes=0 load=0.05
+leetkob-prod-worker-1 cpu=0.29% mem=54.42MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=60.89MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.32% mem=53.43MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.81% mem=57.21MiB / 3.766GiB
+07:57:44 host_cpu=3% sandboxes=0 load=0.05
+leetkob-prod-worker-1 cpu=0.43% mem=54.42MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=61.13MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.43% mem=53.43MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.55% mem=57.38MiB / 3.766GiB
+07:57:48 host_cpu=4% sandboxes=0 load=0.05
+leetkob-prod-worker-1 cpu=0.40% mem=54.16MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.09% mem=60.93MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.43% mem=53.18MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.40% mem=57.06MiB / 3.766GiB
+07:57:53 host_cpu=6% sandboxes=0 load=0.20
+leetkob-prod-worker-1 cpu=0.28% mem=54.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.24% mem=61.13MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.38% mem=52.93MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.42% mem=57.34MiB / 3.766GiB
+07:57:57 host_cpu=3% sandboxes=0 load=0.27
+leetkob-prod-worker-1 cpu=0.28% mem=54.43MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=60.88MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.30% mem=53.18MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=5.59% mem=57.29MiB / 3.766GiB
+07:58:01 host_cpu=5% sandboxes=0 load=0.33
+leetkob-prod-worker-1 cpu=0.33% mem=54.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=60.88MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.32% mem=53.18MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.48% mem=57.11MiB / 3.766GiB
+07:58:05 host_cpu=4% sandboxes=0 load=0.30
+leetkob-prod-worker-1 cpu=0.48% mem=54.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=61.14MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.51% mem=53.18MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.52% mem=57.41MiB / 3.766GiB
+07:58:09 host_cpu=4% sandboxes=0 load=0.28
+leetkob-prod-worker-1 cpu=0.65% mem=54.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.37% mem=60.96MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.73% mem=52.93MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.51% mem=57.29MiB / 3.766GiB
+07:58:13 host_cpu=6% sandboxes=0 load=0.28
+leetkob-prod-worker-1 cpu=0.34% mem=53.95MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.04% mem=60.89MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.34% mem=53.42MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.46% mem=57.11MiB / 3.766GiB
+07:58:18 host_cpu=2% sandboxes=0 load=0.25
+leetkob-prod-worker-1 cpu=0.32% mem=54.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=12.98% mem=61.05MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.33% mem=53.18MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.49% mem=57.2MiB / 3.766GiB
+07:58:22 host_cpu=6% sandboxes=0 load=0.23
+leetkob-prod-worker-1 cpu=0.36% mem=54.43MiB / 3.766GiB
+leetkob-prod-api-1 cpu=17.90% mem=77.39MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.76% mem=53.43MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=6.20% mem=59.07MiB / 3.766GiB
+07:58:26 host_cpu=49% sandboxes=0 load=0.37
+leetkob-prod-worker-1 cpu=0.45% mem=54.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=190.17% mem=141.8MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.37% mem=53.23MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=6.26% mem=66.7MiB / 3.766GiB
+07:58:30 host_cpu=89% sandboxes=0 load=0.50
+leetkob-prod-worker-1 cpu=0.34% mem=53.95MiB / 3.766GiB
+leetkob-prod-api-1 cpu=163.94% mem=157.9MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.29% mem=53.23MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.79% mem=64.4MiB / 3.766GiB
+07:58:34 host_cpu=93% sandboxes=0 load=0.62
+leetkob-prod-worker-1 cpu=0.32% mem=54.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=110.81% mem=158.6MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.44% mem=53.23MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.90% mem=64.25MiB / 3.766GiB
+07:58:39 host_cpu=70% sandboxes=2 load=0.62
+leetkob-prod-worker-1 cpu=9.84% mem=55.02MiB / 3.766GiB
+leetkob-prod-api-1 cpu=18.75% mem=175.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=10.93% mem=53.69MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=4.59% mem=58.74MiB / 3.766GiB
+07:58:43 host_cpu=59% sandboxes=2 load=0.82
+leetkob-prod-worker-1 cpu=5.55% mem=66.85MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.28% mem=175.8MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=5.38% mem=65.99MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=8.75% mem=54.24MiB / 3.766GiB
+07:58:47 host_cpu=55% sandboxes=0 load=1.23
+leetkob-prod-worker-1 cpu=1.67% mem=67.58MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=176.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=2.11% mem=66.54MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=9.14% mem=58.53MiB / 3.766GiB
+07:58:51 host_cpu=56% sandboxes=0 load=1.13
+leetkob-prod-worker-1 cpu=5.58% mem=67.9MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.11% mem=181.7MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.05% mem=66.52MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.15% mem=54.47MiB / 3.766GiB
+07:58:56 host_cpu=47% sandboxes=0 load=1.60
+leetkob-prod-worker-1 cpu=5.77% mem=67.75MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.19% mem=181.9MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=3.96% mem=73.34MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=8.85% mem=63.21MiB / 3.766GiB
+07:59:00 host_cpu=53% sandboxes=0 load=1.87
+leetkob-prod-worker-1 cpu=5.56% mem=74.93MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.74% mem=181.7MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=5.28% mem=73.53MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.82% mem=58.68MiB / 3.766GiB
+07:59:04 host_cpu=49% sandboxes=0 load=2.29
+leetkob-prod-worker-1 cpu=4.13% mem=74.88MiB / 3.766GiB
+leetkob-prod-api-1 cpu=5.54% mem=182MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=3.94% mem=74.04MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=10.12% mem=64.88MiB / 3.766GiB
+07:59:09 host_cpu=46% sandboxes=0 load=2.29
+leetkob-prod-worker-1 cpu=7.15% mem=75.27MiB / 3.766GiB
+leetkob-prod-api-1 cpu=9.08% mem=191.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=7.87% mem=73.89MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=19.54% mem=67.15MiB / 3.766GiB
+07:59:13 host_cpu=55% sandboxes=0 load=2.74
+leetkob-prod-worker-1 cpu=7.71% mem=75.81MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.07% mem=181.8MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=7.17% mem=74.62MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.33% mem=56.25MiB / 3.766GiB
+07:59:17 host_cpu=52% sandboxes=2 load=2.84
+leetkob-prod-worker-1 cpu=5.90% mem=68.63MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.73% mem=181.8MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=8.17% mem=67.48MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=3.34% mem=56.72MiB / 3.766GiB
+07:59:21 host_cpu=59% sandboxes=2 load=3.50
+leetkob-prod-worker-1 cpu=5.00% mem=68.65MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.27% mem=182.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=5.07% mem=67.56MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=3.76% mem=62.43MiB / 3.766GiB
+07:59:26 host_cpu=54% sandboxes=0 load=3.22
+leetkob-prod-worker-1 cpu=7.77% mem=75.32MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.93% mem=182MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=8.18% mem=74.21MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=3.75% mem=60.45MiB / 3.766GiB
+07:59:29 host_cpu=43% sandboxes=2 load=3.22
+leetkob-prod-worker-1 cpu=8.59% mem=68.76MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=182.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=6.38% mem=67.81MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.79% mem=58.85MiB / 3.766GiB
+07:59:33 host_cpu=59% sandboxes=2 load=3.12
+leetkob-prod-worker-1 cpu=10.28% mem=75.84MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=182.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=6.43% mem=68.07MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=9.39% mem=58.79MiB / 3.766GiB
+07:59:37 host_cpu=56% sandboxes=0 load=3.43
+leetkob-prod-worker-1 cpu=0.80% mem=68.93MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=182.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=9.58% mem=68.16MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=1.39% mem=56.84MiB / 3.766GiB
+07:59:42 host_cpu=53% sandboxes=0 load=3.16
+leetkob-prod-worker-1 cpu=4.26% mem=76.05MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.59% mem=182.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=4.94% mem=75.5MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=11.23% mem=64.89MiB / 3.766GiB
+07:59:46 host_cpu=54% sandboxes=0 load=3.06
+leetkob-prod-worker-1 cpu=5.32% mem=76.47MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.70% mem=182.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=5.21% mem=75.16MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=11.99% mem=66.89MiB / 3.766GiB
+07:59:51 host_cpu=47% sandboxes=0 load=3.94
+leetkob-prod-worker-1 cpu=5.25% mem=76.04MiB / 3.766GiB
+leetkob-prod-api-1 cpu=19.20% mem=182.7MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=3.28% mem=74.57MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.61% mem=54.27MiB / 3.766GiB
+07:59:55 host_cpu=52% sandboxes=0 load=3.78
+leetkob-prod-worker-1 cpu=7.03% mem=76.12MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.30% mem=182.6MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=6.85% mem=74.98MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=13.52% mem=67.34MiB / 3.766GiB
+07:59:59 host_cpu=51% sandboxes=0 load=4.36
+leetkob-prod-worker-1 cpu=7.76% mem=76.04MiB / 3.766GiB
+leetkob-prod-api-1 cpu=3.35% mem=182.7MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=7.03% mem=75.62MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.67% mem=56.34MiB / 3.766GiB
+08:00:03 host_cpu=59% sandboxes=2 load=4.36
+leetkob-prod-worker-1 cpu=6.52% mem=76.6MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=151.1MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=5.22% mem=68.23MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=9.72% mem=58.87MiB / 3.766GiB
+08:00:08 host_cpu=57% sandboxes=1 load=4.25
+leetkob-prod-worker-1 cpu=1.31% mem=69.09MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=154.6MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=2.53% mem=68.3MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.01% mem=54.28MiB / 3.766GiB
+08:00:12 host_cpu=53% sandboxes=1 load=4.87
+leetkob-prod-worker-1 cpu=4.65% mem=69.12MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.21% mem=154.9MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.06% mem=68.33MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.67% mem=54.66MiB / 3.766GiB
+08:00:16 host_cpu=54% sandboxes=1 load=4.88
+leetkob-prod-worker-1 cpu=3.75% mem=69.31MiB / 3.766GiB
+leetkob-prod-api-1 cpu=2.19% mem=154.7MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=4.45% mem=75.69MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=12.69% mem=66.81MiB / 3.766GiB
+08:00:20 host_cpu=51% sandboxes=0 load=4.73
+leetkob-prod-worker-1 cpu=3.92% mem=76.49MiB / 3.766GiB
+leetkob-prod-api-1 cpu=4.86% mem=154.7MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=4.35% mem=75.67MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=7.40% mem=66.34MiB / 3.766GiB
+08:00:25 host_cpu=50% sandboxes=0 load=4.51
+leetkob-prod-worker-1 cpu=4.29% mem=76.56MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.15% mem=154.7MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=4.09% mem=75.53MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=18.69% mem=66.75MiB / 3.766GiB
+08:00:29 host_cpu=46% sandboxes=0 load=4.51
+leetkob-prod-worker-1 cpu=7.20% mem=76.73MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.26% mem=154.8MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=7.39% mem=75.89MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=10.98% mem=66.54MiB / 3.766GiB
+08:00:33 host_cpu=51% sandboxes=0 load=4.15
+leetkob-prod-worker-1 cpu=7.61% mem=76.69MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.16% mem=155.6MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=9.36% mem=76.33MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.36% mem=56.34MiB / 3.766GiB
+08:00:37 host_cpu=57% sandboxes=2 load=4.06
+leetkob-prod-worker-1 cpu=5.23% mem=69.97MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=156.5MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=5.01% mem=69.19MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.70% mem=58.74MiB / 3.766GiB
+08:00:42 host_cpu=34% sandboxes=0 load=4.05
+leetkob-prod-worker-1 cpu=4.68% mem=76.76MiB / 3.766GiB
+leetkob-prod-api-1 cpu=17.28% mem=156.5MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=3.35% mem=76.1MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=1.85% mem=54.29MiB / 3.766GiB
+08:00:46 host_cpu=53% sandboxes=0 load=3.97
+leetkob-prod-worker-1 cpu=3.82% mem=76.99MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.28% mem=156.5MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=3.37% mem=75.79MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=10.42% mem=64.91MiB / 3.766GiB
+08:00:50 host_cpu=44% sandboxes=0 load=3.97
+leetkob-prod-worker-1 cpu=7.48% mem=77.01MiB / 3.766GiB
+leetkob-prod-api-1 cpu=6.02% mem=156.6MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=7.51% mem=76.38MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=18.69% mem=67.03MiB / 3.766GiB
+08:00:54 host_cpu=54% sandboxes=0 load=3.65
+leetkob-prod-worker-1 cpu=8.04% mem=77.2MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.04% mem=157.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=4.15% mem=76.42MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=10.19% mem=58.42MiB / 3.766GiB
+08:00:58 host_cpu=52% sandboxes=2 load=3.65
+leetkob-prod-worker-1 cpu=8.29% mem=70.07MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=157MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=5.78% mem=69.21MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=3.21% mem=58.78MiB / 3.766GiB
+08:01:03 host_cpu=50% sandboxes=2 load=3.44
+leetkob-prod-worker-1 cpu=6.89% mem=76.93MiB / 3.766GiB
+leetkob-prod-api-1 cpu=2.24% mem=157.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=7.03% mem=76.67MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.22% mem=54.3MiB / 3.766GiB
+08:01:07 host_cpu=38% sandboxes=0 load=3.25
+leetkob-prod-worker-1 cpu=3.15% mem=76.64MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.26% mem=158.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=3.65% mem=76.8MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.01% mem=54.3MiB / 3.766GiB
+08:01:12 host_cpu=42% sandboxes=0 load=3.31
+leetkob-prod-worker-1 cpu=4.71% mem=77.21MiB / 3.766GiB
+leetkob-prod-api-1 cpu=1.55% mem=158.4MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=3.65% mem=76.68MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=1.97% mem=56.84MiB / 3.766GiB
+08:01:16 host_cpu=35% sandboxes=1 load=3.52
+leetkob-prod-worker-1 cpu=1.49% mem=70.37MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.13% mem=158.4MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=1.52% mem=69.64MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=5.42% mem=54.3MiB / 3.766GiB
+08:01:20 host_cpu=15% sandboxes=0 load=3.24
+leetkob-prod-worker-1 cpu=0.40% mem=70.48MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=158.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.54% mem=69.89MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=5.43% mem=58.42MiB / 3.766GiB
+08:01:24 host_cpu=6% sandboxes=0 load=2.98
+leetkob-prod-worker-1 cpu=0.57% mem=70.71MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.30% mem=158.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.56% mem=69.91MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=6.05% mem=57.7MiB / 3.766GiB
+08:01:29 host_cpu=3% sandboxes=0 load=2.98
+leetkob-prod-worker-1 cpu=0.31% mem=70.73MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.05% mem=158.8MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.32% mem=69.66MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.45% mem=57.69MiB / 3.766GiB
+08:01:33 host_cpu=4% sandboxes=0 load=2.74
+leetkob-prod-worker-1 cpu=0.45% mem=70.73MiB / 3.766GiB
+leetkob-prod-api-1 cpu=13.36% mem=158.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.38% mem=69.91MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.48% mem=57.92MiB / 3.766GiB
+08:01:37 host_cpu=11% sandboxes=0 load=2.52
+leetkob-prod-worker-1 cpu=0.35% mem=70.24MiB / 3.766GiB
+leetkob-prod-api-1 cpu=2.29% mem=164.4MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.86% mem=69.73MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=2.76% mem=62.25MiB / 3.766GiB
+08:01:41 host_cpu=8% sandboxes=0 load=2.32
+leetkob-prod-worker-1 cpu=0.29% mem=70.45MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=164.4MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.37% mem=69.72MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=6.16% mem=57.98MiB / 3.766GiB
+08:01:45 host_cpu=5% sandboxes=0 load=2.21
+leetkob-prod-worker-1 cpu=0.32% mem=70.76MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.01% mem=164.6MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.32% mem=69.94MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.44% mem=58.03MiB / 3.766GiB
+08:01:49 host_cpu=3% sandboxes=0 load=2.12
+leetkob-prod-worker-1 cpu=0.31% mem=70.45MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=164.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.31% mem=69.94MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.45% mem=57.88MiB / 3.766GiB
+08:01:53 host_cpu=4% sandboxes=0 load=2.12
+leetkob-prod-worker-1 cpu=0.31% mem=70.51MiB / 3.766GiB
+leetkob-prod-api-1 cpu=5.20% mem=164.4MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.34% mem=69.94MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.49% mem=57.63MiB / 3.766GiB
+08:01:58 host_cpu=12% sandboxes=0 load=1.95
+leetkob-prod-worker-1 cpu=0.32% mem=70.52MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.07% mem=164.6MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.38% mem=69.95MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=6.64% mem=58.06MiB / 3.766GiB
+08:02:02 host_cpu=6% sandboxes=0 load=1.79
+leetkob-prod-worker-1 cpu=0.36% mem=70.78MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=164.3MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.32% mem=69.7MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.52% mem=57.89MiB / 3.766GiB
+08:02:06 host_cpu=6% sandboxes=0 load=1.65
+leetkob-prod-worker-1 cpu=0.55% mem=70.77MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=164.5MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.36% mem=69.75MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=5.30% mem=59.16MiB / 3.766GiB
+08:02:10 host_cpu=4% sandboxes=0 load=1.51
+leetkob-prod-worker-1 cpu=0.64% mem=70.78MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.00% mem=164.2MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.40% mem=69.92MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=5.71% mem=57.9MiB / 3.766GiB
+08:02:14 host_cpu=4% sandboxes=0 load=1.39
+leetkob-prod-worker-1 cpu=0.38% mem=70.79MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.09% mem=164.4MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.30% mem=70.14MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.45% mem=57.93MiB / 3.766GiB
+08:02:18 host_cpu=5% sandboxes=0 load=1.39
+leetkob-prod-worker-1 cpu=0.35% mem=70.79MiB / 3.766GiB
+leetkob-prod-api-1 cpu=0.15% mem=164.4MiB / 3.766GiB
+leetkob-prod-worker-2 cpu=0.30% mem=69.96MiB / 3.766GiB
+leetkob-prod-postgres-1 cpu=0.48% mem=57.79MiB / 3.766GiB
+08:02:22 host_cpu=4% sandboxes=0 load=1.28

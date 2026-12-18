@@ -32,6 +32,13 @@ export function cloneProblemDetails(problem: ProblemDetails): ProblemDetails {
     ...(problem.pendingCount !== undefined
       ? { pendingCount: problem.pendingCount }
       : {}),
+    ...(problem.appealId !== undefined ? { appealId: problem.appealId } : {}),
+    ...(problem.appealDeadline !== undefined
+      ? { appealDeadline: problem.appealDeadline }
+      : {}),
+    ...(problem.appealStatus !== undefined
+      ? { appealStatus: problem.appealStatus }
+      : {}),
   };
   return copy;
 }

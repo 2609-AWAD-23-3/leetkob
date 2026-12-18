@@ -19,6 +19,7 @@ import {
 export function countedSubmissions(
   state: State,
   labId: string,
+  studentId?: string,
 ): StoredSubmission[] {
   const lab = state.labs.get(labId);
   if (!lab) return [];
@@ -26,7 +27,11 @@ export function countedSubmissions(
   const deadline = Date.parse(lab.deadline);
   const latest = new Map<string, StoredSubmission>();
   for (const submission of state.submissions.values()) {
-    if (submission.labId !== labId) continue;
+    if (
+      submission.labId !== labId ||
+      (studentId !== undefined && submission.studentId !== studentId)
+    )
+      continue;
     const receivedAt = Date.parse(submission.submittedAt);
     // Only submissions received while the lab is open count (FAQ-02, FAQ-03).
     if (receivedAt < opensAt || receivedAt >= deadline) continue;
@@ -42,7 +47,18 @@ export function countedSubmissions(
   return [...latest.values()].sort((a, b) => a.seq - b.seq);
 }
 
-export function enqueueJob(ctx: Context, submissionId: string): void {
+function getCountedSubmission(state: State, labId: string, studentId: string) {
+  const submission = countedSubmissions(state, labId, studentId)[0];
+  return submission
+    ? { submissionId: submission.id, final: state.publications.has(labId) }
+    : null;
+}
+
+export function enqueueJob(
+  ctx: Context,
+  submissionId: string,
+  traceContext: string | null = null,
+): void {
   const id = ctx.newId();
   ctx.state.jobs.set(id, {
     id,
@@ -52,8 +68,20 @@ export function enqueueJob(ctx: Context, submissionId: string): void {
     leaseToken: null,
     leaseExpiresAt: null,
     lastError: null,
+    traceContext: traceContext ?? null,
     done: false,
   });
+}
+
+export function notifySubmissionChanged(
+  ctx: Context,
+  {
+    id,
+    labId,
+    studentId,
+  }: Pick<StoredSubmission, 'id' | 'labId' | 'studentId'>,
+): void {
+  ctx.notify?.({ type: 'submission', labId, studentId, submissionId: id });
 }
 
 export function createSubmissionStore(ctx: Context): SubmissionStore {
@@ -96,7 +124,9 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       if (ctx.state.submissions.has(id) || ctx.state.jobs.has(jobId))
         throw new Error('Duplicate generated ID');
       const submission: StoredSubmission = {
-        ...input,
+        labId: input.labId,
+        studentId: input.studentId,
+        code: input.code,
         id,
         submittedAt,
         status: 'queued',
@@ -112,6 +142,7 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
         leaseToken: null,
         leaseExpiresAt: null,
         lastError: null,
+        traceContext: input.traceContext ?? null,
         done: false,
       });
       ctx.state.submissionRequests.set(scope, {
@@ -119,6 +150,7 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
         submissionId: id,
         expiresAt: now + SUBMISSION_TTL_MS,
       });
+      notifySubmissionChanged(ctx, submission);
       return { kind: 'created', submission: toSubmission(submission) };
     },
     async listSubmissionSummaries(query) {
@@ -145,13 +177,20 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       const last = page.at(-1);
       return {
         submissions: page.map(submissionSummary),
+        counted:
+          query.studentId === undefined
+            ? null
+            : getCountedSubmission(ctx.state, query.labId, query.studentId),
         next:
           rows.length > query.limit && last
             ? { submittedAt: last.submittedAt, seq: String(last.seq) }
             : null,
       };
     },
-    async submit({ labId, studentId, code }) {
+    async getCountedSubmission(labId, studentId) {
+      return getCountedSubmission(ctx.state, labId, studentId);
+    },
+    async submit({ labId, studentId, code, traceContext }) {
       const submittedAt = ctx.now();
       requireId(labId, 'labId');
       requireId(studentId, 'studentId');
@@ -174,7 +213,8 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       };
       // Both writes happen synchronously, like one transaction.
       ctx.state.submissions.set(submission.id, submission);
-      enqueueJob(ctx, submission.id);
+      enqueueJob(ctx, submission.id, traceContext ?? null);
+      notifySubmissionChanged(ctx, submission);
       return toSubmission(submission);
     },
 
@@ -194,7 +234,7 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       return countedSubmissions(ctx.state, labId).map(toSubmission);
     },
 
-    async requeue(submissionId) {
+    async requeue(submissionId, traceContext = null) {
       const submission = ctx.state.submissions.get(submissionId);
       if (
         !submission ||
@@ -203,7 +243,8 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       )
         return false;
       submission.status = 'queued';
-      enqueueJob(ctx, submissionId);
+      enqueueJob(ctx, submissionId, traceContext ?? null);
+      notifySubmissionChanged(ctx, submission);
       return true;
     },
   };

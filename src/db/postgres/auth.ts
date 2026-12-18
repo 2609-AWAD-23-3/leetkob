@@ -1,8 +1,12 @@
 import type { ClassMembership, User } from '../../shared/domain/index.js';
 import type { AuthStore } from '../auth-store.js';
-import { normalizeUsername, validateAccount } from '../../shared/accounts.js';
+import {
+  isValidDisplayName,
+  normalizeUsername,
+  validateAccount,
+} from '../../shared/accounts.js';
 import { requireId, requireTimestamp } from '../validation.js';
-import type { PostgresContext } from './client.js';
+import { transaction, type PostgresContext } from './client.js';
 import { NORMALIZED_USERNAME_SQL } from './account-sql.js';
 
 interface UserRow {
@@ -11,6 +15,11 @@ interface UserRow {
   display_name: string;
   role: User['role'];
   password_hash: string;
+  email?: string | null;
+}
+
+function toOwnProfile(row: UserRow) {
+  return { ...toUser(row), ...(row.email ? { email: row.email } : {}) };
 }
 
 function toUser(row: UserRow): User {
@@ -73,21 +82,86 @@ export function createAuthStore(ctx: PostgresContext): AuthStore {
       return rows[0] ? toUser(rows[0]) : undefined;
     },
 
-    async createSession({ tokenHash, userId, expiresAt }) {
+    async getOwnProfile(userId) {
+      await ctx.ready;
+      const { rows } = await pool.query<UserRow>(
+        'SELECT id, username, display_name, role, email FROM users WHERE id = $1',
+        [userId],
+      );
+      return rows[0] && toOwnProfile(rows[0]);
+    },
+
+    async updateOwnProfile(userId, { displayName, email }) {
+      if (displayName !== undefined && !isValidDisplayName(displayName))
+        throw new TypeError('Invalid display name');
+      await ctx.ready;
+      const { rows } = await pool.query<UserRow>(
+        `UPDATE users SET display_name = COALESCE($2::text, display_name),
+           email = CASE WHEN $3::boolean THEN $4::text ELSE email END
+         WHERE id = $1 AND role IN ('TA', 'student')
+         RETURNING id, username, display_name, role, email`,
+        [userId, displayName ?? null, email !== undefined, email ?? null],
+      );
+      return rows[0] && toOwnProfile(rows[0]);
+    },
+
+    async changeOwnPassword({
+      userId,
+      tokenHash,
+      expectedPasswordHash,
+      passwordHash,
+    }) {
+      await ctx.ready;
+      return transaction(pool, async (client) => {
+        const locked = await client.query(
+          `SELECT id FROM users WHERE id = $1 AND password_hash = $2
+           AND role IN ('TA', 'student') FOR UPDATE`,
+          [userId, expectedPasswordHash],
+        );
+        if (!locked.rowCount) return false;
+        const session = await client.query(
+          'SELECT 1 FROM sessions WHERE token_hash = $1 AND user_id = $2 AND expires_at > $3 FOR UPDATE',
+          [tokenHash, userId, ctx.now()],
+        );
+        if (!session.rowCount) return false;
+        await client.query(
+          'UPDATE users SET password_hash = $2 WHERE id = $1',
+          [userId, passwordHash],
+        );
+        await client.query('DELETE FROM sessions WHERE user_id = $1', [userId]);
+        return true;
+      });
+    },
+
+    async createSession({
+      tokenHash,
+      userId,
+      expiresAt,
+      expectedPasswordHash,
+    }) {
       await ctx.ready;
       if (typeof tokenHash !== 'string' || tokenHash.length === 0)
         throw new TypeError('tokenHash must be a nonempty string');
       requireId(userId, 'userId');
       requireTimestamp(expiresAt, 'expiresAt');
-      const user = await pool.query('SELECT 1 FROM users WHERE id = $1', [
-        userId,
-      ]);
-      if (!user.rowCount) throw new TypeError('Unknown user');
-      await pool.query(
-        `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)
+      return transaction(pool, async (client) => {
+        const { rows } = await client.query<{ password_hash: string }>(
+          'SELECT password_hash FROM users WHERE id = $1 FOR SHARE',
+          [userId],
+        );
+        if (!rows[0]) throw new TypeError('Unknown user');
+        if (
+          expectedPasswordHash !== undefined &&
+          rows[0].password_hash !== expectedPasswordHash
+        )
+          return false;
+        await client.query(
+          `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)
          ON CONFLICT (token_hash) DO UPDATE SET user_id = $2, expires_at = $3`,
-        [tokenHash, userId, expiresAt],
-      );
+          [tokenHash, userId, expiresAt],
+        );
+        return true;
+      });
     },
 
     async getSessionUser(tokenHash) {

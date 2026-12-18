@@ -1,0 +1,26 @@
+# Red run before implementation (PA05-T03), 3cebe0a + new tests only
+# node --test tests/unit/mark-store.test.mjs tests/contract/marks.test.mjs
+ℹ fail 20
+ℹ pass 0
+ℹ tests 20
+✖ failing tests:
+✖ fake marks: a non-AC counted submission scores 0 with no deductions; no submission scores 0 (0.6972ms)
+✖ fake marks: accept removes the deduction and changes the published mark at once (1.4551ms)
+✖ fake marks: an adjustment needs Publish and the counted submission, keeps the old mark, and a later accept wins (1.1123ms)
+✖ fake marks: appeal checks: not counted, unknown deduction, second appeal, window closes at exactly 7 × 24 h (1.2466ms)
+✖ fake marks: before Publish appeals and adjustments are refused (4.6887ms)
+✖ fake marks: deciding an appeal and adjusting a mark emit a mark event for that student (1010.0204ms)
+✖ fake marks: lab appeals are listed oldest first and filtered by status (0.7838ms)
+✖ fake marks: published marks: base 10 for AC, TA-confirmed deductions, TA evidence first (2.8627ms)
+✖ fake marks: reject keeps the mark, stores who, when and why, and cannot be reopened (1.3678ms)
+✖ fake marks: two concurrent appeals on one deduction create exactly one (1.3126ms)
+✖ marks: A1 — an appeal before Publish is refused with appeal-before-publish, even with a made-up body (8.3478ms)
+✖ marks: A2 — appealing another student's submission answers submission-not-found, before and after Publish (6.0452ms)
+✖ marks: after Publish each student reads their mark and deductions, never verdict internals (4.1371ms)
+✖ marks: an appeal on a submission that is not counted is refused (5.57ms)
+✖ marks: appeal check order after Publish: body, window, deduction, second appeal (6.8796ms)
+✖ marks: before Publish a student sees only that the lab is not published (4.5462ms)
+✖ marks: reject with a reason is shown to the student; accept changes the published mark and records who, when, why (6.5742ms)
+✖ marks: role is checked before any lookup (2377.928ms)
+✖ marks: the TA adjusts a published mark with a reason; history keeps the old mark (5.6057ms)
+✖ marks: two concurrent appeals on one deduction give one 201 and one appeal-already-exists (8.3223ms)

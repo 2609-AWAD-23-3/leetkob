@@ -1,0 +1,32 @@
+{
+  "attack": "E6",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-b7dd6c51a961491f936afb1e208065b5/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-b7dd6c51a961491f936afb1e208065b5/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// Vòng lặp vô hạn: mỗi test bị TLE sau khi hết CPU time.\n// Dùng cho E6 (giữ job ở trạng thái running trong lab \"gate-e6\": 10 test × wall 15 s).\nint main() {\n  volatile unsigned long long counter = 0;\n  for (;;) ++counter;\n}\n"
+  },
+  "note": "submit cpp/tle-spin.cpp",
+  "sentAt": {
+    "utc": "2026-12-03T18:12:52.761Z",
+    "vn": "2026-12-04 01:12:52 +07:00"
+  },
+  "elapsedMs": 170,
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/submissions/sub-35b2cf5fe922420cb82ad81193332456",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-35b2cf5fe922420cb82ad81193332456",
+      "labId": "lab-b7dd6c51a961491f936afb1e208065b5",
+      "language": "cpp17",
+      "status": "queued",
+      "submittedAt": "2026-12-03T18:11:21.172Z"
+    }
+  }
+}

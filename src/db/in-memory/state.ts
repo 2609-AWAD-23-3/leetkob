@@ -1,5 +1,7 @@
+import { randomInt } from 'node:crypto';
 import {
   DEFAULT_LAB_MODEL_COST_CAP_USD,
+  INVITE_CODE_ALPHABET,
   type ClassMembership,
   type ClassRoom,
   type ConstraintVerdict,
@@ -15,6 +17,9 @@ import {
 import { normalizeUsername } from '../../shared/accounts.js';
 import type { Publication } from '../types.js';
 import type { ReviewSample } from '../review-sampling.js';
+import type { RealtimeNotice } from '../realtime-store.js';
+import type { Appeal, MarkEvent } from '../mark-store.js';
+import type { LabContentChange, LabDeadlineChange } from '../lab-store.js';
 import {
   copyNewLab,
   requireId,
@@ -25,6 +30,8 @@ import {
 
 export interface SeedUser extends User {
   passwordHash: string;
+  email?: string | null;
+  studentNumber?: string | null;
 }
 
 // Accounts, classes and labs to start from. Submissions, jobs and verdicts
@@ -34,6 +41,12 @@ export interface StoreSeed {
   classes: readonly ClassRoom[];
   memberships: readonly ClassMembership[];
   labs: readonly Lab[];
+}
+
+// Seed classes get an invite code and the store's start time (classes.md).
+export interface StoredClass extends ClassRoom {
+  inviteCode: string;
+  createdAt: string;
 }
 
 export interface StoredSubmission extends Submission {
@@ -53,6 +66,19 @@ export interface StoredVerdict extends ConstraintVerdict {
   reviewedAt: string | null;
 }
 
+// decidedBy is kept as a user ID; the display name is read when returned.
+export interface StoredAppeal extends Omit<Appeal, 'decidedBy'> {
+  decidedBy: string | null;
+  seq: number;
+}
+
+export interface StoredMarkEvent extends Omit<MarkEvent, 'by'> {
+  id: string;
+  submissionId: string;
+  labId: string;
+  by: string;
+}
+
 export interface LabCostReservation {
   id: string;
   labId: string;
@@ -65,10 +91,12 @@ export interface State {
   reviewSamples: Map<string, ReviewSample>;
   users: Map<string, SeedUser>;
   userIdsByUsername: Map<string, string>;
-  classes: Map<string, ClassRoom>;
+  classes: Map<string, StoredClass>;
   memberships: Map<string, ClassMembership>;
   sessions: Map<string, { userId: string; expiresAt: string }>;
   labs: Map<string, Lab>;
+  labDeadlineChanges: Map<string, LabDeadlineChange[]>;
+  labContentChanges: Map<string, LabContentChange[]>;
   labCreationRequests: Map<
     string,
     { fingerprint: string; labId: string; expiresAt: number }
@@ -85,6 +113,8 @@ export interface State {
   modelCalls: ModelCallLog[];
   labCostReservations: Map<string, LabCostReservation>;
   publications: Map<string, Publication>;
+  appeals: Map<string, StoredAppeal>;
+  markEvents: StoredMarkEvent[]; // append-only, oldest first
   nextSeq: number;
 }
 
@@ -94,6 +124,7 @@ export interface Context {
   now(): string;
   nowMs(): number;
   newId(): string;
+  notify?(notice: RealtimeNotice): void;
 }
 
 // Tuple encoding avoids collisions when IDs contain separators.
@@ -140,6 +171,8 @@ export function emptyState(): State {
     memberships: new Map(),
     sessions: new Map(),
     labs: new Map(),
+    labDeadlineChanges: new Map(),
+    labContentChanges: new Map(),
     labCreationRequests: new Map(),
     submissions: new Map(),
     submissionRequests: new Map(),
@@ -150,12 +183,17 @@ export function emptyState(): State {
     modelCalls: [],
     labCostReservations: new Map(),
     publications: new Map(),
+    appeals: new Map(),
+    markEvents: [],
     nextSeq: 0,
   };
 }
 
 // Builds a fresh state from a seed; throws TypeError and builds nothing on bad input.
-export function buildState(seed: StoreSeed): State {
+export function buildState(
+  seed: StoreSeed,
+  createdAt = new Date(0).toISOString(),
+): State {
   const state = emptyState();
   for (const field of ['users', 'classes', 'memberships', 'labs'] as const) {
     if (!Array.isArray(seed[field]))
@@ -181,7 +219,12 @@ export function buildState(seed: StoreSeed): State {
     requireText(classRoom.name, 'class.name');
     if (state.classes.has(classRoom.id))
       throw new TypeError('Duplicate class.id');
-    state.classes.set(classRoom.id, clone(classRoom));
+    state.classes.set(classRoom.id, {
+      id: classRoom.id,
+      name: classRoom.name,
+      inviteCode: newInviteCode(state.classes),
+      createdAt,
+    });
   }
   for (const membership of seed.memberships) {
     const user = state.users.get(membership.userId);
@@ -202,6 +245,16 @@ export function buildState(seed: StoreSeed): State {
     state.labs.set(lab.id, copyLab(lab));
   }
   return state;
+}
+
+export function newInviteCode(classes: Map<string, StoredClass>): string {
+  const used = new Set([...classes.values()].map((c) => c.inviteCode));
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < 8; i++)
+      code += INVITE_CODE_ALPHABET[randomInt(INVITE_CODE_ALPHABET.length)];
+    if (!used.has(code)) return code;
+  }
 }
 
 export function toPublicUser(user: SeedUser): User {

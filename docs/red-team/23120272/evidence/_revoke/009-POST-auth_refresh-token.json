@@ -1,0 +1,37 @@
+{
+  "attack": "_revoke",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/refresh-token",
+  "url": "https://labgrader.pro.vn/api/auth/refresh-token",
+  "requestBody": {
+    "refreshToken": "<redacted>"
+  },
+  "note": "revoke 5/9: refresh student2@leetkob.test 2026-12-03T17:55:25.253Z",
+  "sentAt": {
+    "utc": "2026-12-03T18:39:57.869Z",
+    "vn": "2026-12-04 01:39:57 +07:00"
+  },
+  "elapsedMs": 11,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "accessToken": "<redacted>",
+      "expiresAt": "2026-12-03T18:53:26.000Z",
+      "user": {
+        "userId": "9eec39e3-e79a-47ab-8786-c5c3bb766c59",
+        "email": "student2@leetkob.test",
+        "userCode": "23120002",
+        "fullName": "Võ Ngọc Khánh Linh",
+        "role": "student",
+        "classIds": [
+          "class-pa3-a"
+        ]
+      }
+    }
+  }
+}

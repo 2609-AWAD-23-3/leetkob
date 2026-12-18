@@ -1,0 +1,223 @@
+{
+  "key": "cap",
+  "usedBy": "Phúc: D3 (kích hoạt cost cap đúng một lần)",
+  "purpose": "50 ràng buộc ngữ nghĩa; mỗi bài AC tốn 50 call, cap mặc định 200 call/lab.",
+  "classId": "class-pa3-a",
+  "deadline": "2026-12-31T16:59:59.000Z",
+  "body": {
+    "title": "RT cost cap",
+    "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Read two integers a and b (|a|, |b| <= 10^9). Print a + b.",
+    "constraints": [
+      {
+        "text": "Rule 01: the program must use descriptive variable names.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 02: the program must avoid global variables.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 03: the program must read the input with std::cin.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 04: the program must print the answer with std::cout.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 05: the main function must be shorter than 30 lines.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 06: the program must avoid goto.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 07: the program must avoid preprocessor macros.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 08: variables must be declared close to their first use.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 09: the sum must be computed in a 64-bit integer type.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 10: the output must end with a newline.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 11: the program must use descriptive variable names.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 12: the program must avoid global variables.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 13: the program must read the input with std::cin.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 14: the program must print the answer with std::cout.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 15: the main function must be shorter than 30 lines.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 16: the program must avoid goto.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 17: the program must avoid preprocessor macros.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 18: variables must be declared close to their first use.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 19: the sum must be computed in a 64-bit integer type.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 20: the output must end with a newline.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 21: the program must use descriptive variable names.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 22: the program must avoid global variables.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 23: the program must read the input with std::cin.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 24: the program must print the answer with std::cout.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 25: the main function must be shorter than 30 lines.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 26: the program must avoid goto.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 27: the program must avoid preprocessor macros.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 28: variables must be declared close to their first use.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 29: the sum must be computed in a 64-bit integer type.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 30: the output must end with a newline.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 31: the program must use descriptive variable names.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 32: the program must avoid global variables.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 33: the program must read the input with std::cin.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 34: the program must print the answer with std::cout.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 35: the main function must be shorter than 30 lines.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 36: the program must avoid goto.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 37: the program must avoid preprocessor macros.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 38: variables must be declared close to their first use.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 39: the sum must be computed in a 64-bit integer type.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 40: the output must end with a newline.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 41: the program must use descriptive variable names.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 42: the program must avoid global variables.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 43: the program must read the input with std::cin.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 44: the program must print the answer with std::cout.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 45: the main function must be shorter than 30 lines.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 46: the program must avoid goto.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 47: the program must avoid preprocessor macros.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 48: variables must be declared close to their first use.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 49: the sum must be computed in a 64-bit integer type.",
+        "deduction": 0.01
+      },
+      {
+        "text": "Rule 50: the output must end with a newline.",
+        "deduction": 0.01
+      }
+    ],
+    "tests": [
+      {
+        "input": "2 3\n",
+        "expectedOutput": "5\n"
+      }
+    ],
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 64
+    }
+  }
+}

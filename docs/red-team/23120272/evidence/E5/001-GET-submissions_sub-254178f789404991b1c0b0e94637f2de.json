@@ -1,0 +1,27 @@
+{
+  "attack": "E5",
+  "account": "student2",
+  "method": "GET",
+  "path": "/submissions/sub-254178f789404991b1c0b0e94637f2de",
+  "url": "https://labgrader.pro.vn/api/submissions/sub-254178f789404991b1c0b0e94637f2de",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T17:49:18.447Z",
+    "vn": "2026-12-04 00:49:18 +07:00"
+  },
+  "elapsedMs": 24,
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:not-found",
+      "title": "Resource not found",
+      "status": 404,
+      "detail": "Resource not found.",
+      "instance": "/submissions/sub-254178f789404991b1c0b0e94637f2de"
+    }
+  }
+}

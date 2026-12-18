@@ -19,6 +19,7 @@ const result = spawnSync(
     'tests/integration/postgres-store.test.mjs',
     'tests/integration/worker-postgres.test.mjs',
     'tests/integration/review-queue-postgres.test.mjs',
+    'tests/integration/pa05-schema-postgres.test.mjs',
   ],
   { stdio: 'inherit' },
 );

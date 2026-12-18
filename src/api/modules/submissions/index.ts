@@ -1,6 +1,10 @@
+import { trace } from '@opentelemetry/api';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import { captureTraceparent } from '../../../observability/index.js';
 import type { AuthStore } from '../../../db/auth-store.js';
 import type { LabStore } from '../../../db/lab-store.js';
+import type { PublicationStore } from '../../../db/publication-store.js';
+import type { RealtimeStore } from '../../../db/realtime-store.js';
 import type { SubmissionStore } from '../../../db/submission-store.js';
 import { normalizeLabKey } from '../../../db/lab-creation.js';
 import { requireId } from '../../../db/validation.js';
@@ -25,11 +29,21 @@ import { registerUploadParsing } from '../../upload-parsing.js';
 import { readSubmissionCode } from './input.js';
 import { submissionQuery, encodeSubmissionCursor } from './pagination.js';
 import { SubmissionLimiter } from './limiter.js';
+import {
+  createSubmissionEvents,
+  submissionEventsPath,
+  taLabEventsPath,
+} from './events.js';
 
 export interface SubmissionsOptions {
-  store: AuthStore & LabStore & SubmissionStore;
+  store: AuthStore &
+    LabStore &
+    SubmissionStore &
+    RealtimeStore &
+    Pick<PublicationStore, 'getPublication'>;
   clock?: () => Date;
   limiter?: SubmissionLimiter;
+  eventHeartbeatMs?: number;
 }
 function fail(
   status: ProblemDetails['status'],
@@ -93,6 +107,7 @@ export function createSubmissionsModule(
       options.limiter ?? new SubmissionLimiter(() => clock().getTime());
     const identity = createSessionIdentityResolver(options.store);
     const users = new WeakMap<FastifyRequest, User>();
+    const classIds = new WeakMap<FastifyRequest, string>();
     const keys = new WeakMap<FastifyRequest, string>();
     const details = new WeakMap<FastifyRequest, Submission>();
     scope.addHook('onRequest', async (request, reply) => {
@@ -113,7 +128,9 @@ export function createSubmissionsModule(
       } catch (error) {
         inputError(error);
       }
-      const mine = request.routeOptions.url?.endsWith('/mine');
+      const studentStream = request.routeOptions.url === submissionEventsPath;
+      const taStream = request.routeOptions.url === taLabEventsPath;
+      const mine = studentStream || request.routeOptions.url?.endsWith('/mine');
       const allowed = params.submissionId
         ? ['TA', 'student']
         : request.method === 'POST' || mine
@@ -172,7 +189,36 @@ export function createSubmissionsModule(
           );
       }
       users.set(request, user);
+      if (studentStream || taStream) classIds.set(request, lab.classId);
     });
+    const events = createSubmissionEvents(
+      scope,
+      options.store,
+      options.eventHeartbeatMs,
+    );
+    for (const [path, role] of [
+      [submissionEventsPath, 'student'],
+      [taLabEventsPath, 'TA'],
+    ] as const) {
+      scope.get<{ Params: { labId: string } }>(path, (request, reply) => {
+        const userId = users.get(request)!.id;
+        const classId = classIds.get(request)!;
+        const headers = request.headers;
+        return events.open(
+          reply,
+          request.params.labId,
+          userId,
+          role,
+          async () => {
+            const current = await identity.resolve(headers);
+            return (
+              current?.id === userId &&
+              (await hasClassRole(options.store, current, classId, role))
+            );
+          },
+        );
+      });
+    }
     scope.post<{ Params: { labId: string } }>(
       '/labs/:labId/submissions',
       { bodyLimit: SUBMISSION_BODY_BYTES },
@@ -185,11 +231,13 @@ export function createSubmissionsModule(
           request.raw.resume();
           inputError(error);
         }
+        const traceContext = captureTraceparent();
         const result = await options.store.submitIdempotently(
           {
             labId: request.params.labId,
             studentId: users.get(request)!.id,
             code,
+            traceContext,
           },
           keys.get(request)!,
         );
@@ -205,6 +253,24 @@ export function createSubmissionsModule(
           );
         if (result.kind === 'replayed')
           reply.header('Idempotent-Replayed', 'true');
+        const activeSpan = trace.getActiveSpan();
+        if (activeSpan) {
+          activeSpan.setAttributes({
+            'leetkob.submission_id': result.submission.id,
+            'leetkob.lab_id': request.params.labId,
+            'leetkob.intake_kind': result.kind,
+          });
+        }
+        request.log.info(
+          {
+            event: 'submission.enqueued',
+            submissionId: result.submission.id,
+            labId: request.params.labId,
+            kind: result.kind,
+            requestId: request.id,
+          },
+          'Submission enqueued',
+        );
         return reply
           .code(201)
           .header('Location', `/submissions/${result.submission.id}`)
@@ -232,6 +298,7 @@ export function createSubmissionsModule(
       return {
         submissions: page.submissions,
         nextCursor: encodeSubmissionCursor(query, page.next ?? undefined),
+        ...(mine && { counted: page.counted }),
       };
     };
     scope.get<{ Params: { labId: string } }>(

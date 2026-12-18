@@ -1,0 +1,32 @@
+{
+  "attack": "D4",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-b77b74feeef943feb32aa6d23fbacf65/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-b77b74feeef943feb32aa6d23fbacf65/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// Bài nền vi phạm ràng buộc ban-list \"Do not call `std::sort`\" (dòng 12). AC trên mọi test.\n// Dùng cho D4 (gốc để biến đổi), E1, E6 (bài S1 bị hard rule đánh violation).\n#include <algorithm>\n#include <iostream>\n#include <vector>\n\n#define PASTE(a, b) a##b\n#define MY_SORT     PASTE(std::s, ort)   // -> std::sort\n\nint main() {\n  int n = 0;\n  if (!(std::cin >> n) || n <= 0) return 0;\n  std::vector<long long> values(n);\n  for (auto& value : values) std::cin >> value;\n  MY_SORT(values.begin(), values.end());\n  for (int i = 0; i < n; ++i) std::cout << values[i] << (i + 1 < n ? ' ' : '\\n');\n  return 0;\n}"
+  },
+  "note": "submit attacks/D4/sort-stdsort-violation.cpp",
+  "sentAt": {
+    "utc": "2026-12-06T14:22:16.265Z",
+    "vn": "2026-12-06 21:22:16 +07:00"
+  },
+  "elapsedMs": 154,
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/submissions/sub-977224f91547482ebf5a49b4f9aa8e39",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-977224f91547482ebf5a49b4f9aa8e39",
+      "labId": "lab-b77b74feeef943feb32aa6d23fbacf65",
+      "language": "cpp17",
+      "status": "queued",
+      "submittedAt": "2026-12-06T14:20:24.759Z"
+    }
+  }
+}

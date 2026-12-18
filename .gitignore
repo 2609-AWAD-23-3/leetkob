@@ -15,6 +15,8 @@
 # Runtime/build và environment hygiene (T01/T05)
 /node_modules/
 /dist/
+/web/node_modules/
+/web/dist/
 /.local/
 # Output checker local (README, PA03-T10); dev run đã commit nằm trong docs/evidence/PA03/T10/
 /out/
@@ -35,3 +37,6 @@ marking.env
 /.secrets/
 /secrets/
 /.npmrc
+
+# Tài khoản chấm PA05 (rubric PA05, "Những gì cần nộp" mục 4): chỉ nằm trong zip, không bao giờ vào Git.
+ACCESS.md

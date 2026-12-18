@@ -95,6 +95,21 @@ export type ProblemSlug =
   | 'unsupported-media-type'
   | 'unprocessable-content'
   | 'rate-limited'
+  | 'not-a-ta'
+  | 'invite-code-invalid'
+  | 'student-has-submissions'
+  | 'appeal-before-publish'
+  | 'submission-not-found'
+  | 'appeal-already-exists'
+  | 'appeal-window-closed'
+  | 'deduction-not-found'
+  | 'submission-not-counted'
+  | 'appeal-already-decided'
+  | 'lab-not-published'
+  | 'lab-content-published'
+  | 'lab-content-has-submissions'
+  | 'lab-content-stale'
+  | 'lab-content-constraint-locked'
   | 'client-error'
   | 'internal';
 
@@ -111,6 +126,10 @@ export interface ProblemDetails {
   readonly errors?: readonly ValidationIssue[];
   readonly deadline?: string;
   readonly pendingCount?: number;
+  // marks-appeals.md section 5.
+  readonly appealId?: string;
+  readonly appealDeadline?: string;
+  readonly appealStatus?: string;
 }
 
 export type PublishResultProblem = Exclude<

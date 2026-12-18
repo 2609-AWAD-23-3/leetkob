@@ -15,6 +15,11 @@ import { migration0005 } from './0005_submission_intake.js';
 import { migration0006 } from './0006_unsure_cause_model_off.js';
 import { migration0007 } from './0007_lab_model_cost_cap.js';
 import { migration0008 } from './0008_review_samples.js';
+import { migration0009 } from './0009_jobs_trace_context.js';
+import { migration0010 } from './0010_pa05_classes_appeals_marks.js';
+import { migration0011 } from './0011_lab_deadline_changes.js';
+import { migration0012 } from './0012_lab_content_changes.js';
+import { migration0013 } from './0013_user_contact_details.js';
 
 export type { Migration } from './types.js';
 export const MIGRATIONS: readonly Migration[] = [
@@ -26,4 +31,9 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0006,
   migration0007,
   migration0008,
+  migration0009,
+  migration0010,
+  migration0011,
+  migration0012,
+  migration0013,
 ];

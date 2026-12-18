@@ -2,7 +2,9 @@ import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import type { FastifyInstance } from 'fastify';
 import { createAuthOpenApi } from './auth-openapi.js';
+import { addClassesOpenApi } from './classes-openapi.js';
 import { addLabsOpenApi } from './labs-openapi.js';
+import { addMarksOpenApi } from './marks-openapi.js';
 import { addReviewOpenApi } from './review-openapi.js';
 import { addSubmissionsOpenApi } from './submissions-openapi.js';
 
@@ -11,6 +13,8 @@ export function registerApiDocs(
   options: {
     auth: boolean;
     labs: boolean;
+    classes?: boolean;
+    marks?: boolean;
     submissions?: boolean;
     reviewQueue?: boolean;
     publish?: boolean;
@@ -23,6 +27,8 @@ export function registerApiDocs(
       'Lab API. Authenticate with a server-issued Bearer token.';
   }
   if (options.labs) addLabsOpenApi(document);
+  if (options.classes) addClassesOpenApi(document);
+  if (options.marks) addMarksOpenApi(document);
   if (options.submissions) addSubmissionsOpenApi(document);
   if (options.reviewQueue || options.publish)
     addReviewOpenApi(document, {

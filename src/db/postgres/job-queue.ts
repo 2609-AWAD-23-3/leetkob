@@ -10,6 +10,7 @@ import {
   validateNewVerdict,
 } from '../validation.js';
 import { iso, transaction, type PostgresContext } from './client.js';
+import { notifySubmissionChanged } from './realtime.js';
 
 const EXHAUSTED_ERROR = 'max attempts reached without completion';
 
@@ -22,6 +23,7 @@ interface JobRow {
   lease_expires_at: Date | null;
   last_error: string | null;
   done: boolean;
+  trace_context: string | null;
 }
 
 function toJob(row: JobRow): Job {
@@ -33,6 +35,7 @@ function toJob(row: JobRow): Job {
     leaseToken: row.lease_token,
     leaseExpiresAt: iso(row.lease_expires_at),
     lastError: row.last_error,
+    traceContext: row.trace_context ?? null,
   };
 }
 
@@ -76,10 +79,16 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
                  lease_expires_at = NULL, last_error = $2 WHERE id = $1`,
               [job.id, job.last_error ?? EXHAUSTED_ERROR],
             );
-            await client.query(
-              `UPDATE submissions SET status = 'failed' WHERE id = $1`,
+            const update = await client.query(
+              `UPDATE submissions SET status = 'failed' WHERE id = $1 AND status <> 'failed'`,
               [job.submission_id],
             );
+            if (update.rowCount)
+              await notifySubmissionChanged(
+                client,
+                job.submission_id,
+                ctx.realtimeChannel,
+              );
             continue;
           }
           const claimed = await client.query<JobRow>(
@@ -92,10 +101,16 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
               ctx.newId(),
             ],
           );
-          await client.query(
-            `UPDATE submissions SET status = 'judging' WHERE id = $1`,
+          const update = await client.query(
+            `UPDATE submissions SET status = 'judging' WHERE id = $1 AND status <> 'judging'`,
             [job.submission_id],
           );
+          if (update.rowCount)
+            await notifySubmissionChanged(
+              client,
+              job.submission_id,
+              ctx.realtimeChannel,
+            );
           return toJob(claimed.rows[0] as JobRow);
         }
       });
@@ -223,6 +238,11 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
              lease_expires_at = NULL WHERE id = $1`,
           [job.id],
         );
+        await notifySubmissionChanged(
+          client,
+          submission.id,
+          ctx.realtimeChannel,
+        );
         return true;
       });
     },
@@ -247,8 +267,56 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
           job.submission_id,
           exhausted ? 'failed' : 'queued',
         ]);
+        await notifySubmissionChanged(
+          client,
+          job.submission_id,
+          ctx.realtimeChannel,
+        );
         return true;
       });
+    },
+
+    async getQueueMetrics() {
+      await ctx.ready;
+      const { rows } = await pool.query<{
+        depth: number;
+        oldest_age: number;
+      }>(
+        `SELECT COUNT(*)::int AS depth,
+           COALESCE(EXTRACT(EPOCH FROM ($1::timestamptz - MIN(s.submitted_at))), 0)::double precision AS oldest_age
+         FROM jobs j
+         JOIN submissions s ON s.id = j.submission_id
+         WHERE NOT j.done`,
+        [ctx.now()],
+      );
+      const row = rows[0];
+      return {
+        depth: row?.depth ?? 0,
+        oldestJobAgeSeconds: Math.max(0, row?.oldest_age ?? 0),
+      };
+    },
+
+    async listLabSpendMetrics() {
+      await ctx.ready;
+      const { rows } = await pool.query<{
+        lab_id: string;
+        spend_usd: number;
+        cap_usd: number | null;
+      }>(
+        `SELECT l.id AS lab_id,
+           COALESCE(SUM(m.cost_usd), 0)::double precision AS spend_usd,
+           l.model_cost_cap_usd::double precision AS cap_usd
+         FROM labs l
+         LEFT JOIN submissions s ON s.lab_id = l.id
+         LEFT JOIN model_calls m ON m.submission_id = s.id
+         GROUP BY l.id, l.model_cost_cap_usd
+         ORDER BY l.id`,
+      );
+      return rows.map((row) => ({
+        labId: row.lab_id,
+        spendUsd: row.spend_usd,
+        capUsd: row.cap_usd,
+      }));
     },
   };
 }

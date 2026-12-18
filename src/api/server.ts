@@ -1,9 +1,13 @@
-import { createRuntimeApp } from './runtime.js';
+import { initTelemetry } from '../observability/telemetry.js';
 import { loadConfig } from '../shared/config.js';
 
 // Deliberately separate executable entry point from the app factory used by tests.
 async function main(): Promise<void> {
+  // Validate server config before loading telemetry or runtime dependencies.
   const config = loadConfig();
+  // Initialize OpenTelemetry before importing Fastify/http/pg so ESM patches apply.
+  const telemetry = await initTelemetry({ serviceName: 'leetkob-api' });
+  const { createRuntimeApp } = await import('./runtime.js');
   const app = await createRuntimeApp();
   let closing = false;
   const shutdown = async (): Promise<void> => {
@@ -14,6 +18,8 @@ async function main(): Promise<void> {
     } catch (error) {
       app.log.error(error, 'Shutdown failed');
       process.exitCode = 1;
+    } finally {
+      await telemetry.shutdown();
     }
   };
   process.once('SIGINT', shutdown);
@@ -31,6 +37,7 @@ async function main(): Promise<void> {
     app.log.info({ docsUrl: docsUrl.href }, `API docs: ${docsUrl.href}`);
   } catch (error) {
     await app.close();
+    await telemetry.shutdown();
     throw error;
   }
 }

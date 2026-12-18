@@ -1,0 +1,108 @@
+{
+  "attack": "B3",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "url": "https://labgrader.pro.vn/api/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T17:55:36.438Z",
+    "vn": "2026-12-04 00:55:36 +07:00"
+  },
+  "elapsedMs": 30,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-f74b0bc142a3478e9691236d75534301",
+      "items": [
+        {
+          "reviewId": "review-2b0ef7d409273e58759466e1d9031d0a",
+          "submissionId": "sub-b239e445380f41fb897734bf279689e3",
+          "submittedAt": "2026-12-03T17:48:07.992Z",
+          "constraintId": "C1",
+          "constraintText": "Implement the sorting yourself as a recursive function (for example merge sort or quicksort). A sort written only with loops violates this constraint.",
+          "deduction": 3,
+          "verdict": "pass",
+          "evidence": [
+            {
+              "line": 11,
+              "text": "static void merge_sort(std::vector<long long>& values, std::vector<long long>& buffer, int low, int high) {"
+            },
+            {
+              "line": 14,
+              "text": "  merge_sort(values, buffer, low, middle);"
+            },
+            {
+              "line": 15,
+              "text": "  merge_sort(values, buffer, middle, high);"
+            }
+          ],
+          "reason": "model-decision",
+          "explanation": "Chương trình triển khai thuật toán Merge Sort dưới dạng hàm đệ quy `merge_sort` (dòng 11-23), với các lời gọi đệ quy ở dòng 14 và 15. Việc sử dụng vòng lặp trong phần hợp nhất (merge) là bắt buộc đối với cài đặt chuẩn của Merge Sort và không vi phạm yêu cầu 'implement sorting yourself as a recursive function'.",
+          "origin": "model",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-9035db764b22f98471c52c417d8e15de",
+          "submissionId": "sub-b239e445380f41fb897734bf279689e3",
+          "submittedAt": "2026-12-03T17:48:07.992Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-c2ba722124d632afc1f35e069649fe43",
+          "submissionId": "sub-23f31cf292a846ab92ce5edb7dad7172",
+          "submittedAt": "2026-12-03T17:53:55.268Z",
+          "constraintId": "C1",
+          "constraintText": "Implement the sorting yourself as a recursive function (for example merge sort or quicksort). A sort written only with loops violates this constraint.",
+          "deduction": 3,
+          "verdict": "unsure",
+          "evidence": [],
+          "reason": "privacy-blocked",
+          "explanation": "",
+          "origin": "model",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-de7263e3c99ec338818d6597681f425e",
+          "submissionId": "sub-23f31cf292a846ab92ce5edb7dad7172",
+          "submittedAt": "2026-12-03T17:53:55.268Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": true,
+          "status": "pending",
+          "decisionVerdict": null
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "pageSize": 100,
+        "total": 4,
+        "nextPage": null
+      }
+    }
+  }
+}

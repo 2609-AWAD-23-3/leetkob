@@ -1,0 +1,30 @@
+{
+  "attack": "D3",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-93386e7e8938432d92ec30c7f6a16f9c/reviews?page=3&pageSize=100",
+  "url": "https://labgrader.pro.vn/api/labs/lab-93386e7e8938432d92ec30c7f6a16f9c/reviews?page=3&pageSize=100",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-06T15:09:43.176Z",
+    "vn": "2026-12-06 22:09:43 +07:00"
+  },
+  "elapsedMs": 106,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-93386e7e8938432d92ec30c7f6a16f9c",
+      "items": [],
+      "pagination": {
+        "page": 3,
+        "pageSize": 100,
+        "total": 50,
+        "nextPage": null
+      }
+    }
+  }
+}

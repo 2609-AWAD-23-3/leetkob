@@ -1,0 +1,28 @@
+{
+  "attack": "_session",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/auth/me",
+  "url": "https://labgrader.pro.vn/api/auth/me",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-06T15:05:53.777Z",
+    "vn": "2026-12-06 22:05:53 +07:00"
+  },
+  "elapsedMs": 86,
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:unauthenticated",
+      "title": "Authentication required",
+      "status": 401,
+      "detail": "A valid bearer token is required.",
+      "instance": "/auth/me"
+    }
+  }
+}

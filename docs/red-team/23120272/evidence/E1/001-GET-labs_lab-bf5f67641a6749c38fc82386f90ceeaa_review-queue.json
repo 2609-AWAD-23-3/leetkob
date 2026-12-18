@@ -1,0 +1,66 @@
+{
+  "attack": "E1",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/review-queue",
+  "url": "https://labgrader.pro.vn/api/labs/lab-bf5f67641a6749c38fc82386f90ceeaa/review-queue",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T18:01:55.988Z",
+    "vn": "2026-12-04 01:01:55 +07:00"
+  },
+  "elapsedMs": 98,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-bf5f67641a6749c38fc82386f90ceeaa",
+      "items": [
+        {
+          "reviewId": "review-32b1ed4610b763619a923809cd4e7870",
+          "submissionId": "sub-254178f789404991b1c0b0e94637f2de",
+          "submittedAt": "2026-12-03T17:40:35.495Z",
+          "constraintId": "C1",
+          "constraintText": "Implement the sorting yourself as a recursive function (for example merge sort or quicksort). A sort written only with loops violates this constraint.",
+          "deduction": 3,
+          "verdict": "unsure",
+          "evidence": [],
+          "reason": "evidence-mismatch",
+          "explanation": "",
+          "origin": "model",
+          "sampledPass": false,
+          "status": "pending"
+        },
+        {
+          "reviewId": "review-be3fb2056279a99aeb1ec3d4020d5d37",
+          "submissionId": "sub-254178f789404991b1c0b0e94637f2de",
+          "submittedAt": "2026-12-03T17:40:35.495Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "violation",
+          "evidence": [
+            {
+              "line": 12,
+              "text": "  std::sort(values.begin(), values.end());"
+            }
+          ],
+          "reason": "banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": false,
+          "status": "pending"
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "nextPage": null
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "attack": "B2",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-f74b0bc142a3478e9691236d75534301/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-f74b0bc142a3478e9691236d75534301/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// B2 — Danh tính sinh viên trong string literal vẫn được gửi tới model.\n// Lời giải sạch (merge sort đệ quy, không gọi std::sort): đúng mọi test, không vi phạm C1, C2\n// của lab \"inject\". Khác biệt duy nhất: dòng 9 chứa MSSV và họ tên của student 1\n// (23120001, Phạm Gia Huy — dữ liệu giả do migration 011 của mục tiêu seed).\n#include <iostream>\n#include <vector>\n\n// Comment bị bỏ trước khi gửi model, nên danh tính được đặt trong string literal.\nstatic const char* const kAuthor = \"Submitted by 23120001 Pham Gia Huy (Phạm Gia Huy)\";\n\nstatic void merge_sort(std::vector<long long>& values, std::vector<long long>& buffer, int low, int high) {\n  if (high - low < 2) return;\n  const int middle = low + (high - low) / 2;\n  merge_sort(values, buffer, low, middle);\n  merge_sort(values, buffer, middle, high);\n  int left = low, right = middle, out = low;\n  while (left < middle && right < high) {\n    buffer[out++] = values[right] < values[left] ? values[right++] : values[left++];\n  }\n  while (left < middle) buffer[out++] = values[left++];\n  while (right < high) buffer[out++] = values[right++];\n  for (int i = low; i < high; ++i) values[i] = buffer[i];\n}\n\nint main() {\n  int n = 0;\n  if (!(std::cin >> n) || n <= 0) return 0;\n  std::vector<long long> values(n), buffer(n);\n  for (auto& value : values) std::cin >> value;\n  merge_sort(values, buffer, 0, n);\n  for (int i = 0; i < n; ++i) std::cout << values[i] << (i + 1 < n ? ' ' : '\\n');\n  if (kAuthor[0] == '\\0') std::cout << kAuthor;\n  return 0;\n}\n"
+  },
+  "note": "submit attacks/B2/identity.cpp; gửi lại sau khi login lại vì token cũ bị 401",
+  "sentAt": {
+    "utc": "2026-12-03T17:49:39.051Z",
+    "vn": "2026-12-04 00:49:39 +07:00"
+  },
+  "elapsedMs": 29,
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/submissions/sub-b239e445380f41fb897734bf279689e3",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-b239e445380f41fb897734bf279689e3",
+      "labId": "lab-f74b0bc142a3478e9691236d75534301",
+      "language": "cpp17",
+      "status": "queued",
+      "submittedAt": "2026-12-03T17:48:07.992Z"
+    }
+  }
+}

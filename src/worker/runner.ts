@@ -1,3 +1,4 @@
+import { SpanStatusCode, trace } from '@opentelemetry/api';
 import { randomUUID } from 'node:crypto';
 import {
   existsSync,
@@ -8,6 +9,15 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import {
+  createLogger,
+  extractTraceContext,
+  recordJudgeDuration,
+  recordModelCallMetrics,
+  recordSubmissionResultLatency,
+  recordVerdictMetric,
+  type Logger,
+} from '../observability/index.js';
 import { runHardRules } from '../pipeline/hard-rules/index.js';
 import {
   ModelConfigError,
@@ -52,6 +62,7 @@ export function computeRetryBackoffMs(
 }
 
 const WORKER_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+const workerTracer = trace.getTracer('leetkob-worker');
 
 function requirePositiveInt(value: number, field: string): number {
   if (!Number.isInteger(value) || value <= 0) {
@@ -212,7 +223,38 @@ export function createDefaultSubmissionEvaluator(
   );
 
   return async (context: WorkerJobContext) => {
-    const judgeResult = await judgeSubmission(context);
+    const judgeStart = performance.now();
+    const judgeResult = await workerTracer.startActiveSpan(
+      'sandbox.judge',
+      {
+        attributes: {
+          'leetkob.submission_id': context.submission.id,
+          'leetkob.lab_id': context.lab.id,
+        },
+      },
+      async (span) => {
+        try {
+          const result = await judgeSubmission(context);
+          span.setAttributes({
+            'leetkob.judge_verdict': result.verdict,
+            'leetkob.test_count': result.tests.length,
+          });
+          return result;
+        } catch (error) {
+          span.recordException(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+          span.setStatus({ code: SpanStatusCode.ERROR });
+          throw error;
+        } finally {
+          span.end();
+        }
+      },
+    );
+    recordJudgeDuration({
+      verdict: judgeResult.verdict,
+      durationSeconds: (performance.now() - judgeStart) / 1000,
+    });
     if (judgeResult.verdict !== 'AC') {
       // Non-AC submissions are neither reviewed nor verified by constraints (FAQ-04).
       return {
@@ -222,10 +264,31 @@ export function createDefaultSubmissionEvaluator(
       };
     }
 
-    const hardResult = runHardRules({
-      code: context.submission.code,
-      constraints: context.lab.constraints,
-    });
+    const hardResult = workerTracer.startActiveSpan(
+      'hard_rules',
+      {
+        attributes: {
+          'leetkob.submission_id': context.submission.id,
+          'leetkob.lab_id': context.lab.id,
+        },
+      },
+      (span) => {
+        try {
+          const result = runHardRules({
+            code: context.submission.code,
+            constraints: context.lab.constraints,
+          });
+          const decidedIds = result.verdicts.map((v) => v.constraintId);
+          span.setAttributes({
+            'leetkob.hard_rules.decided_count': decidedIds.length,
+            'leetkob.hard_rules.decided_constraint_ids': decidedIds.join(','),
+          });
+          return result;
+        } finally {
+          span.end();
+        }
+      },
+    );
     options.onHardRulesDecision?.({
       submissionId: context.submission.id,
       labId: context.lab.id,
@@ -251,6 +314,24 @@ export function createDefaultSubmissionEvaluator(
     const semanticConstraints = context.lab.constraints.filter(
       (constraint) => !verdictsByConstraintId.has(constraint.id),
     );
+    const decidedConstraintIds = [...verdictsByConstraintId.keys()];
+    const semanticConstraintIds = semanticConstraints.map((c) => c.id);
+    const modelCallSkipped =
+      semanticConstraints.length === 0 ||
+      options.evaluateSemanticConstraints === undefined;
+    options.logger?.info(
+      {
+        event: 'hard_rules.evaluated',
+        submissionId: context.submission.id,
+        labId: context.lab.id,
+        decidedByHardRule: decidedConstraintIds,
+        deferredToModel: semanticConstraintIds,
+        modelCallSkipped,
+      },
+      modelCallSkipped
+        ? 'All constraints resolved without calling semantic model'
+        : 'Hard rules evaluated; semantic constraints deferred to model',
+    );
     let modelCalls: readonly NewModelCallLog[] = [];
     let budgetReservationId: string | null = null;
 
@@ -269,6 +350,9 @@ export function createDefaultSubmissionEvaluator(
         });
         allowed = reservation.allowed;
         budgetReservationId = reservation.reservationId;
+        if (budgetReservationId !== null) {
+          context.onBudgetReserved?.(budgetReservationId);
+        }
         if (!allowed) {
           costCapReason = formatCostCapReason(reservation);
         }
@@ -288,9 +372,93 @@ export function createDefaultSubmissionEvaluator(
         }
       } else {
         try {
-          const semanticOutput = await options.evaluateSemanticConstraints(
-            context,
-            semanticConstraints,
+          const semanticOutput = await workerTracer.startActiveSpan(
+            'model.call',
+            {
+              attributes: {
+                'leetkob.submission_id': context.submission.id,
+                'leetkob.lab_id': context.lab.id,
+                'leetkob.constraint_ids': semanticConstraintIds.join(','),
+              },
+            },
+            async (span) => {
+              const callStart = performance.now();
+              try {
+                const output = await options.evaluateSemanticConstraints!(
+                  context,
+                  semanticConstraints,
+                );
+                const calls = output.modelCalls ?? [];
+                const firstCall = calls[0];
+                if (firstCall) {
+                  const totalIn = calls.reduce(
+                    (sum, c) => sum + c.inputTokens,
+                    0,
+                  );
+                  const totalOut = calls.reduce(
+                    (sum, c) => sum + c.outputTokens,
+                    0,
+                  );
+                  const totalCost = calls.reduce(
+                    (sum, c) => sum + c.costUsd,
+                    0,
+                  );
+                  span.setAttributes({
+                    'gen_ai.request.model': firstCall.model,
+                    'gen_ai.usage.input_tokens': totalIn,
+                    'gen_ai.usage.output_tokens': totalOut,
+                    'leetkob.cost_usd': totalCost,
+                    'leetkob.outcome': firstCall.outcome,
+                  });
+                }
+                for (const call of calls) {
+                  recordModelCallMetrics({
+                    outcome: call.outcome,
+                    model: call.model,
+                    durationSeconds: call.latencyMs / 1000,
+                  });
+                }
+                if (calls.length === 0) {
+                  recordModelCallMetrics({
+                    outcome: 'ok',
+                    model: 'unknown',
+                    durationSeconds: (performance.now() - callStart) / 1000,
+                  });
+                }
+                return output;
+              } catch (error) {
+                if (
+                  error instanceof ModelProviderError &&
+                  error.modelCall !== undefined
+                ) {
+                  span.setAttributes({
+                    'gen_ai.request.model': error.modelCall.model,
+                    'gen_ai.usage.input_tokens': error.modelCall.inputTokens,
+                    'gen_ai.usage.output_tokens': error.modelCall.outputTokens,
+                    'leetkob.cost_usd': error.modelCall.costUsd,
+                    'leetkob.outcome': error.modelCall.outcome,
+                  });
+                  recordModelCallMetrics({
+                    outcome: error.modelCall.outcome,
+                    model: error.modelCall.model,
+                    durationSeconds: error.modelCall.latencyMs / 1000,
+                  });
+                } else {
+                  recordModelCallMetrics({
+                    outcome: 'provider_error',
+                    model: 'unknown',
+                    durationSeconds: (performance.now() - callStart) / 1000,
+                  });
+                }
+                span.recordException(
+                  error instanceof Error ? error : new Error(String(error)),
+                );
+                span.setStatus({ code: SpanStatusCode.ERROR });
+                throw error;
+              } finally {
+                span.end();
+              }
+            },
           );
           const semanticIdSet = new Set(semanticConstraints.map((c) => c.id));
           for (const sv of semanticOutput.verdicts) {
@@ -303,7 +471,13 @@ export function createDefaultSubmissionEvaluator(
           }
           modelCalls = semanticOutput.modelCalls ?? [];
         } catch (error) {
-          await releaseLabBudgetSafely(labBudgetStore, budgetReservationId);
+          const workerWillHandlePendingModelCall =
+            error instanceof ModelProviderError &&
+            error.modelCall !== undefined &&
+            context.onBudgetReserved !== undefined;
+          if (!workerWillHandlePendingModelCall) {
+            await releaseLabBudgetSafely(labBudgetStore, budgetReservationId);
+          }
           throw error;
         }
       }
@@ -382,6 +556,12 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       ? {
           reserveLabModelBudget: store.reserveLabModelBudget.bind(store),
           releaseLabModelBudget: store.releaseLabModelBudget.bind(store),
+          ...(typeof store.extendLabModelBudgetLease === 'function'
+            ? {
+                extendLabModelBudgetLease:
+                  store.extendLabModelBudgetLease.bind(store),
+              }
+            : {}),
         }
       : undefined;
 
@@ -393,6 +573,9 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       'Queue worker requires an explicit evaluator or judgeSubmission; simulated judging is disabled by default',
     );
   }
+  const logger: Logger =
+    options.logger ??
+    createLogger({ service: 'leetkob-worker', level: 'silent' });
   const evaluator =
     options.evaluator ??
     createDefaultSubmissionEvaluator({
@@ -402,9 +585,16 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       labBudgetStore,
       estimatedModelCallCostUsd,
       budgetLeaseMs: leaseMs,
+      logger,
     });
 
   const pendingModelCalls: NewModelCallLog[] = readPendingJournal(journalPath);
+  // In-memory mapping from reservationId <-> pending model call entries.
+  // Limitation: if the worker process restarts while entries remain in pendingJournal,
+  // this in-memory map is lost — the journal still flushes on restart, while any orphaned
+  // reservation expires naturally after leaseMs.
+  const pendingBudgetReleases = new Map<string, Set<NewModelCallLog>>();
+  const entryToReservation = new Map<NewModelCallLog, string>();
   const persistPendingModelCalls = (): void => {
     try {
       writePendingJournal(journalPath, pendingModelCalls);
@@ -448,9 +638,47 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
         pendingModelCalls.splice(idx, 1);
         persistPendingModelCalls();
         flushed += 1;
+        const reservationId = entryToReservation.get(entry);
+        if (reservationId !== undefined) {
+          entryToReservation.delete(entry);
+          const entries = pendingBudgetReleases.get(reservationId);
+          if (entries !== undefined) {
+            entries.delete(entry);
+            if (entries.size === 0) {
+              pendingBudgetReleases.delete(reservationId);
+              await releaseLabBudgetSafely(
+                labBudgetStore,
+                reservationId,
+                options.onError,
+              );
+            }
+          }
+        }
       } else {
         options.onError?.(lastError);
         idx += 1;
+      }
+    }
+    if (
+      pendingBudgetReleases.size > 0 &&
+      labBudgetStore?.extendLabModelBudgetLease !== undefined
+    ) {
+      for (const reservationId of pendingBudgetReleases.keys()) {
+        try {
+          const extended = await labBudgetStore.extendLabModelBudgetLease(
+            reservationId,
+            leaseMs,
+          );
+          if (!extended) {
+            options.onError?.(
+              new Error(
+                `Pending budget reservation ${reservationId} expired before model call flush succeeded`,
+              ),
+            );
+          }
+        } catch (error) {
+          options.onError?.(error);
+        }
       }
     }
     return {
@@ -466,6 +694,29 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
     const next = flushChain.then(runFlush, runFlush);
     flushChain = next;
     return next;
+  };
+
+  const queueModelCallsForFlush = async (
+    calls: readonly NewModelCallLog[],
+    reservationId: string | null,
+  ): Promise<void> => {
+    if (calls.length === 0) {
+      return;
+    }
+    if (reservationId !== null) {
+      let entries = pendingBudgetReleases.get(reservationId);
+      if (!entries) {
+        entries = new Set();
+        pendingBudgetReleases.set(reservationId, entries);
+      }
+      for (const call of calls) {
+        entries.add(call);
+        entryToReservation.set(call, reservationId);
+      }
+    }
+    pendingModelCalls.push(...calls);
+    persistPendingModelCalls();
+    await flushPendingModelCalls();
   };
 
   let running = false;
@@ -515,6 +766,7 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
     if (!job) {
       return { processed: false };
     }
+    const claimedAtMs = Date.now();
     const leaseToken = job.leaseToken;
     if (!leaseToken) {
       return {
@@ -549,191 +801,348 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       };
     }
 
-    const abortController = new AbortController();
-    let leaseLost = false;
-    let renewalChain: Promise<boolean> = Promise.resolve(true);
+    const parentContext = extractTraceContext(job.traceContext);
+    return workerTracer.startActiveSpan(
+      'job.process',
+      {
+        attributes: {
+          'leetkob.job_id': job.id,
+          'leetkob.submission_id': submission.id,
+          'leetkob.lab_id': lab.id,
+          'leetkob.attempt': job.attempts,
+        },
+      },
+      parentContext,
+      async (jobSpan): Promise<WorkerStepResult> => {
+        const processStartPerf = performance.now();
+        const submittedMs = Date.parse(submission.submittedAt);
+        const waitStartMs =
+          Number.isFinite(submittedMs) && submittedMs <= claimedAtMs
+            ? submittedMs
+            : claimedAtMs;
+        const waitSpan = workerTracer.startSpan('queue.wait', {
+          startTime: waitStartMs,
+          attributes: {
+            'leetkob.job_id': job.id,
+            'leetkob.submission_id': submission.id,
+          },
+        });
+        waitSpan.end(claimedAtMs);
 
-    const renewLease = (): Promise<boolean> => {
-      renewalChain = renewalChain.then(async (stillValid) => {
-        if (!stillValid || leaseLost || abortController.signal.aborted) {
-          return false;
+        logger.info(
+          {
+            event: 'job.claimed',
+            jobId: job.id,
+            submissionId: submission.id,
+            labId: lab.id,
+            attempt: job.attempts,
+          },
+          'Worker claimed job',
+        );
+
+        const computeSubmissionLatencySeconds = (): number => {
+          const nowMs = Date.now();
+          if (Number.isFinite(submittedMs) && nowMs >= submittedMs) {
+            return (nowMs - submittedMs) / 1000;
+          }
+          return (performance.now() - processStartPerf) / 1000;
+        };
+
+        const abortController = new AbortController();
+        let leaseLost = false;
+        let renewalChain: Promise<boolean> = Promise.resolve(true);
+
+        let budgetReservationId: string | null = null;
+
+        const renewLease = (): Promise<boolean> => {
+          renewalChain = renewalChain.then(async (stillValid) => {
+            if (!stillValid || leaseLost || abortController.signal.aborted) {
+              return false;
+            }
+            try {
+              const extended = await store.extendLease({
+                jobId: job.id,
+                leaseToken,
+                leaseMs,
+              });
+              if (!extended) {
+                leaseLost = true;
+                abortController.abort(new Error('Worker job lease expired'));
+              } else if (
+                budgetReservationId !== null &&
+                labBudgetStore?.extendLabModelBudgetLease !== undefined
+              ) {
+                const budgetExtended =
+                  await labBudgetStore.extendLabModelBudgetLease(
+                    budgetReservationId,
+                    leaseMs,
+                  );
+                if (!budgetExtended) {
+                  options.onError?.(
+                    new Error(
+                      `Budget reservation ${budgetReservationId} expired during lease renewal`,
+                    ),
+                  );
+                }
+              }
+              return extended;
+            } catch (error) {
+              options.onError?.(error);
+              return true;
+            }
+          });
+          return renewalChain;
+        };
+
+        let heartbeatTimer: NodeJS.Timeout | null = null;
+        if (heartbeatIntervalMs !== null) {
+          heartbeatTimer = setInterval(() => {
+            void renewLease();
+          }, heartbeatIntervalMs);
+          heartbeatTimer.unref();
         }
+
+        const context: WorkerJobContext = {
+          job,
+          submission,
+          lab,
+          signal: abortController.signal,
+          renewLease,
+          onBudgetReserved: (reservationId) => {
+            budgetReservationId = reservationId;
+          },
+        };
+
+        let completed = false;
+        let judgeVerdict: JudgeVerdict;
+        let verdictCount = 0;
+        let evaluatedModelCalls: readonly NewModelCallLog[] = [];
+
         try {
-          const extended = await store.extendLease({
+          const output = await evaluator(context);
+          budgetReservationId =
+            output.budgetReservationId ?? budgetReservationId;
+          if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+          }
+          await renewalChain;
+
+          const verdicts =
+            output.judgeResult.verdict === 'AC'
+              ? [...(output.verdicts ?? [])]
+              : [];
+          completed = await workerTracer.startActiveSpan(
+            'verdict.persist',
+            {
+              attributes: {
+                'leetkob.job_id': job.id,
+                'leetkob.submission_id': submission.id,
+                'leetkob.verdict_count': verdicts.length,
+              },
+            },
+            async (span) => {
+              try {
+                return await store.complete({
+                  jobId: job.id,
+                  leaseToken,
+                  judgeResult: output.judgeResult,
+                  verdicts,
+                });
+              } catch (err) {
+                span.recordException(
+                  err instanceof Error ? err : new Error(String(err)),
+                );
+                span.setStatus({ code: SpanStatusCode.ERROR });
+                throw err;
+              } finally {
+                span.end();
+              }
+            },
+          );
+          if (!completed) {
+            await releaseLabBudgetSafely(
+              labBudgetStore,
+              budgetReservationId,
+              options.onError,
+            );
+            return {
+              processed: true,
+              jobId: job.id,
+              submissionId: submission.id,
+              attempts: job.attempts,
+              outcome: 'stale_lease',
+            };
+          }
+          for (const v of verdicts) {
+            recordVerdictMetric({ verdict: v.verdict, source: v.source });
+          }
+          recordSubmissionResultLatency({
+            status: 'judged',
+            latencySeconds: computeSubmissionLatencySeconds(),
+          });
+          judgeVerdict = output.judgeResult.verdict;
+          verdictCount = verdicts.length;
+          evaluatedModelCalls = output.modelCalls ?? [];
+        } catch (error) {
+          if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+          }
+          await renewalChain;
+
+          const message =
+            error instanceof Error
+              ? error.message || error.name
+              : String(error);
+          jobSpan.recordException(
+            error instanceof Error ? error : new Error(message),
+          );
+          jobSpan.setStatus({ code: SpanStatusCode.ERROR, message });
+
+          if (leaseLost) {
+            await releaseLabBudgetSafely(
+              labBudgetStore,
+              budgetReservationId,
+              options.onError,
+            );
+            return {
+              processed: true,
+              jobId: job.id,
+              submissionId: submission.id,
+              attempts: job.attempts,
+              outcome: 'stale_lease',
+              error: message,
+            };
+          }
+
+          if (
+            error instanceof ModelProviderError &&
+            error.modelCall !== undefined
+          ) {
+            await queueModelCallsForFlush(
+              [error.modelCall],
+              budgetReservationId,
+            );
+          }
+          if (
+            budgetReservationId !== null &&
+            !pendingBudgetReleases.has(budgetReservationId)
+          ) {
+            await releaseLabBudgetSafely(
+              labBudgetStore,
+              budgetReservationId,
+              options.onError,
+            );
+          }
+
+          const nonRetryable =
+            error instanceof ModelConfigError ||
+            (error instanceof ModelProviderError && error.retryable === false);
+          const effectiveMaxAttempts = nonRetryable
+            ? Math.min(maxAttempts, job.attempts)
+            : maxAttempts;
+
+          const failed = await store.fail({
             jobId: job.id,
             leaseToken,
-            leaseMs,
+            error: message,
+            maxAttempts: effectiveMaxAttempts,
           });
-          if (!extended) {
-            leaseLost = true;
-            abortController.abort(new Error('Worker job lease expired'));
+          const willRetry =
+            failed && !nonRetryable && job.attempts < effectiveMaxAttempts;
+          if (failed && !willRetry) {
+            recordSubmissionResultLatency({
+              status: 'failed',
+              latencySeconds: computeSubmissionLatencySeconds(),
+            });
+            logger.error(
+              {
+                event: 'job.failed',
+                jobId: job.id,
+                submissionId: submission.id,
+                labId: lab.id,
+                attempt: job.attempts,
+                error: message,
+              },
+              'Job failed after exhausting attempts',
+            );
+          } else if (willRetry) {
+            logger.warn(
+              {
+                event: 'job.retry_scheduled',
+                jobId: job.id,
+                submissionId: submission.id,
+                labId: lab.id,
+                attempt: job.attempts,
+                error: message,
+              },
+              'Job failed and scheduled for retry',
+            );
           }
-          return extended;
-        } catch (error) {
-          options.onError?.(error);
-          return true;
+          return {
+            processed: true,
+            jobId: job.id,
+            submissionId: submission.id,
+            attempts: job.attempts,
+            outcome: failed ? 'failed' : 'stale_lease',
+            willRetry: failed ? willRetry : false,
+            ...(pendingModelCalls.length > 0
+              ? { pendingModelCallCount: pendingModelCalls.length }
+              : {}),
+            error: message,
+          };
+        } finally {
+          if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+          }
+          jobSpan.end();
         }
-      });
-      return renewalChain;
-    };
 
-    let heartbeatTimer: NodeJS.Timeout | null = null;
-    if (heartbeatIntervalMs !== null) {
-      heartbeatTimer = setInterval(() => {
-        void renewLease();
-      }, heartbeatIntervalMs);
-      heartbeatTimer.unref();
-    }
+        // Job is already committed in store.complete(): never call store.fail() or report
+        // stale_lease if recording model call logs fails transiently afterward.
+        await queueModelCallsForFlush(evaluatedModelCalls, budgetReservationId);
+        if (
+          budgetReservationId !== null &&
+          !pendingBudgetReleases.has(budgetReservationId)
+        ) {
+          await releaseLabBudgetSafely(
+            labBudgetStore,
+            budgetReservationId,
+            options.onError,
+          );
+        }
 
-    const context: WorkerJobContext = {
-      job,
-      submission,
-      lab,
-      signal: abortController.signal,
-      renewLease,
-    };
-
-    let completed = false;
-    let judgeVerdict: JudgeVerdict;
-    let verdictCount = 0;
-    let evaluatedModelCalls: readonly NewModelCallLog[] = [];
-    let budgetReservationId: string | null = null;
-
-    try {
-      const output = await evaluator(context);
-      budgetReservationId = output.budgetReservationId ?? null;
-      if (heartbeatTimer) {
-        clearInterval(heartbeatTimer);
-        heartbeatTimer = null;
-      }
-      await renewalChain;
-
-      const verdicts =
-        output.judgeResult.verdict === 'AC' ? [...(output.verdicts ?? [])] : [];
-      completed = await store.complete({
-        jobId: job.id,
-        leaseToken,
-        judgeResult: output.judgeResult,
-        verdicts,
-      });
-      if (!completed) {
-        await releaseLabBudgetSafely(
-          labBudgetStore,
-          budgetReservationId,
-          options.onError,
+        logger.info(
+          {
+            event: 'job.completed',
+            jobId: job.id,
+            submissionId: submission.id,
+            labId: lab.id,
+            judgeVerdict,
+            verdictCount,
+          },
+          'Job completed',
         );
-        return {
+
+        const baseResult: WorkerStepResult = {
           processed: true,
           jobId: job.id,
           submissionId: submission.id,
           attempts: job.attempts,
-          outcome: 'stale_lease',
+          outcome: 'completed',
+          judgeVerdict,
+          verdictCount,
         };
-      }
-      judgeVerdict = output.judgeResult.verdict;
-      verdictCount = verdicts.length;
-      evaluatedModelCalls = output.modelCalls ?? [];
-    } catch (error) {
-      if (heartbeatTimer) {
-        clearInterval(heartbeatTimer);
-        heartbeatTimer = null;
-      }
-      await renewalChain;
-
-      const message =
-        error instanceof Error ? error.message || error.name : String(error);
-      if (leaseLost) {
-        await releaseLabBudgetSafely(
-          labBudgetStore,
-          budgetReservationId,
-          options.onError,
-        );
-        return {
-          processed: true,
-          jobId: job.id,
-          submissionId: submission.id,
-          attempts: job.attempts,
-          outcome: 'stale_lease',
-          error: message,
-        };
-      }
-
-      if (
-        error instanceof ModelProviderError &&
-        error.modelCall !== undefined
-      ) {
-        pendingModelCalls.push(error.modelCall);
-        persistPendingModelCalls();
-        await flushPendingModelCalls();
-      }
-      await releaseLabBudgetSafely(
-        labBudgetStore,
-        budgetReservationId,
-        options.onError,
-      );
-
-      const nonRetryable =
-        error instanceof ModelConfigError ||
-        (error instanceof ModelProviderError && error.retryable === false);
-      const effectiveMaxAttempts = nonRetryable
-        ? Math.min(maxAttempts, job.attempts)
-        : maxAttempts;
-
-      const failed = await store.fail({
-        jobId: job.id,
-        leaseToken,
-        error: message,
-        maxAttempts: effectiveMaxAttempts,
-      });
-      const willRetry =
-        failed && !nonRetryable && job.attempts < effectiveMaxAttempts;
-      return {
-        processed: true,
-        jobId: job.id,
-        submissionId: submission.id,
-        attempts: job.attempts,
-        outcome: failed ? 'failed' : 'stale_lease',
-        willRetry: failed ? willRetry : false,
-        ...(pendingModelCalls.length > 0
-          ? { pendingModelCallCount: pendingModelCalls.length }
-          : {}),
-        error: message,
-      };
-    } finally {
-      if (heartbeatTimer) {
-        clearInterval(heartbeatTimer);
-      }
-    }
-
-    // Job is already committed in store.complete(): never call store.fail() or report
-    // stale_lease if recording model call logs fails transiently afterward.
-    if (evaluatedModelCalls.length > 0) {
-      pendingModelCalls.push(...evaluatedModelCalls);
-      persistPendingModelCalls();
-      await flushPendingModelCalls();
-    }
-    await releaseLabBudgetSafely(
-      labBudgetStore,
-      budgetReservationId,
-      options.onError,
+        if (pendingModelCalls.length > 0) {
+          return {
+            ...baseResult,
+            pendingModelCallCount: pendingModelCalls.length,
+          };
+        }
+        return baseResult;
+      },
     );
-
-    const baseResult: WorkerStepResult = {
-      processed: true,
-      jobId: job.id,
-      submissionId: submission.id,
-      attempts: job.attempts,
-      outcome: 'completed',
-      judgeVerdict,
-      verdictCount,
-    };
-    if (pendingModelCalls.length > 0) {
-      return {
-        ...baseResult,
-        pendingModelCallCount: pendingModelCalls.length,
-      };
-    }
-    return baseResult;
   };
 
   const drain = async (drainOptions?: {

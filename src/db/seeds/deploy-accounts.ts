@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { validateAccount } from '../../shared/accounts.js';
+import { isValidNewPassword, validateAccount } from '../../shared/accounts.js';
 import type { ClassMembership, Role } from '../../shared/domain/index.js';
 import { passwords } from '../../shared/passwords.js';
 import { NORMALIZED_USERNAME_SQL } from '../postgres/account-sql.js';
@@ -72,7 +72,11 @@ export function deployMemberships(): ClassMembership[] {
   ];
 }
 
-function readDeployPassword(env: NodeJS.ProcessEnv, envKey: string): string {
+/** Reads one deployment password; shared with the PA05 load-test seed. */
+export function readDeployPassword(
+  env: NodeJS.ProcessEnv,
+  envKey: string,
+): string {
   const value = env[envKey];
   if (typeof value !== 'string' || !value.trim()) {
     throw new Error(`${envKey} is required for deployment seed`);
@@ -80,8 +84,7 @@ function readDeployPassword(env: NodeJS.ProcessEnv, envKey: string): string {
   if (value === DEMO_PASSWORD) {
     throw new Error(`${envKey} must not reuse the public dev password`);
   }
-  const length = [...value].length;
-  if (!value.isWellFormed() || length < 15 || length > 128) {
+  if (!isValidNewPassword(value)) {
     throw new Error(`${envKey} must be a valid 15-128 character password`);
   }
   return value;

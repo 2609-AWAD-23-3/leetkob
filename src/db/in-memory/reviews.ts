@@ -1,6 +1,10 @@
 import type { Lab, ReviewItem, TaDecision } from '../../shared/domain/index.js';
 import type { PublicationStore } from '../publication-store.js';
-import type { ReviewStore } from '../review-store.js';
+import {
+  pendingReviewBlockers,
+  type ReviewBlocker,
+  type ReviewStore,
+} from '../review-store.js';
 import {
   decisionFingerprint,
   requiredItems,
@@ -158,29 +162,36 @@ function snapshot(ctx: Context, labId: string) {
     }
   }
   const all = verdicts.map((v) => toReviewItem(ctx.state, lab, v));
-  let unfinished = 0;
-  for (const submission of countedSubmissions(ctx.state, labId)) {
+  const unfinished: ReviewBlocker[] = [];
+  const counted = countedSubmissions(ctx.state, labId);
+  for (const submission of counted) {
+    const entry = {
+      submissionId: submission.id,
+      studentId: submission.studentId,
+    };
     if (submission.status !== 'judged') {
-      unfinished += 1; // queued, judging or failed
+      unfinished.push({ ...entry, kind: submission.status });
     } else if (isReviewable(submission)) {
       for (const constraint of lab.constraints) {
         if (!ctx.state.verdictIdsByPair.has(key(submission.id, constraint.id)))
-          unfinished += 1; // a verdict the pipeline has not produced
+          unfinished.push({
+            ...entry,
+            kind: 'missing-verdict',
+            constraintId: constraint.id,
+          });
       }
     }
   }
-  const samplingReady =
-    ctx.nowMs() >= Date.parse(lab.deadline) && unfinished === 0;
+  const beforeDeadline = ctx.nowMs() < Date.parse(lab.deadline);
+  const samplingReady = !beforeDeadline && unfinished.length === 0;
   const fingerprint = reviewFingerprint([
     lab.constraints,
-    countedSubmissions(ctx.state, labId).map(
-      ({ id, code, status, judgeResult }) => ({
-        id,
-        code,
-        status,
-        judgeResult,
-      }),
-    ),
+    counted.map(({ id, code, status, judgeResult }) => ({
+      id,
+      code,
+      status,
+      judgeResult,
+    })),
     verdicts.map(
       ({
         id,
@@ -224,9 +235,14 @@ function snapshot(ctx: Context, labId: string) {
     queueItemCount: items.length,
     passDecisionCount: pass,
     violationDecisionCount: violation,
-    pendingCount: items.length - pass - violation + unfinished,
+    pendingCount: items.length - pass - violation + unfinished.length,
   };
-  return { state, items };
+  return {
+    state,
+    items,
+    beforeDeadline,
+    blockers: [...unfinished, ...pendingReviewBlockers(items)],
+  };
 }
 
 export function createReviewStore(
@@ -268,6 +284,7 @@ export function createReviewStore(
       // A published lab is final: decisions can no longer change (FAQ-12).
       if (!found || ctx.state.publications.has(found.lab.id)) return undefined;
       applyDecision(ctx, found.verdict, decision, taId, evidence ?? []);
+      ctx.notify?.({ type: 'review', labId: found.lab.id });
       return toReviewItem(ctx.state, found.lab, found.verdict);
     },
 
@@ -283,6 +300,7 @@ export function createReviewStore(
         applyDecision(ctx, verdict, 'pass', taId, []);
         count += 1;
       }
+      if (count > 0) ctx.notify?.({ type: 'review', labId });
       return count;
     },
 
@@ -327,6 +345,7 @@ export function createReviewStore(
         },
       };
       ctx.state.publications.set(labId, publication);
+      ctx.notify?.({ type: 'published', labId });
       return { kind: 'published', publication: clone(publication) };
     },
   };

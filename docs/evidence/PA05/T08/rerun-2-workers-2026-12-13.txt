@@ -1,0 +1,88 @@
+LeeTKOB load test — rerun 2 workers 13/12
+base URL           https://app.flytest.io.vn
+server version     cbcf7922a61252587d02fb21ac864e05eb5bb7fb
+lab                c7234bac-b07d-47e9-aa94-e1a4dc03c05d (model)
+started            2026-12-13T07:58:22.874Z
+students           80, first attempts sent within 1.998s
+accepted           80/80
+final result       80/80 (judged=80)
+judge verdicts     AC=80
+failed (by status) none
+responses          201=80; 5xx=0
+retries            0 (replayed responses: 0)
+replay same key    80/80 returned the same submission (80 marked Idempotent-Replayed, 0 different, 0 other status)
+created twice      0 students (0 extra rows; server lists 80 rows)
+latency submit->final  p50=77.2s p95=148.1s max=159.4s
+queue drain        161.4s from first submit, 159.3s after last accepted
+reached the model  80 submissions (80 model verdicts, 80 hard-rule verdicts)
+model cost         unavailable: the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it
+--- JSON ---
+{
+  "meta": {
+    "label": "rerun 2 workers 13/12",
+    "baseUrl": "https://app.flytest.io.vn",
+    "version": "cbcf7922a61252587d02fb21ac864e05eb5bb7fb",
+    "labId": "c7234bac-b07d-47e9-aa94-e1a4dc03c05d",
+    "labProfile": "model",
+    "spreadMs": 2000,
+    "sseStreamsOpen": 80,
+    "finalSeenVia": {
+      "sse": 79,
+      "poll": 1
+    }
+  },
+  "startedAt": "2026-12-13T07:58:22.874Z",
+  "students": 80,
+  "sendWindowSeconds": 1.998,
+  "accepted": 80,
+  "withFinalResult": 80,
+  "notFinalAtTimeout": 0,
+  "timedOut": false,
+  "finalStatuses": {
+    "judged": 80
+  },
+  "judgeVerdicts": {
+    "AC": 80
+  },
+  "failedByStatus": {},
+  "responsesByStatus": {
+    "201": 80
+  },
+  "responses5xx": 0,
+  "retries": 0,
+  "replayedResponses": 0,
+  "duplicates": {
+    "studentsWithMoreThanOne": 0,
+    "extraSubmissions": 0,
+    "serverRowsListed": 80
+  },
+  "latencySeconds": {
+    "from": "first submit attempt sent -> final status seen by the client",
+    "p50": 77.2,
+    "p95": 148.1,
+    "max": 159.4
+  },
+  "queueDrainSeconds": {
+    "fromFirstSubmit": 161.4,
+    "fromLastAccepted": 159.3
+  },
+  "replayCheck": {
+    "sent": 80,
+    "sameSubmission": 80,
+    "markedReplayed": 80,
+    "differentSubmission": 0,
+    "otherStatus": 0
+  },
+  "model": {
+    "available": true,
+    "source": "TA GET /labs/:labId/review-items (verdict source)",
+    "submissions": 80,
+    "modelVerdicts": 80,
+    "hardRuleVerdicts": 80,
+    "notSent": {}
+  },
+  "cost": {
+    "available": false,
+    "reason": "the public API does not expose model spend; set LOAD_PROMETHEUS_URL (read-only metrics) to read it"
+  }
+}

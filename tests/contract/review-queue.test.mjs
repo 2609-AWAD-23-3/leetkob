@@ -40,6 +40,17 @@ test('review queue: before sampling only violations/unsure are mandatory; TA can
   assert.equal(body.classId, 'class-1');
   assert.equal(body.published, false);
   assert.equal(body.publishedAt, null);
+  assert.equal(body.beforeDeadline, true);
+  assert.deepEqual(
+    body.blockers,
+    body.items.map((item) => ({
+      kind: 'pending-review',
+      submissionId: item.submissionId,
+      studentId: item.studentId,
+      constraintId: item.constraintId,
+      reviewItemId: item.id,
+    })),
+  );
   assert.deepEqual(body.state, {
     samplingReady: false,
     queueItemCount: 2,
@@ -443,18 +454,89 @@ test('confirm passes: a Publish that commits during the call returns 409', async
   );
 });
 
-test('after publish: review decisions are locked', async (t) => {
+test('review queue identifies queued, judging and failed counted submissions', async (t) => {
+  const h = await reviewHarness(t);
+  const submission = await h.store.submit({
+    labId: LAB,
+    studentId: 'student-1',
+    code: CODE_SORT,
+  });
+  const blocker = { submissionId: submission.id, studentId: 'student-1' };
+  assert.deepEqual((await h.queue()).json().blockers, [
+    { ...blocker, kind: 'queued' },
+  ]);
+  const job = await h.store.claim({
+    workerId: 'worker-test',
+    leaseMs: 60_000,
+    maxAttempts: 1,
+  });
+  assert.deepEqual((await h.queue()).json().blockers, [
+    { ...blocker, kind: 'judging' },
+  ]);
+  assert.equal(
+    await h.store.fail({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      error: 'test failure',
+      maxAttempts: 1,
+    }),
+    true,
+  );
+  h.setTime(AFTER_DEADLINE);
+  const queue = (await h.queue()).json();
+  assert.equal(queue.beforeDeadline, false);
+  assert.equal(queue.state.pendingCount, 1);
+  assert.deepEqual(queue.blockers, [{ ...blocker, kind: 'failed' }]);
+  assert.equal((await h.publish()).statusCode, 409);
+});
+
+test('after publish: review decisions are locked and the history stays readable by the class TA', async (t) => {
   const h = await reviewHarness(t);
   const { sort } = await h.seedQueue();
   const queue = (await h.allItems()).json();
   h.setTime(AFTER_DEADLINE);
-  await h.decide(findItem(queue, sort.id, 'c1').id, {
+  const itemId = findItem(queue, sort.id, 'c1').id;
+  const historyUrl = `/review-items/${itemId}/history`;
+  const history = (user = 'ta-1') => h.request('GET', historyUrl, user);
+  assert.deepEqual((await history()).json(), { itemId, history: [] });
+  await h.decide(itemId, { decision: 'pass' });
+  await h.decide(itemId, {
     decision: 'violation',
     evidenceLines: [4],
   });
   await h.decide(findItem(queue, sort.id, 'c2').id, { decision: 'pass' });
   await h.confirmPasses();
   assert.equal((await h.publish()).statusCode, 200);
+  const snapshot = (await h.queue()).json();
+  assert.equal(snapshot.beforeDeadline, false);
+  assert.deepEqual(snapshot.blockers, []);
+  assert.equal((await history('ta-2')).statusCode, 404);
+  assert.equal((await history('student-1')).statusCode, 403);
+  const result = await history();
+  assert.equal(result.statusCode, 200, result.body);
+  assert.equal(result.json().itemId, itemId);
+  const entries = result.json().history;
+  assert.deepEqual(
+    entries.map(({ previous, next, evidence }) => ({
+      previous,
+      next,
+      evidence,
+    })),
+    [
+      { previous: null, next: 'pass', evidence: [] },
+      {
+        previous: 'pass',
+        next: 'violation',
+        evidence: [{ line: 4, text: '  std::sort(a, a + 3);' }],
+      },
+    ],
+  );
+  for (const entry of entries) {
+    assert.equal(entry.changedBy, 'ta-1');
+    assert.equal(entry.changedByDisplayName, 'TA One');
+    assert.equal(entry.changedAt, AFTER_DEADLINE);
+    assert.equal(entry.originalVerdict, 'violation');
+  }
 
   const locked = await h.decide(findItem(queue, sort.id, 'c2').id, {
     decision: 'violation',
@@ -508,6 +590,7 @@ test('API docs list the review queue and Publish operations', async (t) => {
   for (const [path, method] of [
     ['/labs/{labId}/review-queue', 'get'],
     ['/review-items/{itemId}', 'get'],
+    ['/review-items/{itemId}/history', 'get'],
     ['/review-items/{itemId}/decision', 'post'],
     ['/labs/{labId}/review-queue/confirm-passes', 'post'],
     ['/labs/{labId}/publish', 'post'],
