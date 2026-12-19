@@ -748,6 +748,69 @@ int capture(int n) {
   assert.equal(unit.unsureCause, 'model_unsure');
 });
 
+test('prompt: distinguish in-place writes from a separate copy even with the same call', async () => {
+  const constraint = {
+    id: 'storage',
+    text: 'Update the original sensor readings in place without copying the sequence.',
+  };
+  const operation = '  std::replace(target.begin(), target.end(), -1, 0);';
+  const review = async (binding, response) => {
+    const context = makeContext({
+      statement:
+        'Print the sensor readings with each missing value (-1) replaced by zero.',
+      code: `void report(std::vector<int>& readings) {
+  ${binding}
+${operation}
+  for (int value : target) std::cout << value << ' ';
+}`,
+    });
+    const fake = createFakeModel(() => okCompletion([response]));
+    const out = await makeEvaluator(fake)(context, [constraint]);
+    const { system, user } = fake.calls[0];
+    assert.match(system, /required.*forbidden.*read.*writ.*alias/i);
+    assert.match(system, /standard .*semantics.*function name/i);
+    assert.match(system, /explicit.*API ban/i);
+    assert.match(system, /temporaries.*output.*separate copy/i);
+    assert.match(system, /evidence.*extra storage/i);
+    assert.match(system, /reason.*cited lines.*prove.*"unsure"/i);
+    assert.ok(user.includes(constraint.text));
+    assert.deepEqual(promptCodeLines(user).slice(1, 3), [
+      `  ${binding}`,
+      operation,
+    ]);
+    return out.verdicts[0];
+  };
+
+  const direct = await review(
+    'auto& target = readings;',
+    result('storage', 'pass', [], 'The reference aliases the original vector.'),
+  );
+  assert.equal(direct.verdict, 'pass');
+
+  const copy = 'auto target = readings;';
+  const copied = await review(
+    copy,
+    result(
+      'storage',
+      'violation',
+      [2, 3],
+      'The vector is copied before replacement.',
+    ),
+  );
+  assert.equal(copied.verdict, 'violation');
+  assert.deepEqual(copied.evidence, [
+    { line: 2, text: `  ${copy}` },
+    { line: 3, text: operation },
+  ]);
+
+  const unknown = await review(
+    'auto& target = selectBuffer(readings);',
+    result('storage', 'unsure', [], 'The buffer selection is unavailable.'),
+  );
+  assert.equal(unknown.verdict, 'unsure');
+  assert.equal(unknown.unsureCause, 'model_unsure');
+});
+
 test('prompt: only the asked constraints are sent, and code with CRLF is numbered correctly', async () => {
   const fake = createFakeModel(() => okCompletion([result('c2', 'pass')]));
   const code = 'int a = 1;\r\n// note\r\nint b = 2;\r\n';
