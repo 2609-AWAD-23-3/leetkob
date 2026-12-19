@@ -61,13 +61,17 @@ export const createIteratorAdl = (model: ScopeModel) => {
   return (name: string, at: number, chain: readonly Scope[]): boolean => {
     if (model.declaredAnywhere.has('std')) return false;
     // Không suy ADL nếu chưa loại trừ hàm kế thừa, capture hay import khác.
+    const uncertainLookup = (scope: Scope) =>
+      scope.hasImplicitBindings ||
+      (scope.usingDeclarations.get(name)?.at ?? Infinity) < at ||
+      scope.usingNamespaces.some((using) => using.at < at);
     if (
       chain.some(
         (scope) =>
           scope.kind === 'class' ||
           scope.classRef !== null ||
-          scope.hasImplicitBindings ||
-          scope.usingNamespaces.some((using) => using.at < at),
+          (scope.namespaceGroup?.blocks.some(uncertainLookup) ??
+            uncertainLookup(scope)),
       )
     )
       return false;

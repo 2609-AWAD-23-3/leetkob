@@ -87,11 +87,19 @@ export interface UsingDirective {
   at: number;
 }
 
+// Mỗi đường dẫn namespace có nhiều khối nguồn. Giữ riêng vị trí từng
+// using trong khối gốc để khai báo về sau không ghi đè lần dùng trước.
+interface NamespaceGroup {
+  blocks: Scope[];
+  children: Map<string | null, NamespaceGroup>;
+}
+
 export interface Scope {
   parent: Scope | null;
   /** `template`: chỉ giữ tham số template; tên khác khai báo trong đó thuộc scope bao ngoài. */
   kind: 'global' | 'namespace' | 'class' | 'block' | 'template' | 'control';
   name: string | null;
+  namespaceGroup?: NamespaceGroup;
   /** Với thân hàm định nghĩa ngoài lớp (`Cls::f() {}`): tên lớp/namespace chứa nó. */
   classRef: string | null;
   /** Có tên ngoài tập declared mà mô hình không phân giải (capture, import ngầm...). */
@@ -378,7 +386,8 @@ const signatureBefore = (
 };
 
 type PendingBrace =
-  | { kind: 'namespace' | 'class'; name: string | null }
+  | { kind: 'namespace'; path: string[] }
+  | { kind: 'class'; name: string | null }
   | { kind: 'transparent' };
 
 // Phạm vi tên khai báo trong (...) kéo dài hết câu lệnh, gồm cả nhánh else.
@@ -426,6 +435,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
   const global = newScope(null, 'global', null);
   const scopeAt: Scope[] = [];
   const byName = new Map<string, Scope[]>();
+  const namespaces = new Map<string | null, NamespaceGroup>();
   const declaredAnywhere = new Set<string>();
   const declarators = new Set<number>();
   const pending = new Map<number, PendingBrace>();
@@ -449,7 +459,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     if (path.length === 0) {
       if (isOp(tokens[i + 1], '{')) {
         current.hasImplicitBindings = true;
-        pending.set(i + 1, { kind: 'namespace', name: null });
+        pending.set(i + 1, { kind: 'namespace', path });
       }
       return;
     }
@@ -463,10 +473,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     if (isOp(tokens[end], '{')) {
       if (tokens[i - 1]?.text === 'inline') current.hasImplicitBindings = true;
       declare(path[0] as string);
-      pending.set(end, {
-        kind: 'namespace',
-        name: path[path.length - 1] as string,
-      });
+      pending.set(end, { kind: 'namespace', path });
     }
   };
 
@@ -608,6 +615,21 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     let scope: Scope;
     if (mark !== undefined && mark.kind === 'transparent') {
       scope = current;
+    } else if (mark?.kind === 'namespace') {
+      // namespace a::b có cả hai scope cha/con nhưng chỉ một cặp ngoặc.
+      scope = current;
+      for (const name of mark.path.length ? mark.path : [null]) {
+        const siblings = scope.namespaceGroup?.children ?? namespaces;
+        let group = siblings.get(name);
+        if (!group) {
+          group = { blocks: [], children: new Map() };
+          siblings.set(name, group);
+        }
+        scope = newScope(scope, 'namespace', name);
+        scope.namespaceGroup = group;
+        group.blocks.push(scope);
+        register(scope);
+      }
     } else if (mark !== undefined) {
       scope = newScope(current, mark.kind, mark.name);
       register(scope);

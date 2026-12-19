@@ -1216,6 +1216,77 @@ void f() {
   [7],
 );
 
+const adlNamespaces = cpp`
+#include <algorithm>
+#include <string>
+namespace tools {
+  void reverse(std::string::iterator, std::string::iterator) {}
+}
+`;
+
+for (const [description, declarations, target] of [
+  [
+    'reopened using declaration',
+    'namespace ex { using tools::reverse; }',
+    'ex',
+  ],
+  ['reopened using directive', 'namespace ex { using namespace tools; }', 'ex'],
+  [
+    'parent overload',
+    'namespace ex { void reverse(std::string::iterator, std::string::iterator) {} }',
+    'ex::inner',
+  ],
+  [
+    'parent import',
+    'namespace ex { using tools::reverse; }',
+    'ex::inner::nested',
+  ],
+  [
+    'reopened implicit import',
+    'namespace ex { namespace { using tools::reverse; } }',
+    'ex',
+  ],
+  [
+    'reopened nested namespace',
+    'namespace ex { namespace inner { using tools::reverse; } }',
+    'ex::inner',
+  ],
+]) {
+  violation(
+    `ADL namespace: ${description} only hides the call inside its namespace`,
+    ['std::reverse'],
+    adlNamespaces +
+      `${declarations}
+namespace ${target} {
+  void f() { std::string s; reverse(s.begin(), s.end()); }
+}
+void g() { std::string s; reverse(s.begin(), s.end()); }`,
+    [10],
+  );
+}
+
+violation(
+  'ADL namespace: sibling paths ending in the same name remain independent',
+  ['std::reverse'],
+  adlNamespaces +
+    `namespace first::inner { void reverse(std::string::iterator, std::string::iterator) {} }
+namespace second::inner { void helper() {} }
+namespace second { namespace inner {
+  void f() { std::string s; reverse(s.begin(), s.end()); }
+} }`,
+  [9],
+);
+
+violation(
+  'ADL namespace: a later import does not hide earlier calls',
+  ['std::reverse'],
+  adlNamespaces +
+    `namespace ex { void f() { std::string s; reverse(s.begin(), s.end()); } }
+namespace ex { using tools::reverse; }
+namespace ex::inner { void g() { std::string s; reverse(s.begin(), s.end()); } }`,
+  [6],
+);
+
 // ---------------------------------------------------------------- định dạng nguồn
 
 test('CRLF sources are numbered correctly and the evidence text has no CR', () => {

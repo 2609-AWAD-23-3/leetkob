@@ -71,10 +71,9 @@ const analyse = (
   const iteratorAdl = createIteratorAdl(model);
 
   const sameNameScopes = (scope: Scope): readonly Scope[] =>
-    (scope.kind === 'namespace' || scope.kind === 'class') &&
-    scope.name !== null
+    scope.kind === 'class' && scope.name !== null
       ? (byName.get(scope.name) ?? [scope])
-      : [scope];
+      : (scope.namespaceGroup?.blocks ?? [scope]);
 
   /** Tên có do sinh viên khai báo ở scope đang thấy được tại vị trí `index` không. */
   const declaredByStudent = (
