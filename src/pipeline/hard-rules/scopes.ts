@@ -94,6 +94,8 @@ export interface Scope {
   name: string | null;
   /** Với thân hàm định nghĩa ngoài lớp (`Cls::f() {}`): tên lớp/namespace chứa nó. */
   classRef: string | null;
+  /** Có tên ngoài tập declared mà mô hình không phân giải (capture, import ngầm...). */
+  hasImplicitBindings: boolean;
   declared: Set<string>;
   usingNamespaces: UsingDirective[];
   usingDeclarations: Map<string, UsingDirective>;
@@ -120,6 +122,7 @@ const newScope = (
   kind,
   name,
   classRef: null,
+  hasImplicitBindings: false,
   declared: new Set(),
   usingNamespaces: [],
   usingDeclarations: new Map(),
@@ -298,6 +301,7 @@ export const typedefInfo = (
 interface Signature {
   params: string[];
   qualifier: string | null;
+  lambda: boolean;
 }
 
 /** Nếu `{` tại `brace` mở thân hàm/lambda thì trả tên tham số và lớp chứa (nếu định nghĩa ngoài lớp). */
@@ -335,7 +339,7 @@ const signatureBefore = (
   const nameTok = tokens[open - 1];
   const lambda = isOp(nameTok, ']');
   if (!lambda && (!isId(nameTok) || CONTROL_KEYWORDS.has(nameTok.text))) {
-    return { params: [], qualifier: null };
+    return { params: [], qualifier: null, lambda: false };
   }
   const params: string[] = [];
   let segment: Token[] = [];
@@ -370,7 +374,7 @@ const signatureBefore = (
   if (!lambda && isOp(tokens[open - 2], '::') && isId(tokens[open - 3])) {
     qualifier = (tokens[open - 3] as Token).text;
   }
-  return { params, qualifier };
+  return { params, qualifier, lambda };
 };
 
 type PendingBrace =
@@ -402,8 +406,10 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
   const onNamespace = (i: number): void => {
     const { path, end } = readPath(tokens, i + 1);
     if (path.length === 0) {
-      if (isOp(tokens[i + 1], '{'))
+      if (isOp(tokens[i + 1], '{')) {
+        current.hasImplicitBindings = true;
         pending.set(i + 1, { kind: 'namespace', name: null });
+      }
       return;
     }
     if (isOp(tokens[end], '=')) {
@@ -414,6 +420,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
       return;
     }
     if (isOp(tokens[end], '{')) {
+      if (tokens[i - 1]?.text === 'inline') current.hasImplicitBindings = true;
       declare(path[0] as string);
       pending.set(end, {
         kind: 'namespace',
@@ -565,6 +572,8 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     } else {
       scope = newScope(current, 'block', null);
       const signature = signatureBefore(tokens, i);
+      scope.hasImplicitBindings =
+        isOp(tokens[i - 1], ']') || signature?.lambda === true;
       if (signature !== null) {
         for (const param of signature.params) declare(param, scope);
         scope.classRef = signature.qualifier;
