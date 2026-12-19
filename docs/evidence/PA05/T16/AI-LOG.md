@@ -14,17 +14,25 @@
 ## Sai sót của assistant trong nhận diện ADL
 
 - **Changed** — Codex thêm nhận diện iterator chuẩn và kiểm đối số ở `2540158`. Đổi test ghi nhận giới hạn cũ của `sort` để yêu cầu bắt đúng dòng gọi. Đối chứng gồm overload tự định nghĩa, lambda và hàm trong namespace khác.
-- **Rejected** — Bản đầu của Codex vẫn báo nhầm năm lời gọi hợp lệ dù cả hai bộ đo đều ghi 0 trừ oan. Lead thử riêng ban-list và kiểm đích gọi với `g++ -std=c++17 -O0 -S`. Ba ca dùng biến che tên trong câu lệnh điều khiển, hai ca dùng namespace mở lại hoặc lồng nhau. Codex sửa phạm vi biến ở `311c6cb` và tra cứu namespace ở `552b160`. Giữ test bắt lời gọi thư viện thật bên ngoài phạm vi được che.
+- **Rejected** — Bản đầu của Codex vẫn báo nhầm năm lời gọi hợp lệ dù cả hai bộ đo đều ghi 0 trừ oan. Lead thử riêng ban-list và kiểm đích gọi bằng một lần biên dịch chung năm ca và các đối chứng với `g++ -std=c++17 -O0 -S` (exit 0). Ba ca dùng biến che tên trong câu lệnh điều khiển, hai ca dùng namespace mở lại hoặc lồng nhau. Codex sửa phạm vi biến ở `311c6cb` và tra cứu namespace ở `552b160`. Giữ test bắt lời gọi thư viện thật bên ngoài phạm vi được che.
 - **Checks** — Ba nhóm test ADL ban đầu lỗi 3/9, 9/10 và 6/7 (exit 1). Sau sửa và thêm đối chứng đạt 15/15, 12/12 và 8/8 (exit 0). Kiểm hard rule riêng đạt 55/55 cặp dev và 40/40 cặp riêng. Eval toàn bộ khi tắt model vẫn exit 1.
 
 ## Prompt và G2
 
 - **Changed** — Codex cập nhật hướng dẫn xét nhánh thoát, hàm phụ và destructor ở `7cd1d82`, yêu cầu trích dòng cụ thể ở `e367c80`. Sau lượt đầu chỉ đạt 35/37 trên dev, bổ sung cách xác định đại lượng, phạm vi đếm và chứng minh giới hạn ở `7ffc305`.
 - **Rejected** — Giữ G2 hạ kết luận thiếu bằng chứng xuống `unsure` dù lý do mô tả đúng. Không lấy việc CI qua ngưỡng 90% hoặc phản hồi của client giả làm bằng chứng đạt mục tiêu 95%.
-- **Checks** — Mỗi test prompt mới đều đỏ trước sửa và xanh sau sửa. Tắt riêng điều kiện G2 trong bộ nhớ khiến test thiếu bằng chứng đỏ (exit 1), bỏ thay đổi thì xanh (exit 0). Hai suite evaluator và schema cuối đạt 110/110. Toàn bộ `npm test` tại `7ffc305` đạt 808, bỏ qua 4, exit 0.
+- **Checks** — Mỗi test prompt mới đều đỏ trước sửa và xanh sau sửa. Tắt riêng điều kiện G2 trong bộ nhớ khiến test thiếu bằng chứng đỏ (exit 1), bỏ thay đổi thì xanh (exit 0). Hai suite evaluator và schema ở `7ffc305` đạt 110/110. Toàn bộ `npm test` tại `7ffc305` đạt 808, bỏ qua 4, exit 0.
 
-## Tổng hợp và giới hạn
+## Tổng hợp tại `627ff97`
 
-- **Changed** — Codex tổng hợp ba lượt cũ từ artifact, đối chiếu các mốc mới với #177, #178 và số liệu của lead. Ghi cả lượt CI đỏ, lượt dưới mục tiêu và chi phí. Lead xác nhận đã kiểm digest và chấm lại các artifact mới. Ba lượt cuối đều đạt trên từng bộ, 219/219 lượt gọi có request ID của provider.
+- **Changed** — Codex tổng hợp ba lượt cũ từ artifact, đối chiếu các mốc mới với #177, #178 và số liệu của lead. Ghi cả lượt CI đỏ, lượt dưới mục tiêu và chi phí. Lead xác nhận đã kiểm digest và chấm lại các artifact mới. Ba lượt `7ffc305` đều đạt trên từng bộ, 219/219 lượt gọi có request ID của provider.
 - **Checks** — Trên nền `7ffc305` cùng thay đổi tài liệu, `npm run format-check -- '!prototype/**'`, `node node_modules/prettier/bin/prettier.cjs --ignore-path .gitignore docs/evidence/PA05/T16/*.md --check` và `git diff --check` đều exit 0. Kiểm riêng hai tệp T16 vì cấu hình Prettier mặc định bỏ qua `docs/`. Đối chiếu 22 dòng kết quả, 15 liên kết nội bộ và 15 đích GitHub, gồm 11 lượt CI. Đợt tài liệu không chạy lại model.
-- **By hand** — Phần việc trên mô tả kiểm tra của Codex và phiên lead. Chưa ghi nhận review độc lập của Phúc hoặc Vượng, kết quả held-out mới hay xác nhận bàn giao cho #176.
+
+## Kiểm lại sau commit tài liệu và sửa đánh giá hành vi
+
+- **Asked for** — Sau khi đẩy `627ff97`, lead kiểm lại cùng checker. [Lượt 3](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50526881612/attempts/3) có 1 ca trừ oan trên dev dù bắt đủ 37/37, eval exit 1. Bộ riêng chưa chạy. Lead giao Codex sửa hướng dẫn chung và viết test độc lập.
+- **Rejected** — Ba lượt đạt tại `7ffc305` chưa đủ để loại trừ khả năng tái diễn. Cùng một dòng từng được trích cho cả `pass` và `violation`. Log thiếu `reason` của kết luận sai nên không khẳng định nguyên nhân model đổi ý. Giữ G2, ngưỡng gate, dữ liệu và nhãn.
+- **Changed** — Ở `03b15b8`, Codex yêu cầu xét đối tượng thực sự đọc và ghi, phân biệt hiệu ứng của thao tác với lệnh cấm API và giải thích bằng chứng. Test cảm biến tự tạo phân biệt tham chiếu đến dãy gốc, bản sao riêng và vùng nhớ chưa rõ nguồn. Dùng phản hồi giả để kiểm prompt thực gửi và xử lý bằng chứng, không dùng kết quả giả để đánh giá độ chính xác của model.
+- **Checks** — Sau build, `node --test --test-name-pattern='prompt: distinguish in-place' tests/unit/model-evaluate.test.mjs` lỗi 1/1 trên prompt `627ff97` (exit 1), đạt 1/1 ở `03b15b8` (exit 0). Hai suite evaluator và schema đạt 111/111. Build, lint, type-check, format-check trừ prototype ngoài Git, `npm test` (809 đạt, 4 bỏ qua) và `git diff --check` đều exit 0. Lead chạy cả `npm run format-check` không loại trừ trên bản trích Git của `7ffc305`, `627ff97`, `03b15b8`, đều exit 0.
+- **Kết quả CI** — Lead kiểm digest, mã thoát và chấm lại các bộ predictions đã chạy. Codex đối chiếu bảng trong #177 và liên kết từng lượt. Ba lượt `03b15b8` đều đạt 36/37 trên dev, 26/26 trên bộ riêng, 0 trừ oan, một `model_unsure` trên dev mỗi lượt. Chi phí trung bình tăng từ 0,020623 lên 0,024729 USD/lượt so với `53e9c38`. Kết quả có thể dao động khi chạy lại.
+- **By hand** — Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) và sẽ cập nhật liên kết báo cáo bổ sung sau khi đẩy commit. Chưa xác nhận review độc lập, merge, kiểm release hoặc có kết quả held-out mới.

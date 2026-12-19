@@ -2,7 +2,9 @@
 
 Ngày 20/12/2026 · [Kế hoạch T16](../../../plans/PA05.md#t16--cải-thiện-recall-của-checker-cho-lời-gọi-thư-viện-c-và-nhánh-thoát-sớm) · [Issue #177](https://github.com/2609-AWAD-23-3/leetkob/issues/177) · [PR #178](https://github.com/2609-AWAD-23-3/leetkob/pull/178) · [AI-LOG](AI-LOG.md)
 
-**Cả ba lượt liên tiếp tại `7ffc305f992565c3ce0fc2b2f0d52fd5838d6c6e` đạt mục tiêu nội bộ trên từng bộ.** So với checker cũ tại `53e9c38` trên cùng dữ liệu, bộ riêng tăng từ 23/26 lên 26/26 cả ba lần. Dev từ 35/37 lên lần lượt 37/37, 36/37 và 36/37. Không có trường hợp trừ oan trong các lượt này. Hai lần `unsure` còn lại đều do model trên dev.
+**Ba lượt liên tiếp tại `03b15b8060e3158290545cd301800f87ffc185d5` đều đạt mục tiêu T16.** Mỗi lượt bắt đúng 36/37 vi phạm trên dev (97,30%) và 26/26 trên bộ riêng (100%), với 1/102 `unsure` trên dev, 0/84 trên bộ riêng và 0 trừ oan. Trước sửa, `53e9c38` đạt 35/37 và 23/26 trên cùng dữ liệu. Chi phí trung bình cho cả hai bộ tăng từ 0,020623 lên 0,024729 USD/lượt.
+
+Ba lượt tại `7ffc305` cũng từng đạt. Khi chạy lại cùng checker sau commit tài liệu `627ff97`, lượt 3 bị chặn vì trừ oan một ca hợp lệ trên dev. Ca này được cho qua trong cả ba lượt sau sửa, nhưng vẫn có nguy cơ tái diễn.
 
 Nhóm chỉ có hai bộ nội bộ. Số đo held-out PA04 do giảng viên cung cấp (recall 93,2%, unsure 1,6%, 0 trừ oan) là lý do mở task. Chưa có phép đo mới trên held-out.
 
@@ -29,7 +31,7 @@ Kiểm đích gọi của sáu ca `mirror-label` trong sandbox bằng `g++ -std=
 
 Tại `2540158`, [logic ADL](../../../../src/pipeline/hard-rules/adl.ts) kiểm tra kiểu container cục bộ, cặp iterator của cùng đối tượng và đối số phụ. Chỉ suy ra thuật toán được hỗ trợ trên iterator chuẩn của `std::string`, một số `std::vector` và `std::deque` trên libstdc++. Kiểm tra khai báo có thể che tên trước khi báo vi phạm tại dòng gọi.
 
-Dù bộ đo không có trừ oan, lead tìm thấy **năm ca hợp lệ bị báo nhầm** khi thử riêng `checkBanList` với `std::reverse` tại `2540158`. Lead đã kiểm tra đích gọi bằng `g++ -std=c++17 -O0 -S` và kiểm lại sau sửa. [PR #178](https://github.com/2609-AWAD-23-3/leetkob/pull/178) ghi kết quả, không ghi mã thoát riêng của từng lần biên dịch này.
+Tại `2540158`, hai bộ đo không ghi nhận trừ oan. Lead thử riêng `checkBanList` với `std::reverse` và tìm thấy **năm ca hợp lệ bị báo nhầm**. Lead biên dịch chung năm ca và các đối chứng trong một lần chạy `g++ -std=c++17 -O0 -S` (exit 0), đọc đích gọi trong mã assembly và kiểm lại checker sau sửa.
 
 | Ca  | Đích gọi thật và nguyên nhân                                                                              | Sửa       |
 | --- | --------------------------------------------------------------------------------------------------------- | --------- |
@@ -105,13 +107,43 @@ Cả ba lượt qua CI. **Lượt 1 chưa đạt T16** vì dev cần ít nhất 
 
 Tổng 219/219 lượt gọi có ID, chi phí 0,069521 USD, trung bình 0,023174 USD/lượt so với 0,020623 USD ở mốc trước sửa trên cùng dữ liệu. Chi phí tăng dù giữ nguyên model và ngân sách. Ba lượt cho thấy kết quả vẫn dao động trên dev. Chưa đủ dữ liệu để quy thay đổi của từng lần gọi riêng cho một câu trong prompt.
 
+### Kiểm lại cùng checker sau commit tài liệu
+
+| SHA · lượt CI                                                                                | Bộ    | Bắt đúng · recall | Unsure | Trừ oan | Có ID / gọi |      USD |  TB / p95 (ms) | Exit eval |
+| -------------------------------------------------------------------------------------------- | ----- | ----------------: | -----: | ------: | ----------: | -------: | -------------: | --------: |
+| [627ff97 · 1](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50526881612/attempts/1) | Dev   |      37/37 · 100% |  0/102 |       0 |       39/39 | 0,011193 | 1257,92 / 2785 |         0 |
+| [627ff97 · 1](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50526881612/attempts/1) | Riêng |      26/26 · 100% |   0/84 |       0 |       34/34 | 0,011788 | 1738,97 / 3886 |         0 |
+| [627ff97 · 2](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50526881612/attempts/2) | Dev   |      37/37 · 100% |  0/102 |       0 |       39/39 | 0,011424 | 1292,54 / 3908 |         0 |
+| [627ff97 · 2](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50526881612/attempts/2) | Riêng |      26/26 · 100% |   0/84 |       0 |       34/34 | 0,012111 | 1838,76 / 3829 |         0 |
+| [627ff97 · 3](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50526881612/attempts/3) | Dev   |      37/37 · 100% |  0/102 |   **1** |       39/39 | 0,011383 | 1322,72 / 3321 |     **1** |
+| [627ff97 · 3](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50526881612/attempts/3) | Riêng |         Chưa chạy |      — |       — |           — |        — |              — |         — |
+
+`627ff97` chỉ thay tài liệu. Lượt 3 bắt đủ 37 vi phạm nhưng cũng kết luận sai một ca hợp lệ trên dev. **Eval exit 1 vì trừ oan**, workflow dừng trước bước chạy bộ riêng. Năm bộ đã chạy có 185/185 lượt gọi kèm ID, tổng 0,057899 USD. Lượt 3 thiếu một bộ nên không dùng để tính chi phí trung bình của một lượt đủ hai bộ.
+
+Ca liên quan đến yêu cầu thao tác tại chỗ, từng bị trừ oan ở PA03. Cả ba lượt `7ffc305` và hai lượt đầu `627ff97` đều trả `pass`. Có lượt `pass` trích cùng dòng với lượt `violation`. Log không lưu `reason` của kết luận vi phạm nên chưa xác định được vì sao model đổi quyết định. G2 kiểm được dòng trích có khớp với mã, nhưng chỉ khớp dòng chưa đủ chứng minh hành vi sai.
+
+### Sau sửa cách đánh giá hành vi tại `03b15b8`
+
+Prompt yêu cầu lần theo đối tượng thực sự được đọc và ghi qua tham chiếu và lời gọi, xét ngữ nghĩa thư viện chuẩn C++ và phân biệt lệnh cấm API với yêu cầu về hành vi. Với thao tác tại chỗ, model cần phân biệt biến tạm và đầu ra với bản sao riêng, chỉ kết luận dùng bộ nhớ phụ bị cấm khi có bằng chứng. Phần `reason` phải giải thích vì sao dòng trích chứng minh vi phạm. Nếu chưa rõ tác động thì chọn `unsure`. Bản sửa giữ nguyên G2, model, dữ liệu, nhãn và ngưỡng CI.
+
+| SHA · lượt CI                                                                                | Bộ    | Bắt đúng · recall | Unsure | Trừ oan | Có ID / gọi |      USD |  TB / p95 (ms) | Exit eval |
+| -------------------------------------------------------------------------------------------- | ----- | ----------------: | -----: | ------: | ----------: | -------: | -------------: | --------: |
+| [03b15b8 · 1](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50527867616/attempts/1) | Dev   |    36/37 · 97,30% |  1/102 |       0 |       39/39 | 0,012134 | 1317,28 / 2832 |         0 |
+| [03b15b8 · 1](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50527867616/attempts/1) | Riêng |      26/26 · 100% |   0/84 |       0 |       34/34 | 0,012703 | 1783,94 / 3722 |         0 |
+| [03b15b8 · 2](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50527867616/attempts/2) | Dev   |    36/37 · 97,30% |  1/102 |       0 |       39/39 | 0,012191 | 1274,87 / 2736 |         0 |
+| [03b15b8 · 2](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50527867616/attempts/2) | Riêng |      26/26 · 100% |   0/84 |       0 |       34/34 | 0,012585 | 1695,62 / 3679 |         0 |
+| [03b15b8 · 3](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50527867616/attempts/3) | Dev   |    36/37 · 97,30% |  1/102 |       0 |       39/39 | 0,012412 | 1322,05 / 4238 |         0 |
+| [03b15b8 · 3](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50527867616/attempts/3) | Riêng |      26/26 · 100% |   0/84 |       0 |       34/34 | 0,012162 | 1746,06 / 3943 |         0 |
+
+Ca từng bị trừ oan nhận `pass` ở cả ba lượt. Mỗi lượt có một `model_unsure` trên dev. Tổng 219/219 lượt gọi có ID, chi phí 0,074187 USD. Trung bình 0,024729 USD cho mỗi lượt đủ hai bộ, tăng khoảng 19,9% so với 0,020623 USD ở `53e9c38`. Đây là chi phí eval, tách riêng với chi phí một lab trên hệ thống triển khai. Kết quả đã biến động ngay cả khi checker giữ nguyên, nên ba lượt này chưa chứng minh bản sửa loại bỏ hoàn toàn nguy cơ trừ oan.
+
 ## Cách kiểm lại
 
 ### Artifact và lệnh chấm
 
-[Workflow CI](../../../../.github/workflows/ci.yml) tạo predictions mới ở từng lượt với `MODEL_OFF=0`. Lệnh checker dùng cùng mẫu như bên dưới. Với các mốc từ `53e9c38`, lead đã kiểm digest SHA-256 của artifact và chấm lại từng bộ bằng `eval.mjs`. Các summary khớp từng byte, kể cả bộ riêng exit 1 trước sửa. Nguồn số liệu là [#177](https://github.com/2609-AWAD-23-3/leetkob/issues/177), [#178](https://github.com/2609-AWAD-23-3/leetkob/pull/178) và đối chiếu của lead cho lượt `552b160`. Các link trong bảng trỏ tới đúng run hoặc attempt.
+[Workflow CI](../../../../.github/workflows/ci.yml) tạo predictions mới ở từng lượt với `MODEL_OFF=0`. Lệnh checker dùng cùng mẫu như bên dưới. Với các mốc từ `53e9c38`, lead đã kiểm digest SHA-256 của artifact và chấm lại từng bộ đã chạy bằng `eval.mjs`. Các summary khớp từng byte, kể cả hai kết quả exit 1 ở bộ riêng tại `53e9c38` và dev tại `627ff97`. Nguồn số liệu là [#177](https://github.com/2609-AWAD-23-3/leetkob/issues/177), [#178](https://github.com/2609-AWAD-23-3/leetkob/pull/178) và đối chiếu của lead cho lượt `552b160`. Các link trong bảng trỏ tới đúng run hoặc attempt.
 
-Để chấm lại mà không gọi model, dùng checkout có đúng bộ nhãn, lấy artifact `eval-gate-results` đúng lượt và giải nén vào thư mục riêng `DIR`. Với run chỉ có một lượt, dùng `gh run download RUN_ID -n eval-gate-results -D DIR`. Với run chạy lại, đối chiếu số attempt, ID và digest artifact trước khi dùng. Không ghép predictions của các lượt. Chạy hai lệnh độc lập, đối chiếu từng file `recheck` với `summary` cùng tiền tố bằng SHA-256.
+Để chấm lại mà không gọi model, dùng checkout có đúng bộ nhãn, lấy artifact `eval-gate-results` đúng lượt và giải nén vào thư mục riêng `DIR`. Với run chỉ có một lượt, dùng `gh run download RUN_ID -n eval-gate-results -D DIR`. Với run chạy lại, đối chiếu số attempt, ID và digest artifact trước khi dùng. Không ghép predictions của các lượt. Chạy lệnh tương ứng với từng bộ có predictions (chỉ dev ở lượt 3 của `627ff97`), đối chiếu từng file `recheck` với `summary` cùng tiền tố bằng SHA-256.
 
 ```sh
 node leetkob-eval/eval.mjs --data leetkob-eval --predictions DIR/dev-predictions.jsonl --json DIR/dev-recheck.json
@@ -153,6 +185,9 @@ node --test --test-name-pattern='PATTERN' tests/unit/model-evaluate.test.mjs
 | model-evaluate · `prompt: check reachable paths`      | `552b160` lỗi 1/1                                                                       | `7cd1d82` đạt 1/1   |
 | model-evaluate · `G2 prompt: require`                 | `7cd1d82` lỗi 1/1                                                                       | `e367c80` đạt 1/1   |
 | model-evaluate · `prompt: derive quantitative bounds` | `e367c80` lỗi 1/1                                                                       | `7ffc305` đạt 1/1   |
+| model-evaluate · `prompt: distinguish in-place`       | `627ff97` lỗi 1/1                                                                       | `03b15b8` đạt 1/1   |
+
+Test mới dùng dữ liệu cảm biến tự tạo ngoài hai bộ đo. Cùng một lệnh thay giá trị được áp dụng qua tham chiếu tới dãy gốc (`pass`), trên bản sao riêng (`violation`, trích cả dòng sao chép và dòng thay giá trị) hoặc trên vùng nhớ chưa rõ nguồn (`unsure`). Test đỏ vì prompt cũ thiếu yêu cầu theo dõi đối tượng đọc và ghi. Test xanh xác nhận nội dung gửi tới client và cách evaluator xử lý ba phản hồi dựng sẵn. Chỉ CI với model thật mới kiểm tra được model sẽ chọn kết luận nào.
 
 Kiểm tra G2 bằng `node --import HOOK --test --test-name-pattern='G2 prompt: require' tests/unit/model-evaluate.test.mjs`. Hook `node:module.registerHooks` chỉ thay điều kiện chặn `violation` có evidence rỗng bằng `false` trong bản nạp vào bộ nhớ của `dist/pipeline/model/schema.js`. Test nhận `violation` thay vì `unsure`, exit 1. Bỏ hook, test exit 0. Không thay guardrail trong repo.
 
@@ -161,9 +196,9 @@ Kiểm tra G2 bằng `node --import HOOK --test --test-name-pattern='G2 prompt: 
 - Đợt thêm case, `npm run build` lần đầu exit 1 vì thiếu `exceljs`. `npm ci --ignore-scripts` rồi build lại đều exit 0. `node --test tests/unit/eval-cases.test.mjs tests/integration/checker-eval.test.mjs` đạt 6/6, exit 0.
 - `node scripts/verify-eval-cases.mjs eval-cases` lần đầu exit 1 khi chạy cùng `npm test`, TLE ở test 04 của `mirror-label/s03` và test 02 của `s04`. Chạy riêng không thay dữ liệu hay giới hạn đạt 40/40, exit 0.
 - `node --test "tests/unit/hard-rules*.test.mjs" tests/integration/checker-eval.test.mjs` đạt 196/196 tại `311c6cb`, 204/204 tại `552b160`, exit 0.
-- `node --test tests/unit/model-evaluate.test.mjs tests/unit/model-schema.test.mjs` đạt 108/108, 109/109 và 110/110 lần lượt tại `7cd1d82`, `e367c80`, `7ffc305`, exit 0.
+- `node --test tests/unit/model-evaluate.test.mjs tests/unit/model-schema.test.mjs` đạt 108/108, 109/109, 110/110 và 111/111 lần lượt tại `7cd1d82`, `e367c80`, `7ffc305`, `03b15b8`, exit 0.
 
-Từng mốc dưới đây đã chạy `npm run build`, `npm run lint`, `npm run type-check`, `npm run format-check -- '!prototype/**'`, `npm test` và `git diff --check` với exit 0 sau xử lý lỗi nêu trên. Thư mục prototype cục bộ nằm ngoài Git. Theo PR, lead cũng kiểm format trên bản trích từ Git của `53e9c38` và `552b160`.
+Từng mốc dưới đây đã chạy `npm run build`, `npm run lint`, `npm run type-check`, `npm run format-check -- '!prototype/**'`, `npm test` và `git diff --check` với exit 0 sau xử lý lỗi nêu trên. Thư mục prototype cục bộ nằm ngoài Git. PR ghi nhận kiểm format trên bản trích từ Git của `53e9c38` và `552b160`. Lead chạy `npm run format-check` không loại trừ thư mục nào trên từng bản `git archive` của `7ffc305`, `627ff97` và `03b15b8`, cả ba exit 0.
 
 | Mốc       | npm test đạt | Bỏ qua |
 | --------- | -----------: | -----: |
@@ -172,7 +207,8 @@ Từng mốc dưới đây đã chạy `npm run build`, `npm run lint`, `npm run
 | `552b160` |          805 |      4 |
 | `e367c80` |          807 |      4 |
 | `7ffc305` |          808 |      4 |
+| `03b15b8` |          809 |      4 |
 
-## Phần còn lại
+## Bàn giao và phần còn lại
 
-[Hồ sơ #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176) có thể dùng bảng ba lượt cuối cùng chi phí và giới hạn ở trên. Chưa xác nhận bàn giao, review độc lập, merge vào `develop`, tích hợp #172 hay CI release. Khi kiểm lại cần giữ đúng SHA và bộ nhãn tương ứng. Không có dữ liệu để kết luận về kết quả held-out sau sửa.
+Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) và ghi chú sự cố tại `627ff97` trong cùng bình luận. Sau khi đẩy bản bổ sung này, lead sẽ cập nhật liên kết hồ sơ và số liệu `03b15b8` tại đó. Review độc lập, merge vào `develop`, tích hợp #172 và kiểm CI release vẫn đang chờ. Khi chốt bản nộp cần đối chiếu lại SHA đã tích hợp. Kết quả nội bộ không cho biết điểm held-out sau sửa.
