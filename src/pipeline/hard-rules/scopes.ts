@@ -90,7 +90,7 @@ export interface UsingDirective {
 export interface Scope {
   parent: Scope | null;
   /** `template`: chỉ giữ tham số template; tên khác khai báo trong đó thuộc scope bao ngoài. */
-  kind: 'global' | 'namespace' | 'class' | 'block' | 'template';
+  kind: 'global' | 'namespace' | 'class' | 'block' | 'template' | 'control';
   name: string | null;
   /** Với thân hàm định nghĩa ngoài lớp (`Cls::f() {}`): tên lớp/namespace chứa nó. */
   classRef: string | null;
@@ -381,6 +381,47 @@ type PendingBrace =
   | { kind: 'namespace' | 'class'; name: string | null }
   | { kind: 'transparent' };
 
+// Phạm vi tên khai báo trong (...) kéo dài hết câu lệnh, gồm cả nhánh else.
+// Ghép ngoặc trước rồi xét từ phải sang trái để dùng lại điểm cuối của câu
+// lệnh lồng nhau (kể cả khi không có dấu ngoặc nhọn), không đệ quy.
+const controlEnds = (tokens: readonly Token[]): Map<number, number> => {
+  const afterGroup = new Map<number, number>();
+  const opens: number[] = [];
+  tokens.forEach((token, i) => {
+    if (token.kind !== 'op') return;
+    if (['(', '[', '{'].includes(token.text)) opens.push(i);
+    if ([')', ']', '}'].includes(token.text)) {
+      const open = opens.pop();
+      if (open !== undefined) afterGroup.set(open, i + 1);
+    }
+  });
+
+  const ends = new Map<number, number>();
+  const afterStatement = (start: number): number => {
+    const nested = ends.get(start);
+    if (nested !== undefined) return nested;
+    if (isOp(tokens[start], '{')) return afterGroup.get(start) ?? tokens.length;
+    for (let i = start; i < tokens.length; i = afterGroup.get(i) ?? i + 1) {
+      if (isOp(tokens[i], ';')) return i + 1;
+      if (isOp(tokens[i], '}')) return i;
+    }
+    return tokens.length;
+  };
+
+  for (let i = tokens.length - 1; i >= 0; i -= 1) {
+    const keyword = (tokens[i] as Token).text;
+    if (!['if', 'switch', 'for', 'while', 'catch'].includes(keyword)) continue;
+    const open = tokens[i + 1]?.text === 'constexpr' ? i + 2 : i + 1;
+    const body = afterGroup.get(open);
+    if (body === undefined || !isOp(tokens[open], '(')) continue;
+    let end = afterStatement(body);
+    if (keyword === 'if' && tokens[end]?.text === 'else')
+      end = afterStatement(end + 1);
+    ends.set(i, end);
+  }
+  return ends;
+};
+
 export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
   const global = newScope(null, 'global', null);
   const scopeAt: Scope[] = [];
@@ -520,8 +561,9 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     return tokens.length - 1;
   };
 
-  /** Scope của tham số template, đóng sau token `end` (xem `onTemplate`). */
-  const templateScopes: { scope: Scope; end: number }[] = [];
+  const controls = controlEnds(tokens);
+  /** Scope tạm của template và câu lệnh điều khiển, đóng sau token end. */
+  const boundedScopes: { scope: Scope; end: number }[] = [];
 
   /**
    * `template <typename T, int N = 2>`: tham số template là tên do sinh viên khai báo, nhưng
@@ -536,7 +578,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     const scope = newScope(current, 'template', null);
     stack.push(scope);
     current = scope;
-    templateScopes.push({ scope, end: declarationEnd(close + 1) });
+    boundedScopes.push({ scope, end: declarationEnd(close + 1) });
     let nesting = 0;
     let segment: number[] = [];
     const flush = (): void => {
@@ -586,16 +628,22 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
 
   for (let i = 0; i < tokens.length; i += 1) {
     const tok = tokens[i] as Token;
-    // Đóng scope tham số template khi khai báo của nó đã hết.
+    // Đóng scope sau token cuối của khai báo template hoặc câu lệnh điều khiển.
     for (
-      let top = templateScopes[templateScopes.length - 1];
+      let top = boundedScopes[boundedScopes.length - 1];
       top !== undefined && i > top.end;
-      top = templateScopes[templateScopes.length - 1]
+      top = boundedScopes[boundedScopes.length - 1]
     ) {
-      templateScopes.pop();
+      boundedScopes.pop();
       const at = stack.lastIndexOf(top.scope);
       if (at > 0) stack.splice(at, 1);
       current = stack[stack.length - 1] as Scope;
+    }
+    const end = controls.get(i);
+    if (end !== undefined) {
+      current = newScope(current, 'control', null);
+      stack.push(current);
+      boundedScopes.push({ scope: current, end: end - 1 });
     }
     scopeAt.push(current);
     const parens = parenStacks[parenStacks.length - 1] as boolean[];
@@ -611,6 +659,7 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
         const before = tokens[i - 1];
         parens.push(
           (isId(before) &&
+            !(before.text === 'constexpr' && tokens[i - 2]?.text === 'if') &&
             !CONTROL_KEYWORDS.has(before.text) &&
             !NON_TYPE_KEYWORDS.has(before.text)) ||
             isOp(before, ']'),
@@ -692,7 +741,14 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     }
     // Tham số template đã được khai báo vào scope riêng trong `onTemplate`.
     if (declarators.has(i)) continue;
-    if (isDeclarationName(tokens, i)) {
+    // Hai dạng dễ bỏ sót trong phần khai báo điều khiển: app::T& x và T a{}, x{}.
+    const controlBinding =
+      current.kind === 'control' &&
+      parens.length === 1 &&
+      !KEYWORDS.has(tok.text) &&
+      ['&', '&&', ','].includes(tokens[i - 1]?.text ?? '') &&
+      [':', '=', '{', ',', ';'].includes(tokens[i + 1]?.text ?? '');
+    if (controlBinding || isDeclarationName(tokens, i)) {
       declarators.add(i);
       // `(` của chính declarator `T (*name)(...)` không phải danh sách tham số.
       const outer =

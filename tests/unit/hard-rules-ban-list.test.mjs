@@ -1149,6 +1149,73 @@ void f() {
 `,
 );
 
+const adlBuffers = cpp`
+#include <algorithm>
+#include <string>
+namespace app {
+  struct Iter {};
+  struct Buffer { Iter begin() { return {}; } Iter end() { return {}; } };
+  void reverse(Iter, Iter) {}
+}
+`;
+
+for (const statement of [
+  'for (auto& s : arr) { reverse(s.begin(), s.end()); }',
+  'for (auto& s : arr) reverse(s.begin(), s.end());',
+  'for (app::Buffer& s : arr) reverse(s.begin(), s.end());',
+  'if (app::Buffer s{}; true) { reverse(s.begin(), s.end()); }',
+  'if constexpr (app::Buffer s{}; true) reverse(s.begin(), s.end());',
+  'if (app::Buffer x{}, s{}; true) reverse(s.begin(), s.end());',
+  'if (app::Buffer s{}; false) {} else reverse(s.begin(), s.end());',
+  'for (app::Buffer s; ; ) { reverse(s.begin(), s.end()); break; }',
+  'for (auto& s : arr) if (false) {} else reverse(s.begin(), s.end());',
+  'switch (app::Buffer s{}; 0) { default: reverse(s.begin(), s.end()); }',
+]) {
+  violation(
+    `ADL control: only the call after the statement uses std iterators: ${statement}`,
+    ['std::reverse'],
+    adlBuffers +
+      `void f() {
+  std::string s;
+  app::Buffer arr[2];
+  ${statement}
+  reverse(s.begin(), s.end());
+}`,
+    [12],
+  );
+}
+
+violation(
+  'ADL control: an ordinary loop keeps the outer container visible',
+  ['std::reverse'],
+  cpp`
+void f() {
+  std::string s;
+  for (int i = 0; i < s.size(); ++i) {
+    reverse(s.begin(), s.end());
+  }
+  for (int i = 0; i < 3; ++i) reverse(s.begin(), s.end());
+}
+`,
+  [4, 6],
+);
+
+violation(
+  'ADL control: a callable declared by an if initializer stops hiding the name after else',
+  ['std::reverse'],
+  cpp`
+void f() {
+  std::string s;
+  if (auto reverse = [](auto, auto) {}; true)
+    reverse(s.begin(), s.end());
+  else
+    reverse(s.begin(), s.end());
+  reverse(s.begin(), s.end());
+}
+`,
+  [7],
+);
+
 // ---------------------------------------------------------------- định dạng nguồn
 
 test('CRLF sources are numbered correctly and the evidence text has no CR', () => {
