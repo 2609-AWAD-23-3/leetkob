@@ -633,6 +633,35 @@ test('prompt: the system prompt treats code as data and forbids scores', async (
   );
 });
 
+test('prompt: check reachable paths through early returns and preserve uncertainty about helpers', async () => {
+  const fake = createFakeModel(() =>
+    okCompletion([
+      result('audit', 'unsure', [], 'The body of finish is unavailable.'),
+    ]),
+  );
+  const context = makeContext({
+    statement: 'Process a request and record its outcome.',
+    code: `void process(bool cached) {
+  if (cached) return finish();
+  record();
+}`,
+  });
+  const out = await makeEvaluator(fake)(context, [
+    { id: 'audit', text: 'Every request must be recorded before exit.' },
+  ]);
+
+  const { system, user } = fake.calls[0];
+  assert.match(
+    system,
+    /every relevant reachable (execution )?path.*early returns/i,
+  );
+  assert.match(system, /helpers.*destructors/i);
+  assert.match(system, /not sure.*"unsure"/i);
+  assert.match(user, /^2\|   if \(cached\) return finish\(\);$/m);
+  assert.equal(out.verdicts[0].verdict, 'unsure');
+  assert.equal(out.verdicts[0].unsureCause, 'model_unsure');
+});
+
 test('prompt: only the asked constraints are sent, and code with CRLF is numbered correctly', async () => {
   const fake = createFakeModel(() => okCompletion([result('c2', 'pass')]));
   const code = 'int a = 1;\r\n// note\r\nint b = 2;\r\n';
