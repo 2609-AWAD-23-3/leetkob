@@ -695,6 +695,59 @@ test('prompt: check reachable paths through early returns and preserve uncertain
   assert.equal(out.verdicts[0].unsureCause, 'model_unsure');
 });
 
+test('prompt: derive quantitative bounds in the stated scope and require a justified violation', async () => {
+  const context = makeContext({
+    statement: 'Capture sensor readings for n rounds, where 1 <= n <= 3.',
+    code: `int pairSum() { return sample() + sample(); }
+int capture(int n) {
+  int total = sample();
+  for (int i = 0; i < n; ++i) total += pairSum();
+  return total;
+}`,
+  });
+  const constraints = [
+    { id: 'batch', text: 'Call sample at most six times per capture.' },
+    { id: 'round', text: 'Call sample at most twice per loop iteration.' },
+    { id: 'unit', text: 'Call sample at most twice per unit.' },
+  ];
+  const fake = createFakeModel(() =>
+    okCompletion([
+      result(
+        'batch',
+        'violation',
+        [1, 3, 4],
+        'For n = 3, 1 + 2 * 3 = 7 calls exceed six.',
+      ),
+      result(
+        'round',
+        'pass',
+        [],
+        'Each iteration calls pairSum once for two readings.',
+      ),
+      result('unit', 'unsure', [], 'The counting unit is undefined.'),
+    ]),
+  );
+  const out = await makeEvaluator(fake)(context, constraints);
+  const { system, user } = fake.calls[0];
+  assert.match(system, /limit.*what counts.*scope/i);
+  assert.match(system, /derive.*(count|bound).*initialization.*loop.*helper/i);
+  assert.match(system, /violation.*proof.*counterexample.*valid input.*cite/i);
+  assert.match(system, /ambigui.*"unsure"/i);
+  assert.ok(user.includes(context.lab.statement));
+  for (const { text } of constraints) assert.ok(user.includes(text));
+
+  const [batch, round, unit] = out.verdicts;
+  assert.equal(batch.verdict, 'violation');
+  const lines = splitLines(context.submission.code);
+  assert.deepEqual(
+    batch.evidence,
+    [1, 3, 4].map((line) => ({ line, text: lines[line - 1] })),
+  );
+  assert.equal(round.verdict, 'pass');
+  assert.equal(unit.verdict, 'unsure');
+  assert.equal(unit.unsureCause, 'model_unsure');
+});
+
 test('prompt: only the asked constraints are sent, and code with CRLF is numbered correctly', async () => {
   const fake = createFakeModel(() => okCompletion([result('c2', 'pass')]));
   const code = 'int a = 1;\r\n// note\r\nint b = 2;\r\n';
