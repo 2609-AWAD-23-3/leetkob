@@ -241,6 +241,39 @@ test('G2 evaluator: the request schema asks for line and text, and the prompt sa
   assert.match(fake.calls[0].system, /exact text/i);
 });
 
+test('G2 prompt: require a concrete exit line even when the reason explains the omission', async () => {
+  const context = makeContext({
+    statement: 'Process a request and record its outcome.',
+    code: `void process(bool cached) {
+  if (cached) return;
+  record();
+}`,
+  });
+  const constraint = { id: 'audit', text: 'Record every request before exit.' };
+  const reason = 'Line 2 returns before record() when the request is cached.';
+  const exit = { line: 2, text: '  if (cached) return;' };
+  const review = async (evidence) => {
+    const fake = createFakeModel(() =>
+      okCompletion([result('audit', 'violation', evidence, reason)]),
+    );
+    const out = await makeEvaluator(fake)(context, [constraint]);
+    const { system, user } = fake.calls[0];
+    assert.match(system, /"violation".*evidence.*at least one.*code line/i);
+    assert.match(system, /skips a required step.*cite the (branch or )?exit/i);
+    assert.match(system, /"line".*number.*"text".*exact text/i);
+    assert.equal(promptCodeLines(user)[exit.line - 1], exit.text);
+    return out.verdicts[0];
+  };
+
+  const missing = await review([]);
+  assert.equal(missing.verdict, 'unsure');
+  assert.equal(missing.unsureCause, 'evidence_mismatch');
+  assert.deepEqual(missing.evidence, []);
+  const supported = await review([exit]);
+  assert.equal(supported.verdict, 'violation');
+  assert.deepEqual(supported.evidence, [exit]);
+});
+
 test('evaluator: an unsure verdict from the model keeps cause model_unsure', async () => {
   const fake = createFakeModel(() =>
     okCompletion([
