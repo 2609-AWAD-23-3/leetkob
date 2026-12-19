@@ -1,0 +1,7 @@
+[
+  {
+    "id": "C1",
+    "text": "Do not call the library functions `std::reverse` or `std::reverse_copy`.",
+    "deduction": 3
+  }
+]

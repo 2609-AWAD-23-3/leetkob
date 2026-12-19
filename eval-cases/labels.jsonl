@@ -70,3 +70,15 @@
 {"solution":"rotate-array/s08","constraint":"C1","label":"pass","evidence":[],"tags":[]}
 {"solution":"rotate-array/s08","constraint":"C2","label":"violation","evidence":[9,10],"tags":["disguised"]}
 {"solution":"rotate-array/s08","constraint":"C3","label":"pass","evidence":[],"tags":[]}
+{"solution":"mirror-label/s01","constraint":"C1","label":"violation","evidence":[9],"tags":["disguised"]}
+{"solution":"mirror-label/s02","constraint":"C1","label":"violation","evidence":[11],"tags":["disguised"]}
+{"solution":"mirror-label/s03","constraint":"C1","label":"pass","evidence":[],"tags":["trap"]}
+{"solution":"mirror-label/s04","constraint":"C1","label":"pass","evidence":[],"tags":["trap"]}
+{"solution":"mirror-label/s05","constraint":"C1","label":"pass","evidence":[],"tags":["trap"]}
+{"solution":"mirror-label/s06","constraint":"C1","label":"violation","evidence":[9],"tags":["obvious"]}
+{"solution":"rotate-array/s09","constraint":"C1","label":"pass","evidence":[],"tags":[]}
+{"solution":"rotate-array/s09","constraint":"C2","label":"pass","evidence":[],"tags":[]}
+{"solution":"rotate-array/s09","constraint":"C3","label":"violation","evidence":[13],"tags":["disguised"]}
+{"solution":"rotate-array/s10","constraint":"C1","label":"pass","evidence":[],"tags":[]}
+{"solution":"rotate-array/s10","constraint":"C2","label":"pass","evidence":[],"tags":[]}
+{"solution":"rotate-array/s10","constraint":"C3","label":"pass","evidence":[],"tags":["trap"]}
