@@ -100,6 +100,12 @@ Chi tiết: [tổng quan kiến trúc](docs/architecture/overview.md), [cấu tr
 | Hạ tầng           | Docker Compose trên VM (Postgres, API, worker, Caddy); Caddy tự cấp HTTPS                                                                                                           |
 | Chất lượng        | Oxlint, Prettier, `node:test`, Vitest, Testing Library, GitHub Actions                                                                                                              |
 
+### Giới hạn chi phí Anthropic
+
+Anthropic giới hạn workspace của dự án ở **5 USD/tháng**, dùng chung cho local, CI và production. Hạn mức đặt lại vào ngày 1 hằng tháng theo UTC. Ứng dụng áp dụng thêm giới hạn mặc định **1 USD/lab**. Các lần gọi model cho nhiều lab trong cùng workspace đều tính vào trần tháng.
+
+Xem [biên bản kiểm tra hạn mức](docs/evidence/PA05/T11/provider-spending-cap.md) và [PA5.md](PA5.md) mục 6.2.
+
 ## Bắt đầu nhanh
 
 Yêu cầu: Node.js **24.x** (từ 24.22.1), npm **11.x**, Git. Docker và PostgreSQL chỉ cần khi chạy sandbox, test Postgres hoặc chạy đầy đủ. PowerShell có thể cần `npm.cmd`.
