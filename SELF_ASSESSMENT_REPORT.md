@@ -8,7 +8,7 @@
 
 Trần Quốc Vỹ (23120410) đại diện nhóm nộp bài. Nhóm dự kiến nộp commit gắn tag `pa5`. Xem [hồ sơ PA05](PA5.md) và [ứng dụng công khai](https://app.flytest.io.vn/app/).
 
-Điểm dưới đây là tự chấm trước khi gắn tag. Hai lượt T15 trên bản preview [`967e3c4`](docs/evidence/PA05/T15/README.md) và [`f36864c`](docs/evidence/PA05/T15/run-2-f36864c/README.md) đã hoàn tất. Ngày 20/12, nhóm đã [đối chiếu phiên bản](https://github.com/2609-AWAD-23-3/leetkob/issues/71#issuecomment-7883320699) và [kiểm tra đủ 6 bước trên `pa5`](docs/evidence/PA05/T15/final-d93281d/README.md) tại `d93281d`. Video nộp bài ở [mục 6.3 của PA5.md](PA5.md#63-walkthrough-recording) là một lượt quay liên tục riêng, dài 6 phút 46 giây.
+Điểm dưới đây là tự chấm trước khi gắn tag. Hai lượt T15 trên bản preview [`967e3c4`](docs/evidence/PA05/T15/README.md) và [`f36864c`](docs/evidence/PA05/T15/run-2-f36864c/README.md) đã hoàn tất. Ngày 20/12, nhóm đã [đối chiếu phiên bản](https://github.com/2609-AWAD-23-3/leetkob/issues/71#issuecomment-7883320699) và [kiểm tra đủ 6 bước trên `pa5`](docs/evidence/PA05/T15/final-d93281d/README.md) tại `d93281d`. Video nộp bài ở [mục 6.3 của PA5.md](PA5.md#63-walkthrough-recording) là một lượt quay liên tục riêng, dài 7 phút 22 giây. Phúc đã [kiểm ZIP và xem trọn video](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7890217424), sau đó [đối chiếu đủ sáu tiêu chí](https://github.com/2609-AWAD-23-3/leetkob/issues/75#issuecomment-7890222084).
 
 ## Điểm tự chấm: 100 / 100
 

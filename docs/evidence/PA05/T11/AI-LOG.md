@@ -37,3 +37,10 @@
 - **Thay đổi** — Giữ nguyên T15 từ `08c6b31` khi tích hợp vào `56d0e43`. Cập nhật T11 và báo cáo tự chấm trên nhánh sau tag. [Lượt QA](../T15/final-d93281d/README.md) hoàn thành bước 6 sau khi phiên bị gián đoạn. Vỹ quay riêng một lượt liên tục 6 phút 46 giây trên cùng phiên bản và tải lên Drive. Codex đã mở link ở mục 6.3 bằng Chrome chưa đăng nhập và kiểm tra đầu, giữa, cuối video.
 - **Lỗi và cách phát hiện** — Khi kiểm tra khung hình OBS, Codex thấy chữ phản hồi API ở lần thử A1 đầu tiên quá nhỏ. Trong cùng lượt quay, Codex hiển thị lại yêu cầu với chữ lớn hơn và xác nhận máy chủ vẫn trả `409 appeal-before-publish` trước khi TA công bố điểm.
 - **Giới hạn** — Bằng chứng hai lần Publish bị chặn thuộc T15. T11 chỉ bấm Publish sau khi đã duyệt 3/3. [Đối chiếu B3/B4](../T15/b3-d93281d/README.md) còn thiếu Q1, M1–M9 trên deployment và kiểm tra dữ liệu sau khi tải lại ngay sau từng yêu cầu bị từ chối. Giữ #114 mở. Chưa xác nhận ZIP cuối hoặc việc nộp bài.
+
+## 20/12/2026 — Chốt video, ZIP và xác nhận nộp bài
+
+- **Công cụ** — Codex, Playwright và OBS cho lượt quay mới, FFmpeg kiểm tra MP4, Python và Git kiểm ZIP, GitHub CLI đối chiếu review.
+- **Lỗi và cách phát hiện** — Khi so bản quay 6:46 với [biên bản T15](../T15/final-d93281d/README.md), Vỹ nhận ra kịch bản cũ chỉ thử Publish sau khi duyệt đủ. Codex kiểm lại kịch bản rồi bổ sung hai lần thử bị từ chối và kiểm tra hàng đợi sau khi tải lại.
+- **Thay đổi** — Vỹ thay bản cũ bằng lượt quay liên tục 7:22. [Phúc kiểm độc lập](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7890217424) và thấy Publish bị chặn ở 02:27 và 03:29. Phúc cũng đối chiếu gói nộp với tag và [xác minh chi phí hai lab bằng Prometheus](https://github.com/2609-AWAD-23-3/leetkob/issues/75#issuecomment-7890222084). Cập nhật hồ sơ sau tag theo review và xác nhận đã nộp trên Classroom.
+- **Giới hạn** — Ảnh Classroom chỉ hiển thị một phần tên tệp. Kết quả kiểm byte áp dụng cho ZIP được review riêng. Không đưa ảnh tài khoản, ZIP hoặc thông tin đăng nhập lên GitHub. Giữ nguyên tag và bản đã nộp.
