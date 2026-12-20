@@ -23,3 +23,10 @@
 - **Changed** — Tại `5f79e24`, báo cáo ghi `GET /version` trả commit của `pa5`. Ngày 20/12, `Invoke-RestMethod https://app.flytest.io.vn/version` trả `shortCommit` là `f36864c`, `tag` là `null`. Codex sửa mở đầu và tiêu chí 1, ghi rõ còn phải đối chiếu phiên bản và đi đủ 6 bước theo #114 sau deploy.
 - **Rejected** — Khi tích hợp `9e20393` vào `b5c317b`, bỏ liên kết ảnh PA04 cũ. Giữ ảnh đã che thông tin của #179 và liên kết ADR 0001. Chưa dùng hai lượt preview để xác nhận bản gắn tag.
 - **Checks** — Trên `b5c317b` cùng bản sửa báo cáo, Node 24.22.1, npm 11.19.1, `MODEL_OFF=1`. Kiểm bằng Node và Git xác nhận 12 liên kết nội bộ tồn tại, README và ảnh khớp `9e20393`, biên bản chỉ khác phần bỏ liên kết ảnh cũ (exit 0). `npm run type-check` lần đầu exit 1 vì thiếu `exceljs`. Sau `npm ci --ignore-scripts --no-audit --no-fund --prefer-offline`, lint, type-check, `npm test` (773 đạt, 4 bỏ qua) và `git diff --check` đều exit 0.
+
+## 20/12/2026 — Kiểm tra bản triển khai của tag pa5
+
+- **Yêu cầu và công cụ** — Vỹ đề nghị đồng bộ hồ sơ sau deploy và bỏ chức danh trong bảng thành viên README. Codex dùng Git, GitHub CLI, PowerShell và Chrome ẩn danh.
+- **Thay đổi** — Đồng bộ T07, T11 và T15 từ #71, #75, #176 và #114. Giữ riêng hai lượt preview và lần thử ZIP chưa có `ACCESS.md`. Bỏ chức danh ở commit `972dd4b`, giữ nguyên tên và liên kết của cả ba thành viên.
+- **Kiểm tra** — Lúc 15:21–15:23 GMT+7, `git rev-list -n 1 pa5` và [GET /version](https://app.flytest.io.vn/version) trả cùng SHA `d93281d1400bfeb40a0b22dfabe88bc320c56c60`. Trang đăng nhập trả HTTP 200, chân trang hiện `d93281d` và `pa5`, [health](https://app.flytest.io.vn/health) trả `ok`. [Biên bản trên #71](https://github.com/2609-AWAD-23-3/leetkob/issues/71#issuecomment-7883320699).
+- **Giới hạn** — Mở được thư mục Drive trong phiên ẩn danh nhưng chưa thấy video. Không đánh dấu hoàn tất recording, ZIP cuối hoặc thời gian duy trì dịch vụ. Giữ nguyên tag và bản triển khai.
