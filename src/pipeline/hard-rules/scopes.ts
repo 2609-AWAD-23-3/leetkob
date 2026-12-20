@@ -298,9 +298,8 @@ const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
     if (before === undefined) return true;
     if (isOp(before, '::')) {
       if (isOp(next, '=') || isOp(next, '{')) return true;
-      // ns::T &x(expr) chỉ có một biểu thức khởi tạo. Tránh nhận nhầm
-      // ns::flag && f(...) hoặc ns::mask & f(first, last) là khai báo.
-      if (prev.text !== '&' || !isOp(next, '(')) return false;
+      // Tham chiếu & và && khởi tạo trực tiếp bằng một biểu thức.
+      if (prev.text === '*' || !isOp(next, '(')) return false;
       if (!startsQualifiedDeclaration(tokens, k)) return false;
       const init = readArgs(tokens.slice(i + 1, i + 65), 0);
       return (

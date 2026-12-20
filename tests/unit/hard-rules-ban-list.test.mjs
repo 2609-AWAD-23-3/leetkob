@@ -1182,6 +1182,36 @@ int main(){
   [6],
 );
 
+const rvalueBlock = referenceBlock.replace('&w = obj;', '&&w(custom::Word{});');
+
+pass(
+  'ADL shadow: a directly initialized rvalue reference hides the outer string',
+  ['std::reverse'],
+  rvalueBlock + '}',
+);
+
+violation(
+  'ADL shadow: the outer string is visible after the rvalue reference block',
+  ['std::reverse'],
+  rvalueBlock + '  reverse(w.begin(), w.end());\n}',
+  [15],
+);
+
+violation(
+  'ADL shadow: a logical AND in a return expression preserves a single-argument call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace config { bool enabled = true; }
+int main(){
+  string x = "3";
+  return config::enabled && stoi(x);
+}
+`,
+  [6],
+);
+
 const directReferenceBlock = referenceBlock.replace('&w = obj;', '&w(obj);');
 
 pass(
