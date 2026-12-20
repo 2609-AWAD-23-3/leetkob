@@ -2,6 +2,10 @@
 
 Đối chiếu cho [#173](https://github.com/2609-AWAD-23-3/leetkob/issues/173) và [#75](https://github.com/2609-AWAD-23-3/leetkob/issues/75) trên bản nguồn `a1018db`. Bảng dưới đây chép lại các trường cần thiết từ ảnh Claude Console do người quản lý tài khoản cung cấp ngày 20/12/2026.
 
+![Claude Console hiển thị hạn mức tháng của tổ chức 10 USD và workspace 5 USD, đặt lại ngày 01/01/2027 UTC](provider-spending-cap.png)
+
+Ảnh đã che tên workspace, chi phí đã dùng và tỷ lệ sử dụng.
+
 | Mục trong Spend limits | Monthly spend limit | Lần đặt lại tiếp theo |
 | ---------------------- | ------------------: | --------------------- |
 | Workspace của dự án    |               5 USD | 01/01/2027 UTC        |
