@@ -177,8 +177,8 @@ Mỗi bản nộp được gắn tag: `pa2`, `pa3`, `pa4`, và `pa5` khi nộp P
 
 Môn CSC13114 (web nâng cao), nhóm 2609-AWAD-23-3.
 
-| Thành viên                 | GitHub                                       |
-| -------------------------- | -------------------------------------------- |
-| Trần Quốc Vỹ (nhóm trưởng) | [@tranquocvy](https://github.com/tranquocvy) |
-| Nguyễn Khắc Vượng          | [@vinny2707](https://github.com/vinny2707)   |
-| Bửu Huỳnh Vĩnh Phúc        | [@BHVPhuc](https://github.com/BHVPhuc)       |
+| Thành viên          | GitHub                                       |
+| ------------------- | -------------------------------------------- |
+| Trần Quốc Vỹ        | [@tranquocvy](https://github.com/tranquocvy) |
+| Nguyễn Khắc Vượng   | [@vinny2707](https://github.com/vinny2707)   |
+| Bửu Huỳnh Vĩnh Phúc | [@BHVPhuc](https://github.com/BHVPhuc)       |
