@@ -16,9 +16,9 @@ Các hạn dưới đây theo brief năm 2026, đều 22:00 trừ seminar/oral l
 | PA02 | 11/11/2026 | Rules/permissions, checks, blocking CI và một endpoint contract/tests | [PA02](PA02.md) |
 | PA03 | 25/11/2026 | TA tạo lab/constraints; submit → sandbox qua queue → Accepted → hard rules/model → review queue | [PA03](PA03.md) |
 | PA04 | 02/12/2026 | Dev-set eval gate, guardrails, human gate và red-team report | [PA04](PA04.md) |
-| PA05 | 16/12/2026 | Publishing/appeals, real-time, observability, 80-submission load test, public deployment, incident post-mortem | [PA05](PA05.md) |
+| PA05 | 23/12/2026 | Publishing/appeals, real-time, observability, 80-submission load test, public deployment, incident post-mortem | [PA05](PA05.md) |
 | Seminar | 10/12 và 17/12 | Chủ đề optimisation theo lịch lớp | Bổ sung khi có brief riêng |
-| PA06 | 21/12 (`OWNERS.md`); 24/12 hoặc 31/12 (slot) | Final demo và vấn đáp cá nhân về code và quyết định của nhóm | [PA06](PA06.md) |
+| PA06 | 22:00 ngày 05/01/2027 (PDF và Form), 07/01/2027 (Meet) | Demo sản phẩm (60), quy trình LLM (40) và vấn đáp cá nhân | [PA06](PA06.md) |
 
 ## Bất biến xuyên checkpoint
 
