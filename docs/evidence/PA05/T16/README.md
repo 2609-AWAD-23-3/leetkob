@@ -251,4 +251,6 @@ Checker chỉ dùng thông tin biến đã khai báo trong namespace trước v�
 
 ## Bàn giao và phần còn lại
 
-Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) và ghi chú sự cố tại `627ff97` trong cùng bình luận. Sau khi đẩy bản bổ sung này, lead sẽ cập nhật liên kết hồ sơ và số liệu `03b15b8` tại đó. Review độc lập, merge vào `develop`, tích hợp #172 và kiểm CI release vẫn đang chờ. Khi chốt bản nộp cần đối chiếu lại SHA đã tích hợp. Kết quả nội bộ không cho biết điểm held-out sau sửa.
+Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) cả lượt đỏ ở `627ff97` và ba lượt tại `03b15b8`. Sau sửa P3, [CI của `aa256ca`](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50591602389) đạt 4/4. Riêng lượt này bắt đúng 37/37 trên dev và 26/26 trên bộ riêng, 0 trừ oan.
+
+[Phúc](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428763353) và [Vượng](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428760073) duyệt `aa256ca`. Merge commit `8909ac2` giữ lịch sử test và bản sửa trên `develop`. Nhánh release [#172](https://github.com/2609-AWAD-23-3/leetkob/pull/172) nhận bản này tại `f9c6c85`. Xem [#177](https://github.com/2609-AWAD-23-3/leetkob/issues/177) để đối chiếu CI release. Khi đóng gói cần kiểm tra lại SHA của tag. Kết quả nội bộ không cho biết điểm held-out sau sửa.

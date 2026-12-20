@@ -98,6 +98,10 @@ Nguồn: [AI-LOG T13](docs/evidence/PA05/T13/AI-LOG.md).
 - 13/12, Codex Computer Use trên preview `967e3c4`: lượt A2 đầu đọc nhầm phản hồi đăng nhập cũ của Swagger; kiểm `/auth/me` thấy phiên là Student Two, chạy lại đúng tài khoản thì nhận `404 submission-not-found`. [AI-LOG](docs/evidence/PA05/T15/AI-LOG.md)
 - 13/12, Claude Code qua Claude in Chrome: Vỹ đăng nhập từng tài khoản, assistant thao tác sáu bước, A1, A2 và TA lớp khác; mỗi lần gọi API trước khi chạy A1/A2 đều kiểm `/auth/me`. Kết quả khớp biên bản ([Issue #114](https://github.com/2609-AWAD-23-3/leetkob/issues/114#issuecomment-7675311461)).
 
+### Checker và kiểm tra bằng chứng (T16)
+
+Ngày 20/12, Codex hỗ trợ viết ca đối chứng, sửa nhận diện lời gọi C++ và hướng dẫn kiểm tra nhánh thoát sớm. Một lượt tại `627ff97` trừ oan một ca hợp lệ về thao tác tại chỗ. Sau sửa, ba lượt tại `03b15b8` đều không trừ oan trên hai bộ nội bộ. Phúc chấm lại artifact, Vượng kiểm nhãn và các ca che khuất tên. Codex tích hợp #178 từ `develop` vào #172 sau khi cả hai duyệt `aa256ca`. [Nhật ký T16](docs/evidence/PA05/T16/AI-LOG.md) và [bằng chứng](docs/evidence/PA05/T16/README.md) ghi các lượt kiểm tra và giới hạn.
+
 ### Hồ sơ và bản nộp (T11)
 
 Tool: Claude Code (`claude-opus-5-5`), phiên lead.
