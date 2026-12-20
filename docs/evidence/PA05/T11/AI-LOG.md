@@ -29,4 +29,11 @@
 - **Yêu cầu và công cụ** — Vỹ đề nghị đồng bộ hồ sơ sau deploy và bỏ chức danh trong bảng thành viên README. Codex dùng Git, GitHub CLI, PowerShell và Chrome ẩn danh.
 - **Thay đổi** — Đồng bộ T07, T11 và T15 từ #71, #75, #176 và #114. Giữ riêng hai lượt preview và lần thử ZIP chưa có `ACCESS.md`. Bỏ chức danh ở commit `972dd4b`, giữ nguyên tên và liên kết của cả ba thành viên.
 - **Kiểm tra** — Lúc 15:21–15:23 GMT+7, `git rev-list -n 1 pa5` và [GET /version](https://app.flytest.io.vn/version) trả cùng SHA `d93281d1400bfeb40a0b22dfabe88bc320c56c60`. Trang đăng nhập trả HTTP 200, chân trang hiện `d93281d` và `pa5`, [health](https://app.flytest.io.vn/health) trả `ok`. [Biên bản trên #71](https://github.com/2609-AWAD-23-3/leetkob/issues/71#issuecomment-7883320699).
-- **Giới hạn** — Mở được thư mục Drive trong phiên ẩn danh nhưng chưa thấy video. Không đánh dấu hoàn tất recording, ZIP cuối hoặc thời gian duy trì dịch vụ. Giữ nguyên tag và bản triển khai.
+- **Giới hạn** — Ở lần kiểm tra lúc 15:21–15:23, thư mục Drive mở được trong phiên ẩn danh nhưng chưa có video. Không đánh dấu hoàn tất recording, ZIP cuối hoặc thời gian duy trì dịch vụ. Giữ nguyên tag và bản triển khai.
+
+## 20/12/2026 — Đối chiếu T11 với lượt QA cuối của T15
+
+- **Yêu cầu và công cụ** — Theo [góp ý của Vượng](https://github.com/2609-AWAD-23-3/leetkob/pull/180#issuecomment-7887259992), Codex dùng Git và GitHub CLI đối chiếu [#181](https://github.com/2609-AWAD-23-3/leetkob/pull/181) với #180. Playwright điều khiển ba phiên Chrome để quay T11 bằng OBS. FFmpeg kiểm tra file MP4.
+- **Thay đổi** — Giữ nguyên T15 từ `08c6b31` khi tích hợp vào `56d0e43`. Cập nhật T11 và báo cáo tự chấm trên nhánh sau tag. [Lượt QA](../T15/final-d93281d/README.md) hoàn thành bước 6 sau khi phiên bị gián đoạn. Vỹ quay riêng một lượt liên tục 6 phút 46 giây trên cùng phiên bản và tải lên Drive. Codex đã mở link ở mục 6.3 bằng Chrome chưa đăng nhập và kiểm tra đầu, giữa, cuối video.
+- **Lỗi và cách phát hiện** — Khi kiểm tra khung hình OBS, Codex thấy chữ phản hồi API ở lần thử A1 đầu tiên quá nhỏ. Trong cùng lượt quay, Codex hiển thị lại yêu cầu với chữ lớn hơn và xác nhận máy chủ vẫn trả `409 appeal-before-publish` trước khi TA công bố điểm.
+- **Giới hạn** — Bằng chứng hai lần Publish bị chặn thuộc T15. T11 chỉ bấm Publish sau khi đã duyệt 3/3. [Đối chiếu B3/B4](../T15/b3-d93281d/README.md) còn thiếu Q1, M1–M9 trên deployment và kiểm tra dữ liệu sau khi tải lại ngay sau từng yêu cầu bị từ chối. Giữ #114 mở. Chưa xác nhận ZIP cuối hoặc việc nộp bài.
