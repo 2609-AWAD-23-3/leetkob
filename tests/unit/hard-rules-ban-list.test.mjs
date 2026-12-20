@@ -1237,6 +1237,24 @@ violation(
   [11],
 );
 
+for (const suffix of [
+  '-> decltype(void())',
+  'noexcept(true) -> decltype(void())',
+]) {
+  const lambda = capturedCallable.replace('noexcept(true)', suffix);
+  pass(
+    `ADL shadow: a lambda with ${suffix} calls its init-capture`,
+    ['std::reverse'],
+    lambda + '}',
+  );
+  violation(
+    `ADL shadow: the standard algorithm is visible after a lambda with ${suffix}`,
+    ['std::reverse'],
+    lambda + '  std::string w;\n  reverse(w.begin(), w.end());\n}',
+    [11],
+  );
+}
+
 pass(
   'ADL: no inference for a different banned namespace or a qualified global call',
   ['app::sort', 'std::ranges::sort', 'std::reverse'],

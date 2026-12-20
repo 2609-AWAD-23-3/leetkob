@@ -350,8 +350,10 @@ const signatureBefore = (
     if (isOp(tok, ')')) {
       const start = findParenOpen(tokens, k);
       if (start < 0) return null;
-      // Bỏ qua noexcept(expr) để tìm danh sách tham số và capture của lambda.
-      if (tokens[start - 1]?.text === 'noexcept') {
+      // Ngoặc của noexcept(expr) và decltype(expr) trong kiểu trả về
+      // nằm sau danh sách tham số, kể cả khi cả hai cùng xuất hiện.
+      const keyword = tokens[start - 1]?.text;
+      if (keyword === 'noexcept' || keyword === 'decltype') {
         k = start - 2;
         continue;
       }
