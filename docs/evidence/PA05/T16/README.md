@@ -239,6 +239,16 @@ Biên dịch riêng ba ví dụ trong sandbox bằng `g++ -std=c++17 -O0 -S -x c
 
 Tại `60ce0e4`, lệnh test kết hợp hard rules, evaluator, schema và checker-eval ở trên đạt 331/331. `npm test` đạt 825, bỏ qua 4. Build, lint, type-check, hai lệnh test và `git diff --check` đều exit 0 trên Node 24.22.1 và npm 11.9.0.
 
+## P3 về phép AND đứng riêng
+
+[Vượng báo](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428722446) biểu thức `config::mask && stoi(x);` bị nhận nhầm là khai báo tham chiếu. Khi `mask = 7`, assembly có lệnh gọi `std::stoi`. [Ca tái hiện trên #177](https://github.com/2609-AWAD-23-3/leetkob/issues/177#issuecomment-7881878805) đã được đưa vào test ở `b09ff9b`.
+
+- Dùng file test ở `b09ff9b` với mã nguồn `9e0aa69`, build bằng `tsc -p tsconfig.json` rồi chạy lệnh lọc `ADL shadow:` ở trên. Hai trong 20 test lỗi (exit 1). Checker bỏ lọt cả `&&` và `&` đứng riêng.
+- Tại `b09ff9b`, `npm run build` và cùng lệnh test đạt 20/20 (exit 0). `runHardRules` bắt đúng dòng 6, giữ `pass` ở dòng 13 của hàm tự viết và chỉ bắt dòng 15 khi thêm lời gọi chuẩn sau block. Hai đối chứng mới kiểm tra tên bị che trong namespace lồng và bí danh trong namespace mở lại.
+- Trên Node 24.22.1 và npm 11.9.0, nhóm hard rules, evaluator, schema và checker-eval đạt 335/335. `npm test` đạt 829, bỏ qua 4. Hai lệnh test, lint, type-check, `git diff --check` và `npm run format-check` trên bản `git archive` đều exit 0.
+
+Checker chỉ dùng thông tin biến đã khai báo trong namespace trước vị trí xét, với kiểu dựng sẵn hoặc `auto` ngay trước tên và phép khởi tạo bằng `=` hoặc ngoặc nhọn. Các dạng kiểu và bí danh phức tạp vẫn có thể bị bỏ sót. Số đo ba lượt ở `03b15b8` thuộc bản trước sửa P3.
+
 ## Bàn giao và phần còn lại
 
 Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) và ghi chú sự cố tại `627ff97` trong cùng bình luận. Sau khi đẩy bản bổ sung này, lead sẽ cập nhật liên kết hồ sơ và số liệu `03b15b8` tại đó. Review độc lập, merge vào `develop`, tích hợp #172 và kiểm CI release vẫn đang chờ. Khi chốt bản nộp cần đối chiếu lại SHA đã tích hợp. Kết quả nội bộ không cho biết điểm held-out sau sửa.

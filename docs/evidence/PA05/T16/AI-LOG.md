@@ -50,3 +50,10 @@
 - **Changed** — Codex qua Orca thêm test trước từng thay đổi. `ef62505` kiểm tra ngữ cảnh đầu khai báo. `60ce0e4` mở rộng khởi tạo trực tiếp sang tham chiếu rvalue.
 - **Rejected** — Ví dụ một dòng ban đầu gộp cả hai lời gọi nên không chứng minh được dòng nào bị trừ oan. Đã dùng lại ví dụ nhiều dòng của reviewer, thêm đối chứng ngoài block và kiểm đích gọi trong assembly.
 - **Checks** — [Kết quả vòng ba](README.md#phân-biệt-toán-tử-và-tham-chiếu-sau-review-vòng-ba) ghi test đỏ trước sửa, xanh sau sửa và giới hạn của phân tích token.
+
+## P3 sau review trên #178
+
+- **Yêu cầu** — Vỹ yêu cầu sửa ngay ca bỏ lọt `stoi` sau `&&` đứng riêng đã lưu trên #177.
+- **Changed** — Codex qua Orca thêm test và sửa cách tra biến đã khởi tạo trong namespace ở `b09ff9b`. Giữ cách nhận diện tham chiếu khi chưa đủ căn cứ về vế trái.
+- **Rejected** — Bản thử chỉ xét block hiện tại đã trừ oan khi bí danh namespace nằm ở block trước. Codex bổ sung đối chứng, thấy test lỗi, rồi kiểm tra cả các block cùng namespace.
+- **Checks** — [Kết quả trước và sau sửa](README.md#p3-về-phép-and-đứng-riêng) gồm ca reviewer, các đối chứng và giới hạn.
