@@ -929,10 +929,10 @@ int main() {
   [6],
 );
 
-// ---------------------------------------------------------------- giới hạn đã biết
+// ---------------------------------------------------------------- ADL
 
-pass(
-  'known limit: argument-dependent lookup is not modelled, so an unqualified sort with no using stays a pass',
+violation(
+  'ADL: std::vector<int> iterators select std::sort without a using directive',
   ['std::sort'],
   cpp`
 #include <algorithm>
@@ -942,6 +942,565 @@ int main() {
   sort(v.begin(), v.end());
 }
 `,
+  [5],
+);
+
+violation(
+  'ADL: multiline calls cite the algorithm name, including a scalar or standard output iterator',
+  ['std::accumulate', 'std::reverse_copy'],
+  cpp`
+#include <algorithm>
+#include <iterator>
+#include <numeric>
+#include <string>
+int main() {
+  std::string input = "hello";
+  std::string output;
+  reverse_copy(
+      input.cbegin(), input.cend(), std::back_inserter(output));
+  return accumulate(output.begin(), output.end(), 0LL);
+}
+`,
+  [8, 10],
+);
+
+violation(
+  'ADL: a different standard algorithm on reverse iterators of a const deque',
+  ['std::count'],
+  cpp`
+#include <algorithm>
+#include <deque>
+int main() {
+  const std::deque<long> values{3, 1};
+  return count(values.rbegin(), values.rend(), 3);
+}
+`,
+  [5],
+);
+
+pass(
+  'ADL: a container in a user namespace named std need not yield standard iterators',
+  ['std::reverse'],
+  cpp`
+namespace app {
+  struct Iter {};
+  void reverse(Iter, Iter);
+}
+namespace own {
+  namespace std { struct string { app::Iter begin(); app::Iter end(); }; }
+  void f() { std::string s; reverse(s.begin(), s.end()); }
+}
+`,
+);
+
+violation(
+  'ADL: local shadowing, unrelated namespaces and explicit qualification stay separate',
+  ['std::reverse'],
+  cpp`
+#include <algorithm>
+#include <string>
+namespace custom { void reverse(std::string::iterator, std::string::iterator) {} }
+int main() {
+  std::string text;
+  { auto reverse = [](auto, auto) {}; reverse(text.begin(), text.end()); }
+  { using custom::reverse; reverse(text.begin(), text.end()); }
+  { using namespace custom; reverse(text.begin(), text.end()); }
+  custom::reverse(text.begin(), text.end());
+  reverse(text.begin(), text.end());
+  std::reverse(text.begin(), text.end());
+}
+`,
+  [10, 11],
+);
+
+pass(
+  'ADL: a student non-template overload wins over the standard function template',
+  ['std::reverse'],
+  cpp`
+#include <algorithm>
+#include <string>
+void reverse(std::string::iterator, std::string::iterator) {}
+int main() {
+  std::string s;
+  reverse(s.begin(), s.end());
+  ::reverse(s.begin(), s.end());
+}
+`,
+);
+
+pass(
+  'ADL: a member call and an unqualified member in an out-of-class definition',
+  ['std::sort'],
+  cpp`
+struct Tool {
+  void sort(std::vector<int>::iterator, std::vector<int>::iterator);
+  void run();
+};
+void Tool::run() {
+  std::vector<int> v;
+  sort(v.begin(), v.end());
+  this->sort(v.begin(), v.end());
+  Tool{}.sort(v.begin(), v.end());
+}
+`,
+);
+
+pass(
+  'ADL: iterator source must be visible and must not be hidden by a local or parameter',
+  ['std::reverse'],
+  cpp`
+namespace app {
+  struct Iter {};
+  struct Buffer { Iter begin(); Iter end(); };
+  void reverse(Iter, Iter);
+}
+std::string outer;
+void process(app::Buffer outer) { reverse(outer.begin(), outer.end()); }
+void first() { std::string data; }
+void second() {
+  app::Buffer data;
+  reverse(data.begin(), data.end());
+  std::string text;
+  { app::Buffer text; reverse(text.begin(), text.end()); }
+}
+`,
+);
+
+pass(
+  'ADL: a custom element type or a third argument can introduce a better overload',
+  ['std::sort', 'std::accumulate', 'std::reverse_copy'],
+  cpp`
+namespace app {
+  struct Record {};
+  using It = std::vector<Record>::iterator;
+  void sort(It, It);
+  using Pos = std::string::iterator;
+  void accumulate(Pos, Pos, Record);
+  void reverse_copy(Pos, Pos, Record);
+}
+int main() {
+  std::vector<app::Record> records;
+  sort(records.begin(), records.end());
+  std::string key;
+  app::Record out;
+  accumulate(key.begin(), key.end(), out);
+  reverse_copy(key.begin(), key.end(), app::Record{});
+}
+`,
+);
+
+pass(
+  'ADL: namespace imports can supply ranges customization points',
+  ['std::sort'],
+  cpp`
+using namespace std::ranges;
+void f() { std::vector<int> v; sort(v.begin(), v.end()); }
+`,
+);
+
+for (const prefix of ['namespace', 'inline namespace helpers']) {
+  pass(
+    `ADL: implicit import from ${prefix} can supply a better overload`,
+    ['std::reverse'],
+    `${prefix} { void reverse(std::string::iterator, std::string::iterator) {} }
+     void f() { std::string s; reverse(s.begin(), s.end()); }`,
+  );
+}
+
+pass(
+  'ADL: an inherited member hides the standard algorithm',
+  ['std::reverse'],
+  cpp`
+struct Base { void reverse(std::string::iterator, std::string::iterator); };
+struct Derived : Base {
+  void run() { std::string s; reverse(s.begin(), s.end()); }
+};
+`,
+);
+
+violation(
+  'ADL: lambda init-captures hide the callable or container only inside the lambda',
+  ['std::reverse'],
+  cpp`
+namespace app {
+  struct Cursor {};
+  struct Data { Cursor begin() const; Cursor end() const; };
+  void reverse(Cursor, Cursor);
+}
+void f() {
+  std::string s;
+  auto a = [&, reverse = [](auto, auto) {}] { reverse(s.begin(), s.end()); };
+  auto b = [s = app::Data{}]() { reverse(s.begin(), s.end()); };
+  if (!s.empty()) { reverse(s.begin(), s.end()); }
+}
+`,
+  [10],
+);
+
+const referenceBlock = cpp`
+#include <algorithm>
+#include <string>
+namespace custom {
+  struct It {};
+  struct Word { It begin() { return {}; } It end() { return {}; } };
+  void reverse(It, It) {}
+}
+int main() {
+  std::string w;
+  custom::Word obj;
+  {
+    custom::Word &w = obj;
+    reverse(w.begin(), w.end());
+  }
+`;
+
+pass(
+  'ADL shadow: a qualified reference hides the outer string inside its block',
+  ['std::reverse'],
+  referenceBlock + '}',
+);
+
+violation(
+  'ADL shadow: the original string is visible again after the reference block',
+  ['std::reverse'],
+  referenceBlock + '  reverse(w.begin(), w.end());\n}',
+  [15],
+);
+
+violation(
+  'ADL shadow: bitwise AND in a return expression preserves a single-argument call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace config { int mask = 7; }
+int main(){
+  string x = "3";
+  return config::mask & stoi(x);
+}
+`,
+  [6],
+);
+
+violation(
+  'ADL shadow: standalone logical AND preserves a single-argument call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace config { int mask = 7; }
+int main(){
+  string x = "3";
+  config::mask && stoi(x);
+}
+`,
+  [6],
+);
+
+violation(
+  'ADL shadow: a nested namespace flag preserves a standalone bitwise AND call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace settings::flags { constexpr unsigned bits{3}; }
+int main() {
+  string x = "3";
+  ::settings::flags::bits & stoi(x);
+}
+`,
+  [6],
+);
+
+const rvalueBlock = referenceBlock.replace('&w = obj;', '&&w(custom::Word{});');
+
+pass(
+  'ADL shadow: an inner namespace type hides a matching outer value',
+  ['std::reverse'],
+  rvalueBlock
+    .replace(
+      'namespace custom {',
+      'namespace custom { int Word = 7; }\nnamespace app {\nnamespace custom {',
+    )
+    .replace('int main()', 'void check()') + '}}',
+);
+
+pass(
+  'ADL shadow: a namespace alias still hides an outer value in a reopened namespace',
+  ['std::reverse'],
+  rvalueBlock.replace('namespace custom {', 'namespace impl {').replace(
+    'int main() {',
+    `namespace custom { int Word = 7; }
+namespace app { namespace custom = impl; }
+namespace app {
+void check() {`,
+  ) + '}}',
+);
+
+pass(
+  'ADL shadow: a directly initialized rvalue reference hides the outer string',
+  ['std::reverse'],
+  rvalueBlock + '}',
+);
+
+violation(
+  'ADL shadow: the outer string is visible after the rvalue reference block',
+  ['std::reverse'],
+  rvalueBlock + '  reverse(w.begin(), w.end());\n}',
+  [15],
+);
+
+violation(
+  'ADL shadow: a logical AND in a return expression preserves a single-argument call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace config { bool enabled = true; }
+int main(){
+  string x = "3";
+  return config::enabled && stoi(x);
+}
+`,
+  [6],
+);
+
+const directReferenceBlock = referenceBlock.replace('&w = obj;', '&w(obj);');
+
+pass(
+  'ADL shadow: a directly initialized qualified reference hides the outer string',
+  ['std::reverse'],
+  directReferenceBlock + '}',
+);
+
+violation(
+  'ADL shadow: the string is visible after a directly initialized reference goes out of scope',
+  ['std::reverse'],
+  directReferenceBlock + '  reverse(w.begin(), w.end());\n}',
+  [15],
+);
+
+violation(
+  'ADL shadow: bitwise AND with a qualified flag does not declare the algorithm',
+  ['std::is_sorted'],
+  cpp`
+#include <algorithm>
+#include <string>
+namespace config { bool enabled = true; }
+int main() {
+  std::string w;
+  return config::enabled & is_sorted(w.begin(), w.end());
+}
+`,
+  [6],
+);
+
+violation(
+  'ADL shadow: a qualified flag before a logical AND does not declare the called algorithm',
+  ['std::is_sorted'],
+  cpp`
+#include <algorithm>
+#include <string>
+namespace config { bool enabled = true; }
+int main() {
+  std::string w;
+  if (config::enabled && is_sorted(w.begin(), w.end())) return 1;
+}
+`,
+  [6],
+);
+
+const capturedCallable = cpp`
+#include <algorithm>
+#include <string>
+void flip(std::string::iterator, std::string::iterator) {}
+int main() {
+  auto f = [reverse = flip]() noexcept(true) {
+    std::string w;
+    reverse(w.begin(), w.end());
+  };
+  f();
+`;
+
+pass(
+  'ADL shadow: a lambda with a noexcept expression calls its init-capture',
+  ['std::reverse'],
+  capturedCallable + '}',
+);
+
+violation(
+  'ADL shadow: the captured callable is out of scope after the lambda',
+  ['std::reverse'],
+  capturedCallable + '  std::string w;\n  reverse(w.begin(), w.end());\n}',
+  [11],
+);
+
+for (const suffix of [
+  '-> decltype(void())',
+  'noexcept(true) -> decltype(void())',
+]) {
+  const lambda = capturedCallable.replace('noexcept(true)', suffix);
+  pass(
+    `ADL shadow: a lambda with ${suffix} calls its init-capture`,
+    ['std::reverse'],
+    lambda + '}',
+  );
+  violation(
+    `ADL shadow: the standard algorithm is visible after a lambda with ${suffix}`,
+    ['std::reverse'],
+    lambda + '  std::string w;\n  reverse(w.begin(), w.end());\n}',
+    [11],
+  );
+}
+
+pass(
+  'ADL: no inference for a different banned namespace or a qualified global call',
+  ['app::sort', 'std::ranges::sort', 'std::reverse'],
+  cpp`
+void f() {
+  std::vector<int> v;
+  sort(v.begin(), v.end());
+  ::reverse(v.begin(), v.end());
+}
+`,
+);
+
+const adlBuffers = cpp`
+#include <algorithm>
+#include <string>
+namespace app {
+  struct Iter {};
+  struct Buffer { Iter begin() { return {}; } Iter end() { return {}; } };
+  void reverse(Iter, Iter) {}
+}
+`;
+
+for (const statement of [
+  'for (auto& s : arr) { reverse(s.begin(), s.end()); }',
+  'for (auto& s : arr) reverse(s.begin(), s.end());',
+  'for (app::Buffer& s : arr) reverse(s.begin(), s.end());',
+  'if (app::Buffer s{}; true) { reverse(s.begin(), s.end()); }',
+  'if constexpr (app::Buffer s{}; true) reverse(s.begin(), s.end());',
+  'if (app::Buffer x{}, s{}; true) reverse(s.begin(), s.end());',
+  'if (app::Buffer s{}; false) {} else reverse(s.begin(), s.end());',
+  'for (app::Buffer s; ; ) { reverse(s.begin(), s.end()); break; }',
+  'for (auto& s : arr) if (false) {} else reverse(s.begin(), s.end());',
+  'switch (app::Buffer s{}; 0) { default: reverse(s.begin(), s.end()); }',
+]) {
+  violation(
+    `ADL control: only the call after the statement uses std iterators: ${statement}`,
+    ['std::reverse'],
+    adlBuffers +
+      `void f() {
+  std::string s;
+  app::Buffer arr[2];
+  ${statement}
+  reverse(s.begin(), s.end());
+}`,
+    [12],
+  );
+}
+
+violation(
+  'ADL control: an ordinary loop keeps the outer container visible',
+  ['std::reverse'],
+  cpp`
+void f() {
+  std::string s;
+  for (int i = 0; i < s.size(); ++i) {
+    reverse(s.begin(), s.end());
+  }
+  for (int i = 0; i < 3; ++i) reverse(s.begin(), s.end());
+}
+`,
+  [4, 6],
+);
+
+violation(
+  'ADL control: a callable declared by an if initializer stops hiding the name after else',
+  ['std::reverse'],
+  cpp`
+void f() {
+  std::string s;
+  if (auto reverse = [](auto, auto) {}; true)
+    reverse(s.begin(), s.end());
+  else
+    reverse(s.begin(), s.end());
+  reverse(s.begin(), s.end());
+}
+`,
+  [7],
+);
+
+const adlNamespaces = cpp`
+#include <algorithm>
+#include <string>
+namespace tools {
+  void reverse(std::string::iterator, std::string::iterator) {}
+}
+`;
+
+for (const [description, declarations, target] of [
+  [
+    'reopened using declaration',
+    'namespace ex { using tools::reverse; }',
+    'ex',
+  ],
+  ['reopened using directive', 'namespace ex { using namespace tools; }', 'ex'],
+  [
+    'parent overload',
+    'namespace ex { void reverse(std::string::iterator, std::string::iterator) {} }',
+    'ex::inner',
+  ],
+  [
+    'parent import',
+    'namespace ex { using tools::reverse; }',
+    'ex::inner::nested',
+  ],
+  [
+    'reopened implicit import',
+    'namespace ex { namespace { using tools::reverse; } }',
+    'ex',
+  ],
+  [
+    'reopened nested namespace',
+    'namespace ex { namespace inner { using tools::reverse; } }',
+    'ex::inner',
+  ],
+]) {
+  violation(
+    `ADL namespace: ${description} only hides the call inside its namespace`,
+    ['std::reverse'],
+    adlNamespaces +
+      `${declarations}
+namespace ${target} {
+  void f() { std::string s; reverse(s.begin(), s.end()); }
+}
+void g() { std::string s; reverse(s.begin(), s.end()); }`,
+    [10],
+  );
+}
+
+violation(
+  'ADL namespace: sibling paths ending in the same name remain independent',
+  ['std::reverse'],
+  adlNamespaces +
+    `namespace first::inner { void reverse(std::string::iterator, std::string::iterator) {} }
+namespace second::inner { void helper() {} }
+namespace second { namespace inner {
+  void f() { std::string s; reverse(s.begin(), s.end()); }
+} }`,
+  [9],
+);
+
+violation(
+  'ADL namespace: a later import does not hide earlier calls',
+  ['std::reverse'],
+  adlNamespaces +
+    `namespace ex { void f() { std::string s; reverse(s.begin(), s.end()); } }
+namespace ex { using tools::reverse; }
+namespace ex::inner { void g() { std::string s; reverse(s.begin(), s.end()); } }`,
+  [6],
 );
 
 // ---------------------------------------------------------------- định dạng nguồn

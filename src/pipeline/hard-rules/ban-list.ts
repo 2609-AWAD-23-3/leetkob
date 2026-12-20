@@ -1,3 +1,4 @@
+import { createIteratorAdl } from './adl.js';
 import { lex, type Token } from './lexer.js';
 import { preprocess } from './preprocess.js';
 import {
@@ -67,12 +68,12 @@ const analyse = (
 ): Map<number, number[]> => {
   const model: ScopeModel = buildScopes(tokens);
   const { scopeAt, byName, declaredAnywhere, declarators } = model;
+  const iteratorAdl = createIteratorAdl(model);
 
   const sameNameScopes = (scope: Scope): readonly Scope[] =>
-    (scope.kind === 'namespace' || scope.kind === 'class') &&
-    scope.name !== null
+    scope.kind === 'class' && scope.name !== null
       ? (byName.get(scope.name) ?? [scope])
-      : [scope];
+      : (scope.namespaceGroup?.blocks ?? [scope]);
 
   /** Tên có do sinh viên khai báo ở scope đang thấy được tại vị trí `index` không. */
   const declaredByStudent = (
@@ -176,6 +177,13 @@ const analyse = (
         return null;
       } else {
         candidates.push(names);
+        if (
+          rest.length === 0 &&
+          isOp(tokens[i + 1], '(') &&
+          matches(['std', first]) &&
+          iteratorAdl(first, i, chain)
+        )
+          candidates.push(['std', first]);
         for (const scope of chain) {
           for (const using of scope.usingNamespaces) {
             if (using.at < i) candidates.push([...using.path, ...names]);
