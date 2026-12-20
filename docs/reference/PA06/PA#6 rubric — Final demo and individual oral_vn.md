@@ -1,6 +1,6 @@
-# PA#6 — Final demo và vấn đáp cá nhân · rubric
+# PA06 — Bản dịch lịch sử của rubric 10 trang
 
-> Bản dịch tiếng Việt hỗ trợ tra cứu; [PDF gốc](PA%236%20rubric%20%E2%80%94%20Final%20demo%20and%20individual%20oral.pdf) là tài liệu có thẩm quyền. Đã đọc đủ 10/10 trang gốc bằng text extraction, không bị truncation. Thuật ngữ IT, paths và commands được giữ nguyên.
+> Bản này chỉ dùng để tra cứu [PDF cũ](../final-project/PA%236%20rubric%20%E2%80%94%20Final%20demo%20and%20individual%20oral.pdf). Để chuẩn bị thi tháng 01/2027, dùng [rubric 13 trang và mẫu báo cáo](README.md).
 
 CSC13114 · milestone dự án · nhóm tối đa 3 người · mỗi thành viên một điểm · 15% môn học · 100 điểm
 
