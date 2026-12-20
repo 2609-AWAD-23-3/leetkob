@@ -98,13 +98,19 @@ Nguồn: [AI-LOG T13](docs/evidence/PA05/T13/AI-LOG.md).
 - 13/12, Codex Computer Use trên preview `967e3c4`: lượt A2 đầu đọc nhầm phản hồi đăng nhập cũ của Swagger; kiểm `/auth/me` thấy phiên là Student Two, chạy lại đúng tài khoản thì nhận `404 submission-not-found`. [AI-LOG](docs/evidence/PA05/T15/AI-LOG.md)
 - 13/12, Claude Code qua Claude in Chrome: Vỹ đăng nhập từng tài khoản, assistant thao tác sáu bước, A1, A2 và TA lớp khác; mỗi lần gọi API trước khi chạy A1/A2 đều kiểm `/auth/me`. Kết quả khớp biên bản ([Issue #114](https://github.com/2609-AWAD-23-3/leetkob/issues/114#issuecomment-7675311461)).
 
+### Checker và kiểm tra bằng chứng (T16)
+
+Ngày 20/12, Codex hỗ trợ viết ca đối chứng, sửa nhận diện lời gọi C++ và hướng dẫn kiểm tra nhánh thoát sớm. Một lượt tại `627ff97` trừ oan một ca hợp lệ về thao tác tại chỗ. Sau sửa, ba lượt tại `03b15b8` đều không trừ oan trên hai bộ nội bộ. Phúc chấm lại artifact, Vượng kiểm nhãn và các ca che khuất tên. Codex tích hợp #178 từ `develop` vào #172 sau khi cả hai duyệt `aa256ca`. [Nhật ký T16](docs/evidence/PA05/T16/AI-LOG.md) và [bằng chứng](docs/evidence/PA05/T16/README.md) ghi các lượt kiểm tra và giới hạn.
+
 ### Hồ sơ và bản nộp (T11)
 
 Tool: Claude Code (`claude-opus-5-5`), phiên lead.
 Asked for: `PA5.md` đủ mục nộp bài, README và AI-LOG ghi model production và chi phí một lab, `SELF_ASSESSMENT_REPORT.md` theo rubric PA05.
 Kept: số chi phí lấy từ `load/RESULT.md` (metrics và `model_calls`), không ước lượng; điểm tự chấm có evidence cho từng dòng.
-Changed: link recording thêm ở commit ngay sau tag `pa5`, vì rubric yêu cầu quay sau khi tag.
+Kế hoạch ban đầu là thêm link recording bằng một commit sau tag `pa5`. Nhóm thay đổi cách bàn giao ngày 18/12.
 Rejected: mở PR riêng chỉ để tick checklist (Vỹ yêu cầu gộp vào PR của task); dời tag `pa5` lên commit có link recording.
 By hand: Vỹ chốt thứ tự đóng gói, quay recording, đóng zip và kèm `ACCESS.md`; Vượng review.
 
 Ngày 15/12, Codex kiểm tra `GET /version` và sửa mục 1 của `PA5.md` để phân biệt bản preview với các bước xác minh sau khi deploy `pa5`. [Nhật ký kiểm tra T11](docs/evidence/PA05/T11/AI-LOG.md) ghi kết quả và giới hạn kiểm chứng.
+
+Ngày 18/12, Codex thêm liên kết thư mục Google Drive do Vỹ cung cấp vào [mục 6.3 của PA5.md](PA5.md#63-walkthrough-recording) trước khi gắn tag. Truy cập không đăng nhập trả HTTP 200 và đúng tên thư mục. Sau khi triển khai `pa5`, nhóm cần quay, tải video lên và kiểm tra phát video không đăng nhập trước khi nộp.

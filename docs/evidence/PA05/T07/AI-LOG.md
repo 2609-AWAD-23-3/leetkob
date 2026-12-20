@@ -52,6 +52,13 @@ Mistakes caught:
 - Lần chạy script SSH đầu tiên dùng `docker compose exec -T` trong `bash -s` bị nuốt mất stdin nên ngắt giữa chừng; đổi sang ghi script tạm rồi xóa ngay sau khi chạy thì lấy đủ SHA-256 cả 17 bảng khớp 100%.
 By hand: Đọc kỹ comment của Vượng trên PR #137, chọn hướng kiểm tra đủ checksum và rà lại diff trước khi push lại nhánh.
 
+## 18/12/2026 — Diễn tập nâng cấp tài khoản cũ
+
+- **Tool** — OpenAI Codex, theo [review #172](https://github.com/2609-AWAD-23-3/leetkob/pull/172#pullrequestreview-6405105798).
+- **Changed** — Bước 2 trong [runbook](../../../deploy/pa05-runbook.md) dừng trước khi dọn DB tạm nếu thiếu bản ghi `0013_user_contact_details`, thiếu tài khoản mẫu hoặc dữ liệu tài khoản sau migrate khác trước. Đối chiếu bằng SHA-256 để tránh in dữ liệu cá nhân.
+- **Checks** — Trên nền `be99ef8` có bản sửa, `bash -n` cho Bước 2 trả 0. Chạy hai truy vấn trong hướng dẫn với PGlite và tài khoản giả từ `0008` đến `0013` đạt, exit 0. Với Compose mô phỏng, ca hợp lệ trả 0 và dọn DB. Ba ca thiếu tài khoản, thiếu migration và thay đổi tài khoản đều trả 1 trước bước dọn DB.
+- **Giới hạn** — Docker Desktop chưa chạy. Chưa dùng backup thật, chưa deploy hoặc xác minh DB trên VPS.
+
 ## Việc còn lại cho T07
 
 Còn bổ sung URL + tài khoản Viewer Grafana Cloud vào `ACCESS.md` sau khi làm T06, kiểm tra credit Azure VM trên portal bảo đảm chạy tới `31/12/2026`, nhờ Vượng (`@vinny2707`) kiểm tra chéo rollback + đăng nhập `ACCESS.md`, và redeploy đúng tag `pa5` vào `16/12`.

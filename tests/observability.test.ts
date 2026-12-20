@@ -3,9 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { trace } from '@opentelemetry/api';
+import { SpanKind, trace } from '@opentelemetry/api';
 import { FastifyInstrumentation } from '@opentelemetry/instrumentation-fastify';
-import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import {
   AggregationTemporality,
   DataPointType,
@@ -34,7 +33,10 @@ import {
   updateLabSpendMetricsSnapshot,
   updateQueueMetricsSnapshot,
 } from '../src/observability/index.js';
-import { initTelemetry } from '../src/observability/telemetry.js';
+import {
+  createHttpInstrumentation,
+  initTelemetry,
+} from '../src/observability/telemetry.js';
 
 const spanExporter = new InMemorySpanExporter();
 const spanProcessor = new SimpleSpanProcessor({ exporter: spanExporter });
@@ -54,7 +56,10 @@ const sdk = new NodeSDK({
   spanProcessors: [spanProcessor],
   metricReaders: [metricReader],
   logRecordProcessors: [logProcessor],
-  instrumentations: [new HttpInstrumentation(), new FastifyInstrumentation()],
+  instrumentations: [
+    await createHttpInstrumentation(),
+    new FastifyInstrumentation(),
+  ],
 });
 sdk.start();
 bindTelemetryMetrics();
@@ -250,6 +255,53 @@ test('real HTTP server creates span automatically and propagates trace via jobs.
     'Expected OTLP log records to carry submissionId and trace_id',
   );
 });
+
+for (const status of [200, 404]) {
+  test(`HTTP ${status}: exported spans omit raw path and query values`, async (t) => {
+    spanExporter.reset();
+    const app = createApp();
+    t.after(() => app.close());
+    const route = '/span-check/:id';
+    app.get(route, async () => ({ ok: true }));
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const prefix = status === 200 ? 'span-check' : 'unmatched';
+    const url = new URL(`/${prefix}/fixture-private-path`, address);
+    url.searchParams.set('studentNumber', 'fixture-private-camel');
+    url.searchParams.set('student_number', 'fixture-private-snake');
+    url.searchParams.set('email', 'fixture-private-email@example.invalid');
+
+    // Exercise both sides of the patched node:http transport on loopback.
+    const { default: http } = await import('node:http');
+    await new Promise<void>((resolve, reject) => {
+      http
+        .get(url, (res) => {
+          res.on('error', reject);
+          res.on('end', resolve);
+          res.resume();
+        })
+        .on('error', reject);
+    });
+    await spanProcessor.forceFlush();
+    const spans = spanExporter.getFinishedSpans();
+    const server = spans.find((span) => span.kind === SpanKind.SERVER);
+    assert.ok(server);
+    assert.equal(server.attributes['http.response.status_code'], status);
+    assert.equal(server.attributes['http.request.method'], 'GET');
+    assert.ok(server.attributes['leetkob.request_id']);
+    const client = spans.find((span) => span.kind === SpanKind.CLIENT);
+    assert.ok(client);
+    assert.equal(server.spanContext().traceId, client.spanContext().traceId);
+    for (const { name, attributes, events } of spans) {
+      for (const key of ['url.path', 'url.query', 'url.full']) {
+        assert.equal(attributes[key], undefined);
+      }
+      assert.doesNotMatch(
+        JSON.stringify({ name, attributes, events }),
+        /fixture-private/,
+      );
+    }
+  });
+}
 
 test('trace propagates from active HTTP span via jobs.trace_context when using inject', async (t) => {
   spanExporter.reset();

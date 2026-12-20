@@ -11,7 +11,7 @@ Nguồn: [rubric PA05](docs/reference/PA05/README.md), [plan PA05](docs/plans/PA
 - **URL giao diện (SPA):** `https://app.flytest.io.vn/app/`
 - **URL API & Health:** `https://app.flytest.io.vn/health` (`200 {"status":"ok"}`)
 - **Version endpoint:** `GET https://app.flytest.io.vn/version` (không yêu cầu đăng nhập, `Cache-Control: no-store`), trả `{ commit, shortCommit, tag, builtAt }` từ Docker build args `BUILD_COMMIT`, `BUILD_TAG`, `BUILD_BUILT_AT`. Thiếu `BUILD_COMMIT` trả `commit: "unknown"` (coi là deploy hỏng). Footer trên mọi màn hình `web/` hiển thị `shortCommit` và `tag`.
-- **Commit / Tag đang chạy (preview).** Lúc 16:45:43 ngày 15/12/2026 (giờ Việt Nam, UTC+7), `GET /version` trả HTTP 200 với `commit: f36864c8517d9739aa1219d716315d809a504147`, `shortCommit: f36864c` và `tag: null`. Bản nộp `pa5` chưa được triển khai tại thời điểm kiểm tra.
+- **Phiên bản nộp** được xác định bằng tag `pa5`. Xem [kết quả kiểm tra bản preview ngày 15/12](docs/evidence/PA05/T11/AI-LOG.md) để đối chiếu với bản triển khai sau khi gắn tag.
 - **Sau khi deploy bản nộp theo mục 2.2**, chạy `curl -fsS https://app.flytest.io.vn/version`. Kiểm tra `tag` là `pa5`, `commit` trùng kết quả `git rev-list -n 1 pa5` và chân trang hiển thị đúng `shortCommit` cùng tag. Kiểm tra riêng bảng `schema_migrations` trên cơ sở dữ liệu triển khai có bản ghi `0013_user_contact_details`. Giữ bản đã xác minh trong suốt thời gian chấm theo [T07](https://github.com/2609-AWAD-23-3/leetkob/issues/71).
 
 ---
@@ -29,7 +29,7 @@ Nguồn: [rubric PA05](docs/reference/PA05/README.md), [plan PA05](docs/plans/PA
 
 ### 2.2. Lệnh deploy một bước
 
-Chi tiết đầy đủ (gồm backup Postgres và diễn tập migration `0010` trên bản sao dữ liệu trước khi migrate thật) xem tại [`docs/deploy/pa05-runbook.md`](docs/deploy/pa05-runbook.md):
+Trước khi triển khai, làm theo [runbook PA05](docs/deploy/pa05-runbook.md) để sao lưu Postgres, diễn tập đến migration `0013_user_contact_details` và kiểm tra một tài khoản cũ trên DB tạm.
 
 ```bash
 cd ~/leetkob
@@ -135,4 +135,6 @@ Walkthrough dùng bài của student 2 vi phạm cả hai constraint: appeal kho
 
 ### 6.3. Walkthrough recording
 
-- _Link recording được thêm ở commit ngay sau tag `pa5`, vì rubric yêu cầu quay sau khi tag. Commit đó chỉ sửa `PA5.md`, không đổi code đang deploy._
+[Mở thư mục video walkthrough PA05 trên Google Drive](https://drive.google.com/drive/folders/17ReUKtSLa3qULXBjlSA0R4iD_8pOz6Hp?usp=sharing)
+
+Nhóm quay một video liên tục, tối đa 10 phút, gồm đủ sáu bước của tiêu chí 2 trên [trang công khai](https://app.flytest.io.vn/app/) sau khi gắn tag `pa5` và triển khai đúng commit của tag.
