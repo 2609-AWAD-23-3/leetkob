@@ -275,6 +275,9 @@ const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
     if (BUILTIN_TYPES.has(base.text)) return true;
     const before = tokens[k - 1];
     if (before === undefined) return true;
+    // Nhận ns::T &x = ... và ns::T &x{...}. Không coi :: là biên khai báo
+    // chung vì ns::flag && f(...) có thể là biểu thức gọi hàm.
+    if (isOp(before, '::')) return isOp(next, '=') || isOp(next, '{');
     if (before.kind === 'op') return BOUNDARY_OPS.has(before.text);
     return DECL_SPECIFIERS.has(before.text);
   }
@@ -312,15 +315,38 @@ interface Signature {
   lambda: boolean;
 }
 
+const findParenOpen = (tokens: readonly Token[], close: number): number => {
+  let depth = 0;
+  for (let j = close; j >= 0 && close - j <= 400; j -= 1) {
+    if (isOp(tokens[j], ')')) depth += 1;
+    else if (isOp(tokens[j], '(')) {
+      depth -= 1;
+      if (depth === 0) return j;
+    }
+  }
+  return -1;
+};
+
 /** Nếu `{` tại `brace` mở thân hàm/lambda thì trả tên tham số và lớp chứa (nếu định nghĩa ngoài lớp). */
 const signatureBefore = (
   tokens: readonly Token[],
   brace: number,
 ): Signature | null => {
   let k = brace - 1;
+  let open = -1;
   for (let guard = 0; guard < 16 && k >= 0; guard += 1) {
     const tok = tokens[k] as Token;
-    if (tok.kind === 'op' && tok.text === ')') break;
+    if (isOp(tok, ')')) {
+      const start = findParenOpen(tokens, k);
+      if (start < 0) return null;
+      // Bỏ qua noexcept(expr) để tìm danh sách tham số và capture của lambda.
+      if (tokens[start - 1]?.text === 'noexcept') {
+        k = start - 2;
+        continue;
+      }
+      open = start;
+      break;
+    }
     const specifier = tok.kind === 'id' && FUNCTION_SPECIFIERS.has(tok.text);
     const trailing =
       tok.kind === 'id' ||
@@ -328,20 +354,6 @@ const signatureBefore = (
         ['->', '::', '<', '>', '>>', '*', '&', '&&', ','].includes(tok.text));
     if (!specifier && !trailing) return null;
     k -= 1;
-  }
-  if (!isOp(tokens[k], ')')) return null;
-  let depth = 0;
-  let open = -1;
-  for (let j = k; j >= 0 && k - j <= 400; j -= 1) {
-    const tok = tokens[j] as Token;
-    if (isOp(tok, ')')) depth += 1;
-    else if (isOp(tok, '(')) {
-      depth -= 1;
-      if (depth === 0) {
-        open = j;
-        break;
-      }
-    }
   }
   if (open < 0) return null;
   const nameTok = tokens[open - 1];

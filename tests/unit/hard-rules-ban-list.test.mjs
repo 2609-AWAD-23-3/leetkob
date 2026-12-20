@@ -1137,6 +1137,76 @@ void f() {
   [10],
 );
 
+const referenceBlock = cpp`
+#include <algorithm>
+#include <string>
+namespace custom {
+  struct It {};
+  struct Word { It begin() { return {}; } It end() { return {}; } };
+  void reverse(It, It) {}
+}
+int main() {
+  std::string w;
+  custom::Word obj;
+  {
+    custom::Word &w = obj;
+    reverse(w.begin(), w.end());
+  }
+`;
+
+pass(
+  'ADL shadow: a qualified reference hides the outer string inside its block',
+  ['std::reverse'],
+  referenceBlock + '}',
+);
+
+violation(
+  'ADL shadow: the original string is visible again after the reference block',
+  ['std::reverse'],
+  referenceBlock + '  reverse(w.begin(), w.end());\n}',
+  [15],
+);
+
+violation(
+  'ADL shadow: a qualified flag before a logical AND does not declare the called algorithm',
+  ['std::is_sorted'],
+  cpp`
+#include <algorithm>
+#include <string>
+namespace config { bool enabled = true; }
+int main() {
+  std::string w;
+  if (config::enabled && is_sorted(w.begin(), w.end())) return 1;
+}
+`,
+  [6],
+);
+
+const capturedCallable = cpp`
+#include <algorithm>
+#include <string>
+void flip(std::string::iterator, std::string::iterator) {}
+int main() {
+  auto f = [reverse = flip]() noexcept(true) {
+    std::string w;
+    reverse(w.begin(), w.end());
+  };
+  f();
+`;
+
+pass(
+  'ADL shadow: a lambda with a noexcept expression calls its init-capture',
+  ['std::reverse'],
+  capturedCallable + '}',
+);
+
+violation(
+  'ADL shadow: the captured callable is out of scope after the lambda',
+  ['std::reverse'],
+  capturedCallable + '  std::string w;\n  reverse(w.begin(), w.end());\n}',
+  [11],
+);
+
 pass(
   'ADL: no inference for a different banned namespace or a qualified global call',
   ['app::sort', 'std::ranges::sort', 'std::reverse'],
