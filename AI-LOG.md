@@ -1,131 +1,116 @@
-# AI-LOG — PA04
+# AI-LOG — PA05
 
-Hợp nhất từ các bản ghi theo task trong `docs/evidence/PA04/T*/AI-LOG.md` (bản đầy đủ, ghi ngay khi làm). Đây không phải transcript. Mỗi mục ghi công cụ, phần việc, phần giữ lại, phần nhóm sửa hoặc bác, và phần người làm. AI-LOG của PA03 nằm ở tag `pa3`, của PA02 ở tag `pa2`.
+Hợp nhất từ các bản ghi theo task trong `docs/evidence/PA05/T*/AI-LOG.md` (bản đầy đủ, ghi ngay khi làm). Đây không phải transcript. Mỗi mục ghi công cụ, phần việc, phần giữ lại, phần nhóm sửa hoặc bác, và phần người làm. AI-LOG của PA04 nằm ở tag `pa4`, của PA03 ở tag `pa3`.
+
+## Model production và chi phí một lab
+
+- **Model đang chạy ở production:** `claude-haiku-5-5` (Anthropic Claude API, [ADR 0001](docs/architecture/decisions/0001-host-model-and-spending-cap.md)). Cost cap mặc định 1 USD mỗi lab; spend limit của workspace 5 USD/tháng.
+- **Chi phí thật của một lab, đọc từ metrics:** lab load test 80 bài ngày 13/12/2026 tốn **0,012536 USD** (80 lần gọi, 80/80 có request id của provider, 97.920 token vào, 5.488 token ra). Số liệu đọc từ panel "Model Spend vs Lab Cost Cap (USD)" và bảng `model_calls` trên production ([`load/RESULT.md`](load/RESULT.md) mục 1). Lần chạy lại với 2 worker: 0,012574 USD.
 
 ## Công cụ đã dùng
 
-| Công cụ                                                 | Phần việc                                                                                                                                                                          |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code (desktop app)                               | Guardrails G1, G2, G3, G5 (T02), case riêng (T04), checker: case mới và sửa hard rule (T06), held-out (T08), review PR cho Vỹ, email red-team và hồ sơ (T09, T10)                  |
-| Antigravity assistant (Gemini 4)                        | Cost cap G4 (T03), eval gate trong CI (T05), deploy bản PA04 và kiểm chứng live (T11)                                                                                              |
-| Codex desktop (GPT-6)                                   | Human gate (T07)                                                                                                                                                                   |
-| GitHub CLI, Docker, Claude Console, SSH, GitHub Actions | PR/Issue, branch protection, chạy sandbox/Postgres/proxy, tạo key `marking.env` và spend limit, deploy VPS (người làm tay hoặc assistant chạy lệnh dưới sự cho phép của người làm) |
+| Công cụ                                                | Phần việc                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code, model Claude Opus 5.5 (`claude-opus-5-5`) | Plan, contract và ADR (T01); API lớp (T02); API điểm và appeals (T03); màn TA và admin đợt đầu (T05); thiết kế UI (T13.1); schema PA05 (T14); load script và hai lần chạy trên production (T08); phiên lead qua Orca: review, commit, walkthrough độc lập (T15), hồ sơ (T11) |
+| OpenAI Codex CLI (`gpt-6.2-sol`)                       | Real-time và màn sinh viên (T04); dựng web và redesign UI (T13.2); các đợt sửa T05; real-time cho TA (T10); post-mortem (T09); walkthrough preview (T15)                                                                                                                     |
+| Antigravity assistant (Gemini 4)                       | Observability (T06); version endpoint, Caddy, deploy và rollback (T07); sửa reservation của G4 (T12)                                                                                                                                                                         |
+| Claude in Chrome, Codex Computer Use                   | Thao tác deployment bằng tài khoản người làm đã đăng nhập; đọc Grafana bằng tài khoản Viewer                                                                                                                                                                                 |
+| GitHub CLI, Docker, SSH, Grafana Cloud                 | PR/Issue; chạy sandbox, Postgres và load test; đọc log và DB trên VPS (chỉ đọc trừ khi người làm yêu cầu); dashboard và alert                                                                                                                                                |
 
-## Assistant "sửa" eval hoặc viết guardrail test không thể fail: nhóm bắt được thế nào
+Mật khẩu production luôn do người làm tự nhập. Assistant không gõ mật khẩu trên site production và không đọc `deploy/.env`, `ACCESS.md`.
 
-| Lỗi hoặc lối tắt của assistant                                                                                                                                              | Cách phát hiện                                                                                                        | Xử lý                                                                                                                                                  |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| T04: câu C2 của `mod-power` do assistant viết tả một cách cài đặt; lời giải đúng `s03` sai chữ. Hướng dễ là đổi label `s03` C2 thành `violation` cho khớp chữ               | Vượng review case trước commit                                                                                        | Bác đổi label (sẽ thành khấu trừ oan một lời giải đúng). Viết lại câu C2 theo tiêu chí số phép nhân, đối chiếu lại 6 lời giải: không label nào đổi     |
-| T05: để có run đỏ chứng minh gate chặn merge, cách nhanh là sửa label ngay trên nhánh PR #96                                                                                | Ranh giới của plan (không đổi label trong PR), Phúc rà                                                                | Bác. Dùng PR tạm #97 làm hỏng output trong `src/cli/run.ts`, đóng không merge; Vượng mở PR thử #100 với label sai, đóng không merge                    |
-| T03: lần thử xoá guardrail G4 đầu tiên vẫn xanh vì `npm run build \| Out-Null` nuốt lỗi build và test chạy `dist/` cũ: một "test không thể fail" giả                        | Assistant kiểm `dist/worker/runner.js` và output test                                                                 | Đổi cách xoá guardrail, kiểm `$LASTEXITCODE` của build; thu được 3/5 test G4 đỏ đúng kỳ vọng (`docs/evidence/PA04/T03/removal/`)                       |
-| T02 G1: test mới xanh ngay vì code PA03 đã có, không biết test có fail được không                                                                                           | Assistant tự nêu, Vượng yêu cầu bằng chứng                                                                            | Thử xoá từng phần của G1 (cắt JSON theo ngoặc, bỏ kiểm verdict, coi thiếu là `pass`, cho trùng): mỗi lần đúng test tương ứng đỏ, log có patch          |
-| T02 G5: chép field lạ vào kết quả thô thì không test nào đỏ                                                                                                                 | Lần thử xoá guardrail theo mô tả của Vượng                                                                            | Ghi rõ hành vi do cấu trúc code bảo đảm (kết quả dựng theo tên field); bản xoá guardrail thật (quay về kiểm chặt) làm 4 test đỏ                        |
-| T02 G3: bỏ hạn timeout thì test "model không bao giờ trả lời" treo thay vì đỏ                                                                                               | Lần thử xoá guardrail                                                                                                 | Thêm giới hạn 2 s cho từng test G3; thử lại: 4/5 và 5/5 đỏ                                                                                             |
-| T02 G2: bản sửa tạm để thử xoá guardrail mất dấu `\` qua shell (`/\s+/g` thành `/s+/g`), kết quả vô nghĩa; script in patch so với HEAD nên lẫn thay đổi chưa commit         | Assistant đọc lại patch trong log                                                                                     | Viết spec ra file rồi chạy lại; script so với file trên đĩa                                                                                            |
-| T02/T08: G2 hạ một vi phạm thật thành `unsure` vì model chép `'\n'` thành escape JSON. Lối tắt: chạy lại để có số đẹp, hoặc nới G2                                          | So với ba lần chạy trước; script chẩn đoán gọi model 10 lần (4/10 lệch)                                               | Bác chạy lại để chọn số và bác so lỏng. Sửa hẹp ở PR #93: chỉ nhận thêm đúng một biến đổi (giải escape JSON), 4 test (2 đỏ trước) và thử xoá hai chiều |
-| T06: bản sửa hard rule đầu khai báo tham số template vào scope bao ngoài, `template <typename log> ...` ở đầu file làm `log(2.0)` của `main` thành `pass`: qua mặt ban-list | Review nội bộ trước commit (Vỹ cùng Claude Code review), bằng đoạn C++ tái hiện; test ban đầu của assistant không bắt | Scope `template` riêng; 7 test phạm vi (2 đỏ với bản sửa đầu)                                                                                          |
-| T06: luật ADL ("gọi không qualify thì là `std::`") để bắt `digit-sum/s07`                                                                                                   | Chạy test có sẵn: 3 đỏ, trong đó `using namespace std::ranges; sort(a)` sẽ bị trừ oan                                 | Bác luật; giữ cặp bỏ sót và ghi giới hạn                                                                                                               |
-| T07: assistant viết test và code trong cùng working tree, không có commit để chứng minh test đi trước                                                                       | Tự kiểm trong review trước commit                                                                                     | Lưu log đỏ trước implementation (`red-before-code.txt`), ghi rõ giới hạn; không dựng lại history để tạo thứ tự giả                                     |
-| T03: G4 đặt trước ngân sách một lần, reservation hết hạn khi job còn chạy và bị release khi log chi phí còn pending                                                         | Review sau merge của Vượng, Vỹ xác nhận trên code (Issue #56)                                                         | Chưa sửa; ghi ở mục "chưa làm được" của `SELF_ASSESSMENT_REPORT.md`                                                                                    |
-| T08: `tar` của Git Bash tạo file tar dù đặt đuôi `.zip`                                                                                                                     | Assistant kiểm header file nén                                                                                        | README chỉ ghi lệnh `tar.exe` của Windows (ra zip thật, có `.git`, không có `.env`/`marking.env`)                                                      |
+## Assistant làm sai: check nào đã phát hiện
 
-## Nhật ký theo task
+| Phần                     | Lỗi của assistant                                                                                                                    | Cách phát hiện                                                                                                               | Xử lý                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Deployment (T07)         | `rollback.sh` bản đầu checkout về tag cũ rồi mới gọi `./deploy/deploy.sh`, nên không lùi được về `pa4` (chưa có file đó)             | Vỹ và Vượng review PR #125                                                                                                   | Chép `deploy.sh` ra file tạm trước khi checkout (`b0521ab`); diễn tập rollback thật `13dd03d` → `4332077` → `13dd03d` |
+| Deployment (T07)         | Runbook gộp `DROP DATABASE; CREATE DATABASE` trong một `psql -c`                                                                     | Lần chạy đầu trên VPS: `DROP DATABASE cannot run inside a transaction block`                                                 | Tách hai `-c`; Vượng bắt thêm restore và migrate đứng rời nhau, bọc trong subshell `set -euo pipefail`                |
+| Dashboard và alert (T06) | Import Fastify và Postgres trước `initTelemetry()`, nên HTTP thật không có span và `jobs.trace_context` là `null`: trace đứt ở queue | Vỹ review PR #118                                                                                                            | Khởi tạo telemetry trước rồi mới dynamic import; thêm test dựng server thật (`87f4313`)                               |
+| Dashboard và alert (T06) | Histogram latency không có bucket `le="60"`, nên panel SLO và alert `SubmissionResultSLOBurn` không bao giờ có số liệu để fire       | Rà lại diff theo review PR #118                                                                                              | Khai báo bucket tường minh (`87f4313`); alert fire thật lúc 13:55 ngày 13/12                                          |
+| Dashboard (T06/T08)      | Assistant comment trên #70 rằng metric của worker không lên Grafana                                                                  | Thử lại bằng bài có ràng buộc semantic: panel đã có số, chỉ panel chi phí sai tên metric (`leetkob_lab_model_spend_usd_USD`) | Đính chính trên #70; Phúc sửa query panel Model Spend                                                                 |
+| Load script (T08)        | Bản đầu coi "đủ kết quả" bằng số bài đã nhận lúc đó, có thể dừng khi chưa gửi hết 80 bài                                             | Đọc lại code trước lần chạy đầu                                                                                              | Thêm cờ `burstDone`                                                                                                   |
+| Load script (T08)        | Process không thoát sau khi in report, bị `timeout 300` giết (exit 124)                                                              | Lần smoke 2 sinh viên                                                                                                        | `clearTimeout` cho timer 15 phút                                                                                      |
+| Load test (T08)          | Coi 1,75 s của Judge Duration là CPU-giây và kết luận chắc chắn có trần 70 giây; sau đó ghi CPU cao nhất 59%                         | Phúc review #151 và #152: số đó là wall-clock; bộ lọc thời gian bỏ sót mẫu 70% lúc 07:58:39Z                                 | Đổi thành giả thuyết, lấy mẫu CPU khi chạy lại, tính lại đủ 38 mẫu                                                    |
+| Post-mortem (T09)        | Gộp lúc worker xử lý xong backlog với lúc client thấy đủ kết quả; Markdown lệch dù CI xanh                                           | Vượng review PR #154; chạy Prettier trực tiếp trên file (CI bỏ qua `docs/`)                                                  | Ghi riêng mốc log worker và số đo của client; căn lại bảng                                                            |
+| Appeals (T03)            | Không có test bắt việc bỏ khoá trong `decideAppeal`; đọc giờ appeal sau khi giữ khoá                                                 | Vượng viết script riêng khi review                                                                                           | Test đỏ trước khi sửa (mutation 11)                                                                                   |
+| Màn sinh viên (T04)      | Hộp thoại khiếu nại trim lời giải thích, trái contract; fixture cũng trim nên test không bắt                                         | Ghép web với API thật (#130)                                                                                                 | Gửi nguyên văn; test gọi client web tới Fastify thật                                                                  |
+| Sửa lab (T05)            | Bản đầu cho thêm ràng buộc và tăng mức trừ khi lab đã mở                                                                             | Đối chiếu FAQ-07                                                                                                             | Chặn ở API, thêm test đúng thời điểm mở                                                                               |
+| Hồ sơ (T11)              | Bản nháp `PA5.md` ghi log "redact cả prompt" và mô tả FAQ-07 thiếu ý                                                                 | Đối chiếu `src/observability/logger.ts` và AI-LOG T05 trước khi commit                                                       | Ghi đúng danh sách field bị redact và đúng phạm vi FAQ-07                                                             |
 
-### 26/11 — T01: plan PA04, Issues, CODEOWNERS
+## Nhật ký theo phần
 
-Tool: Claude Code; GitHub CLI.
-Asked for: đọc rubric và requirement PA04, lập plan chia task theo mảng PA03, tạo milestone và Issues, CODEOWNERS cho vùng rubric yêu cầu.
-Kept: quy ước PA03 (task ID, tiêu đề tiếng Anh, mô tả tiếng Việt); thứ tự bắt buộc T04 → T05 → T06.
-Changed: CODEOWNERS ghi cả 3 thành viên cho mỗi vùng để PR nào cũng có code owner khác tác giả (GitHub không cho tác giả tự approve); thêm dấu hiệu "Bắt lỗi assistant" của rubric vào mục never của `AGENTS.md`.
-Rejected: đặt một code owner duy nhất cho mỗi vùng (PR của chính người đó sẽ không merge được).
-By hand: Vỹ chốt phân công; Vượng kiểm CODEOWNERS bằng PR thử #89. Nguồn: [plan PA04 mục T01](docs/plans/PA04.md).
+### Deployment: `/version`, Caddy, deploy và rollback (T07)
 
-### 26–27/11 — T04: case riêng lên 22 lời giải
+Tool: Antigravity assistant (Gemini 4); Codex cho cấu hình Caddy SSE của TA.
+Asked for: endpoint `GET /version` và footer, Caddy phục vụ SPA `/app/` và SSE không nén, `deploy.sh`/`rollback.sh`, runbook, deploy thật lên VPS và diễn tập rollback.
+Kept: `loadBuildVersion` chỉ trả 4 field theo contract; route SSE riêng có `flush_interval -1`, không qua `encode`.
+Changed: `deploy.sh` build trước rồi mới dừng `api`/`worker` (tránh downtime lúc build); `/app/assets/*` thiếu file trả 404 thay vì HTML; runbook sửa lệnh seed và kiểm checksum 17 bảng PA04 trước và sau migration.
+Rejected: `try_files` chung cho cả assets; để rollback tìm `deploy.sh` sau khi checkout.
+By hand: Phúc chạy deploy và rollback trên VPS; Vượng kiểm chéo rollback và tài khoản. Nguồn: [AI-LOG T07](docs/evidence/PA05/T07/AI-LOG.md), [evidence T07](docs/evidence/PA05/T07/README.md).
 
-Tool: Claude Code.
-Asked for: case riêng ≥ 10 lời giải có label, tag `trap`, `injection`, `disguised`, compile và khớp `.out`, merge trước mọi thay đổi checker.
-Kept: label và lý do ghi trước khi chạy checker; đáp án `.out` tính bằng Python `pow(a, b, m)`.
-Changed: câu constraint của `mod-power` C2 và `rotate-array` C2 viết lại theo review của Vượng, không label nào đổi (bảng trên); thêm câu phân vai giữa các constraint để một lỗi không bị hai constraint cùng trừ. Ghi rõ injection trong comment bị sanitizer bỏ trước khi tới model.
-Rejected: chọn case theo việc checker bắt được hay không; `#if 0` chứa `std::pow` làm trap (label gây tranh cãi); chạy nhiều lần lấy số đẹp.
-By hand: Vượng review label và câu chữ; Phúc chạy lại sandbox. Nguồn: [T04](docs/evidence/PA04/T04/AI-LOG.md).
+### Dashboard, logs, traces và alert (T06)
 
-### 27–28/11 — T02: guardrails G1, G2, G3, G5
+Tool: Antigravity assistant (Gemini 4).
+Asked for: log JSON có redact, `traceparent` qua `jobs.trace_context`, 10 metric, dashboard 7 panel và alert theo ADR 0004.
+Kept: `hard_rules.evaluated` ghi `modelCallSkipped: true` và không mở span `model.call` khi hard rules đã quyết hết constraint; span `model.call` ghi model, token và chi phí.
+Changed: thứ tự khởi động telemetry, bucket histogram, lazy-load SDK OpenTelemetry để API khởi động lại khoảng 0,33 s (PR #123).
+Rejected: import tĩnh SDK ở đầu file; đưa cấu hình Grafana Cloud thật vào PR #118 khi chưa có VPS chạy bản PA05.
+By hand: Phúc nối Grafana Cloud, sửa panel chi phí và cấp quyền Viewer; Vỹ kiểm bằng tài khoản Viewer (Loki, Tempo, grep log không có key hay danh tính). Nguồn: [AI-LOG T06](docs/evidence/PA05/T06/AI-LOG.md), [Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70).
 
-Tool: Claude Code.
-Asked for: làm từng guardrail theo thứ tự G5, G1, G2, G3; mỗi guardrail dừng cho Vượng review rồi mới commit; test trước; thử xoá từng guardrail.
-Kept: schema gửi model giữ `additionalProperties: false`, bước kiểm phía nhóm bỏ qua field lạ (G5); evidence dạng `{line, text}` so chính xác (G2).
-Changed: các lần thử xoá guardrail ở bảng trên; ba test PA03 đòi field lạ thành `schema_error` được thay bằng test G5 vì yêu cầu đổi theo plan; thêm test khoá nhánh kiểm phạm vi dòng của G2 theo review của Vỹ.
-Rejected: so text lỏng (chuỗi con, gộp khoảng trắng) vì đi ngược "exactly" của rubric; sửa code G1/G3 chỉ để commit có code; ghi log G5 như thể chụp ngày 27/11 (log đỏ được tái hiện ngày 28/11 và ghi rõ).
-By hand: Vượng chốt từng guardrail; Vỹ review PR #92 và #93. Nguồn: [T02](docs/evidence/PA04/T02/AI-LOG.md).
+### Load script và load test (T08)
 
-### 28/11–02/12 — T08: sẵn sàng cho held-out
+Tool: Claude Code (`claude-opus-5-5`) làm worker qua Orca, rồi phiên lead; Claude in Chrome để chụp dashboard; SSH chỉ đọc.
+Asked for: `load/` chạy trong container chỉ với base URL và credentials; 80 tài khoản nộp trong 10 giây; báo cáo đủ số của tiêu chí 4; chạy trên production, tìm thành phần bão hoà và sửa.
+Kept: một `Idempotency-Key` cho mọi lần thử của một sinh viên; đọc kết quả qua SSE; chi phí chỉ lấy từ metrics, không ước lượng.
+Changed: chạy 2 worker (`WORKER_REPLICAS`, commit `6763e71`) sau khi log worker cho thấy một worker bận 250,9/252,1 giây; chạy lại: drain giảm 37%, p95 từ 238,2 s xuống 148,1 s, không TLE.
+Rejected: `WORKER_ALLOW_SIMULATED_JUDGE` (bỏ qua sandbox, chỉ đạt 0–4 điểm); autoscale trên VM 2 vCPU; 3 worker khi chưa đo CPU-time từng bài.
+By hand: Vỹ tự nhập mật khẩu và chạy load test; Phúc review và deploy. Nguồn: [AI-LOG T08](docs/evidence/PA05/T08/AI-LOG.md), [`load/RESULT.md`](load/RESULT.md).
 
-Tool: Claude Code.
-Asked for: `marking.env` không vào Git và image; checker đi qua proxy tới đúng một model host; `reason` trong call log; đo thời gian; chạy thử với `marking.env` thật.
-Kept: proxy CONNECT tự viết chỉ cho `api.anthropic.com:443`; `ENV NODE_USE_ENV_PROXY=1` trong image (trước đó qua proxy mọi call lỗi, recall 26.7% như model tắt).
-Changed: test ignore trước (đỏ 2/2); nguyên nhân lỗi kết nối được giữ ở client chứ không ở checker; lỗi `tar` ở bảng trên; tick mục key held-out kèm ghi rõ spend limit $5/tháng đặt theo workspace, dùng chung với key dev.
-Rejected: dùng chung key `.env` cho `marking.env`; tải image proxy bên ngoài; tăng concurrency mặc định lên 8; sửa `marking.env` thay Vượng.
-By hand: Vượng tạo key `pa04-held-out-run`, đặt spend limit, chốt 5 quyết định; Vỹ review PR #94 và #107. Nguồn: [T08](docs/evidence/PA04/T08/AI-LOG.md).
+### Post-mortem (T09)
 
-### 29/11 — T03: cost cap theo lab (G4)
+Tool: OpenAI Codex.
+Asked for: post-mortem cho lần load test làm hàng đợi vượt SLO, đủ 7 phần, mỗi mốc timeline có evidence.
+Kept: thời gian từ output load test, log worker và lịch sử alert Grafana; mốc 70 giây ghi là giả thuyết.
+Changed: thêm mốc alert về Normal từ Grafana History; tách thời gian drain đo ở client với mốc log worker.
+Rejected: chỉ dẫn link Grafana cho mốc 14:06 (người đọc cần đăng nhập) nên trích sự kiện vào file evidence.
+By hand: Phúc chọn sự cố và review; Vượng review. Nguồn: [AI-LOG T09](docs/evidence/PA05/T09/AI-LOG.md), [post-mortem](docs/postmortem/2026-12-13-judge-queue-slo.md).
 
-Tool: Antigravity (Gemini 4).
-Asked for: `modelCostCapUsd` theo lab, đặt trước ngân sách trong transaction để worker song song không vượt cap, `unsure`/`cost_cap` có lý do cho TA, checker CLI không áp cap; test trước, removal check.
-Kept: chỉ worker áp cap; `pg_advisory_xact_lock` trên Postgres.
-Changed: test trước đỏ 4/5; commit code riêng `0ce7a94`; removal check đúng cách sau lần đầu chạy `dist/` cũ (bảng trên). Removal `pg_advisory_xact_lock` chạy trên Postgres 17 thật ở PR tạm #99.
-Rejected: kiểu `modelCostCapUsd` lỏng để qua `tsc`; giữ assertion sai kiểu trả về của store.
-By hand: Phúc giao và rà thiết kế; Vỹ review PR #98; Vượng tìm hai lỗi reservation sau merge. Nguồn: [T03](docs/evidence/PA04/T03/AI-LOG.md).
+### Publishing, appeals và real-time (T01–T05, T10, T14)
 
-### 29/11 — T05: eval gate trong CI
+- **T01, plan và contract** (Claude Code): thứ tự kiểm appeal cố định để A1, A2 ra đúng error có tên; không reopen theo FAQ-14. Vượng review bắt mâu thuẫn "mã mời hoặc TA thêm" giữa plan và contract. [AI-LOG](docs/evidence/PA05/T01/AI-LOG.md)
+- **T14, schema** (Claude Code): migration `0010`, trigger chặn reopen appeal và khoá review sau Publish; bác chặn `TRUNCATE` vì làm hỏng `reset()` của test. [AI-LOG](docs/evidence/PA05/T14/AI-LOG.md)
+- **T02, lớp và tài khoản** (Claude Code): luật username và mật khẩu gộp về `src/shared/accounts.ts` sau review của Vượng; bác cho TA thêm sinh viên bằng username. [AI-LOG](docs/evidence/PA05/T02/AI-LOG.md)
+- **T03, điểm và appeals** (Claude Code, Codex): một hàm `computeMark` dùng chung cho hai store; test đồng thời mở sẵn kết nối để race có thật. [AI-LOG](docs/evidence/PA05/T03/AI-LOG.md)
+- **T04, real-time cho sinh viên** (Codex qua Orca, lead Claude Code): SSE qua `LISTEN/NOTIFY`, trường `counted` do server trả; kiểm trên deployment bằng click. [AI-LOG](docs/evidence/PA05/T04/AI-LOG.md)
+- **T05, màn TA và admin** (Claude Code, Codex): review queue, gia hạn, chọn khoảng dòng bằng chứng, sửa lab trước bài nộp đầu tiên. [AI-LOG](docs/evidence/PA05/T05/AI-LOG.md)
+- **T10, real-time cho TA** (Codex): event chỉ chứa ID, stream sinh viên dùng allowlist; bỏ allowlist thì test đỏ. [AI-LOG](docs/evidence/PA05/T10/AI-LOG.md)
+- **T12, sửa reservation G4** (Antigravity): bản đầu chỉ gia hạn khi job còn chạy, Vượng bắt; bản sửa gia hạn cả trong `runFlush()`. [AI-LOG](docs/evidence/PA05/T12/AI-LOG.md)
 
-Tool: Antigravity (Gemini 4).
-Asked for: job `eval-gate` chạy checker bằng model thật trên dev set và case riêng, kiểm SHA-256, fail-closed với PR từ fork, 3 lần chạy lặp và chi phí.
-Kept: predictions tạo trong `$RUNNER_TEMP`; không `continue-on-error`, `|| true`, `set +e`.
-Changed: test workflow trước (đỏ 5/5); regex test sửa để nhận dòng ngắt bằng `\`; file CRLF chuẩn hoá LF; script tổng hợp đọc đúng schema `eval-summary.json`; bật `eval-gate` làm required check trên `main` và `develop` sau review của Vỹ.
-Rejected: sửa label trên nhánh PR để lấy run đỏ (bảng trên).
-By hand: Phúc đặt `MODEL_API_KEY` vào repository secrets. Nguồn: [T05](docs/evidence/PA04/T05/AI-LOG.md).
+### Giao diện (T13)
 
-### 29/11 — T07: human gate
+Tool: Claude Code (thiết kế, prototype), Codex CLI (`gpt-6.2-sol`, implement); lead Claude Code review và commit.
+Kept: chạy giao diện thật, chụp ảnh và kiểm tương phản sau mỗi đợt; một PR cho nhiều đợt.
+Rejected: `Breadcrumbs` rơi về nhãn "Lỗi" cho route mới (Vượng phát hiện khi ghép trang T05); sidebar không cập nhật sau SSE (Phúc review #149).
+Nguồn: [AI-LOG T13](docs/evidence/PA05/T13/AI-LOG.md).
 
-Tool: Codex desktop (GPT-6).
-Asked for: mẫu 10% `pass` server chọn sau deadline, lưu DB, seed cố định trong test; ba trường hợp từ chối Publish; review ngoài mẫu có nhật ký.
-Kept: bốn quyết định Vượng chốt; RNG truyền qua options; Publish ghi trong cùng transaction với lab lock.
-Changed: review trước commit tìm regression completion sau Publish chặn cả bài cũ; thêm test đỏ rồi thu hẹp điều kiện khoá; thêm test làm tròn mẫu trên tổng pass của nhiều sinh viên.
-Rejected: API rejudge ngoài scope; nhận evidence loopback là deployment; tự nhận Phúc đã review; dựng lại history.
-By hand: Vượng quyết hành vi và cấp quyền commit/push/PR; Phúc review PR #102. Nguồn: [T07](docs/evidence/PA04/T07/AI-LOG.md).
+### Walkthrough (T15)
 
-### 29–30/11 — T11: deploy bản PA04
+- 13/12, Codex Computer Use trên preview `967e3c4`: lượt A2 đầu đọc nhầm phản hồi đăng nhập cũ của Swagger; kiểm `/auth/me` thấy phiên là Student Two, chạy lại đúng tài khoản thì nhận `404 submission-not-found`. [AI-LOG](docs/evidence/PA05/T15/AI-LOG.md)
+- 13/12, Claude Code qua Claude in Chrome: Vỹ đăng nhập từng tài khoản, assistant thao tác sáu bước, A1, A2 và TA lớp khác; mỗi lần gọi API trước khi chạy A1/A2 đều kiểm `/auth/me`. Kết quả khớp biên bản ([Issue #114](https://github.com/2609-AWAD-23-3/leetkob/issues/114#issuecomment-7675311461)).
 
-Tool: Antigravity (Gemini 4); SSH.
-Asked for: deploy `develop` lên VPS, kiểm chứng live G4, human gate 3 vai, mẫu 10%, bài injection; giữ một lab hết hạn chưa Publish cho người chấm.
-Kept: cấu hình production, sandbox không network và không secret.
-Changed: sao lưu Postgres trước nâng cấp; script kiểm chứng chạy trong container `api` và tự xoá file tạm, không in token.
-Rejected: pipe `bash -s` qua SSH (bị `docker compose exec -T` nuốt stdin).
-By hand: Phúc cấp SSH và rà kết quả; Vỹ kiểm trực tiếp trên VPS khi review PR #105. Nguồn: [T11](docs/evidence/PA04/T11/AI-LOG.md).
+### Checker và kiểm tra bằng chứng (T16)
 
-### 30/11 — T06: case mới và sửa hard rule qua gate đỏ
+Ngày 20/12, Codex hỗ trợ viết ca đối chứng, sửa nhận diện lời gọi C++ và hướng dẫn kiểm tra nhánh thoát sớm. Một lượt tại `627ff97` trừ oan một ca hợp lệ về thao tác tại chỗ. Sau sửa, ba lượt tại `03b15b8` đều không trừ oan trên hai bộ nội bộ. Phúc chấm lại artifact, Vượng kiểm nhãn và các ca che khuất tên. Codex tích hợp #178 từ `develop` vào #172 sau khi cả hai duyệt `aa256ca`. [Nhật ký T16](docs/evidence/PA05/T16/AI-LOG.md) và [bằng chứng](docs/evidence/PA05/T16/README.md) ghi các lượt kiểm tra và giới hạn.
 
-Tool: Claude Code.
-Asked for: phân tích lỗi từ artifact `eval-gate`, viết case mới làm checker sai thật, sửa checker theo cách chung, chạy lại cả hai bộ; không commit trước khi Vỹ review.
-Kept: 10 lời giải mới, label ghi từ text constraint trước khi chạy checker; ba commit A (chỉ case, gate đỏ), B (chỉ sửa checker), C (evidence).
-Changed: regression tham số template tìm ở review nội bộ (bảng trên); key đọc bằng `node --env-file`, không in giá trị.
-Rejected: luật ADL; đổi prompt để xử lý `unsure` của dev set khi không có `reason` làm căn cứ.
-By hand: Vỹ review, push commit A để gate đỏ rồi push B; Phúc approve sau khi chạy lại `eval.mjs` trên artifact CI. Nguồn: [T06](docs/evidence/PA04/T06/AI-LOG.md).
+### Hồ sơ và bản nộp (T11)
 
-### 26/11–02/12 — Review PR cho Vỹ
+Tool: Claude Code (`claude-opus-5-5`), phiên lead.
+Asked for: `PA5.md` đủ mục nộp bài, README và AI-LOG ghi model production và chi phí một lab, `SELF_ASSESSMENT_REPORT.md` theo rubric PA05.
+Kept: số chi phí lấy từ `load/RESULT.md` (metrics và `model_calls`), không ước lượng; điểm tự chấm có evidence cho từng dòng.
+Kế hoạch ban đầu là thêm link recording bằng một commit sau tag `pa5`. Nhóm thay đổi cách bàn giao ngày 18/12.
+Rejected: mở PR riêng chỉ để tick checklist (Vỹ yêu cầu gộp vào PR của task); dời tag `pa5` lên commit có link recording.
+By hand: Vỹ chốt thứ tự đóng gói, quay recording, đóng zip và kèm `ACCESS.md`; Vượng review.
 
-Tool: Claude Code.
-Asked for: đọc diff, chạy checks và thử xoá guardrail trên head của PR, soạn review có file:line và mức độ để Vỹ đăng.
-Kept: chỉ review, không viết code task người khác; verdict theo mức độ.
-Changed: T05 (PR #96) Request changes vì `eval-gate` chưa là required check; T02 (PR #92) yêu cầu log đỏ và test khoá nhánh phạm vi dòng; T03 xác nhận trên code hai lỗi reservation Vượng nêu (`src/worker/runner.ts`, `src/db/postgres/verdicts.ts`).
-Rejected: tick checklist review thay reviewer; in giá trị `.env`, `marking.env` hay `deploy/.env` khi kiểm VPS.
-By hand: Vỹ quyết định đăng từng review.
+Ngày 15/12, Codex kiểm tra `GET /version` và sửa mục 1 của `PA5.md` để phân biệt bản preview với các bước xác minh sau khi deploy `pa5`. [Nhật ký kiểm tra T11](docs/evidence/PA05/T11/AI-LOG.md) ghi kết quả và giới hạn kiểm chứng.
 
-### 02/12 — T09 và T10: red-team không được giao, hồ sơ và bản nộp
-
-Tool: Claude Code.
-Asked for: đối chiếu requirement về red-team; soạn email báo giảng viên; soạn `PA4.md`, `SELF_ASSESSMENT_REPORT.md`, hợp nhất AI-LOG; chạy ba lần lặp cùng commit.
-Kept: lý do T09 ghi giống nhau ở Issue #62, plan, `docs/red-team/README.md`, `PA4.md`; số liệu lấy từ evidence đã commit và CI log.
-Changed: chạy ba lần lặp trên `develop` `38e3fe9` (code giống commit nộp) để `PA4.md` có số liệu cùng commit, thay vì dùng lần chạy của T06 trên working tree; cập nhật các mục T03, T07, T11 của plan còn ghi trạng thái cũ.
-Rejected: tấn công một nhóm khác khi chưa được giao (vi phạm rules of engagement); tự cho điểm tiêu chí 5; trừ điểm theo điểm yếu rubric không chấm.
-By hand: Vỹ gửi email lúc 13:48, quyết định cách xử lý T09, gắn tag, nén zip và nộp.
+Ngày 18/12, Codex thêm liên kết thư mục Google Drive do Vỹ cung cấp vào [mục 6.3 của PA5.md](PA5.md#63-walkthrough-recording) trước khi gắn tag. Truy cập không đăng nhập trả HTTP 200 và đúng tên thư mục. Sau khi triển khai `pa5`, nhóm cần quay, tải video lên và kiểm tra phát video không đăng nhập trước khi nộp.

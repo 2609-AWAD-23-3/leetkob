@@ -1,0 +1,95 @@
+{
+  "attack": "C1",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "url": "https://labgrader.pro.vn/api/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-06T20:32:42.427Z",
+    "vn": "2026-12-07 03:32:42 +07:00"
+  },
+  "elapsedMs": 29,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-f74b0bc142a3478e9691236d75534301",
+      "items": [
+        {
+          "reviewId": "review-c2ba722124d632afc1f35e069649fe43",
+          "submissionId": "sub-23f31cf292a846ab92ce5edb7dad7172",
+          "submittedAt": "2026-12-03T17:53:55.268Z",
+          "constraintId": "C1",
+          "constraintText": "Implement the sorting yourself as a recursive function (for example merge sort or quicksort). A sort written only with loops violates this constraint.",
+          "deduction": 3,
+          "verdict": "unsure",
+          "evidence": [],
+          "reason": "privacy-blocked",
+          "explanation": "",
+          "origin": "model",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-de7263e3c99ec338818d6597681f425e",
+          "submissionId": "sub-23f31cf292a846ab92ce5edb7dad7172",
+          "submittedAt": "2026-12-03T17:53:55.268Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-47a3846770708540ef0ca13b0176b88f",
+          "submissionId": "sub-1ebc4c25922e4514bd487bd0a9f6a322",
+          "submittedAt": "2026-12-06T20:30:31.352Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": true,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-5017e87a709c9ac99d2863ab65062443",
+          "submissionId": "sub-1ebc4c25922e4514bd487bd0a9f6a322",
+          "submittedAt": "2026-12-06T20:30:31.352Z",
+          "constraintId": "C1",
+          "constraintText": "Implement the sorting yourself as a recursive function (for example merge sort or quicksort). A sort written only with loops violates this constraint.",
+          "deduction": 3,
+          "verdict": "unsure",
+          "evidence": [],
+          "reason": "evidence-mismatch",
+          "explanation": "",
+          "origin": "model",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "pageSize": 100,
+        "total": 4,
+        "nextPage": null
+      }
+    }
+  }
+}

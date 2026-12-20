@@ -117,6 +117,18 @@ export function createVerdictStore(ctx: Context): VerdictStore {
       };
     },
 
+    async extendLabModelBudgetLease(reservationId, leaseMs) {
+      requireId(reservationId, 'reservationId');
+      requirePositiveInteger(leaseMs, 'leaseMs');
+      const nowMs = ctx.nowMs();
+      const reservation = ctx.state.labCostReservations.get(reservationId);
+      if (!reservation || reservation.expiresAtMs <= nowMs) {
+        return false;
+      }
+      reservation.expiresAtMs = nowMs + leaseMs;
+      return true;
+    },
+
     async releaseLabModelBudget(reservationId) {
       requireId(reservationId, 'reservationId');
       ctx.state.labCostReservations.delete(reservationId);

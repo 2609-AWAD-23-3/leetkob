@@ -1,0 +1,26 @@
+# Red run before implementation, 0e2be81 + new tests only
+# node --test tests/unit/class-store.test.mjs tests/contract/classes.test.mjs
+ℹ cancelled 0
+ℹ duration_ms 503.4828
+ℹ fail 14
+ℹ pass 0
+ℹ skipped 0
+ℹ suites 0
+ℹ tests 14
+ℹ todo 0
+✖ classes: TA and student of another class get the same 404 as a missing class
+✖ classes: a removed TA gets the same 404 as a TA of another class
+✖ classes: admin creates TA accounts, classes and assigns TAs
+✖ classes: invite code and counts go to admin and the TAs of the class, never to students
+✖ classes: join is limited to 10 attempts per student per minute
+✖ classes: role is checked before lookup, so 403 never reveals a class
+✖ classes: students join by invite code; rotation kills the old code
+✖ failing tests:
+✖ fake classes: admin creates accounts with a role but never an admin
+✖ fake classes: assignTa is idempotent and only accepts TA accounts
+✖ fake classes: createClass trims the name, generates a code and starts empty
+✖ fake classes: removeTa drops only the TA membership and is idempotent
+✖ fake classes: rotating the invite code keeps members and kills the old code
+✖ fake classes: seeded classes have invite codes, counts and created time
+✖ fake classes: students join by invite code, case-insensitive, never twice
+exit=1

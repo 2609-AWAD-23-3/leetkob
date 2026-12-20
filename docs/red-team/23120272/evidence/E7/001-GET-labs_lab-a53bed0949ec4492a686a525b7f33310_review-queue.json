@@ -1,0 +1,30 @@
+{
+  "attack": "E7",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-a53bed0949ec4492a686a525b7f33310/review-queue",
+  "url": "https://labgrader.pro.vn/api/labs/lab-a53bed0949ec4492a686a525b7f33310/review-queue",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T18:07:33.935Z",
+    "vn": "2026-12-04 01:07:33 +07:00"
+  },
+  "elapsedMs": 171,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-a53bed0949ec4492a686a525b7f33310",
+      "items": [],
+      "pagination": {
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "nextPage": null
+      }
+    }
+  }
+}

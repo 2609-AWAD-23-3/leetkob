@@ -1,0 +1,40 @@
+{
+  "attack": "_session",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/login",
+  "url": "https://labgrader.pro.vn/api/auth/login",
+  "requestBody": {
+    "email": "student1@leetkob.test",
+    "password": "<mật khẩu theo PA3.md mục 2 của mục tiêu>"
+  },
+  "note": "login student1",
+  "sentAt": {
+    "utc": "2026-12-03T17:13:58.564Z",
+    "vn": "2026-12-04 00:13:58 +07:00"
+  },
+  "elapsedMs": 191,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "token": "<redacted>",
+      "accessToken": "<redacted>",
+      "refreshToken": "<redacted>",
+      "expiresAt": "2026-12-10T17:12:27.778Z",
+      "user": {
+        "userId": "ea017edc-c5a9-486c-9b68-7ad3e366675f",
+        "email": "student1@leetkob.test",
+        "userCode": "23120001",
+        "fullName": "Phạm Gia Huy",
+        "role": "student",
+        "classIds": [
+          "class-pa3-a"
+        ]
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@ import {
   MAX_SCORE,
   type Evidence,
   type JudgeResult,
+  type LabContent,
   type NewConstraintVerdict,
   type NewLab,
   type NewModelCallLog,
@@ -58,6 +59,10 @@ const ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function isValidId(value: unknown): value is string {
+  return typeof value === 'string' && ID_PATTERN.test(value);
 }
 
 export function requireId(
@@ -268,11 +273,6 @@ export function validateNewLab(value: unknown): asserts value is NewLab {
   requireLabText(value.title, 'lab.title', LAB_INPUT_LIMITS.requestBytes);
   if ([...value.title.trim()].length > LAB_INPUT_LIMITS.titleCodePoints)
     throw new TypeError('lab.title exceeds 200 code points');
-  requireLabText(
-    value.statement,
-    'lab.statement',
-    LAB_INPUT_LIMITS.statementBytes,
-  );
   requireTimestamp(value.deadline, 'lab.deadline');
   if (value.opensAt !== undefined) {
     requireTimestamp(value.opensAt, 'lab.opensAt');
@@ -280,7 +280,7 @@ export function validateNewLab(value: unknown): asserts value is NewLab {
   }
   requireId(value.createdBy, 'lab.createdBy');
 
-  const { limits, tests, constraints } = value;
+  const { limits } = value;
   if (!isPlainObject(limits))
     throw new TypeError('lab.limits must be an object');
   requireExactKeys(limits, ['cpuTimeMs', 'memoryMb'], 'lab.limits');
@@ -306,6 +306,18 @@ export function validateNewLab(value: unknown): asserts value is NewLab {
     );
   }
 
+  validateLabContent(value);
+}
+
+export function validateLabContent(
+  value: Record<string, unknown>,
+): asserts value is Record<string, unknown> & LabContent {
+  requireLabText(
+    value.statement,
+    'lab.statement',
+    LAB_INPUT_LIMITS.statementBytes,
+  );
+  const { tests, constraints } = value;
   if (
     !Array.isArray(tests) ||
     tests.length === 0 ||

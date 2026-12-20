@@ -1,0 +1,33 @@
+# Direct requests: server-side checks behind the hidden buttons (PA05-T05)
+# Local API at 127.0.0.1:3000, PostgreSQL 17, seed demo accounts; lab created on screen by ta01 (demo-class-1).
+# 2026-12-06T21:51:55Z  source 7366649 + uncommitted T05 web changes (backend unchanged)
+admin      GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/review-queue      -> 403 forbidden
+admin      GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/marks             -> 403 forbidden
+admin      POST   /labs/8b7b0352-8935-4734-9f93-87dad5370a97/publish           -> 403 forbidden
+admin      POST   /classes/demo-class-1/labs                                   -> 403 forbidden
+admin      POST   /submissions/14469652-9336-4e2c-b72b-d62c677e03dd/mark-adjustments -> 403 forbidden
+student    GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/review-queue      -> 403 forbidden
+student    GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/review-items      -> 403 forbidden
+student    POST   /labs/8b7b0352-8935-4734-9f93-87dad5370a97/publish           -> 403 forbidden
+student    GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/marks             -> 403 forbidden
+student    GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/appeals           -> 403 forbidden
+student    GET    /admin/classes                                               -> 403 forbidden
+student    POST   /admin/users                                                 -> 403 forbidden
+student    POST   /admin/classes/demo-class-1/invite-code                      -> 403 forbidden
+student    GET    /classes/demo-class-1/students                               -> 403 forbidden
+ta01       GET    /admin/classes                                               -> 403 forbidden
+ta01       POST   /admin/classes/demo-class-1/tas                              -> 403 forbidden
+ta01       GET    /admin/users?role=TA                                         -> 403 forbidden
+ta06       GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/review-queue      -> 404 not-found
+ta06       GET    /labs/8b7b0352-8935-4734-9f93-87dad5370a97/marks             -> 404 not-found
+ta06       POST   /labs/8b7b0352-8935-4734-9f93-87dad5370a97/publish           -> 403 forbidden
+ta06       GET    /classes/demo-class-1/students                               -> 404 not-found
+ta06       POST   /admin/classes/demo-class-1/invite-code                      -> 404 not-found
+ta01       POST   /labs/8b7b0352-8935-4734-9f93-87dad5370a97/publish           -> 409 before-deadline
+
+# After Publish (2026-12-06T22:03:41Z): lab published on screen; appeal rejected and mark adjusted on screen
+ta01       POST   /review-items/d3f82788-0280-4c83-a60f-c75600887b7e/decision    -> 409 conflict
+ta01       POST   /labs/8b7b0352-8935-4734-9f93-87dad5370a97/publish             -> 200 ok
+ta01       POST   /submissions/14469652-9336-4e2c-b72b-d62c677e03dd/mark-adjustments -> 400 validation
+ta01       POST   /appeals/c3a6e219-6893-4497-8593-1692c275cfda/decision         -> 409 appeal-already-decided
+# repeat Publish returns 200 with the stored publication (publish.md step 7)

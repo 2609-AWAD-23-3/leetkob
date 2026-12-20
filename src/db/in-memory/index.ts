@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { Store } from '../store.js';
+import type { RealtimeListener } from '../realtime-store.js';
+import { submissionSummary } from '../submission-intake.js';
 import { createAuthStore } from './auth.js';
+import { createClassStore } from './classes.js';
 import { createJobQueue } from './job-queue.js';
 import { createLabStore } from './labs.js';
+import { createMarkStore } from './marks.js';
 import { createReviewStore } from './reviews.js';
 import {
   buildState,
@@ -35,6 +39,7 @@ export function createInMemoryStore(
 ): InMemoryStoreFixture {
   const clock = options.clock ?? (() => new Date());
   const newId = options.idGenerator ?? (() => randomUUID());
+  const listeners = new Set<RealtimeListener>();
   const readClock = (): number => {
     const ms = clock().getTime();
     if (!Number.isFinite(ms))
@@ -43,25 +48,43 @@ export function createInMemoryStore(
   };
   const ctx: Context = {
     random: options.random ?? Math.random,
-    state: options.seed ? buildState(options.seed) : emptyState(),
+    state: emptyState(),
     nowMs: readClock,
     now: () => new Date(readClock()).toISOString(),
     newId,
+    notify(notice) {
+      for (const listener of listeners) listener(notice);
+    },
   };
+  if (options.seed) ctx.state = buildState(options.seed, ctx.now());
   const store: Store = {
     ...createAuthStore(ctx),
+    ...createClassStore(ctx),
     ...createLabStore(ctx),
     ...createSubmissionStore(ctx),
     ...createJobQueue(ctx),
     ...createVerdictStore(ctx),
     ...createReviewStore(ctx),
-    async close() {},
+    ...createMarkStore(ctx),
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    async getSubmissionSummary({ labId, studentId, submissionId }) {
+      const submission = ctx.state.submissions.get(submissionId);
+      if (submission?.labId === labId && submission.studentId === studentId)
+        return submissionSummary(submission);
+    },
+    async close() {
+      listeners.clear();
+    },
   };
   return {
     store,
     reset(nextSeed) {
       // buildState throws before anything is replaced, so a bad seed keeps the old state.
-      ctx.state = nextSeed ? buildState(nextSeed) : emptyState();
+      ctx.state = nextSeed ? buildState(nextSeed, ctx.now()) : emptyState();
+      for (const listener of listeners) listener({ type: 'snapshot' });
     },
   };
 }

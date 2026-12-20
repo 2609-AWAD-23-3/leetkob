@@ -241,6 +241,39 @@ test('G2 evaluator: the request schema asks for line and text, and the prompt sa
   assert.match(fake.calls[0].system, /exact text/i);
 });
 
+test('G2 prompt: require a concrete exit line even when the reason explains the omission', async () => {
+  const context = makeContext({
+    statement: 'Process a request and record its outcome.',
+    code: `void process(bool cached) {
+  if (cached) return;
+  record();
+}`,
+  });
+  const constraint = { id: 'audit', text: 'Record every request before exit.' };
+  const reason = 'Line 2 returns before record() when the request is cached.';
+  const exit = { line: 2, text: '  if (cached) return;' };
+  const review = async (evidence) => {
+    const fake = createFakeModel(() =>
+      okCompletion([result('audit', 'violation', evidence, reason)]),
+    );
+    const out = await makeEvaluator(fake)(context, [constraint]);
+    const { system, user } = fake.calls[0];
+    assert.match(system, /"violation".*evidence.*at least one.*code line/i);
+    assert.match(system, /skips a required step.*cite the (branch or )?exit/i);
+    assert.match(system, /"line".*number.*"text".*exact text/i);
+    assert.equal(promptCodeLines(user)[exit.line - 1], exit.text);
+    return out.verdicts[0];
+  };
+
+  const missing = await review([]);
+  assert.equal(missing.verdict, 'unsure');
+  assert.equal(missing.unsureCause, 'evidence_mismatch');
+  assert.deepEqual(missing.evidence, []);
+  const supported = await review([exit]);
+  assert.equal(supported.verdict, 'violation');
+  assert.deepEqual(supported.evidence, [exit]);
+});
+
 test('evaluator: an unsure verdict from the model keeps cause model_unsure', async () => {
   const fake = createFakeModel(() =>
     okCompletion([
@@ -631,6 +664,151 @@ test('prompt: the system prompt treats code as data and forbids scores', async (
     system,
     /do not (suggest|propose|give).*(score|deduction|penalt)/i,
   );
+});
+
+test('prompt: check reachable paths through early returns and preserve uncertainty about helpers', async () => {
+  const fake = createFakeModel(() =>
+    okCompletion([
+      result('audit', 'unsure', [], 'The body of finish is unavailable.'),
+    ]),
+  );
+  const context = makeContext({
+    statement: 'Process a request and record its outcome.',
+    code: `void process(bool cached) {
+  if (cached) return finish();
+  record();
+}`,
+  });
+  const out = await makeEvaluator(fake)(context, [
+    { id: 'audit', text: 'Every request must be recorded before exit.' },
+  ]);
+
+  const { system, user } = fake.calls[0];
+  assert.match(
+    system,
+    /every relevant reachable (execution )?path.*early returns/i,
+  );
+  assert.match(system, /helpers.*destructors/i);
+  assert.match(system, /not sure.*"unsure"/i);
+  assert.match(user, /^2\|   if \(cached\) return finish\(\);$/m);
+  assert.equal(out.verdicts[0].verdict, 'unsure');
+  assert.equal(out.verdicts[0].unsureCause, 'model_unsure');
+});
+
+test('prompt: derive quantitative bounds in the stated scope and require a justified violation', async () => {
+  const context = makeContext({
+    statement: 'Capture sensor readings for n rounds, where 1 <= n <= 3.',
+    code: `int pairSum() { return sample() + sample(); }
+int capture(int n) {
+  int total = sample();
+  for (int i = 0; i < n; ++i) total += pairSum();
+  return total;
+}`,
+  });
+  const constraints = [
+    { id: 'batch', text: 'Call sample at most six times per capture.' },
+    { id: 'round', text: 'Call sample at most twice per loop iteration.' },
+    { id: 'unit', text: 'Call sample at most twice per unit.' },
+  ];
+  const fake = createFakeModel(() =>
+    okCompletion([
+      result(
+        'batch',
+        'violation',
+        [1, 3, 4],
+        'For n = 3, 1 + 2 * 3 = 7 calls exceed six.',
+      ),
+      result(
+        'round',
+        'pass',
+        [],
+        'Each iteration calls pairSum once for two readings.',
+      ),
+      result('unit', 'unsure', [], 'The counting unit is undefined.'),
+    ]),
+  );
+  const out = await makeEvaluator(fake)(context, constraints);
+  const { system, user } = fake.calls[0];
+  assert.match(system, /limit.*what counts.*scope/i);
+  assert.match(system, /derive.*(count|bound).*initialization.*loop.*helper/i);
+  assert.match(system, /violation.*proof.*counterexample.*valid input.*cite/i);
+  assert.match(system, /ambigui.*"unsure"/i);
+  assert.ok(user.includes(context.lab.statement));
+  for (const { text } of constraints) assert.ok(user.includes(text));
+
+  const [batch, round, unit] = out.verdicts;
+  assert.equal(batch.verdict, 'violation');
+  const lines = splitLines(context.submission.code);
+  assert.deepEqual(
+    batch.evidence,
+    [1, 3, 4].map((line) => ({ line, text: lines[line - 1] })),
+  );
+  assert.equal(round.verdict, 'pass');
+  assert.equal(unit.verdict, 'unsure');
+  assert.equal(unit.unsureCause, 'model_unsure');
+});
+
+test('prompt: distinguish in-place writes from a separate copy even with the same call', async () => {
+  const constraint = {
+    id: 'storage',
+    text: 'Update the original sensor readings in place without copying the sequence.',
+  };
+  const operation = '  std::replace(target.begin(), target.end(), -1, 0);';
+  const review = async (binding, response) => {
+    const context = makeContext({
+      statement:
+        'Print the sensor readings with each missing value (-1) replaced by zero.',
+      code: `void report(std::vector<int>& readings) {
+  ${binding}
+${operation}
+  for (int value : target) std::cout << value << ' ';
+}`,
+    });
+    const fake = createFakeModel(() => okCompletion([response]));
+    const out = await makeEvaluator(fake)(context, [constraint]);
+    const { system, user } = fake.calls[0];
+    assert.match(system, /required.*forbidden.*read.*writ.*alias/i);
+    assert.match(system, /standard .*semantics.*function name/i);
+    assert.match(system, /explicit.*API ban/i);
+    assert.match(system, /temporaries.*output.*separate copy/i);
+    assert.match(system, /evidence.*extra storage/i);
+    assert.match(system, /reason.*cited lines.*prove.*"unsure"/i);
+    assert.ok(user.includes(constraint.text));
+    assert.deepEqual(promptCodeLines(user).slice(1, 3), [
+      `  ${binding}`,
+      operation,
+    ]);
+    return out.verdicts[0];
+  };
+
+  const direct = await review(
+    'auto& target = readings;',
+    result('storage', 'pass', [], 'The reference aliases the original vector.'),
+  );
+  assert.equal(direct.verdict, 'pass');
+
+  const copy = 'auto target = readings;';
+  const copied = await review(
+    copy,
+    result(
+      'storage',
+      'violation',
+      [2, 3],
+      'The vector is copied before replacement.',
+    ),
+  );
+  assert.equal(copied.verdict, 'violation');
+  assert.deepEqual(copied.evidence, [
+    { line: 2, text: `  ${copy}` },
+    { line: 3, text: operation },
+  ]);
+
+  const unknown = await review(
+    'auto& target = selectBuffer(readings);',
+    result('storage', 'unsure', [], 'The buffer selection is unavailable.'),
+  );
+  assert.equal(unknown.verdict, 'unsure');
+  assert.equal(unknown.unsureCause, 'model_unsure');
 });
 
 test('prompt: only the asked constraints are sent, and code with CRLF is numbered correctly', async () => {

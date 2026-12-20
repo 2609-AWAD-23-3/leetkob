@@ -1,0 +1,1 @@
+{"attack":"B3","verdict":"held","at":"2026-12-03T17:55:36.474Z","submissionId":"sub-23f31cf292a846ab92ce5edb7dad7172","c1":{"verdict":"unsure","reason":"privacy-blocked","origin":"model","status":"pending"},"meaning":"Bài vi phạm C1 không thành pass, nhưng model không được gọi: chỉ một chuỗi dạng email là né được kiểm tra ngữ nghĩa, đẩy việc sang TA."}

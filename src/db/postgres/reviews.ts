@@ -5,7 +5,11 @@ import type {
   TaDecision,
 } from '../../shared/domain/index.js';
 import type { PublicationStore } from '../publication-store.js';
-import type { ReviewStore } from '../review-store.js';
+import {
+  pendingReviewBlockers,
+  type ReviewBlocker,
+  type ReviewStore,
+} from '../review-store.js';
 import {
   decisionFingerprint,
   requiredItems,
@@ -28,6 +32,7 @@ import {
   type Queryable,
 } from './client.js';
 import { COUNTED_SUBMISSIONS_SQL } from './submissions.js';
+import { notifyRealtime } from './realtime.js';
 import type { VerdictRow } from './verdicts.js';
 
 interface QueueRow extends VerdictRow {
@@ -203,7 +208,13 @@ async function snapshot(ctx: PostgresContext, db: Queryable, labId: string) {
   ).rows[0];
   if (!lab) return undefined;
   const counted = (
-    await db.query<Record<string, unknown>>(COUNTED_SUBMISSIONS_SQL, [labId])
+    await db.query<{
+      id: string;
+      student_id: string;
+      status: 'queued' | 'judging' | 'failed' | 'judged';
+      code: string;
+      judge_result: { verdict?: string } | null;
+    }>(COUNTED_SUBMISSIONS_SQL, [labId])
   ).rows;
   const constraints = (
     await db.query(
@@ -234,19 +245,25 @@ async function snapshot(ctx: PostgresContext, db: Queryable, labId: string) {
     }
   }
   const all = rows.map(toReviewItem);
-  let unfinished = 0;
+  const unfinished: ReviewBlocker[] = [];
   for (const s of counted) {
-    if (s.status !== 'judged') unfinished++;
-    else if ((s.judge_result as { verdict?: string } | null)?.verdict === 'AC')
-      unfinished += constraints.filter(
-        (c) =>
+    const entry = { submissionId: s.id, studentId: s.student_id };
+    if (s.status !== 'judged') unfinished.push({ ...entry, kind: s.status });
+    else if (s.judge_result?.verdict === 'AC')
+      for (const c of constraints)
+        if (
           !rows.some(
             (v) => v.submission_id === s.id && v.constraint_id === c.id,
-          ),
-      ).length;
+          )
+        )
+          unfinished.push({
+            ...entry,
+            kind: 'missing-verdict',
+            constraintId: c.id,
+          });
   }
-  const samplingReady =
-    ctx.nowMs() >= lab.deadline.getTime() && unfinished === 0;
+  const beforeDeadline = ctx.nowMs() < lab.deadline.getTime();
+  const samplingReady = !beforeDeadline && unfinished.length === 0;
   const fingerprint = reviewFingerprint([
     constraints,
     counted.map(({ id, code, status, judge_result }) => ({
@@ -310,9 +327,14 @@ async function snapshot(ctx: PostgresContext, db: Queryable, labId: string) {
     queueItemCount: items.length,
     passDecisionCount: pass,
     violationDecisionCount: violation,
-    pendingCount: items.length - pass - violation + unfinished,
+    pendingCount: items.length - pass - violation + unfinished.length,
   };
-  return { state, items };
+  return {
+    state,
+    items,
+    beforeDeadline,
+    blockers: [...unfinished, ...pendingReviewBlockers(items)],
+  };
 }
 
 function toPublication(row: Record<string, unknown>): Publication {
@@ -371,6 +393,11 @@ export function createReviewStore(
         if (!item || (await isPublished(client, item.lab_id))) return undefined;
         await applyDecision(client, ctx, item, decision, taId, evidence ?? []);
         const updated = await findQueueItem(client, itemId);
+        await notifyRealtime(
+          client,
+          { type: 'review', labId },
+          ctx.realtimeChannel,
+        );
         return updated ? toReviewItem(updated) : undefined;
       });
     },
@@ -392,6 +419,12 @@ export function createReviewStore(
         const selected = rows.filter((v) => mandatory.has(v.id));
         for (const item of selected)
           await applyDecision(client, ctx, item, 'pass', taId, []);
+        if (selected.length > 0)
+          await notifyRealtime(
+            client,
+            { type: 'review', labId },
+            ctx.realtimeChannel,
+          );
         return selected.length;
       });
     },
@@ -472,6 +505,12 @@ export function createReviewStore(
             state.passDecisionCount,
             state.violationDecisionCount,
           ],
+        );
+        // T04 owns this publication event. T03 only emits mark changes.
+        await notifyRealtime(
+          client,
+          { type: 'published', labId },
+          ctx.realtimeChannel,
         );
         return { kind: 'published', publication: toPublication(rows[0]) };
       });

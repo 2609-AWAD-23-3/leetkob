@@ -1,0 +1,27 @@
+{
+  "attack": "E6",
+  "account": "student1",
+  "method": "GET",
+  "path": "/submissions/<SUB1>",
+  "url": "https://labgrader.pro.vn/api/submissions/<SUB1>",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T18:13:20.110Z",
+    "vn": "2026-12-04 01:13:20 +07:00"
+  },
+  "elapsedMs": 101,
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:invalid-request",
+      "title": "Invalid request",
+      "status": 400,
+      "detail": "Invalid identifier or query string.",
+      "instance": "/submissions/%3CSUB1%3E"
+    }
+  }
+}

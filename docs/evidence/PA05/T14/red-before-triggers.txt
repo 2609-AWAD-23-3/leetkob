@@ -1,0 +1,230 @@
+TAP version 13
+# Subtest: classes: a new class gets a valid, unique invite code and created_at
+ok 1 - classes: a new class gets a valid, unique invite code and created_at
+  ---
+  duration_ms: 584.5456
+  type: 'test'
+  ...
+# Subtest: classes: a duplicate invite code is rejected
+ok 2 - classes: a duplicate invite code is rejected
+  ---
+  duration_ms: 101.7004
+  type: 'test'
+  ...
+# Subtest: classes: invite codes outside the alphabet are rejected
+ok 3 - classes: invite codes outside the alphabet are rejected
+  ---
+  duration_ms: 97.3035
+  type: 'test'
+  ...
+# Subtest: classes: blank or over-long names are rejected
+ok 4 - classes: blank or over-long names are rejected
+  ---
+  duration_ms: 116.7887
+  type: 'test'
+  ...
+# Subtest: appeals: refused before the lab is published (A1)
+ok 5 - appeals: refused before the lab is published (A1)
+  ---
+  duration_ms: 101.5052
+  type: 'test'
+  ...
+# Subtest: appeals: one appeal per deduction, whatever its status
+ok 6 - appeals: one appeal per deduction, whatever its status
+  ---
+  duration_ms: 110.43
+  type: 'test'
+  ...
+# Subtest: appeals: only a TA-confirmed violation can be appealed
+ok 7 - appeals: only a TA-confirmed violation can be appealed
+  ---
+  duration_ms: 84.3171
+  type: 'test'
+  ...
+# Subtest: appeals: lab must match the submission
+ok 8 - appeals: lab must match the submission
+  ---
+  duration_ms: 84.3738
+  type: 'test'
+  ...
+# Subtest: appeals: explanation needs 1-2000 characters with a non-space
+ok 9 - appeals: explanation needs 1-2000 characters with a non-space
+  ---
+  duration_ms: 115.9332
+  type: 'test'
+  ...
+# Subtest: appeals: a decision stores who, when and why together (A3)
+ok 10 - appeals: a decision stores who, when and why together (A3)
+  ---
+  duration_ms: 85.0567
+  type: 'test'
+  ...
+# Subtest: appeals: a decided appeal cannot change or be reopened (FAQ-14)
+ok 11 - appeals: a decided appeal cannot change or be reopened (FAQ-14)
+  ---
+  duration_ms: 74.9924
+  type: 'test'
+  ...
+# Subtest: appeals: a pending appeal keeps its submission, constraint and text
+ok 12 - appeals: a pending appeal keeps its submission, constraint and text
+  ---
+  duration_ms: 68.1548
+  type: 'test'
+  ...
+# Subtest: mark events: refused before the lab is published
+ok 13 - mark events: refused before the lab is published
+  ---
+  duration_ms: 80.3853
+  type: 'test'
+  ...
+# Subtest: mark events: rows cannot be updated or deleted
+ok 14 - mark events: rows cannot be updated or deleted
+  ---
+  duration_ms: 60.1844
+  type: 'test'
+  ...
+# Subtest: mark events: scores are 0-10 with at most two decimals
+ok 15 - mark events: scores are 0-10 with at most two decimals
+  ---
+  duration_ms: 64.5214
+  type: 'test'
+  ...
+# Subtest: mark events: kind matches the appeal link
+ok 16 - mark events: kind matches the appeal link
+  ---
+  duration_ms: 63.5133
+  type: 'test'
+  ...
+# Subtest: mark events: the appeal must belong to the same submission
+ok 17 - mark events: the appeal must belong to the same submission
+  ---
+  duration_ms: 59.0612
+  type: 'test'
+  ...
+# Subtest: verdicts: TA decisions change freely before Publish
+ok 18 - verdicts: TA decisions change freely before Publish
+  ---
+  duration_ms: 56.6839
+  type: 'test'
+  ...
+# Subtest: verdicts: decisions and checker results are frozen after Publish
+ok 19 - verdicts: decisions and checker results are frozen after Publish
+  ---
+  duration_ms: 74.4271
+  type: 'test'
+  ...
+# Subtest: verdicts: after Publish a late job may still add verdicts and fingerprints may change
+ok 20 - verdicts: after Publish a late job may still add verdicts and fingerprints may change
+  ---
+  duration_ms: 55.6917
+  type: 'test'
+  ...
+# Subtest: mark events: appeal-accepted needs an accepted appeal
+not ok 21 - mark events: appeal-accepted needs an accepted appeal
+  ---
+  duration_ms: 56.5035
+  type: 'test'
+  location: '<repo>\\tests\\integration\\pa05-schema-postgres.test.mjs:476:3'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    code: '23001'
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async TestContext.<anonymous> (file:///<repo>/tests/integration/pa05-schema-postgres.test.mjs:485:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: review decisions: history only grows
+not ok 22 - review decisions: history only grows
+  ---
+  duration_ms: 55.7861
+  type: 'test'
+  location: '<repo>\\tests\\integration\\pa05-schema-postgres.test.mjs:499:3'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    code: '23001'
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async TestContext.<anonymous> (file:///<repo>/tests/integration/pa05-schema-postgres.test.mjs:502:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: review decisions: none added after Publish
+not ok 23 - review decisions: none added after Publish
+  ---
+  duration_ms: 56.1596
+  type: 'test'
+  location: '<repo>\\tests\\integration\\pa05-schema-postgres.test.mjs:513:3'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    code: '23001'
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async TestContext.<anonymous> (file:///<repo>/tests/integration/pa05-schema-postgres.test.mjs:516:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: publications: Publish cannot be changed or undone
+not ok 24 - publications: Publish cannot be changed or undone
+  ---
+  duration_ms: 50.1023
+  type: 'test'
+  location: '<repo>\\tests\\integration\\pa05-schema-postgres.test.mjs:519:3'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    code: '23001'
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    async TestContext.<anonymous> (file:///<repo>/tests/integration/pa05-schema-postgres.test.mjs:521:5)
+    async Test.run (node:internal/test_runner/test:1409:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: reset: empties appeals and mark events
+ok 25 - reset: empties appeals and mark events
+  ---
+  duration_ms: 99.4794
+  type: 'test'
+  ...
+# Subtest: load seed: creates 81 accounts once and keeps the class invite code
+ok 26 - load seed: creates 81 accounts once and keeps the class invite code
+  ---
+  duration_ms: 20872.4475
+  type: 'test'
+  ...
+# Subtest: load seed: a username taken by another account rolls everything back
+ok 27 - load seed: a username taken by another account rolls everything back
+  ---
+  duration_ms: 582.7908
+  type: 'test'
+  ...
+# Subtest: upgrade: existing classes get invite codes and keep their data
+ok 28 - upgrade: existing classes get invite codes and keep their data
+  ---
+  duration_ms: 297.3391
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 24
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 24897.1983

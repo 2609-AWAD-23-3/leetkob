@@ -29,6 +29,10 @@ services:
     build:
       context: ..
       dockerfile: docker/api.Dockerfile
+      args:
+        BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
+        BUILD_TAG: ${BUILD_TAG:-}
+        BUILD_BUILT_AT: ${BUILD_BUILT_AT:-unknown}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -41,6 +45,10 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-leetkob}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-leetkob}
       TRUST_PROXY: ${TRUST_PROXY:-172.28.0.0/24}
+      OTEL_SERVICE_NAME: ${OTEL_API_SERVICE_NAME:-leetkob-api}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     networks:
       - leetkob_net
     healthcheck:
@@ -60,6 +68,13 @@ services:
       context: ..
       dockerfile: docker/worker.Dockerfile
     restart: unless-stopped
+    # PA05-T08: one worker judges one job at a time, so 80 submissions queued
+    # for 255 s on the official load test. Jobs are claimed with
+    # FOR UPDATE SKIP LOCKED and the lab budget is locked per lab, so replicas
+    # are safe. Keep this at or below the VM's CPU count: each sandbox may use
+    # one CPU, and oversubscribing turns slow runs into false TLE verdicts.
+    deploy:
+      replicas: ${WORKER_REPLICAS:-2}
     depends_on:
       postgres:
         condition: service_healthy
@@ -71,13 +86,19 @@ services:
       MODEL_TIMEOUT_MS: ${MODEL_TIMEOUT_MS:-30000}
       SANDBOX_IMAGE: ${SANDBOX_IMAGE:-leetkob-sandbox:pa03}
       WORKER_RETRY_BACKOFF_MS: ${WORKER_RETRY_BACKOFF_MS:-500}
+      OTEL_SERVICE_NAME: ${OTEL_WORKER_SERVICE_NAME:-leetkob-worker}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - leetkob_net
 
   caddy:
-    image: caddy:2.10-alpine
+    build:
+      context: ..
+      dockerfile: docker/caddy.Dockerfile
     restart: unless-stopped
     depends_on:
       api:

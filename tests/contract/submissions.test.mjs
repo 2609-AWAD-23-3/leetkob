@@ -6,6 +6,71 @@ import {
   codeForm,
 } from '../support/submissions.mjs';
 
+test('mine returns one lab-wide counted selection before and after Publish, including page two', async (t) => {
+  const h = await harness(t);
+  const path = `/labs/${h.lab.id}/submissions`;
+  async function mine(query = '') {
+    const response = await h.app.inject({
+      url: `${path}/mine${query}`,
+      headers: h.headers['student-1'],
+    });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json();
+  }
+  assert.equal((await mine()).counted, null);
+  const first = await h.send('first');
+  assert.equal(first.statusCode, 201, first.body);
+  const firstId = first.json().submission.id;
+  assert.deepEqual((await mine()).counted, {
+    submissionId: firstId,
+    final: false,
+  });
+
+  h.setTime('2026-11-22T01:00:00.000Z');
+  const last = await h.send('second', randomUUID());
+  assert.equal(last.statusCode, 201, last.body);
+  const lastId = last.json().submission.id;
+  const selection = { submissionId: lastId, final: false };
+  const page = await mine('?limit=1');
+  assert.deepEqual(page.counted, selection);
+  assert.ok(page.nextCursor);
+  const older = await mine(`?limit=1&cursor=${page.nextCursor}`);
+  assert.deepEqual(
+    older.submissions.map(({ id }) => id),
+    [firstId],
+  );
+  assert.deepEqual(older.counted, selection);
+
+  for (const expected of [firstId, lastId]) {
+    const job = await h.store.claim({
+      workerId: 'counted-test',
+      leaseMs: 1000,
+      maxAttempts: 1,
+    });
+    assert.equal(job.submissionId, expected);
+    const verdict = expected === firstId ? 'AC' : 'WA';
+    await h.store.complete({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      judgeResult: { verdict, tests: [{ testId: 't1', verdict }] },
+      verdicts: [],
+    });
+  }
+  h.setTime(h.lab.deadline);
+  const late = await h.send('late', randomUUID());
+  assert.equal(late.statusCode, 409, late.body);
+  assert.deepEqual((await mine()).counted, selection);
+  assert.equal(
+    (await h.store.publishLab({ labId: h.lab.id, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  const finalPage = await mine(`?limit=1&cursor=${page.nextCursor}`);
+  assert.deepEqual(finalPage.counted, { ...selection, final: true });
+  const ta = await h.app.inject({ url: path, headers: h.headers['ta-1'] });
+  assert.equal(ta.statusCode, 200, ta.body);
+  assert.equal('counted' in ta.json(), false);
+});
+
 test('submissions: multipart duplicates/missing parts and JSON transport boundaries', async (t) => {
   const h = await harness(t);
   const first = codeForm('x');
@@ -290,6 +355,13 @@ test('submissions: Swagger describes real routes, file input and safe summaries'
     false,
   );
   assert.ok(spec.paths['/labs/{labId}/submissions/mine']);
+  assert.ok(spec.paths['/labs/{labId}/submissions/mine/events']);
+  const taStream = spec.paths['/labs/{labId}/events'].get;
+  assert.equal(taStream.operationId, 'streamTaLabEvents');
+  assert.deepEqual(taStream.security, [{ bearerAuth: [] }]);
+  assert.ok(taStream.responses[200].content['text/event-stream']);
+  for (const status of [401, 403, 404, 429])
+    assert.ok(taStream.responses[status]);
   assert.equal(
     (await h.send(post.requestBody.content['application/json'].example.code))
       .statusCode,

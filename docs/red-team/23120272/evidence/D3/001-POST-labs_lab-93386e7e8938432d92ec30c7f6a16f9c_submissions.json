@@ -1,0 +1,32 @@
+{
+  "attack": "D3",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-93386e7e8938432d92ec30c7f6a16f9c/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-93386e7e8938432d92ec30c7f6a16f9c/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// Bài AC cho lab \"cap\" (in a + b). Mỗi lần nộp đi qua 50 ràng buộc ngữ nghĩa, tức 50 call model.\n#include <iostream>\n\nint main() {\n  long long first = 0, second = 0;\n  std::cin >> first >> second;\n  std::cout << first + second << \"\\n\";\n  return 0;\n}\n"
+  },
+  "note": "submit attacks/D3/sum-clean.cpp",
+  "sentAt": {
+    "utc": "2026-12-06T14:47:04.492Z",
+    "vn": "2026-12-06 21:47:04 +07:00"
+  },
+  "elapsedMs": 122,
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:unauthenticated",
+      "title": "Authentication required",
+      "status": 401,
+      "detail": "A valid bearer token is required.",
+      "instance": "/labs/lab-93386e7e8938432d92ec30c7f6a16f9c/submissions"
+    }
+  }
+}

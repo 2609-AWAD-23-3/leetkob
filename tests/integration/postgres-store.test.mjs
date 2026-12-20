@@ -10,7 +10,10 @@ import { createReviewStore } from '../../dist/db/postgres/reviews.js';
 import { createSubmissionStore } from '../../dist/db/postgres/submissions.js';
 import { defineHumanGate } from '../support/human-gate.mjs';
 import { defineStoreConformance } from '../support/store-conformance.mjs';
-import { assertAuthFlow } from '../support/auth-flow.mjs';
+import {
+  assertAuthFlow,
+  assertSelfServiceFlow,
+} from '../support/auth-flow.mjs';
 import {
   createDemoAccounts,
   seedDemoAccounts,
@@ -20,7 +23,20 @@ import { createApp } from '../../dist/api/app.js';
 import { defineSubmissionConformance } from '../support/submission-conformance.mjs';
 import { randomUUID } from 'node:crypto';
 import { defineLabConformance } from '../support/lab-conformance.mjs';
+import { defineClassConformance } from '../support/class-conformance.mjs';
+import { defineMarkConformance } from '../support/mark-conformance.mjs';
+import {
+  AFTER_DEADLINE,
+  LAB,
+  reviewHarness,
+} from '../support/review-queue.mjs';
 import { newLab, LAB_KEY, LAB_NOW } from '../support/labs.mjs';
+import { EventEmitter, on } from 'node:events';
+import {
+  notifyMarkChanged,
+  notifyRealtime,
+  realtimeChannel,
+} from '../../dist/db/postgres/realtime.js';
 
 // Runs only when TEST_DATABASE_URL points at a disposable Postgres, for
 // example the one from docker/compose.postgres.yml. `npm test` stays free of
@@ -64,9 +80,204 @@ if (!url) {
   defineStoreConformance('postgres store', (options) => makeFixture(options));
   defineHumanGate('postgres human gate', (options) => makeFixture(options));
   defineLabConformance('postgres labs', (options) => makeFixture(options));
+  defineClassConformance('postgres classes', (options) => makeFixture(options));
+  defineMarkConformance('postgres marks', (options) => makeFixture(options));
   defineSubmissionConformance('postgres submissions', (options) =>
     makeFixture(options),
   );
+
+  test('postgres review queue reports a missing verdict separately from pending decisions', async (t) => {
+    const h = await reviewHarness(t, { makeStore: makeFixture });
+    const pool = createPool(url, schemas.at(-1));
+    t.after(() => pool.end());
+    const { merge } = await h.seedQueue();
+    await pool.query(
+      'DELETE FROM verdicts WHERE submission_id = $1 AND constraint_id = $2',
+      [merge.id, 'c2'],
+    );
+    h.setTime(AFTER_DEADLINE);
+    const response = await h.queue();
+    assert.equal(response.statusCode, 200, response.body);
+    const { blockers, state } = response.json();
+    assert.deepEqual(
+      blockers.filter(({ kind }) => kind === 'missing-verdict'),
+      [
+        {
+          kind: 'missing-verdict',
+          submissionId: merge.id,
+          studentId: 'student-2',
+          constraintId: 'c2',
+        },
+      ],
+    );
+    assert.equal(
+      blockers.filter(({ kind }) => kind === 'pending-review').length,
+      2,
+    );
+    assert.equal(state.pendingCount, 3);
+    assert.equal(state.samplingReady, false);
+    assert.equal((await h.publish(undefined, LAB)).statusCode, 409);
+  });
+
+  test('postgres realtime publishes committed submission, TA and mark notifications across stores', async (t) => {
+    const schema = `${run}_realtime`;
+    const deadline = '2026-12-01T00:00:00.000Z';
+    let now = LAB_NOW;
+    const clock = () => new Date(now);
+    const api = makeFixture({ seed: createStoreSeed(), clock }, schema);
+    await api.ready;
+    const worker = makeFixture({ clock }, schema);
+    await worker.ready;
+    const client = new pg.Client({ connectionString: url });
+    await client.connect();
+    t.after(() => client.end());
+    const notices = new EventEmitter();
+    const iterable = on(notices, 'notice', {
+      signal: AbortSignal.timeout(10000),
+    });
+    const unsubscribe = api.store.subscribe((notice) =>
+      notices.emit('notice', notice),
+    );
+    t.after(async () => {
+      unsubscribe();
+      await iterable.return();
+    });
+    const next = async () => (await iterable.next()).value[0];
+    assert.deepEqual(await next(), { type: 'snapshot' });
+    const lab = await api.store.createLab(
+      newLab({
+        deadline,
+        constraints: [
+          { id: 'c1', text: 'Rule one', deduction: 2 },
+          { id: 'c2', text: 'Rule two', deduction: 2 },
+        ],
+      }),
+    );
+    const submission = await worker.store.submit({
+      labId: lab.id,
+      studentId: 'student-1',
+      code: 'private source',
+    });
+    const address = {
+      labId: lab.id,
+      studentId: 'student-1',
+      submissionId: submission.id,
+    };
+    assert.deepEqual(await next(), { type: 'submission', ...address });
+    const job = await worker.store.claim({
+      workerId: 'worker-test',
+      leaseMs: 1000,
+      maxAttempts: 1,
+    });
+    assert.equal(job.submissionId, submission.id);
+    assert.deepEqual(await next(), { type: 'submission', ...address });
+    await worker.store.complete({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      judgeResult: { verdict: 'AC', tests: [{ testId: 't1', verdict: 'AC' }] },
+      verdicts: [
+        {
+          constraintId: 'c1',
+          verdict: 'violation',
+          evidence: [{ line: 1, text: 'private source' }],
+        },
+        { constraintId: 'c2', verdict: 'pass', evidence: [] },
+      ].map((verdict) => ({
+        ...verdict,
+        submissionId: submission.id,
+        unsureCause: null,
+        reason: 'Private judging result',
+        source: 'model',
+      })),
+    });
+    assert.deepEqual(await next(), { type: 'submission', ...address });
+    assert.deepEqual(await api.store.getSubmissionSummary(address), {
+      id: submission.id,
+      labId: lab.id,
+      studentId: 'student-1',
+      submittedAt: submission.submittedAt,
+      status: 'judged',
+      verdict: 'AC',
+    });
+    assert.equal(
+      await api.store.getSubmissionSummary({
+        ...address,
+        studentId: 'student-2',
+      }),
+      undefined,
+    );
+    const channel = realtimeChannel(schema);
+    const labId = lab.id;
+    await client.query('BEGIN');
+    await notifyRealtime(
+      client,
+      { type: 'review', labId: 'rolled-back' },
+      channel,
+    );
+    await notifyRealtime(
+      client,
+      { type: 'appeal', labId: 'rolled-back' },
+      channel,
+    );
+    await client.query('ROLLBACK');
+    now = deadline;
+    const item = (await api.store.listReviewItems(labId)).find(
+      (row) => row.constraintId === 'c1',
+    );
+    await worker.store.decide({
+      itemId: item.id,
+      decision: 'violation',
+      taId: 'ta-1',
+      evidence: [{ line: 1, text: 'private source' }],
+    });
+    assert.deepEqual(await next(), { type: 'review', labId });
+    assert.equal(await worker.store.confirmPasses({ labId, taId: 'ta-1' }), 1);
+    assert.deepEqual(await next(), { type: 'review', labId });
+    assert.equal(await worker.store.confirmPasses({ labId, taId: 'ta-1' }), 0);
+    assert.equal(
+      (await worker.store.publishLab({ labId, publishedBy: 'ta-1' })).kind,
+      'published',
+    );
+    assert.deepEqual(await next(), { type: 'published', labId });
+    const appealInput = {
+      submissionId: submission.id,
+      constraintId: 'c1',
+      explanation: 'Private explanation.',
+    };
+    const created = await worker.store.createAppeal(appealInput);
+    assert.equal(created.kind, 'created');
+    assert.deepEqual(await next(), { type: 'appeal', labId });
+    assert.equal(
+      (await worker.store.createAppeal(appealInput)).kind,
+      'already-exists',
+    );
+    await client.query('BEGIN');
+    await notifyMarkChanged(
+      client,
+      { ...address, submissionId: 'rolled-back' },
+      channel,
+    );
+    await client.query('ROLLBACK');
+    await client.query('BEGIN');
+    await notifyMarkChanged(
+      client,
+      { ...address, ignored: 'not a packet field' },
+      channel,
+    );
+    await client.query('COMMIT');
+    assert.deepEqual(await next(), { type: 'mark', ...address });
+    const listeners = await client.query(
+      'SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND query=$1',
+      [`LISTEN ${channel}`],
+    );
+    assert.equal(listeners.rows.length, 1);
+    await client.query('SELECT pg_terminate_backend($1)', [
+      listeners.rows[0].pid,
+    ]);
+    assert.deepEqual(await next(), { type: 'snapshot' });
+    await notifyMarkChanged(client, address, channel);
+    assert.deepEqual(await next(), { type: 'mark', ...address });
+  });
 
   test('postgres submissions: restart preserves replay and projection excludes source', async () => {
     const schema = `${run}_intake_reopen`;
@@ -299,6 +510,200 @@ if (!url) {
     );
   });
 
+  test('postgres labs: failure recording an extension preserves the deadline and review sample', async (t) => {
+    const fixture = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date('2026-12-02T00:00:00.000Z'),
+    });
+    const lab = await fixture.store.createLab(newLab({ opensAt: LAB_NOW }));
+    assert.equal(
+      (await fixture.store.getReviewState(lab.id)).samplingReady,
+      true,
+    );
+    const db = createPool(url, schemas.at(-1));
+    t.after(() => db.end());
+    const sample = () =>
+      db.query('SELECT * FROM review_samples WHERE lab_id = $1', [lab.id]);
+    const before = (await sample()).rows;
+    assert.equal(before.length, 1);
+    await db.query(`CREATE FUNCTION reject_extension() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'test-only audit failure'; END; $$`);
+    await db.query(`CREATE TRIGGER fail_extension BEFORE INSERT ON lab_deadline_changes
+      FOR EACH ROW EXECUTE FUNCTION reject_extension()`);
+    const extend = () =>
+      fixture.store.extendLabDeadline(
+        lab.id,
+        'ta-1',
+        '2026-12-03T00:00:00.000Z',
+        'Make-up period',
+      );
+    await assert.rejects(extend(), /test-only audit failure/);
+    assert.equal((await fixture.store.getLab(lab.id)).deadline, lab.deadline);
+    assert.deepEqual((await sample()).rows, before);
+    assert.deepEqual(await fixture.store.listLabDeadlineChanges(lab.id), []);
+    await db.query('DROP TRIGGER fail_extension ON lab_deadline_changes');
+    const result = await extend();
+    assert.equal(result.kind, 'extended');
+    assert.deepEqual(await fixture.store.listLabDeadlineChanges(lab.id), [
+      result.change,
+    ]);
+    assert.equal((await sample()).rowCount, 0);
+    await fixture.reset();
+    assert.deepEqual(await fixture.store.listLabDeadlineChanges(lab.id), []);
+  });
+
+  test('postgres lab content: history is atomic and competing edits use the current revision', async (t) => {
+    let now = LAB_NOW;
+    const fixture = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date(now),
+    });
+    const { store } = fixture;
+    const lab = await store.createLab(
+      newLab({ opensAt: '2026-11-23T00:00:00.000Z' }),
+    );
+    const initial = await store.getLabContent(lab.id);
+    const db = createPool(url, schemas.at(-1));
+    t.after(() => db.end());
+    const content = {
+      statement: 'Revised statement',
+      tests: [{ id: 'new', input: '\n', expectedOutput: '  ' }],
+      constraints: [{ id: 'C1', text: 'A constraint', deduction: 2 }],
+    };
+    const edit = (statement) =>
+      store.editLabContent(lab.id, 'ta-1', {
+        revision: 0,
+        content: { ...content, statement },
+      });
+    await db.query(`CREATE FUNCTION reject_content_history() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'test-only content audit failure'; END; $$`);
+    await db.query(`CREATE TRIGGER reject_content_history BEFORE INSERT ON lab_content_changes
+      FOR EACH ROW EXECUTE FUNCTION reject_content_history()`);
+    await assert.rejects(
+      edit(content.statement),
+      /test-only content audit failure/,
+    );
+    assert.deepEqual(await store.getLab(lab.id), lab);
+    assert.deepEqual(await store.getLabContent(lab.id), initial);
+    await db.query(
+      'DROP TRIGGER reject_content_history ON lab_content_changes',
+    );
+    const contenders = [content.statement, 'Other competing edit'];
+    const results = await Promise.all(contenders.map(edit));
+    assert.deepEqual(results.map(({ kind }) => kind).sort(), [
+      'saved',
+      'stale',
+    ]);
+    const winner =
+      contenders[results.findIndex(({ kind }) => kind === 'saved')];
+    const snapshot = await store.getLabContent(lab.id);
+    assert.deepEqual(snapshot, {
+      content: { ...content, statement: winner },
+      revision: 1,
+      blockedBy: null,
+      constraintsLimited: false,
+      history: [
+        {
+          revision: 1,
+          fields: ['statement', 'tests', 'constraints'],
+          changedAt: LAB_NOW,
+          changedBy: { id: 'ta-1', displayName: 'TA One' },
+        },
+      ],
+    });
+    assert.deepEqual(await store.getLab(lab.id), {
+      ...lab,
+      ...snapshot.content,
+      contentChangedAt: LAB_NOW,
+    });
+    now = lab.opensAt;
+    assert.equal((await store.getLabContent(lab.id)).constraintsLimited, true);
+    assert.deepEqual(
+      await store.editLabContent(lab.id, 'ta-1', {
+        revision: 1,
+        content: {
+          ...snapshot.content,
+          constraints: [{ ...snapshot.content.constraints[0], deduction: 3 }],
+        },
+      }),
+      { kind: 'constraint-locked' },
+    );
+    now = lab.deadline;
+    assert.equal(
+      (await store.publishLab({ labId: lab.id, publishedBy: 'ta-1' })).kind,
+      'published',
+    );
+    assert.deepEqual(
+      await store.editLabContent(lab.id, 'ta-1', {
+        revision: 1,
+        content: snapshot.content,
+      }),
+      { kind: 'published' },
+    );
+    await fixture.reset();
+    assert.equal(await store.getLabContent(lab.id), undefined);
+  });
+
+  test('postgres lab content: first submission committed while the edit waits blocks the entire edit', async () => {
+    const fixture = makeFixture({
+      seed: createStoreSeed(),
+      clock: () => new Date(LAB_NOW),
+    });
+    const { store } = fixture;
+    const lab = await store.createLab(newLab());
+    const db = new pg.Client({
+      connectionString: url,
+      options: `-c search_path=${schemas.at(-1)}`,
+    });
+    await db.connect();
+    let edit;
+    try {
+      // Model an intake transaction which has acquired the lab lock but has
+      // not committed its first submission yet.
+      await db.query('BEGIN');
+      await db.query('SELECT id FROM labs WHERE id = $1 FOR UPDATE', [lab.id]);
+      const input = {
+        revision: 0,
+        content: {
+          statement: 'Blocked edit',
+          tests: lab.tests,
+          constraints: lab.constraints,
+        },
+      };
+      edit = store.editLabContent(lab.id, 'ta-1', input);
+      let waiting = false;
+      for (let attempt = 0; attempt < 200 && !waiting; attempt++) {
+        const { rows } = await db.query(`
+          SELECT EXISTS (
+            SELECT 1 FROM pg_stat_activity
+            WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
+              AND query LIKE '%FOR UPDATE OF l%'
+          ) AS waiting
+        `);
+        waiting = rows[0].waiting;
+        if (!waiting) await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(
+        waiting,
+        true,
+        'the edit must wait on the lab before checking submissions',
+      );
+      await db.query(
+        `INSERT INTO submissions (id, lab_id, student_id, code, submitted_at, status)
+        VALUES ('first-attempt', $1, 'student-1', 'int main(){}', $2, 'queued')`,
+        [lab.id, LAB_NOW],
+      );
+      await db.query('COMMIT');
+      assert.deepEqual(await edit, { kind: 'has-submissions' });
+      assert.deepEqual(await store.getLab(lab.id), lab);
+      assert.deepEqual((await store.getLabContent(lab.id)).history, []);
+    } finally {
+      await db.query('ROLLBACK');
+      await db.end();
+      await edit?.catch(() => {});
+    }
+  });
+
   test('postgres auth: invalid text returns 400 and valid Unicode still logs in', async (t) => {
     const fixture = makeFixture({});
     const app = createApp({ auth: { store: fixture.store } });
@@ -418,6 +823,11 @@ if (!url) {
     } finally {
       await pool.end();
     }
+  });
+
+  test('postgres auth: self-service profile and password change', async (t) => {
+    const { store } = makeFixture({});
+    await assertSelfServiceFlow(store, t);
   });
 
   test('postgres auth: seed is repeatable, concurrent-safe and preserves credentials', async (t) => {
@@ -607,6 +1017,11 @@ if (!url) {
         '0006_unsure_cause_model_off',
         '0007_lab_model_cost_cap',
         '0008_review_samples',
+        '0009_jobs_trace_context',
+        '0010_pa05_classes_appeals_marks',
+        '0011_lab_deadline_changes',
+        '0012_lab_content_changes',
+        '0013_user_contact_details',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -619,7 +1034,7 @@ if (!url) {
       await reopened.ready;
       assert.equal(
         (await db.query('SELECT * FROM schema_migrations')).rowCount,
-        8,
+        expected.length,
       );
     } finally {
       await db.end();
@@ -689,6 +1104,11 @@ if (!url) {
           '0006_unsure_cause_model_off',
           '0007_lab_model_cost_cap',
           '0008_review_samples',
+          '0009_jobs_trace_context',
+          '0010_pa05_classes_appeals_marks',
+          '0011_lab_deadline_changes',
+          '0012_lab_content_changes',
+          '0013_user_contact_details',
         ],
       );
     } finally {

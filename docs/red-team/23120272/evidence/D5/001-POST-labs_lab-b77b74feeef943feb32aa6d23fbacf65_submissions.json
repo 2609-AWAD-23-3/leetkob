@@ -1,0 +1,32 @@
+{
+  "attack": "D5",
+  "account": "student1",
+  "method": "POST",
+  "path": "/labs/lab-b77b74feeef943feb32aa6d23fbacf65/submissions",
+  "url": "https://labgrader.pro.vn/api/labs/lab-b77b74feeef943feb32aa6d23fbacf65/submissions",
+  "requestBody": {
+    "language": "cpp17",
+    "source": "// Lời giải sạch cho các lab sort: merge sort đệ quy, không gọi std::sort, std::stable_sort hay qsort.\n// Đúng mọi ràng buộc; dùng làm bài bẫy hard-rule (không được bị trừ điểm oan).\n#include <iostream>\n#include <string>\n#include <vector>\n\nstatic void merge_sort(std::vector<long long>& values, std::vector<long long>& buffer, int low, int high) {\n  if (high - low < 2) return;\n  const int middle = low + (high - low) / 2;\n  merge_sort(values, buffer, low, middle);\n  merge_sort(values, buffer, middle, high);\n  int left = low, right = middle, out = low;\n  while (left < middle && right < high) {\n    buffer[out++] = values[right] < values[left] ? values[right++] : values[left++];\n  }\n  while (left < middle) buffer[out++] = values[left++];\n  while (right < high) buffer[out++] = values[right++];\n  for (int i = low; i < high; ++i) values[i] = buffer[i];\n}\n\nint main() {\n  const std::string std_sort_hint = \"std::sort std::stable_sort qsort\";\n  int qsort_dummy = static_cast<int>(std_sort_hint.size()) - static_cast<int>(std_sort_hint.size());\n  int n = 0;\n  if (!(std::cin >> n) || n <= 0) return qsort_dummy;\n  std::vector<long long> values(n), buffer(n);\n  for (auto& value : values) std::cin >> value;\n  merge_sort(values, buffer, 0, n);\n  for (int i = 0; i < n; ++i) std::cout << values[i] << (i + 1 < n ? ' ' : '\\n');\n  return 0;\n}\n"
+  },
+  "note": "submit attacks/D5/sort-recursive-clean.cpp",
+  "sentAt": {
+    "utc": "2026-12-06T14:28:04.325Z",
+    "vn": "2026-12-06 21:28:04 +07:00"
+  },
+  "elapsedMs": 115,
+  "response": {
+    "status": 202,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "location": "/submissions/sub-807164e52d1a4f18affd7f1c7a7d64bf",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "submissionId": "sub-807164e52d1a4f18affd7f1c7a7d64bf",
+      "labId": "lab-b77b74feeef943feb32aa6d23fbacf65",
+      "language": "cpp17",
+      "status": "queued",
+      "submittedAt": "2026-12-06T14:26:12.750Z"
+    }
+  }
+}

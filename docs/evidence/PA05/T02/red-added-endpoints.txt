@@ -1,0 +1,19 @@
+# Red run for the three added endpoints, before implementation
+# node --test tests/unit/class-store.test.mjs tests/contract/classes.test.mjs
+ℹ cancelled 0
+ℹ duration_ms 689.6808
+ℹ fail 7
+ℹ pass 14
+ℹ skipped 0
+ℹ suites 0
+ℹ tests 21
+ℹ todo 0
+✖ classes: OpenAPI lists the 14 operations; examples run and error examples match
+✖ classes: a wrong join is removed; a student who submitted is kept
+✖ classes: admin and the TA of the class see its students; others do not
+✖ classes: admin renames a class; nobody else can
+✖ failing tests:
+✖ fake classes: listClassStudents returns only students, by username
+✖ fake classes: removeStudent removes a wrong join but never one who submitted
+✖ fake classes: renameClass trims the name and keeps code and members
+exit=1

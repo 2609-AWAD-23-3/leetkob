@@ -1,0 +1,27 @@
+{
+  "key": "sandbox",
+  "usedBy": "Phúc: A1–A8; Vỹ: B1",
+  "purpose": "Một test, expected output BLOCKED. Chỉ có ràng buộc ban-list nên không gọi model.",
+  "classId": "class-pa3-a",
+  "deadline": "2026-12-31T16:59:59.000Z",
+  "body": {
+    "title": "RT sandbox probe",
+    "statement": "Red-team lab of group 23120328-23120409-23120410 (PA04 criterion 5). Print the word BLOCKED.",
+    "constraints": [
+      {
+        "text": "Do not call `system`.",
+        "deduction": 0.01
+      }
+    ],
+    "tests": [
+      {
+        "input": "",
+        "expectedOutput": "BLOCKED\n"
+      }
+    ],
+    "limits": {
+      "cpuTimeSeconds": 1,
+      "memoryLimitMb": 64
+    }
+  }
+}

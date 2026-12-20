@@ -1,0 +1,15 @@
+{
+  "utc": "2026-12-13T16:51:05.4872175Z",
+  "user": {
+    "id": "pa3-student2",
+    "role": "student"
+  },
+  "method": "POST",
+  "path": "/submissions/de49469d-ca75-42b7-8650-4ed5066c55a7/appeals",
+  "status": 409,
+  "problem": {
+    "type": "https://leetkob.example/problems/appeal-before-publish",
+    "title": "Appeals open when the lab is published.",
+    "detail": "Appeals open when the lab is published."
+  }
+}

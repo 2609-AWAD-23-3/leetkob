@@ -1,0 +1,178 @@
+import { ChevronsUpDown, LogOut, UserRound } from 'lucide-react';
+import { DropdownMenu } from 'radix-ui';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { Link, NavLink } from 'react-router-dom';
+import type { User } from '@/api';
+import { BrandMark, BrandWord } from '@/components/brand';
+import { cn } from '@/lib/utils';
+import { AppearancePanel } from '@/theme/appearance-panel';
+import { useCatalog } from '@/api/catalog';
+import { allows, appRoutes } from './route-config';
+import { SidebarClassTree } from './sidebar-class-tree';
+
+export function AppSidebar({
+  user,
+  open,
+  search,
+  logout,
+  leaving,
+  activeLab,
+}: {
+  user: User;
+  open: boolean;
+  search: ReactNode;
+  logout: () => void;
+  leaving: boolean;
+  activeLab: string | undefined;
+}) {
+  const { classes } = useCatalog();
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const initials = user.displayName
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
+
+  return (
+    <aside
+      id="sidebar"
+      data-open={open}
+      className={cn(
+        'sticky top-2 flex h-[calc(100dvh-1rem)] shrink-0 flex-col gap-2 overflow-hidden rounded-lg border border-sidebar-border bg-sidebar p-2 text-sidebar-foreground shadow-(--shadow-card) transition-[width]',
+        open ? 'w-68' : 'w-14',
+      )}
+    >
+      <Link
+        to="/"
+        className="flex h-12 shrink-0 items-center gap-2 overflow-hidden rounded-md p-0.5"
+        aria-label="LeeTKOB"
+      >
+        <BrandMark />
+        {open && (
+          <span className="flex flex-col leading-tight">
+            <BrandWord />
+            <span className="text-xs text-muted-foreground">Chấm lab C++</span>
+          </span>
+        )}
+      </Link>
+      {search}
+      <nav
+        aria-label="Điều hướng chính"
+        className="flex-1 overflow-y-auto pb-6"
+      >
+        {appRoutes
+          .filter((route) => route.menu && allows(route, user.role))
+          .map(({ path, menu }) => {
+            if (!menu) return null;
+            if (path !== '/') {
+              const Icon = menu.icon;
+              return (
+                <NavLink
+                  key={path}
+                  to={path}
+                  end
+                  title={menu.label}
+                  className="sidebar-button"
+                >
+                  <Icon aria-hidden />
+                  <span className={cn(!open && 'sr-only')}>{menu.label}</span>
+                </NavLink>
+              );
+            }
+            return (
+              <div key={path} className="mt-2">
+                {open && (
+                  <h2 className="px-2 py-1.5 text-xs font-medium text-muted-foreground uppercase">
+                    {menu.label}
+                  </h2>
+                )}
+                <ul className="flex flex-col gap-0.5">
+                  {classes.map((entry, index) => {
+                    const byRoute =
+                      index === 0 ||
+                      (entry.list.state === 'ready' &&
+                        entry.list.labs.some(({ id }) => id === activeLab));
+                    return (
+                      <li key={entry.id}>
+                        <SidebarClassTree
+                          entry={entry}
+                          sidebarOpen={open}
+                          expanded={expanded[entry.id] ?? byRoute}
+                          role={user.role}
+                          activeLab={activeLab}
+                          onExpand={() => {
+                            setExpanded((current) => ({
+                              ...current,
+                              [entry.id]: !(current[entry.id] ?? byRoute),
+                            }));
+                          }}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+      </nav>
+      <div className="sidebar-tools" data-open={open}>
+        <AppearancePanel showLabel={open} />
+      </div>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger
+          className="sidebar-button h-12 pl-0.5"
+          aria-label={`Tài khoản ${user.displayName}`}
+        >
+          <span className="grid size-8 shrink-0 place-items-center rounded-full border border-border-strong bg-muted text-xs text-muted-foreground">
+            {initials}
+          </span>
+          {open && (
+            <>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-medium">{user.displayName}</span>
+                <span
+                  className="text-xs text-muted-foreground"
+                  title={user.role}
+                >
+                  {user.role === 'student' ? 'Sinh viên' : user.role}
+                </span>
+              </span>
+              <ChevronsUpDown aria-hidden />
+            </>
+          )}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            side="top"
+            align="start"
+            sideOffset={8}
+            className="raised-surface z-50 min-w-44 rounded-lg p-1 text-sm"
+          >
+            {user.role !== 'admin' && (
+              <DropdownMenu.Item
+                asChild
+                className="menu-option flex cursor-pointer items-center gap-2 px-3 py-2"
+              >
+                <Link to="/account">
+                  <UserRound className="icon" aria-hidden />
+                  Tài khoản của tôi
+                </Link>
+              </DropdownMenu.Item>
+            )}
+            <DropdownMenu.Item
+              disabled={leaving}
+              onSelect={logout}
+              className="menu-option flex cursor-pointer items-center gap-2 px-3 py-2"
+            >
+              <LogOut className="icon" aria-hidden />
+              {leaving ? 'Đang đăng xuất…' : 'Đăng xuất'}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </aside>
+  );
+}

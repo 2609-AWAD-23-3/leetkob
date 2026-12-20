@@ -18,8 +18,8 @@ const unique = (lines: readonly number[]): number[] => [...new Set(lines)];
 const isOp = (tok: Token | undefined, text: string): boolean =>
   tok !== undefined && tok.kind === 'op' && tok.text === text;
 
-/** Đọc đối số của lời gọi macro; `open` là chỉ số của `(`. */
-const readArgs = (
+/** Tách đối số theo dấu phẩy ngoài cùng của cặp ngoặc tròn mở tại `open`. */
+export const readArgs = (
   tokens: readonly Token[],
   open: number,
 ): { args: Token[][]; end: number } | null => {

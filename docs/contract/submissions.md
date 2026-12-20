@@ -9,7 +9,7 @@ All endpoints use server-session Bearer credentials and `Cache-Control: no-store
 | Endpoint | Access | Success |
 | --- | --- | --- |
 | POST /labs/:labId/submissions | Student member of the lab's class | 201 `{ submission, notice }`; Location: /submissions/:id |
-| GET /labs/:labId/submissions/mine | Student member | 200 `{ submissions, nextCursor }` |
+| GET /labs/:labId/submissions/mine | Student member | 200 `{ submissions, nextCursor, counted }` |
 | GET /labs/:labId/submissions | TA member | 200 `{ submissions, nextCursor }` |
 | GET /submissions/:submissionId | Student owner with current membership or class TA | 200 `{ submission }` |
 
@@ -48,6 +48,8 @@ POST requires Idempotency-Key UUID v4. Supports:
 After complete input validation, submitIdempotently captures the server clock immediately on method entry, before readiness/connection/advisory-lock waits. That exact submittedAt checks opensAt <= submittedAt < deadline and is persisted. A completed upload at deadline is too late; one received in time remains valid if database writes wait beyond deadline. No client timestamp is accepted. A closed lab rejects a fresh intake with 409; draft labs remain hidden from students with 404.
 
 All attempts are retained. Existing T03 rules select the last attempt in the open interval, regardless of AC/WA/CE or other result; insertion sequence breaks equal-time ties. Replaying an attempt does not change its submittedAt or make it the latest attempt.
+
+`counted` is additive PA05-T04 metadata on every page of the student's own list. It is `{ submissionId: string, final: boolean }` or `null` if no attempt is counted. Before Publish it points to the last attempt received in `[opensAt, deadline)` with `final: false`. After Publish it points to the attempt used by the published mark ([marks-appeals.md](marks-appeals.md)), with `final: true`. It never includes another student's ID. The selection belongs to the lab response because a new submission can replace the previous selection without an event for the old attempt, and the selected attempt may be on a different page. Individual `SubmissionSummary` records and the TA list retain their fields.
 
 Key scope is student + lab + UUID (case normalized); fingerprint is SHA-256 of exact decoded source. Equivalent JSON/file source shares a fingerprint; differing whitespace remains significant. A successful key lives 24 hours, expires at the exact boundary, and replay does not renew it. Replay returns the existing submission's current state with 201, Location and Idempotent-Replayed: true, with no additional job. Different code under a live key: 409. Replay is allowed after deadline, subject to current authentication/membership. Reuse after expiry is a fresh attempt only if still in time; old submissions remain.
 

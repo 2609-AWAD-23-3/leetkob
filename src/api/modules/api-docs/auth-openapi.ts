@@ -23,6 +23,7 @@ const jsonResponse = (
 const problemSlugs: Record<number, string> = {
   400: 'validation',
   401: 'unauthenticated',
+  403: 'forbidden',
   409: 'conflict',
   413: 'payload-too-large',
   415: 'unsupported-media-type',
@@ -68,6 +69,16 @@ const problemResponse = (status: number, description: string) => ({
 // Wire specification for the existing auth contract, served without changing
 // handler validation/serialization. Keep tests and docs/contract/auth.md aligned.
 export function createAuthOpenApi(): Document {
+  const userProperties = {
+    id: { type: 'string' as const },
+    username: { type: 'string' as const },
+    displayName: { type: 'string' as const },
+    role: { type: 'string' as const, enum: ['admin', 'TA', 'student'] },
+  };
+  const unauthenticated = problemResponse(
+    401,
+    'Authentication credentials are invalid or missing.',
+  );
   const student = {
     id: 'demo-student001',
     username: 'student001',
@@ -82,14 +93,19 @@ export function createAuthOpenApi(): Document {
   };
   const requestBody = (
     schema: string,
-    examples: Record<
+    examples?: Record<
       string,
       { summary: string; value: Record<string, string> }
     >,
   ) => ({
     required: true,
     description: 'JSON only; maximum 8192 bytes.',
-    content: { 'application/json': { schema: ref(schema), examples } },
+    content: {
+      'application/json': {
+        schema: ref(schema),
+        ...(examples && { examples }),
+      },
+    },
   });
   const commonErrors = {
     400: {
@@ -227,7 +243,7 @@ export function createAuthOpenApi(): Document {
           summary: 'Xem danh tính và lớp hiện tại',
           security: [{ bearerAuth: [] }],
           description:
-            'Đọc user và membership hiện tại từ server; không nhận token trong query hoặc body.',
+            'Đọc hồ sơ của tài khoản đang đăng nhập, gồm email nếu đã có, và danh sách lớp.',
           responses: {
             200: jsonResponse(
               'Current user and memberships.',
@@ -254,6 +270,62 @@ export function createAuthOpenApi(): Document {
             ),
             500: commonErrors[500],
             503: commonErrors[503],
+          },
+        },
+        patch: {
+          operationId: 'updateOwnProfile',
+          tags: ['Auth'],
+          summary: 'TA hoặc sinh viên sửa hồ sơ của mình',
+          security: [{ bearerAuth: [] }],
+          requestBody: requestBody('OwnProfileInput', {
+            update: {
+              summary: 'Cập nhật tên và email',
+              value: {
+                displayName: 'Sinh viên Demo',
+                email: 'student@example.com',
+              },
+            },
+          }),
+          responses: {
+            400: commonErrors[400],
+            413: commonErrors[413],
+            415: commonErrors[415],
+            500: commonErrors[500],
+            503: commonErrors[503],
+            200: jsonResponse(
+              'Updated own profile.',
+              ref('OwnProfileResponse'),
+              { user: { ...student, email: 'student@example.com' } },
+            ),
+            401: unauthenticated,
+            403: problemResponse(
+              403,
+              'Only TAs and students can edit their own profile.',
+            ),
+          },
+        },
+      },
+      '/auth/change-password': {
+        post: {
+          operationId: 'changeOwnPassword',
+          tags: ['Auth'],
+          summary: 'TA hoặc sinh viên tự đổi mật khẩu',
+          description:
+            'Thu hồi toàn bộ phiên của tài khoản, kể cả phiên gửi yêu cầu. Đăng nhập lại bằng mật khẩu mới.',
+          security: [{ bearerAuth: [] }],
+          requestBody: requestBody('ChangePasswordInput'),
+          responses: {
+            ...commonErrors,
+            204: {
+              description: 'Password changed and every session revoked.',
+              headers: noStore,
+            },
+            401: unauthenticated,
+            403: problemResponse(
+              403,
+              'Role is forbidden or the current password is incorrect.',
+            ),
+            429: problemResponse(429, 'Too many attempts.'),
           },
         },
       },
@@ -345,11 +417,58 @@ export function createAuthOpenApi(): Document {
           type: 'object',
           additionalProperties: false,
           required: ['id', 'username', 'displayName', 'role'],
+          properties: userProperties,
+        },
+        OwnProfile: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'username', 'displayName', 'role'],
           properties: {
-            id: { type: 'string' },
-            username: { type: 'string' },
-            displayName: { type: 'string' },
-            role: { type: 'string', enum: ['admin', 'TA', 'student'] },
+            ...userProperties,
+            email: { type: 'string', format: 'email' },
+          },
+        },
+        OwnProfileInput: {
+          type: 'object',
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            displayName: {
+              type: 'string',
+              description: 'Trimmed, then 1–100 Unicode code points.',
+            },
+            email: {
+              type: 'string',
+              nullable: true,
+              description:
+                'Trimmed, at most 254 characters. Use null or blank to clear.',
+            },
+          },
+        },
+        OwnProfileResponse: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['user'],
+          properties: { user: ref('OwnProfile') },
+        },
+        ChangePasswordInput: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['currentPassword', 'newPassword'],
+          properties: {
+            currentPassword: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 128,
+              format: 'password',
+            },
+            newPassword: {
+              type: 'string',
+              minLength: 15,
+              maxLength: 128,
+              format: 'password',
+              description: 'Must differ from the current password.',
+            },
           },
         },
         Membership: {
@@ -388,7 +507,7 @@ export function createAuthOpenApi(): Document {
           additionalProperties: false,
           required: ['user', 'memberships'],
           properties: {
-            user: ref('User'),
+            user: ref('OwnProfile'),
             memberships: { type: 'array', items: ref('Membership') },
           },
         },

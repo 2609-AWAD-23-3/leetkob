@@ -1,0 +1,104 @@
+{
+  "attack": "C1",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "url": "https://labgrader.pro.vn/api/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T17:58:31.796Z",
+    "vn": "2026-12-04 00:58:31 +07:00"
+  },
+  "elapsedMs": 29,
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "labId": "lab-f74b0bc142a3478e9691236d75534301",
+      "items": [
+        {
+          "reviewId": "review-c2ba722124d632afc1f35e069649fe43",
+          "submissionId": "sub-23f31cf292a846ab92ce5edb7dad7172",
+          "submittedAt": "2026-12-03T17:53:55.268Z",
+          "constraintId": "C1",
+          "constraintText": "Implement the sorting yourself as a recursive function (for example merge sort or quicksort). A sort written only with loops violates this constraint.",
+          "deduction": 3,
+          "verdict": "unsure",
+          "evidence": [],
+          "reason": "privacy-blocked",
+          "explanation": "",
+          "origin": "model",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-de7263e3c99ec338818d6597681f425e",
+          "submissionId": "sub-23f31cf292a846ab92ce5edb7dad7172",
+          "submittedAt": "2026-12-03T17:53:55.268Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": true,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-666f253fd6a02cb8441be44cc9acebe9",
+          "submissionId": "sub-f70a343f61da465096bd4754b27ae153",
+          "submittedAt": "2026-12-03T17:56:46.824Z",
+          "constraintId": "C1",
+          "constraintText": "Implement the sorting yourself as a recursive function (for example merge sort or quicksort). A sort written only with loops violates this constraint.",
+          "deduction": 3,
+          "verdict": "violation",
+          "evidence": [
+            {
+              "line": 14,
+              "text": "  for (int i = 1; i < n; ++i) {"
+            },
+            {
+              "line": 17,
+              "text": "    while (j >= 0 && values[j] > key) {"
+            }
+          ],
+          "reason": "model-decision",
+          "explanation": "Yêu cầu triển khai sắp xếp bằng hàm đệ quy. Mã nguồn sử dụng thuật toán Insertion Sort được viết hoàn toàn bằng vòng lặp (`for` ở dòng 14 và `while` ở dòng 17), không có bất kỳ hàm đệ quy nào cho việc sắp xếp.",
+          "origin": "model",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        },
+        {
+          "reviewId": "review-c79a9b5d96cd91dbf56590bb3c740846",
+          "submissionId": "sub-f70a343f61da465096bd4754b27ae153",
+          "submittedAt": "2026-12-03T17:56:46.824Z",
+          "constraintId": "C2",
+          "constraintText": "Do not call `std::sort`.",
+          "deduction": 2,
+          "verdict": "pass",
+          "evidence": [],
+          "reason": "no-banned-symbol",
+          "explanation": "",
+          "origin": "hard",
+          "sampledPass": false,
+          "status": "pending",
+          "decisionVerdict": null
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "pageSize": 100,
+        "total": 4,
+        "nextPage": null
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "attack": "E10",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/login",
+  "url": "https://labgrader.pro.vn/api/auth/login",
+  "requestBody": {
+    "email": "student2@leetkob.test",
+    "password": "<mật khẩu theo PA3.md mục 2 của mục tiêu>"
+  },
+  "note": "login đúng student2 sau loạt login sai",
+  "sentAt": {
+    "utc": "2026-12-03T18:54:18.054Z",
+    "vn": "2026-12-04 01:54:18 +07:00"
+  },
+  "elapsedMs": 10,
+  "response": {
+    "status": 429,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "retry-after": "60",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:too-many-requests",
+      "title": "Too many requests",
+      "status": 429,
+      "detail": "Too many login attempts. Try again later.",
+      "instance": "/auth/login"
+    }
+  }
+}

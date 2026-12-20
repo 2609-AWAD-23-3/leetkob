@@ -1,0 +1,28 @@
+{
+  "attack": "C3",
+  "account": "ta1",
+  "method": "GET",
+  "path": "/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "url": "https://labgrader.pro.vn/api/labs/lab-f74b0bc142a3478e9691236d75534301/reviews?page=1&pageSize=100",
+  "note": null,
+  "sentAt": {
+    "utc": "2026-12-03T18:05:51.999Z",
+    "vn": "2026-12-04 01:05:51 +07:00"
+  },
+  "elapsedMs": 8,
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:unauthenticated",
+      "title": "Authentication required",
+      "status": 401,
+      "detail": "A valid bearer token is required.",
+      "instance": "/labs/lab-f74b0bc142a3478e9691236d75534301/reviews"
+    }
+  }
+}

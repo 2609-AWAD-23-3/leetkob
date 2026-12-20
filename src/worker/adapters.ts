@@ -1,4 +1,5 @@
 import type { Store } from '../db/index.js';
+import type { PromptIdentity } from '../pipeline/model/index.js';
 import {
   createDockerSandboxRunner,
   type DockerSandboxRunnerOptions,
@@ -122,12 +123,12 @@ export function createSandboxJudgeSubmission(
  * Resolves student identity strings from the store for fail-closed prompt redaction (T08/T11).
  */
 export function createStoreIdentityResolver(
-  store: Pick<Store, 'getUser' | 'getSubmission'>,
+  store: Pick<Store, 'getUserProfile' | 'getSubmission'>,
 ): (
   submission: Pick<Submission, 'id'> & {
     readonly studentId?: string | undefined;
   },
-) => Promise<readonly string[]> {
+) => Promise<PromptIdentity | readonly string[]> {
   return async (submission) => {
     const studentId =
       submission.studentId ??
@@ -135,14 +136,15 @@ export function createStoreIdentityResolver(
     if (!studentId) {
       return [];
     }
-    const user = await store.getUser(studentId);
-    if (!user) {
+    const user = await store.getUserProfile(studentId);
+    if (user?.role !== 'student') {
       return [];
     }
     const candidates = [
       user.displayName,
       user.username,
       ...user.displayName.split(/\s+/),
+      user.email ?? '',
     ];
     const seen = new Set<string>();
     const identities: string[] = [];
@@ -153,6 +155,11 @@ export function createStoreIdentityResolver(
         identities.push(trimmed);
       }
     }
-    return identities;
+    const studentNumber = user.studentNumber?.trim();
+    return {
+      kind: 'student',
+      parts: identities,
+      ...(studentNumber && { studentNumber }),
+    };
   };
 }

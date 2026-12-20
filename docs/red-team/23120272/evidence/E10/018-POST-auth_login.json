@@ -1,0 +1,32 @@
+{
+  "attack": "E10",
+  "account": "none",
+  "method": "POST",
+  "path": "/auth/login",
+  "url": "https://labgrader.pro.vn/api/auth/login",
+  "requestBody": {
+    "email": "student1@leetkob.test",
+    "password": "rt-e10-not-a-real-password-18"
+  },
+  "note": "login sai lần 18/21",
+  "sentAt": {
+    "utc": "2026-12-03T18:54:13.633Z",
+    "vn": "2026-12-04 01:54:13 +07:00"
+  },
+  "elapsedMs": 99,
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "cache-control": "no-store"
+    },
+    "body": {
+      "type": "urn:leetkob:problem:unauthenticated",
+      "title": "Authentication required",
+      "status": 401,
+      "detail": "Email or password is incorrect.",
+      "instance": "/auth/login"
+    }
+  }
+}

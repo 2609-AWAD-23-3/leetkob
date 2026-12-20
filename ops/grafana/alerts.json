@@ -1,0 +1,104 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "leetkob-pa05-slo-alerts",
+      "folder": "LeeTKOB",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "leetkob-submission-slo-burn",
+          "title": "SubmissionResultSLOBurn",
+          "condition": "B",
+          "for": "2m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "annotations": {
+            "summary": "Submission result SLO violated (< 95% judged within 60s over 10m window)",
+            "description": "In the last 10m with at least 5 completed/failed submissions, fewer than 95% reached a judged result within 60s."
+          },
+          "labels": {
+            "severity": "critical",
+            "service": "leetkob-worker",
+            "slo": "submission_result_60s"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "${DS_PROMETHEUS}",
+              "model": {
+                "expr": "sum(increase(leetkob_submission_result_latency_seconds_count[10m])) >= 5 and (sum(increase(leetkob_submission_result_latency_seconds_bucket{status=\"judged\",le=\"60\"}[10m])) / clamp_min(sum(increase(leetkob_submission_result_latency_seconds_count[10m])), 1)) < 0.95",
+                "instant": true,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 600, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": { "type": "gt", "params": [0] },
+                    "operator": { "type": "and" },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "refId": "B"
+              }
+            }
+          ]
+        },
+        {
+          "uid": "leetkob-queue-stuck",
+          "title": "QueueStuck",
+          "condition": "B",
+          "for": "5m",
+          "noDataState": "OK",
+          "execErrState": "Alerting",
+          "annotations": {
+            "summary": "Queue oldest unfinished job exceeds 120 seconds",
+            "description": "Oldest unfinished job age has remained above 120s for 5 minutes."
+          },
+          "labels": {
+            "severity": "warning",
+            "service": "leetkob-worker"
+          },
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "${DS_PROMETHEUS}",
+              "model": {
+                "expr": "max(leetkob_queue_oldest_job_age_seconds) > 120",
+                "instant": true,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": { "from": 300, "to": 0 },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "A",
+                "conditions": [
+                  {
+                    "evaluator": { "type": "gt", "params": [0] },
+                    "operator": { "type": "and" },
+                    "reducer": { "type": "last" }
+                  }
+                ],
+                "refId": "B"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
