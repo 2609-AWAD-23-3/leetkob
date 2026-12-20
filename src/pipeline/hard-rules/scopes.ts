@@ -242,6 +242,26 @@ const parenDeclaratorOpen = (tokens: readonly Token[], i: number): number => {
   return isTypeName(before) ? k : -1;
 };
 
+// Lùi qua cả tên kiểu (kể cả :: ở đầu) trước khi xét ngữ cảnh.
+// Sau return hay một toán tử, dấu & thuộc biểu thức đang tính.
+const startsQualifiedDeclaration = (
+  tokens: readonly Token[],
+  typeEnd: number,
+): boolean => {
+  let start = typeEnd;
+  while (isOp(tokens[start - 1], '::')) {
+    start -= 1;
+    if (!isTypeName(tokens[start - 1])) break;
+    start -= 1;
+  }
+  const before = tokens[start - 1];
+  if (!before) return true;
+  if (before.kind === 'id') return DECL_SPECIFIERS.has(before.text);
+  if (isOp(before, '('))
+    return ['for', 'if', 'switch'].includes(tokens[start - 2]?.text ?? '');
+  return ['{', '}', ';'].includes(before.text);
+};
+
 /** Token `i` có phải tên đang được khai báo (biến, hàm, tham số, thành viên) không. */
 const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
   const tok = tokens[i] as Token;
@@ -281,6 +301,7 @@ const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
       // ns::T &x(expr) chỉ có một biểu thức khởi tạo. Tránh nhận nhầm
       // ns::flag && f(...) hoặc ns::mask & f(first, last) là khai báo.
       if (prev.text !== '&' || !isOp(next, '(')) return false;
+      if (!startsQualifiedDeclaration(tokens, k)) return false;
       const init = readArgs(tokens.slice(i + 1, i + 65), 0);
       return (
         init !== null &&

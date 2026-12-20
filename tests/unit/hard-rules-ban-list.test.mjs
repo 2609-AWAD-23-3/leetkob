@@ -1167,6 +1167,21 @@ violation(
   [15],
 );
 
+violation(
+  'ADL shadow: bitwise AND in a return expression preserves a single-argument call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace config { int mask = 7; }
+int main(){
+  string x = "3";
+  return config::mask & stoi(x);
+}
+`,
+  [6],
+);
+
 const directReferenceBlock = referenceBlock.replace('&w = obj;', '&w(obj);');
 
 pass(
