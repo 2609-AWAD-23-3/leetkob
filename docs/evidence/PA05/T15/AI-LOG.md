@@ -11,3 +11,7 @@
 ## 2026-12-20 — Nghiệm thu tag pa5 trên production
 
 Trợ lý AI dùng Playwright với các phiên riêng trên Chromium, kiểm tra API từ chối và tổng hợp [biên bản cùng evidence](final-d93281d/README.md). Người dùng cho phép Publish và xử lý hai khiếu nại trên lab QA T15 pa5 508354. Phiên gián đoạn giữa bước 5 và 6. Đối chiếu /version trước và sau đều ghi nhận d93281d1400bfeb40a0b22dfabe88bc320c56c60. Clip biên tập lưu ngoài repo.
+
+## 2026-12-20 — Kiểm tra B3/B4
+
+Trợ lý AI dùng Playwright trên ba lab QA, đối chiếu PostgreSQL chỉ đọc và log CI của tag pa5. [Biên bản bổ sung](b3-d93281d/README.md) tách kết quả CI khỏi kiểm tra deployment. Một lần quan sát mẫu pass chưa chứng minh phân phối ngẫu nhiên. Không dừng worker và không chạy bộ sandbox trên production. Đồng bộ trạng thái T15 theo #114, giữ xác nhận preview của Vỹ từ #180.
