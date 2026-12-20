@@ -36,3 +36,10 @@
 - **Checks** — Sau build, `node --test --test-name-pattern='prompt: distinguish in-place' tests/unit/model-evaluate.test.mjs` lỗi 1/1 trên prompt `627ff97` (exit 1), đạt 1/1 ở `03b15b8` (exit 0). Hai suite evaluator và schema đạt 111/111. Build, lint, type-check, format-check trừ prototype ngoài Git, `npm test` (809 đạt, 4 bỏ qua) và `git diff --check` đều exit 0. Lead chạy cả `npm run format-check` không loại trừ trên bản trích Git của `7ffc305`, `627ff97`, `03b15b8`, đều exit 0.
 - **Kết quả CI** — Lead kiểm digest, mã thoát và chấm lại các bộ predictions đã chạy. Codex đối chiếu bảng trong #177 và liên kết từng lượt. Ba lượt `03b15b8` đều đạt 36/37 trên dev, 26/26 trên bộ riêng, 0 trừ oan, một `model_unsure` trên dev mỗi lượt. Chi phí trung bình tăng từ 0,020623 lên 0,024729 USD/lượt so với `53e9c38`. Kết quả có thể dao động khi chạy lại.
 - **By hand** — Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) và sẽ cập nhật liên kết báo cáo bổ sung sau khi đẩy commit. Chưa xác nhận review độc lập, merge, kiểm release hoặc có kết quả held-out mới.
+
+## Vòng hai của review ADL trên #178
+
+- **Tool và yêu cầu** — Codex qua Orca, GitHub CLI và Node.js. Vượng báo bản sửa trước vẫn trừ oan tham chiếu khởi tạo bằng ngoặc và lambda có kiểu trả về `decltype`.
+- **Changed** — Codex viết test trước từng bản sửa. `76392f6` kiểm tra một biểu thức khởi tạo tham chiếu. `b2a4cae` đi ngược qua cả `decltype(...)` và `noexcept(...)` để tìm tham số lambda.
+- **Rejected** — Nếu cứ thấy `::` rồi `&` hoặc `&&` trước lời gọi mà coi đó là khai báo, checker có thể bỏ lọt thuật toán chuẩn. Giữ đối chứng logic, thêm đối chứng bit và kiểm tra lại sau khi ra khỏi phạm vi. Giữ nguyên nhãn, guardrail và bộ đo.
+- **Checks** — [Lệnh và kết quả](README.md#kiểm-tra-phạm-vi-tên-sau-review-178) ghi hai lượt đỏ 2/8 và 4/12, sau sửa đạt 8/8 và 12/12. Kiểm riêng C1 đạt 6/6 với model tắt. Docker không chạy, WSL thiếu g++, nên chưa xác nhận bằng trình biên dịch C++ ở vòng này.

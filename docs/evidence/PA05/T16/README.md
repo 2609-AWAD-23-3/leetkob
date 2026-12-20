@@ -209,6 +209,17 @@ Từng mốc dưới đây đã chạy `npm run build`, `npm run lint`, `npm run
 | `7ffc305` |          808 |      4 |
 | `03b15b8` |          809 |      4 |
 
+### Kiểm tra phạm vi tên sau review #178
+
+Sau [hai ca ban đầu](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6427140252) ở `f40d31c`, [lượt review tiếp theo](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) phát hiện thêm hai dạng cú pháp. Để tái hiện, dùng test của từng commit sửa với mã ở commit cha, sau đó chạy lại trên commit sửa. Dùng Node 24.22.1, npm 11.19.1, `MODEL_OFF=1`, `npm run build` và `node --test --test-name-pattern='ADL shadow:' tests/unit/hard-rules-ban-list.test.mjs`.
+
+- `af456b0` lỗi 2/8 (exit 1). Với `custom::Word &w(obj);`, checker trừ oan dòng 13 ngay cả khi có lời gọi chuẩn dòng 15. `76392f6` đạt 8/8 (exit 0), gồm hai đối chứng gọi `is_sorted` sau `&&` và `&`.
+- `76392f6` lỗi 4/12 khi thêm test lambda (exit 1). Cả `-> decltype(void())` và `noexcept(true) -> decltype(void())` đều khiến checker trích nhầm dòng 7. `b2a4cae` đạt 12/12 (exit 0).
+- Tại `b2a4cae`, chạy riêng `runHardRules` với C1 của `mirror-label` trên ba ví dụ và ba đối chứng (6/6, exit 0). Các lời gọi tự viết trả `pass` với evidence rỗng. Thêm lời gọi qua iterator chuỗi sau block hoặc lambda chỉ trả `violation` ở dòng 15 hoặc 11 tương ứng. Cả sáu kết luận đều từ hard rule.
+- `node --test "tests/unit/hard-rules*.test.mjs" tests/unit/model-evaluate.test.mjs tests/unit/model-schema.test.mjs tests/integration/checker-eval.test.mjs` đạt 327/327. `npm test` đạt 821, bỏ qua 4. Build, lint, type-check, hai lệnh test và `git diff --check` đều exit 0. `npm run format-check` trong worktree ở `76392f6` exit 1 do 6 tệp `prototype/` ngoài Git. Chạy nguyên lệnh trên `git archive` của `b2a4cae` exit 0.
+
+Nhận diện tham chiếu khởi tạo trực tiếp chỉ xét một biểu thức trong tối đa 64 token tính từ ngoặc mở. Chưa biên dịch riêng các biến thể C++ này. Các số đo ba lượt ở `03b15b8` chỉ áp dụng cho SHA đó.
+
 ## Bàn giao và phần còn lại
 
 Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) và ghi chú sự cố tại `627ff97` trong cùng bình luận. Sau khi đẩy bản bổ sung này, lead sẽ cập nhật liên kết hồ sơ và số liệu `03b15b8` tại đó. Review độc lập, merge vào `develop`, tích hợp #172 và kiểm CI release vẫn đang chờ. Khi chốt bản nộp cần đối chiếu lại SHA đã tích hợp. Kết quả nội bộ không cho biết điểm held-out sau sửa.
