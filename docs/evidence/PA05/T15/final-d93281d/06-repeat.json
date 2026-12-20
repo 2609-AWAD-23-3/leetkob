@@ -1,0 +1,8 @@
+{
+  "time": "2026-12-20T12:28:53.477Z",
+  "role": "student",
+  "method": "POST",
+  "route": "/submissions/7ba896dd-22b6-4530-b227-0d4f7bc2f309/appeals",
+  "status": 409,
+  "type": "https://leetkob.example/problems/appeal-already-exists"
+}
