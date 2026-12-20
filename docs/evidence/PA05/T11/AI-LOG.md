@@ -16,3 +16,10 @@
 - **Changed** — Cố định giờ trong test SSE khi lab còn mở. Test 401 đặt giờ sau hạn một giây, tạo phản hồi mới cho từng lượt đọc và kiểm tra đủ ba request gồm 401, tải lại sau đăng nhập và xác minh hạn. Mỗi test khôi phục đồng hồ khi kết thúc.
 - **Rejected** — Giữ nguyên hành vi đóng lab, các assertion cũ và thời hạn của fixture. Không dời ngày hết hạn sang năm sau hoặc tăng timeout để che lỗi.
 - **Checks** — Trên `4e342a0` cùng thay đổi test, Node 24.22.1, `TZ=Asia/Ho_Chi_Minh npm --prefix web test -- tests/app.test.tsx -t 'bảng Giao diện đổi|nền động không render|sidebar xếp lab|lab giữ khung|gom SSE dồn dập|401 trở về đăng nhập|sinh viên qua hạn'` trả 0, cả 7 test qua. Đây là kiểm tra với API giả.
+
+## 20/12/2026 — Đối chiếu preview và hồ sơ hạn mức trên #172
+
+- **Tool và yêu cầu** — Codex qua Orca, GitHub CLI và Node.js. Vượng đề nghị phân biệt hai lượt T15 với nghiệm thu sau khi triển khai tag và tích hợp #179 từ `develop`.
+- **Changed** — Tại `5f79e24`, báo cáo ghi `GET /version` trả commit của `pa5`. Ngày 20/12, `Invoke-RestMethod https://app.flytest.io.vn/version` trả `shortCommit` là `f36864c`, `tag` là `null`. Codex sửa mở đầu và tiêu chí 1, ghi rõ còn phải đối chiếu phiên bản và đi đủ 6 bước theo #114 sau deploy.
+- **Rejected** — Khi tích hợp `9e20393` vào `b5c317b`, bỏ liên kết ảnh PA04 cũ. Giữ ảnh đã che thông tin của #179 và liên kết ADR 0001. Chưa dùng hai lượt preview để xác nhận bản gắn tag.
+- **Checks** — Trên `b5c317b` cùng bản sửa báo cáo, Node 24.22.1, npm 11.19.1, `MODEL_OFF=1`. Kiểm bằng Node và Git xác nhận 12 liên kết nội bộ tồn tại, README và ảnh khớp `9e20393`, biên bản chỉ khác phần bỏ liên kết ảnh cũ (exit 0). `npm run type-check` lần đầu exit 1 vì thiếu `exceljs`. Sau `npm ci --ignore-scripts --no-audit --no-fund --prefer-offline`, lint, type-check, `npm test` (773 đạt, 4 bỏ qua) và `git diff --check` đều exit 0.
