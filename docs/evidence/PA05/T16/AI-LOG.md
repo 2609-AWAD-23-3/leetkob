@@ -43,3 +43,10 @@
 - **Changed** — Codex viết test trước từng bản sửa. `76392f6` kiểm tra một biểu thức khởi tạo tham chiếu. `b2a4cae` đi ngược qua cả `decltype(...)` và `noexcept(...)` để tìm tham số lambda.
 - **Rejected** — Nếu cứ thấy `::` rồi `&` hoặc `&&` trước lời gọi mà coi đó là khai báo, checker có thể bỏ lọt thuật toán chuẩn. Giữ đối chứng logic, thêm đối chứng bit và kiểm tra lại sau khi ra khỏi phạm vi. Giữ nguyên nhãn, guardrail và bộ đo.
 - **Checks** — [Lệnh và kết quả](README.md#kiểm-tra-phạm-vi-tên-sau-review-178) ghi hai lượt đỏ 2/8 và 4/12, sau sửa đạt 8/8 và 12/12. Kiểm riêng C1 đạt 6/6 với model tắt. Docker không chạy, WSL thiếu g++, nên chưa xác nhận bằng trình biên dịch C++ ở vòng này.
+
+## Vòng ba của review ADL trên #178
+
+- **Yêu cầu** — Vượng báo lỗi bỏ lọt lời gọi sau phép AND theo bit và trừ oan lời gọi khi tham chiếu rvalue che tên.
+- **Changed** — Codex qua Orca thêm test trước từng thay đổi. `ef62505` kiểm tra ngữ cảnh đầu khai báo. `60ce0e4` mở rộng khởi tạo trực tiếp sang tham chiếu rvalue.
+- **Rejected** — Ví dụ một dòng ban đầu gộp cả hai lời gọi nên không chứng minh được dòng nào bị trừ oan. Đã dùng lại ví dụ nhiều dòng của reviewer, thêm đối chứng ngoài block và kiểm đích gọi trong assembly.
+- **Checks** — [Kết quả vòng ba](README.md#phân-biệt-toán-tử-và-tham-chiếu-sau-review-vòng-ba) ghi test đỏ trước sửa, xanh sau sửa và giới hạn của phân tích token.

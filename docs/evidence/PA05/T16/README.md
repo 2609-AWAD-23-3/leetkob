@@ -220,6 +220,25 @@ Sau [hai ca ban đầu](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullr
 
 Nhận diện tham chiếu khởi tạo trực tiếp chỉ xét một biểu thức trong tối đa 64 token tính từ ngoặc mở. Chưa biên dịch riêng các biến thể C++ này. Các số đo ba lượt ở `03b15b8` chỉ áp dụng cho SHA đó.
 
+### Phân biệt toán tử và tham chiếu sau review vòng ba
+
+Tái hiện hai ví dụ của [Vượng](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428655642) bằng `runHardRules` trên `765766e`. Cả ba phép kiểm dưới đây đều đi qua hard rule, không gọi model.
+
+| Tình huống                                               | Trước sửa           | Sau sửa tại `60ce0e4`     |
+| -------------------------------------------------------- | ------------------- | ------------------------- |
+| Cấm `std::stoi`, phép AND theo bit trong `return`        | `pass`              | `violation` dòng 6        |
+| C1 của `mirror-label`, tham chiếu rvalue che chuỗi ngoài | `violation` dòng 13 | `pass`, không có evidence |
+| Thêm lời gọi sau block                                   | Bắt dòng 13 và 15   | Chỉ bắt dòng 15           |
+
+Sau mỗi lần `npm run build`, chạy `node --test --test-name-pattern='ADL shadow:' tests/unit/hard-rules-ban-list.test.mjs` với test mới trước và sau sửa.
+
+- Trên `765766e` có 1/13 test lỗi (exit 1). `ef62505` kiểm tra ngữ cảnh trước cả tên kiểu có namespace, đạt 13/13 (exit 0).
+- Thêm test tham chiếu rvalue và đối chứng AND logic trên `ef62505` có 2/16 test lỗi (exit 1). `60ce0e4` nhận cả `&` và `&&` khi khởi tạo trực tiếp, đạt 16/16 (exit 0).
+
+Biên dịch riêng ba ví dụ trong sandbox bằng `g++ -std=c++17 -O0 -S -x c++ -o - -` (exit 0). Assembly xác nhận đích gọi lần lượt là `std::stoi`, `custom::reverse`, rồi cả `custom::reverse` và `std::reverse` ở đối chứng. Đây là kiểm tra tĩnh. Checker dựa trên token nên vẫn có giới hạn khi tên kiểu và tên giá trị có cùng dạng cú pháp.
+
+Tại `60ce0e4`, lệnh test kết hợp hard rules, evaluator, schema và checker-eval ở trên đạt 331/331. `npm test` đạt 825, bỏ qua 4. Build, lint, type-check, hai lệnh test và `git diff --check` đều exit 0 trên Node 24.22.1 và npm 11.9.0.
+
 ## Bàn giao và phần còn lại
 
 Lead đã [bàn giao cho #176](https://github.com/2609-AWAD-23-3/leetkob/issues/176#issuecomment-7872921548) và ghi chú sự cố tại `627ff97` trong cùng bình luận. Sau khi đẩy bản bổ sung này, lead sẽ cập nhật liên kết hồ sơ và số liệu `03b15b8` tại đó. Review độc lập, merge vào `develop`, tích hợp #172 và kiểm CI release vẫn đang chờ. Khi chốt bản nộp cần đối chiếu lại SHA đã tích hợp. Kết quả nội bộ không cho biết điểm held-out sau sửa.
