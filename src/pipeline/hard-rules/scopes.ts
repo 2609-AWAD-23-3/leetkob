@@ -1,4 +1,5 @@
 import type { Token } from './lexer.js';
+import { readArgs } from './preprocess.js';
 
 // Dựng cây scope (global / namespace / class / block) từ chuỗi token để biết một tên không
 // qualify trỏ tới thực thể của sinh viên hay của std. Đây KHÔNG phải parser C++ đầy đủ:
@@ -275,9 +276,19 @@ const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
     if (BUILTIN_TYPES.has(base.text)) return true;
     const before = tokens[k - 1];
     if (before === undefined) return true;
-    // Nhận ns::T &x = ... và ns::T &x{...}. Không coi :: là biên khai báo
-    // chung vì ns::flag && f(...) có thể là biểu thức gọi hàm.
-    if (isOp(before, '::')) return isOp(next, '=') || isOp(next, '{');
+    if (isOp(before, '::')) {
+      if (isOp(next, '=') || isOp(next, '{')) return true;
+      // ns::T &x(expr) chỉ có một biểu thức khởi tạo. Tránh nhận nhầm
+      // ns::flag && f(...) hoặc ns::mask & f(first, last) là khai báo.
+      if (prev.text !== '&' || !isOp(next, '(')) return false;
+      const init = readArgs(tokens.slice(i + 1, i + 65), 0);
+      return (
+        init !== null &&
+        init.args.length === 1 &&
+        (init.args[0]?.length ?? 0) > 0 &&
+        [';', ','].includes(tokens[i + 1 + init.end]?.text ?? '')
+      );
+    }
     if (before.kind === 'op') return BOUNDARY_OPS.has(before.text);
     return DECL_SPECIFIERS.has(before.text);
   }

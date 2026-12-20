@@ -1167,6 +1167,36 @@ violation(
   [15],
 );
 
+const directReferenceBlock = referenceBlock.replace('&w = obj;', '&w(obj);');
+
+pass(
+  'ADL shadow: a directly initialized qualified reference hides the outer string',
+  ['std::reverse'],
+  directReferenceBlock + '}',
+);
+
+violation(
+  'ADL shadow: the string is visible after a directly initialized reference goes out of scope',
+  ['std::reverse'],
+  directReferenceBlock + '  reverse(w.begin(), w.end());\n}',
+  [15],
+);
+
+violation(
+  'ADL shadow: bitwise AND with a qualified flag does not declare the algorithm',
+  ['std::is_sorted'],
+  cpp`
+#include <algorithm>
+#include <string>
+namespace config { bool enabled = true; }
+int main() {
+  std::string w;
+  return config::enabled & is_sorted(w.begin(), w.end());
+}
+`,
+  [6],
+);
+
 violation(
   'ADL shadow: a qualified flag before a logical AND does not declare the called algorithm',
   ['std::is_sorted'],
