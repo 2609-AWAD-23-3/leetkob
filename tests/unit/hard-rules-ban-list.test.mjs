@@ -1182,7 +1182,60 @@ int main(){
   [6],
 );
 
+violation(
+  'ADL shadow: standalone logical AND preserves a single-argument call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace config { int mask = 7; }
+int main(){
+  string x = "3";
+  config::mask && stoi(x);
+}
+`,
+  [6],
+);
+
+violation(
+  'ADL shadow: a nested namespace flag preserves a standalone bitwise AND call',
+  ['std::stoi'],
+  cpp`
+#include <string>
+using namespace std;
+namespace settings::flags { constexpr unsigned bits{3}; }
+int main() {
+  string x = "3";
+  ::settings::flags::bits & stoi(x);
+}
+`,
+  [6],
+);
+
 const rvalueBlock = referenceBlock.replace('&w = obj;', '&&w(custom::Word{});');
+
+pass(
+  'ADL shadow: an inner namespace type hides a matching outer value',
+  ['std::reverse'],
+  rvalueBlock
+    .replace(
+      'namespace custom {',
+      'namespace custom { int Word = 7; }\nnamespace app {\nnamespace custom {',
+    )
+    .replace('int main()', 'void check()') + '}}',
+);
+
+pass(
+  'ADL shadow: a namespace alias still hides an outer value in a reopened namespace',
+  ['std::reverse'],
+  rvalueBlock.replace('namespace custom {', 'namespace impl {').replace(
+    'int main() {',
+    `namespace custom { int Word = 7; }
+namespace app { namespace custom = impl; }
+namespace app {
+void check() {`,
+  ) + '}}',
+);
 
 pass(
   'ADL shadow: a directly initialized rvalue reference hides the outer string',

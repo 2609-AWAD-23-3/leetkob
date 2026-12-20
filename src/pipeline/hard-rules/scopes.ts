@@ -93,6 +93,7 @@ export interface UsingDirective {
 interface NamespaceGroup {
   blocks: Scope[];
   children: Map<string | null, NamespaceGroup>;
+  initializedValues: Set<string>;
 }
 
 export interface Scope {
@@ -247,6 +248,7 @@ const parenDeclaratorOpen = (tokens: readonly Token[], i: number): number => {
 const startsQualifiedDeclaration = (
   tokens: readonly Token[],
   typeEnd: number,
+  isNamespaceValue: (start: number) => boolean,
 ): boolean => {
   let start = typeEnd;
   while (isOp(tokens[start - 1], '::')) {
@@ -254,6 +256,8 @@ const startsQualifiedDeclaration = (
     if (!isTypeName(tokens[start - 1])) break;
     start -= 1;
   }
+  // Nếu vế trái đã được khai báo là biến, & và && là toán tử cả ở đầu câu.
+  if (isNamespaceValue(start)) return false;
   const before = tokens[start - 1];
   if (!before) return true;
   if (before.kind === 'id') return DECL_SPECIFIERS.has(before.text);
@@ -263,7 +267,11 @@ const startsQualifiedDeclaration = (
 };
 
 /** Token `i` có phải tên đang được khai báo (biến, hàm, tham số, thành viên) không. */
-const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
+const isDeclarationName = (
+  tokens: readonly Token[],
+  i: number,
+  isNamespaceValue: (start: number) => boolean,
+): boolean => {
   const tok = tokens[i] as Token;
   if (tok.kind !== 'id' || KEYWORDS.has(tok.text)) return false;
   const next = tokens[i + 1];
@@ -300,7 +308,8 @@ const isDeclarationName = (tokens: readonly Token[], i: number): boolean => {
       if (isOp(next, '=') || isOp(next, '{')) return true;
       // Tham chiếu & và && khởi tạo trực tiếp bằng một biểu thức.
       if (prev.text === '*' || !isOp(next, '(')) return false;
-      if (!startsQualifiedDeclaration(tokens, k)) return false;
+      if (!startsQualifiedDeclaration(tokens, k, isNamespaceValue))
+        return false;
       const init = readArgs(tokens.slice(i + 1, i + 65), 0);
       return (
         init !== null &&
@@ -499,6 +508,36 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
     byName.set(scope.name, list);
   };
 
+  const isNamespaceValue = (start: number): boolean => {
+    const { path } = readPath(tokens, start);
+    const name = path.pop();
+    const first = path.shift();
+    if (!first || !name) return false;
+
+    // Tìm namespace gần nhất. Một tên bị che khuất không thể lấy thông tin
+    // từ namespace cùng tên ở ngoài. Dấu :: đầu tiên luôn chỉ scope global.
+    let group = namespaces.get(first);
+    if (!isOp(tokens[start], '::')) {
+      for (let s: Scope | null = current; s && s !== global; s = s.parent) {
+        const local = s.namespaceGroup?.children.get(first);
+        if (local) {
+          group = local;
+          break;
+        }
+        const blocks = s.namespaceGroup?.blocks ?? [s];
+        if (
+          blocks.some(
+            (block) =>
+              block.declared.has(first) || block.usingDeclarations.has(first),
+          )
+        )
+          return false;
+      }
+    }
+    for (const part of path) group = group?.children.get(part);
+    return group?.initializedValues.has(name) ?? false;
+  };
+
   const onNamespace = (i: number): void => {
     const { path, end } = readPath(tokens, i + 1);
     if (path.length === 0) {
@@ -667,7 +706,11 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
         const siblings = scope.namespaceGroup?.children ?? namespaces;
         let group = siblings.get(name);
         if (!group) {
-          group = { blocks: [], children: new Map() };
+          group = {
+            blocks: [],
+            children: new Map(),
+            initializedValues: new Set(),
+          };
           siblings.set(name, group);
         }
         scope = newScope(scope, 'namespace', name);
@@ -815,8 +858,17 @@ export const buildScopes = (tokens: readonly Token[]): ScopeModel => {
       !KEYWORDS.has(tok.text) &&
       ['&', '&&', ','].includes(tokens[i - 1]?.text ?? '') &&
       [':', '=', '{', ',', ';'].includes(tokens[i + 1]?.text ?? '');
-    if (controlBinding || isDeclarationName(tokens, i)) {
+    if (controlBinding || isDeclarationName(tokens, i, isNamespaceValue)) {
       declarators.add(i);
+      // Chỉ ghi nhận biến có khởi tạo rõ ràng, tránh nhầm typedef và tham số.
+      if (
+        current.namespaceGroup &&
+        parens.length === 0 &&
+        BUILTIN_TYPES.has(tokens[i - 1]?.text ?? '') &&
+        (isOp(tokens[i + 1], '=') || isOp(tokens[i + 1], '{'))
+      ) {
+        current.namespaceGroup.initializedValues.add(tok.text);
+      }
       // `(` của chính declarator `T (*name)(...)` không phải danh sách tham số.
       const outer =
         parenDeclaratorOpen(tokens, i) >= 0 ? parens.slice(0, -1) : parens;
