@@ -1,0 +1,8 @@
+{
+  "time": "2026-12-20T08:55:26.360Z",
+  "role": "student",
+  "method": "POST",
+  "route": "/labs/5e042b65-4e8c-4c75-bd39-6308c8dba9f4/publish",
+  "status": 403,
+  "type": "https://leetkob.example/problems/forbidden"
+}

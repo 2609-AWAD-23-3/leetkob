@@ -1,4 +1,10 @@
-# T15 — Walkthrough preview 967e3c4
+# T15 — Walkthrough trên deployment PA05
+
+## Nghiệm thu tag pa5 ngày 20/12/2026
+
+**Đạt 6/6 bước** trên [bản d93281d](final-d93281d/README.md). Review queue tự thêm mẫu pass khi qua hạn. Publish bị chặn khi còn mục chưa duyệt. Sau khi xử lý hai khiếu nại và tải lại, Student One giữ 10 điểm và Student Two tăng từ 5 lên 8 điểm. API từ chối khiếu nại trên bài của sinh viên khác.
+
+## Walkthrough preview 967e3c4
 
 - Deployment: https://app.flytest.io.vn/app/. Giao diện hiện `967e3c4`. Lượt kiểm ngày 13/12/2026, khoảng 21:00–21:12 GMT+7.
 - Lab QA: [QA T15 967e3c4 · Cộng hai số · 21:09](https://app.flytest.io.vn/app/labs/875dcafb-947d-4db5-a8f1-7122ecb4bd74). Chỉ thao tác trên lab này. Hạn 21:09. Hai test `2 3 → 5` và `4 1 → 5`.

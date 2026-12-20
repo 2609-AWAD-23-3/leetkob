@@ -1,0 +1,8 @@
+{
+  "time": "2026-12-20T08:53:33.360Z",
+  "role": "TA",
+  "method": "GET",
+  "route": "/labs/5e042b65-4e8c-4c75-bd39-6308c8dba9f4/review-queue",
+  "status": 404,
+  "type": "https://leetkob.example/problems/not-found"
+}
