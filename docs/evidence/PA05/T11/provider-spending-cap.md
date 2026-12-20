@@ -13,6 +13,6 @@
 
 Người quản lý xác nhận local, CI và production dùng chung workspace dự án. Các môi trường cùng tiêu vào hạn mức 5 USD mỗi tháng. Hạn mức của tổ chức cũng áp dụng cho workspace này. Ngưỡng 4 USD chỉ dùng để gửi email cảnh báo cho quản trị viên.
 
-Ứng dụng kiểm soát chi phí riêng cho từng lab, mặc định 1 USD/lab theo [PA5.md mục 6.2](../../../../PA5.md). Mức trần workspace khớp với [ảnh đối chiếu PA04](../../PA04/T08/workspace_spending_cap/spending_cap.png) và [ADR 0001](../../../architecture/decisions/0001-host-model-and-spending-cap.md#spending-cap).
+Ứng dụng kiểm soát chi phí riêng cho từng lab, mặc định 1 USD/lab theo [PA5.md mục 6.2](../../../../PA5.md). Mức trần workspace khớp với [ADR 0001](../../../architecture/decisions/0001-host-model-and-spending-cap.md#spending-cap).
 
 Để kiểm tra lại, mở Claude Console → Spend limits, chọn workspace dự án trong Workspace limits rồi đối chiếu Monthly spend limit và Resets với Organization limit. Bản ghi chỉ trích các trường phục vụ đối chiếu. Không thay đổi hạn mức hoặc gọi model khi kiểm tra.
