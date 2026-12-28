@@ -2,7 +2,7 @@
 
 [Issue #76](https://github.com/2609-AWAD-23-3/leetkob/issues/76) · [Theo dõi #182](https://github.com/2609-AWAD-23-3/leetkob/issues/182) · [Bảng 25 dòng](../../../plans/PA06-CHECKLIST.md) · [Rubric và mẫu](../../../reference/PA06/README.md) · [AI-LOG](AI-LOG.md)
 
-**Ước tính ngày 28/12/2026 · 36/40.** W1 dự kiến 14/16, W2 12/12, W3 6/6 và W4 4/6. [Vượng đã kiểm 14 dòng và chạy lại 18 lượt](https://github.com/2609-AWAD-23-3/leetkob/pull/184#issuecomment-8127685611). W1.1 còn thiếu giới hạn sửa test trong brief, W4.3 thiếu bằng chứng về quyết định tự làm. W2.1 cần kết quả kiểm thử đúng SHA demo. Chờ Phúc đối chiếu và cả nhóm chốt điểm sau diễn tập.
+**Đề xuất ngày 28/12/2026 · 38/40 nếu bản demo có đủ bằng chứng.** W1 dự kiến 14/16, W2 12/12, W3 6/6 và W4 6/6. [Vượng đã kiểm 14 dòng và chạy lại 18 lượt](https://github.com/2609-AWAD-23-3/leetkob/pull/184#issuecomment-8127685611), sau đó [duyệt mức 36/40 tại `371a683`](https://github.com/2609-AWAD-23-3/leetkob/pull/184#pullrequestreview-6526700494). Hai điểm đề xuất thêm đến từ [nhật ký W4.3](https://github.com/2609-AWAD-23-3/leetkob/blob/69cad3992d6ac0ee6e2fe1cdce58d1b8080334a3/docs/evidence/PA04/T08/AI-LOG.md#L111-L133). Nếu bản demo thiếu bằng chứng này, giữ W4.3 ở 0/2 và tổng dự kiến 36/40. W1.1 vẫn ở 2/4. W2.1 cần kết quả kiểm thử đúng SHA demo. Chờ Phúc đối chiếu và cả nhóm chốt điểm sau diễn tập.
 
 Trong 4 phút, dùng vòng hai #178 cho trọn W1. Mở các nguồn theo thứ tự dưới đây từ repo. Codex hỗ trợ kiểm tra kỹ thuật và tổng hợp tài liệu. Phúc và Vượng cùng rà cả 14 dòng trên #184 và đối chiếu SHA demo ở #78.
 
@@ -102,7 +102,12 @@ Nếu được hỏi thêm, mở [review G1 tại PA04-T02](https://github.com/2
 
 ### W4.3 · Việc chủ động không giao AI
 
-**Tạm tính 0/2.** [Kết luận #174](https://github.com/2609-AWAD-23-3/leetkob/issues/174#issuecomment-7880212286) xác nhận key chấm PA04 đã bị vô hiệu hóa và phạm vi thu hồi. AI có hỗ trợ hướng dẫn đối chiếu và tổng hợp bằng chứng. Xét riêng thao tác vô hiệu hóa, hồ sơ chưa ghi nhận người giữ quyền đã chủ động giữ việc này cho mình vì lý do gì và tự thực hiện toàn bộ thao tác. Trạng thái cuối chưa chứng minh cách thực hiện. Cần người thực hiện xác nhận việc, lý do và phạm vi hỗ trợ trước khi cân nhắc `Tool: none`.
+**Đề xuất 2/2 cho việc thu hồi key chấm PA04.** Theo [nhật ký PA04-T08](https://github.com/2609-AWAD-23-3/leetkob/blob/69cad3992d6ac0ee6e2fe1cdce58d1b8080334a3/docs/evidence/PA04/T08/AI-LOG.md#L111-L133) và [xác nhận của Vượng](https://github.com/2609-AWAD-23-3/leetkob/pull/184#issuecomment-8141358321), ngày 20/12/2026 Vượng giữ thao tác này cho người có quyền quản trị vì vô hiệu hóa nhầm key có thể làm gián đoạn CI và production. Vượng tự xác định key chấm, bấm Disable và kiểm tra trạng thái Disabled trên Console. Vượng ghi bổ sung nhật ký ngày 28/12/2026.
+
+`Tool: none` chỉ áp dụng cho quyết định và thao tác quản trị trên. [Kết luận #174](https://github.com/2609-AWAD-23-3/leetkob/issues/174#issuecomment-7880212286) xác nhận phạm vi thu hồi. Theo [mô tả #186](https://github.com/2609-AWAD-23-3/leetkob/pull/186), AI đã hỗ trợ hướng dẫn đối chiếu, tổng hợp bằng chứng, gợi ý nội dung nhật ký, kiểm tra định dạng và chuẩn bị PR. Các việc này nằm ngoài phần tự làm.
+
+- **Báo cáo #76**. Kiểm tra mục ngày 28/12 trong `docs/evidence/PA04/T08/AI-LOG.md` tại SHA demo và dẫn tới đúng dòng. Chỉ chốt 2/2 khi mở được mục này và giải thích được phạm vi trên.
+- **Diễn tập theo #185**. Vỹ mở nhật ký ở SHA demo, Vượng giải thích lý do giữ quyền thao tác và phần AI hỗ trợ. Dùng kết luận #174 để đối chiếu kết quả. Không mở Console hay hiển thị thông tin truy cập.
 
 [Mẫu giảng viên](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/reference/templates/AI-LOG.md#L27-L57) · [Dòng rubric trong template](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/reference/PA06/PA6-SELF_ASSESSMENT_REPORT-template-cq2023-3.md#L91-L108)
 

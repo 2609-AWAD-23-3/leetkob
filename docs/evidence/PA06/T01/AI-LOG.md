@@ -20,3 +20,12 @@
 - **Rejected** — Loại mốc tạo thông báo khỏi bằng chứng nhận việc. Giữ W1.1 ở 2/4 vì brief chưa chỉ rõ test cấm sửa. Giữ W4.3 ở 0/2 vì kết quả thu hồi chưa chứng minh quyết định và cách thực hiện thủ công.
 - **Checks** — Kiểm liên kết file và phạm vi dòng Git, đủ 14 dòng W và 11 dòng F. Node 24.22.1, npm 11.19.1, `MODEL_OFF=1`. `npm run lint`, `npm run type-check`, `npm run build` và lệnh test lọc `ADL shadow:` trong README đều exit 0, 20/20 test đạt. Lượt này không chạy lại 18 lượt lịch sử.
 - **By hand** — Vượng báo đã đối chiếu đủ 14 dòng và chạy lại 18 lượt ở `0acdb3a`. Codex kiểm nguồn và cập nhật tài liệu sau góp ý. Chưa ghi nhận phê duyệt bản sửa.
+
+## 28/12/2026 · Đối chiếu [bằng chứng W4.3 của Vượng](https://github.com/2609-AWAD-23-3/leetkob/pull/184#issuecomment-8141358321)
+
+- **Tool** — Codex, Git, GitHub CLI, PowerShell và Python trên nền `371a683`.
+- **Asked for** — Kiểm tra nhật ký bổ sung sau lượt review, phân định việc tự làm và phần có AI hỗ trợ cho báo cáo và diễn tập.
+- **Kept** — Giữ nguyên nhật ký gốc của Vượng, mức W1.1 và yêu cầu W2.1 tại SHA demo.
+- **Changed** — Đề xuất W4.3 từ 0 lên 2 điểm dựa trên [lý do và thao tác do Vượng ghi](https://github.com/2609-AWAD-23-3/leetkob/blob/69cad3992d6ac0ee6e2fe1cdce58d1b8080334a3/docs/evidence/PA04/T08/AI-LOG.md#L111-L133). Phân biệt ngày thực hiện 20/12 với ngày ghi bổ sung 28/12. Ghi điều kiện đối chiếu tại bản demo.
+- **Rejected** — Không mở rộng `Tool: none` sang toàn bộ #174, việc chuẩn bị nhật ký hoặc PR. Trạng thái Disabled riêng lẻ chỉ cho biết kết quả.
+- **By hand** — Vượng xác nhận quyết định và thao tác quản trị. Codex đối chiếu tài liệu và cập nhật T01. Không truy cập Console hoặc thực hiện lại thao tác.
