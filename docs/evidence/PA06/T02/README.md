@@ -2,7 +2,7 @@
 
 **Bản nháp để ba người duyệt · [#77](https://github.com/2609-AWAD-23-3/leetkob/issues/77)**
 
-[Checklist vấn đáp](ORAL.md) · [Phiếu chạy thử và bàn giao 25 dòng](RUN.md) · [Rubric mới, 13 trang](https://github.com/2609-AWAD-23-3/leetkob/blob/025286b/docs/reference/PA06/PA%236%20rubric%20%E2%80%94%20Final%20demo%20and%20individual%20oral.pdf) · [Phân công](https://github.com/2609-AWAD-23-3/leetkob/blob/025286b/docs/plans/PA06-CHECKLIST.md)
+[Checklist vấn đáp](ORAL.md) · [Phiếu chạy thử và bàn giao 25 dòng](RUN.md) · [Rubric mới, 13 trang](https://github.com/2609-AWAD-23-3/leetkob/blob/025286b/docs/reference/PA06/PA%236%20rubric%20%E2%80%94%20Final%20demo%20and%20individual%20oral.pdf) · [Phân công](https://github.com/2609-AWAD-23-3/leetkob/blob/371a683/docs/plans/PA06-CHECKLIST.md)
 
 **Mục tiêu** là đi từ lab mới tới khiếu nại có quyết định, truy ngược được bài vừa nộp, rồi chứng minh cách nhóm làm việc bằng Git. Sản phẩm 60 điểm, quy trình LLM 40 điểm. Vấn đáp giới hạn hệ số cá nhân. Giám khảo có thể hỏi ngay trong luồng. Các mốc dưới đây dùng để tập, không ấn định thứ tự giám khảo gọi.
 
@@ -25,7 +25,7 @@ Người đang được hỏi tự trả lời. Hai người còn lại im lặn
 
 ## 00:00–08:00 · Bản chạy và sản phẩm
 
-Vượng giữ màn hình đến 08:00. Vỹ và Phúc nói theo lượt, Vượng chuyển cửa sổ. Đây là phân vai trình bày. Phân công chuẩn bị và review vẫn theo [bảng của nhóm](https://github.com/2609-AWAD-23-3/leetkob/blob/025286b/docs/plans/PA06-CHECKLIST.md). Mở [thẻ bằng chứng](EVIDENCE.md) trước khi tập.
+Vượng giữ màn hình đến 08:00. Vỹ và Phúc nói theo lượt, Vượng chuyển cửa sổ. Đây là phân vai trình bày. Phân công chuẩn bị và review vẫn theo [bảng của nhóm](https://github.com/2609-AWAD-23-3/leetkob/blob/371a683/docs/plans/PA06-CHECKLIST.md). Mở [thẻ bằng chứng](EVIDENCE.md) trước khi tập.
 
 | Đồng hồ     | Người nói      | Thao tác và điểm dừng                                                                                                                                                                                                                                              |
 | ----------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -92,7 +92,7 @@ C1 dự kiến vi phạm dòng 6. C2 dự kiến vi phạm dòng 7, phải đọ
 
 ## 08:00–12:00 · Mở bằng chứng trực tiếp trong repo
 
-Vỹ chia sẻ toàn màn hình, mở sẵn [thẻ W1–W4](EVIDENCE.md) ở commit tương ứng. Mỗi dòng cần nêu vấn đề, chỉ đúng bằng chứng và giải thích quyết định. Mở các liên kết của [bảng 25 dòng](https://github.com/2609-AWAD-23-3/leetkob/blob/025286b/docs/plans/PA06-CHECKLIST.md) từ trước.
+Vỹ chia sẻ toàn màn hình, mở sẵn [thẻ W1–W4](EVIDENCE.md) ở commit tương ứng. Mỗi dòng cần nêu vấn đề, chỉ đúng bằng chứng và giải thích quyết định. Mở các liên kết của [bảng 25 dòng](https://github.com/2609-AWAD-23-3/leetkob/blob/371a683/docs/plans/PA06-CHECKLIST.md) từ trước.
 
 | Thời gian                 | Lời dẫn và bằng chứng                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
