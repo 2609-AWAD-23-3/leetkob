@@ -1,10 +1,10 @@
 # Phiếu diễn tập #77 · Chưa chạy
 
-Tạo một bản cho mỗi lượt. Bàn giao cho [#76](https://github.com/2609-AWAD-23-3/leetkob/issues/76) trước **22:00 ngày 05/01/2027 giờ Việt Nam** để Vỹ kịp chốt PDF và Form. Không ghi tài khoản, mã mời hay link riêng.
+Tạo một bản cho mỗi lượt. Hoàn thành lượt chính và bàn giao kết quả cho [#76](https://github.com/2609-AWAD-23-3/leetkob/issues/76) trước **22:00 ngày 02/01/2027 giờ Việt Nam** để Vỹ kịp chốt PDF và Form. Không ghi tài khoản, mã mời hay link riêng.
 
 **Đề xuất lịch để nhóm duyệt**
 
-28–30/12 chốt vai và dữ liệu an toàn với Phúc. 31/12–02/01 tập Meet từ đầu và thử đổi máy. 03/01 tập lại các mục thiếu và bàn giao Vỹ. 04/01 đối chiếu 25 dòng với PDF, Form và tỉ lệ. Trước 07/01 kiểm lại lịch Classroom và các thay đổi kể từ lúc nộp. Theo [#182](https://github.com/2609-AWAD-23-3/leetkob/issues/182), giữ pa5 qua 22:00 ngày 30/12. Phối hợp [#71](https://github.com/2609-AWAD-23-3/leetkob/issues/71) trước khi thay đổi hạ tầng.
+28–30/12 chốt vai và dữ liệu an toàn với Phúc. 31/12–02/01 tập Meet từ đầu và thử đổi máy. 03–04/01 tập lại các mục thiếu nếu cần, gửi Vỹ kết quả cập nhật và đối chiếu 25 dòng với PDF, Form và tỉ lệ. Trước 07/01 kiểm lại lịch Classroom và các thay đổi kể từ lúc nộp. Theo [#182](https://github.com/2609-AWAD-23-3/leetkob/issues/182), giữ pa5 qua 22:00 ngày 30/12. Phối hợp [#71](https://github.com/2609-AWAD-23-3/leetkob/issues/71) trước khi thay đổi hạ tầng.
 
 - Ngày, giờ, người ghi, máy chính và dự phòng ____
 - Commit đã push, SHA deployment, SHA trên ba máy và URL CI ____
@@ -34,7 +34,7 @@ Ghi mức, điểm có thể chứng minh, đường dẫn ở SHA thật và ng
 
 | Mã   | Tối đa | Người mở | Điều cần cho thấy                                                          | Mức / điểm | Evidence / việc còn lại |
 | ---- | -----: | -------- | -------------------------------------------------------------------------- | ---------- | ----------------------- |
-| F1   |      4 | Vượng    | Admin, TA, hai sinh viên, lớp và T1                                        | —          | —                       |
+| F1   |      4 | Vượng    | Admin, TA, hai sinh viên, lớp và T1a/T1b                                   | —          | —                       |
 | F2   |      4 | Vượng    | Lab mới, test, hard rule và model, mức trừ TA                              | —          | —                       |
 | F3   |      7 | Vượng    | Hai bài qua worker, trạng thái tự đổi, Q1                                  | —          | —                       |
 | F4   |      8 | Phúc     | Sandbox compile và run, CI M1–M9                                           | —          | —                       |
@@ -45,11 +45,11 @@ Ghi mức, điểm có thể chứng minh, đường dẫn ở SHA thật và ng
 | F9   |      4 | Vượng    | Điểm, khoản trừ, A1–A3, quyết định và lịch sử                              | —          | —                       |
 | F10  |      5 | Vỹ       | CLI ghi predictions, model-off, CI chạy checker → eval, required trên main | —          | —                       |
 | F11  |      4 | Phúc     | ID mới, Loki, Tempo, dashboard, SLO và alert                               | —          | —                       |
-| W1.1 |      4 | Vỹ       | Brief gốc đủ mục tiêu, phạm vi, điều kiện xong                             | —          | —                       |
-| W1.2 |      2 | Vỹ       | Commit trước bàn giao và diff tách biệt                                    | —          | —                       |
-| W1.3 |      4 | Vỹ       | Chạy sau thay đổi và kết quả                                               | —          | —                       |
-| W1.4 |      4 | Vỹ       | Người sửa hoặc bác đề xuất nào, vì sao                                     | —          | —                       |
-| W1.5 |      2 | Vỹ       | AI-LOG khớp chuỗi commit                                                   | —          | —                       |
+| W1.1 |      4 | Vỹ       | #178, brief 12:30:33 và giới hạn chưa nêu                                  | —          | —                       |
+| W1.2 |      2 | Vỹ       | af456b0 → 76392f6 → b2a4cae                                                | —          | —                       |
+| W1.3 |      4 | Vỹ       | Tham chiếu 6/8 → 8/8, lambda 8/12 → 12/12                                  | —          | —                       |
+| W1.4 |      4 | Vỹ       | Vượng yêu cầu sửa và kiểm lại ở 765766e                                    | —          | —                       |
+| W1.5 |      2 | Vỹ       | AI-LOG 765766e, Changed và Rejected vòng hai                               | —          | —                       |
 | W2.1 |      4 | Phúc     | CI hoặc log kiểm thử đúng SHA demo                                         | —          | —                       |
 | W2.2 |      4 | Vỹ       | Lỗi AI bị check bắt và commit sửa                                          | —          | —                       |
 | W2.3 |      4 | Vỹ       | Diff bảo vệ test và nhãn, reviewer                                         | —          | —                       |
@@ -64,20 +64,21 @@ Ghi mức, điểm có thể chứng minh, đường dẫn ở SHA thật và ng
 
 **Mỗi ca từ chối lưu riêng một cặp trước và sau.** Chụp trạng thái ban đầu, gửi đúng yêu cầu bằng đúng vai, ghi giờ và phản hồi đã lọc, tải lại ngay rồi chụp cùng bản ghi. Đối chiếu trước khi chuyển ca. Nếu trạng thái thay đổi ngoài dự kiến thì dừng và ghi nhận. Không dùng ảnh cuối buổi để kết luận cho tất cả.
 
-| Ca    | Lúc thử                                  | Kỳ vọng                                     | Bằng chứng trước / HTTP / sau |
-| ----- | ---------------------------------------- | ------------------------------------------- | ----------------------------- |
-| T1    | TA2 xem queue lớp TA1                    | 404, không thấy nội dung                    | —                             |
-| A1    | Student Two khiếu nại trước Publish      | 409 appeal-before-publish, không có appeal  | —                             |
-| H3a   | Student One thử Publish                  | 403, chưa công bố                           | —                             |
-| H3b   | TA2 thử Publish                          | 403, chưa công bố                           | —                             |
-| H2    | Đã đóng, còn mục bắt buộc                | 409 pending-reviews, giữ mục và điểm ẩn     | —                             |
-| A2    | Sau Publish, Student One khiếu nại bài 2 | 404 submission-not-found, không tạo bản ghi | —                             |
-| Trùng | Student Two gửi lại cùng khoản           | 409 appeal-already-exists, chỉ một bản ghi  | —                             |
+| Ca    | Lúc thử                                               | Kỳ vọng                                     | Bằng chứng trước / HTTP / sau |
+| ----- | ----------------------------------------------------- | ------------------------------------------- | ----------------------------- |
+| T1a   | TA2 gọi `GET /labs/{labId}` với lab của TA1           | 404, không lộ chi tiết lab                  | —                             |
+| T1b   | TA2 gọi `GET /labs/{labId}/review-queue` với cùng lab | 404, không lộ hàng đợi                      | —                             |
+| A1    | Student Two khiếu nại trước Publish                   | 409 appeal-before-publish, không có appeal  | —                             |
+| H3a   | Student One thử Publish                               | 403, chưa công bố                           | —                             |
+| H3b   | TA2 thử Publish                                       | 403, chưa công bố                           | —                             |
+| H2    | Đã đóng, còn mục bắt buộc                             | 409 pending-reviews, giữ mục và điểm ẩn     | —                             |
+| A2    | Sau Publish, Student One khiếu nại bài 2              | 404 submission-not-found, không tạo bản ghi | —                             |
+| Trùng | Student Two gửi lại cùng khoản                        | 409 appeal-already-exists, chỉ một bản ghi  | —                             |
 
 - [ ] H1 so số pass đủ điều kiện với mẫu trong queue, tải lại để kiểm mẫu ổn định. Đối chiếu code lấy mẫu và test DB, một ảnh không chứng minh ngẫu nhiên.
 - [ ] A3 đối chiếu TA, giờ, lý do và lịch sử sau quyết định. Không reopen. D1 dùng hàm tự viết và kiểm call log. G1–G3 mở test schema, evidence và timeout. G4 lab cap thấp, G5 xem injection, mức trừ và nguồn. [Kết quả PA05 để tham khảo](../../PA05/T15/b3-d93281d/README.md).
 - [ ] Phúc và Vượng đối chiếu Q1 trên môi trường được phép, ghi số bài và bộ verdict trước/sau khi worker hoạt động lại. Không can thiệp dịch vụ chấm. M1–M9 đối chiếu bộ kiểm thử CI, môi trường sandbox và kết quả từng quy tắc trong phạm vi được phép. Ghi riêng bằng chứng triển khai, không suy từ CI. [Phần còn mở #114](https://github.com/2609-AWAD-23-3/leetkob/issues/114#issuecomment-7887555480).
-- [ ] Chốt lại các mục chưa có bằng chứng gốc, nhất là W1.1, W2.2, W4.2 và W4.3. Không viết hồi tố. Ghi giới hạn vào mục 4 của báo cáo.
+- [ ] Đối chiếu các giới hạn của bằng chứng, nhất là W1.1, W2.2, W4.2 và W4.3. Không viết hồi tố. Ghi giới hạn vào mục 4 của báo cáo.
 - [ ] Chuyển kết quả sang #76, cập nhật #77, xin Vỹ xác nhận. Không tự tick review. Nếu đổi SHA, ghi dòng nào cần kiểm lại.
 
 **Mẫu ghi từng ca**

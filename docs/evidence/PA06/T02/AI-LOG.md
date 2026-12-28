@@ -15,3 +15,10 @@
 - Changed — Dành thời gian riêng cho sandbox, checker và guardrails trước khi lab đóng. Bổ sung năm câu hỏi nối và thẻ bằng chứng, đối chiếu CI T16 lần 3 và required checks trên main.
 - Rejected — Không coi nội dung mẫu Tool: none là W4.3, không dùng test replay tuần tự thay test Publish đồng thời, không suy test reconnect đã tái hiện đúng lúc Publish.
 - Chưa chạy Meet hoặc xác nhận SHA demo. Không sửa sản phẩm hay tự chấm.
+
+## 28/12/2026 · Sau review #185
+
+- Tool — Codex, GitHub CLI, Node.js và Prettier trên nền `595c62b`.
+- Changed — Giữ backtick của C1 khi sao chép, tách T1a và T1b, sửa hạn bàn giao. Theo #184 tại `371a683`, dùng vòng hai #178 cho cả W1 thay ví dụ prompt.
+- Rejected — Không gán quy tắc bảo vệ test trong AGENTS.md cho brief. Không dùng kết quả test local để đánh dấu đã diễn tập.
+- Kiểm tra — Với `MODEL_OFF=1`, chạy `runHardRules` trên hai bài lấy từ README. C1 lần lượt pass và violation dòng 6, chỉ C2 chuyển sang model. `node --test tests/contract/labs.test.mjs tests/contract/review-queue.test.mjs` đạt 33/33, exit 0. Chưa chạy Meet hay gọi model thật.
