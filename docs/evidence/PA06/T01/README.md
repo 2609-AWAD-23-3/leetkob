@@ -2,15 +2,21 @@
 
 [Issue #76](https://github.com/2609-AWAD-23-3/leetkob/issues/76) · [Theo dõi #182](https://github.com/2609-AWAD-23-3/leetkob/issues/182) · [Bảng 25 dòng](../../../plans/PA06-CHECKLIST.md) · [Rubric và mẫu](../../../reference/PA06/README.md) · [AI-LOG](AI-LOG.md)
 
-**Ước tính ngày 28/12/2026 trước khi review · 36/40.** W1 dự kiến 14/16, W2 12/12, W3 6/6 và W4 4/6. Mức này giả định nhóm chứng minh được quyết định của người ở W1.4, áp dụng quy tắc ở W3 và có CI đúng SHA trình diễn cho W2.1. W1.1 thiếu brief đầy đủ, W4.3 chưa có việc đủ bằng chứng. Giữ điểm chính thức trong checklist ở trạng thái chưa chốt.
+**Ước tính ngày 28/12/2026 · 36/40.** W1 dự kiến 14/16, W2 12/12, W3 6/6 và W4 4/6. [Vượng đã kiểm 14 dòng và chạy lại 18 lượt](https://github.com/2609-AWAD-23-3/leetkob/pull/184#issuecomment-8127685611). W1.1 còn thiếu giới hạn sửa test trong brief, W4.3 thiếu bằng chứng về quyết định tự làm. W2.1 cần kết quả kiểm thử đúng SHA demo. Chờ Phúc đối chiếu và cả nhóm chốt điểm sau diễn tập.
 
-Trong 4 phút, mở trực tiếp các nguồn dưới đây ở repo, chọn một thay đổi cho trọn W1. Kết quả chạy lại là kiểm tra kỹ thuật có Codex hỗ trợ. Phúc kiểm độc lập cho #76, Vượng kiểm SHA và CI cùng Phúc tại #78.
+Trong 4 phút, dùng vòng hai #178 cho trọn W1. Mở các nguồn theo thứ tự dưới đây từ repo. Codex hỗ trợ kiểm tra kỹ thuật và tổng hợp tài liệu. Phúc và Vượng cùng rà cả 14 dòng trên #184 và đối chiếu SHA demo ở #78.
 
 ## W1 · Sửa hai trường hợp trừ oan ở vòng hai PR #178
 
 ### W1.1 · Brief giao việc
 
-Review nêu mục tiêu, ca đối chứng và yêu cầu test. Bàn giao nội bộ lúc 11:45:42 ngày 20/12/2026 (giờ Việt Nam) ghi hai file và cách kiểm tra. Chưa có brief gốc trong repo chứng minh đầy đủ giới hạn sửa test khi giao AI. Tạm tính 2/4. Không suy ngược brief từ diff.
+Ngày 20/12/2026 (UTC+7), Vượng yêu cầu sửa lúc 11:44:44. Mốc 11:45:42 là lúc tạo thông báo, chưa chứng minh người thực hiện đã nhận việc. Bản giao việc gắn với phiên Codex thực hiện được ghi lúc **12:30:33**, trước commit đầu tiên `76392f6` lúc 12:33:13. Phiên này báo hoàn tất ở `765766e` và [trả lời trên #178](https://github.com/2609-AWAD-23-3/leetkob/pull/178#issuecomment-7881304108).
+
+Phần kỹ thuật dưới đây tóm tắt yêu cầu đã chuyển cho Codex qua công cụ điều phối. Vỹ giao xử lý review. Công cụ tổng hợp chi tiết từ yêu cầu của Vượng.
+
+- **Mục tiêu và vị trí**. Trong `src/pipeline/hard-rules/scopes.ts`, kiểm tra `isDeclarationName` (275–284) với `custom::Word &w(obj)` và `signatureBefore` (330–362) với lambda có `-> decltype(void())`, kể cả khi có `noexcept(true)`. Giữ đối chứng `config::enabled && is_sorted(...)`.
+- **Nghiệm thu**. Thêm test vào `tests/unit/hard-rules-ban-list.test.mjs`. Mỗi ca phải thất bại trước sửa và đạt sau sửa. Lời gọi tự viết phải trả `pass` với evidence rỗng. Sau khi ra khỏi block hoặc lambda, checker vẫn phải bắt đúng dòng gọi `std::reverse` qua iterator của chuỗi.
+- **Giới hạn**. Bản giao việc yêu cầu giữ lịch sử test và sửa, không nới guardrail hoặc nhãn. Bản giao việc nêu hai file cần kiểm tra nhưng chưa giới hạn chỉ được sửa hai file này hay chỉ rõ test nào cấm sửa. Quy định cấm nới test và sửa dữ liệu eval nằm ở `AGENTS.md` tại `af456b0`. Tạm tính **2/4** vì chưa đủ căn cứ gán toàn bộ giới hạn đó cho brief.
 
 [Review trước sửa](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) · [Quy tắc tại thời điểm đó](https://github.com/2609-AWAD-23-3/leetkob/blob/af456b0/AGENTS.md#L25-L31) · [Yêu cầu test trước sửa](https://github.com/2609-AWAD-23-3/leetkob/blob/af456b0/docs/plans/PA05.md#L638-L646)
 
@@ -28,9 +34,9 @@ Dùng cùng file test của từng bản sửa ở hai vế. Tại `76392f6`, t�
 
 ### W1.4 · Con người bác cách xử lý cũ
 
-Vượng bác kết luận đã xử lý hết lỗi vì hai biến thể vẫn bị trừ oan. Codex sửa nhận diện tham chiếu khởi tạo trực tiếp và lambda có kiểu trả về. Mở review xác nhận của Vượng để phân biệt quyết định của người với phần AI thực hiện.
+Vượng yêu cầu sửa trên `f40d31c` dù năm test hồi quy cũ đều đạt. Hai biến thể mới vẫn bị trừ oan. Codex bổ sung test và sửa cách nhận diện tham chiếu và lambda. Khi kiểm lại `765766e`, Vượng xác nhận cả hai biến thể đã đúng, 325/325 test đạt và vẫn yêu cầu sửa hai ca mới (AND theo bit và tham chiếu rvalue). Vượng duyệt sau đó ở `9e0aa69`. Khi trình bày, phân biệt quyết định yêu cầu sửa của Vượng với việc viết code và chạy kiểm tra có AI hỗ trợ.
 
-[Yêu cầu sửa](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) · [Tham chiếu](https://github.com/2609-AWAD-23-3/leetkob/commit/76392f6) · [Lambda](https://github.com/2609-AWAD-23-3/leetkob/commit/b2a4cae) · [Xác nhận](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428722446)
+[Yêu cầu sửa](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) · [Tham chiếu](https://github.com/2609-AWAD-23-3/leetkob/commit/76392f6) · [Lambda](https://github.com/2609-AWAD-23-3/leetkob/commit/b2a4cae) · [Kiểm lại và yêu cầu sửa tiếp](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428655642) · [Duyệt sau vòng ba](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428722446)
 
 ### W1.5 · Nhật ký đúng hai thay đổi
 
@@ -42,7 +48,7 @@ Mở Changed và Rejected vòng hai. Nếu chỉ nhìn dấu tham chiếu, check
 
 ### W2.1 · CI phải trùng bản demo
 
-Cả hai run tham chiếu có đủ 4 job xanh. Khớp `/version` với `git log -1` và SHA trên Actions. Khi đổi bản, lấy run mới. Chuẩn bị giải thích timeout Windows đã ghi ở #182.
+Hai run dưới đây đều đạt 4/4. Chưa chốt SHA trình diễn. CI của PR tài liệu chỉ kiểm tra bản trên PR. Khi chốt bản demo, khớp `/version`, `git log -1` và SHA trên Actions, rồi mở kết quả của chính SHA đó. Nếu có test đỏ, chỉ ra test và nguyên nhân. Chuẩn bị giải thích timeout Windows đã ghi ở #182.
 
 [CI pa5 · d93281d](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50597788717) · [CI develop · 6a59a5b](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/52066756062) · [Giới hạn Windows](https://github.com/2609-AWAD-23-3/leetkob/issues/182#issuecomment-8113697861)
 
@@ -74,9 +80,9 @@ Ngày 09/11 gặp sự cố làm sai worktree ở PA02-T02. Ngày 11/11 commit `
 
 ### W3.3 · Tình huống về sau
 
-Ngày 23/11, T10 yêu cầu đọc AGENTS. Claude phát hiện checkout dùng chung với T09, tạo worktree riêng và bỏ upstream để tránh push nhầm. Mở dòng 19 của AGENTS và dòng 8 trong nhật ký cùng phiên bản.
+Sau [sự cố PA02](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/evidence/PA02/T05/AI-LOG.md#L21-L26), [quy tắc kiểm tra checkout](https://github.com/2609-AWAD-23-3/leetkob/blob/444add2/AGENTS.md#L15) được thêm ở `444add2`. Ngày 23/11, Vượng yêu cầu đọc AGENTS trước khi làm PA03-T10. Claude phát hiện checkout dùng chung với T09, tạo worktree riêng và bỏ upstream để tránh push nhầm. Mở dòng 19 của AGENTS và dòng 8 trong nhật ký cùng phiên bản.
 
-[Dòng 19 ở T10](https://github.com/2609-AWAD-23-3/leetkob/blob/8d2c628/AGENTS.md#L19) · [T10 dòng 6–8](https://github.com/2609-AWAD-23-3/leetkob/blob/8d2c628/docs/evidence/PA03/T10/AI-LOG.md#L6-L8) · [Commit ghi log](https://github.com/2609-AWAD-23-3/leetkob/commit/8d2c628)
+[Dòng 19 ở T10](https://github.com/2609-AWAD-23-3/leetkob/blob/8d2c628/AGENTS.md#L19) · [T10 dòng 6–10](https://github.com/2609-AWAD-23-3/leetkob/blob/8d2c628/docs/evidence/PA03/T10/AI-LOG.md#L6-L10) · [Commit ghi log](https://github.com/2609-AWAD-23-3/leetkob/commit/8d2c628)
 
 ## W4 · Quyết định của con người
 
@@ -90,11 +96,13 @@ Ngày 23/11, T10 yêu cầu đọc AGENTS. Claude phát hiện checkout dùng ch
 
 Vượng yêu cầu duyệt plan trước khi làm T10. Vượng chốt A2 thêm `model_off` qua migration `0006` và B3 dùng định danh có kiểu. Claude triển khai hai quyết định này. Mở nhật ký, bảng quyết định và hai commit.
 
-[Yêu cầu và người duyệt](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/evidence/PA03/T10/AI-LOG.md#L6-L10) · [Bảng quyết định](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/evidence/PA03/T10/README.md#L6-L13) · [A2](https://github.com/2609-AWAD-23-3/leetkob/commit/f860a73) · [B3](https://github.com/2609-AWAD-23-3/leetkob/commit/706388a) · [Review #81](https://github.com/2609-AWAD-23-3/leetkob/pull/81#pullrequestreview-6025286726)
+[Yêu cầu và người duyệt](https://github.com/2609-AWAD-23-3/leetkob/blob/8d2c628/docs/evidence/PA03/T10/AI-LOG.md#L6-L10) · [Bảng quyết định](https://github.com/2609-AWAD-23-3/leetkob/blob/8d2c628/docs/evidence/PA03/T10/README.md#L6-L13) · [A2](https://github.com/2609-AWAD-23-3/leetkob/commit/f860a73) · [B3](https://github.com/2609-AWAD-23-3/leetkob/commit/706388a) · [Review #81](https://github.com/2609-AWAD-23-3/leetkob/pull/81#pullrequestreview-6025286726)
+
+Nếu được hỏi thêm, mở [review G1 tại PA04-T02](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/evidence/PA04/T02/AI-LOG.md#L30-L37). Vượng kiểm thứ tự commit test và code, phát hiện log thiếu patch và còn đường dẫn máy. Claude viết script và tạo lại log. Dùng A2/B3 làm ví dụ chính vì có ghi rõ bước duyệt trước triển khai.
 
 ### W4.3 · Việc chủ động không giao AI
 
-Chưa tìm thấy entry `Tool: none` đủ căn cứ trong AI-LOG của nhóm. Tạm tính 0/2. Cần người thực hiện tự chỉ ra việc đã chủ động giữ lại, lý do và kết quả thật. Ví dụ trong mẫu và chỉ dẫn giới hạn AI không chứng minh ai đã hoàn thành việc đó.
+**Tạm tính 0/2.** [Kết luận #174](https://github.com/2609-AWAD-23-3/leetkob/issues/174#issuecomment-7880212286) xác nhận key chấm PA04 đã bị vô hiệu hóa và phạm vi thu hồi. AI có hỗ trợ hướng dẫn đối chiếu và tổng hợp bằng chứng. Xét riêng thao tác vô hiệu hóa, hồ sơ chưa ghi nhận người giữ quyền đã chủ động giữ việc này cho mình vì lý do gì và tự thực hiện toàn bộ thao tác. Trạng thái cuối chưa chứng minh cách thực hiện. Cần người thực hiện xác nhận việc, lý do và phạm vi hỗ trợ trước khi cân nhắc `Tool: none`.
 
 [Mẫu giảng viên](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/reference/templates/AI-LOG.md#L27-L57) · [Dòng rubric trong template](https://github.com/2609-AWAD-23-3/leetkob/blob/6a59a5b/docs/reference/PA06/PA6-SELF_ASSESSMENT_REPORT-template-cq2023-3.md#L91-L108)
 

@@ -10,3 +10,13 @@
 - **Checks** — Windows, Node 24.22.1, npm 11.19.1, `MODEL_OFF=1`. Build TypeScript trên 18 bản trích đều exit 0. Trong 18 lượt chạy test, 8 lượt tái hiện lỗi exit 1 và 10 lượt đạt exit 0. Lệnh, mã nguồn và kết quả ở [năm cặp test](replay.txt) và [tám SHA](causality.txt). Đã đối chiếu SHA-256 file test với blob Git và quan hệ cha con trong năm cặp. Trên nền PR, `npm run lint`, `npm run type-check`, `npm run build` và lệnh lọc `ADL shadow:` trong [README](README.md) đạt 20/20 test, các lệnh exit 0.
 - **Local** — `npm test` exit 1 (830 đạt, 4 bỏ qua, 1 timeout `spawnSync` ở `tests/integration/auth-runtime.test.mjs:75`). `node --test tests/integration/auth-runtime.test.mjs` đạt 3/3. Node test runner với `--import tsx --test --test-concurrency=3 --test-reporter=tap` trên toàn bộ file test backend đạt 831, bỏ qua 4 suite PostgreSQL, exit 0. Giữ nguyên timeout và assertion.
 - **By hand** — Vỹ yêu cầu rà và công bố để nhóm kiểm. Codex hỗ trợ điều tra, chạy kiểm tra và viết tài liệu. Phúc chưa review bộ hồ sơ này. Chưa chốt điểm, xác nhận SHA demo hoặc nộp báo cáo.
+
+## 28/12/2026 · [Phản hồi của Vượng trên #184](https://github.com/2609-AWAD-23-3/leetkob/pull/184#issuecomment-8127685611)
+
+- **Tool** — Codex, Orca, GitHub CLI, Git, Python và Node.js trên nền `0acdb3a`.
+- **Asked for** — Kiểm lại nguồn W1.1 và phạm vi công việc của #174 ở W4.3. Bổ sung bằng chứng cho W1.4, W3.3 và W4.2.
+- **Kept** — Vòng hai #178 cho cả W1, mức dự kiến 36/40 và yêu cầu kiểm CI tại SHA demo cuối.
+- **Changed** — Đối chiếu bản giao việc của phiên đã hoàn tất sửa lỗi với giờ commit và phản hồi trên #178. Sửa mốc giao việc thành 12:30:33 (UTC+7). Tách yêu cầu kỹ thuật do công cụ điều phối tổng hợp khỏi quy tắc trong AGENTS. Thêm lượt kiểm lại hai biến thể, nguồn quy tắc kiểm worktree và log G1.
+- **Rejected** — Loại mốc tạo thông báo khỏi bằng chứng nhận việc. Giữ W1.1 ở 2/4 vì brief chưa chỉ rõ test cấm sửa. Giữ W4.3 ở 0/2 vì kết quả thu hồi chưa chứng minh quyết định và cách thực hiện thủ công.
+- **Checks** — Kiểm liên kết file và phạm vi dòng Git, đủ 14 dòng W và 11 dòng F. Node 24.22.1, npm 11.19.1, `MODEL_OFF=1`. `npm run lint`, `npm run type-check`, `npm run build` và lệnh test lọc `ADL shadow:` trong README đều exit 0, 20/20 test đạt. Lượt này không chạy lại 18 lượt lịch sử.
+- **By hand** — Vượng báo đã đối chiếu đủ 14 dòng và chạy lại 18 lượt ở `0acdb3a`. Codex kiểm nguồn và cập nhật tài liệu sau góp ý. Chưa ghi nhận phê duyệt bản sửa.
