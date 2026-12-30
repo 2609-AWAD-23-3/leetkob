@@ -2,16 +2,16 @@
 
 [Điều phối #182](https://github.com/2609-AWAD-23-3/leetkob/issues/182) · [Kế hoạch và phân công](PA06.md) · [Rubric và mẫu báo cáo](../reference/PA06/README.md)
 
-**Chưa chốt điểm.** Ngày 28/12/2026, bản đối chiếu là [develop tại 6a59a5b](https://github.com/2609-AWAD-23-3/leetkob/commit/6a59a5b) và bằng chứng PA05 tại [pa5](https://github.com/2609-AWAD-23-3/leetkob/tree/pa5). SHA trình diễn và CI tương ứng chờ [#78](https://github.com/2609-AWAD-23-3/leetkob/issues/78). Mỗi dòng ghi người chuẩn bị bằng chứng → người kiểm độc lập. Phân công này không xác định tác giả code hay tỉ lệ đóng góp.
+**Chưa chốt điểm.** Ngày 30/12/2026, [Phúc đã đối chiếu 14 dòng W](https://github.com/2609-AWAD-23-3/leetkob/pull/184#pullrequestreview-6559648879) và đề xuất 36/40 cho bản đang chạy `pa5` tại `d93281d`. Cột cuối bảng tổng hợp đếm các dòng đã được rà độc lập về bằng chứng. Điểm từng dòng chờ xác nhận bản thi ở [#78](https://github.com/2609-AWAD-23-3/leetkob/issues/78) và kết quả diễn tập. Mỗi dòng ghi người chuẩn bị bằng chứng → người kiểm độc lập.
 
 | Nhóm | Số dòng | Tối đa | Điểm đề xuất | Đã đối chiếu |
 | --- | ---: | ---: | ---: | ---: |
 | F1–F11 | 11 | 60 | — | 0/11 |
-| W1 | 5 | 16 | — | 0/5 |
-| W2 | 3 | 12 | — | 0/3 |
-| W3 | 3 | 6 | — | 0/3 |
-| W4 | 3 | 6 | — | 0/3 |
-| **Tổng** | **25** | **100** | **—** | **0/25** |
+| W1 | 5 | 16 | — | 5/5 |
+| W2 | 3 | 12 | — | 3/3 |
+| W3 | 3 | 6 | — | 3/3 |
+| W4 | 3 | 6 | — | 3/3 |
+| **Tổng** | **25** | **100** | **—** | **14/25** |
 
 ## Cách chốt một dòng
 
@@ -41,23 +41,23 @@ Mốc tham khảo gồm [walkthrough T15](../evidence/PA05/T15/final-d93281d/REA
 
 ## W1 · Một thay đổi xuyên suốt · 16 điểm
 
-Dùng vòng hai của [PR #178](https://github.com/2609-AWAD-23-3/leetkob/pull/178) cho cả năm dòng W1. [Báo cáo W1–W4 và 18 lượt kiểm thử](../evidence/PA06/T01/README.md) ghi mức tạm tính sau [đối chiếu của Vượng](https://github.com/2609-AWAD-23-3/leetkob/pull/184#issuecomment-8127685611). Các cột điểm dưới đây chờ người kiểm đối chiếu. Nếu thiếu brief gốc, chọn một thay đổi khác có đủ chuỗi hoặc tự chấm theo mức có bằng chứng. Các dòng W có mức Partial bằng một nửa, trừ W1.2 và W3.2 chỉ nhận 2 hoặc 0. Trình bày trực tiếp từ repo ở SHA demo.
+Dùng vòng hai của [PR #178](https://github.com/2609-AWAD-23-3/leetkob/pull/178) cho cả năm dòng W1. [Báo cáo W1–W4 và 18 lượt kiểm thử](../evidence/PA06/T01/README.md) ghi mức tạm tính và nguồn kiểm tra. Nếu đổi SHA, đối chiếu lại W2.1 và W4.3 trên cùng bản trước khi chốt PDF và Form. Các dòng W có mức Partial bằng một nửa, trừ W1.2 và W3.2 chỉ nhận 2 hoặc 0. Trình bày trực tiếp từ repo ở SHA demo.
 
 | Mã | Tối đa | Đề xuất | Chuẩn bị → kiểm | Điều kiện Full và cách trình diễn | Nguồn đối chiếu | Trạng thái và việc còn thiếu |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| W1.1 | 4 | — | Vỹ → Phúc | **Brief gốc**. Yêu cầu sửa hai lỗi trừ oan và quy tắc bảo vệ test đã có trước khi sửa. | [Review](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) · [Quy tắc](https://github.com/2609-AWAD-23-3/leetkob/blob/af456b0/AGENTS.md#L25-L31) | [Bản giao việc](../evidence/PA06/T01/README.md) chưa nêu test cấm sửa cụ thể |
-| W1.2 | 2 | — | Vỹ → Phúc | **Mốc trước bàn giao**. Mở `git diff af456b0 b2a4cae` để tách thay đổi ở scopes.ts và test. | [Diff hai file](https://github.com/2609-AWAD-23-3/leetkob/compare/af456b0...b2a4cae) | Đã kiểm chuỗi cha con, chờ review |
-| W1.3 | 4 | — | Vỹ → Phúc | **Kiểm tra sau thay đổi**. Giữ cùng file test cho hai vế. Tham chiếu 6/8 → 8/8, lambda 8/12 → 12/12. | [Chạy lại](../evidence/PA06/T01/replay.txt) · [CI](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50586753065) | Chờ đối chiếu kết quả với T16 |
-| W1.4 | 4 | — | Vỹ → Phúc | **Quyết định sửa hoặc bác**. Vượng yêu cầu sửa dù ví dụ cũ đạt. Mở 76392f6 và b2a4cae, giải thích vì sao cần đối chứng. | [Yêu cầu](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) · [Xác nhận](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428722446) | [Vượng kiểm lại](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428655642), chờ Phúc đối chiếu |
-| W1.5 | 2 | — | Vỹ → Phúc | **Log khớp diff**. Đối chiếu Changed và Rejected vòng hai với hai commit và test. | [Log vòng hai](https://github.com/2609-AWAD-23-3/leetkob/blob/765766e/docs/evidence/PA05/T16/AI-LOG.md#L40-L45) | Chờ review cả chuỗi W1 |
+| W1.1 | 4 | — | Vỹ → Phúc | **Brief gốc**. Phân biệt yêu cầu sửa hai lỗi trừ oan với quy tắc bảo vệ test có sẵn trong repo. | [Review](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) · [Quy tắc](https://github.com/2609-AWAD-23-3/leetkob/blob/af456b0/AGENTS.md#L25-L31) | 2/4. Chỉ có bản tóm tắt, mốc 12:30:33 là nội bộ. Brief chưa nêu rõ giới hạn sửa file, test và dữ liệu |
+| W1.2 | 2 | — | Vỹ → Phúc | **Mốc trước bàn giao**. Mở `git diff af456b0 b2a4cae` để tách thay đổi ở scopes.ts và test. | [Diff hai file](https://github.com/2609-AWAD-23-3/leetkob/compare/af456b0...b2a4cae) | Đã kiểm chuỗi cha con và diff hai file |
+| W1.3 | 4 | — | Vỹ → Phúc | **Kiểm tra sau thay đổi**. Giữ cùng file test cho hai vế. Tham chiếu 6/8 → 8/8, lambda 8/12 → 12/12. | [Chạy lại](../evidence/PA06/T01/replay.txt) · [CI](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50586753065) | Phúc đối chiếu số liệu từ log lịch sử |
+| W1.4 | 4 | — | Vỹ → Phúc | **Quyết định sửa hoặc bác**. Vượng yêu cầu sửa dù ví dụ cũ đạt. Mở 76392f6 và b2a4cae, giải thích vì sao cần đối chứng. | [Yêu cầu](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428383099) · [Xác nhận](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428722446) | [Vượng kiểm lại hai ca](https://github.com/2609-AWAD-23-3/leetkob/pull/178#pullrequestreview-6428655642) |
+| W1.5 | 2 | — | Vỹ → Phúc | **Log khớp diff**. Đối chiếu Changed và Rejected vòng hai với hai commit và test. | [Log vòng hai](https://github.com/2609-AWAD-23-3/leetkob/blob/765766e/docs/evidence/PA05/T16/AI-LOG.md#L40-L45) | Khi diễn tập, mở Changed và Rejected cùng diff |
 
 ## W2 · Kiểm tra bắt lỗi assistant · 12 điểm
 
 | Mã | Tối đa | Đề xuất | Chuẩn bị → kiểm | Điều kiện Full và cách trình diễn | Nguồn đối chiếu | Trạng thái và việc còn thiếu |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| W2.1 | 4 | — | Phúc → Vượng | **Kiểm thử bản trình diễn**. Khớp SHA ở footer, repo và CI. Giải thích test lỗi nếu có. | [pa5](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50597788717) · [6a59a5b](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/52066756062) | Chờ SHA trình diễn cuối cùng |
+| W2.1 | 4 | — | Phúc → Vượng | **Kiểm thử bản trình diễn**. Khớp SHA ở footer, repo và CI. Giải thích test lỗi nếu có. | [pa5](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/50597788717) · [6a59a5b](https://github.com/2609-AWAD-23-3/leetkob/actions/runs/52066756062) | CI đạt 4/4, khớp `/version` tại `d93281d` ngày 30/12. Kiểm lại ở #78 |
 | W2.2 | 4 | — | Vỹ → Phúc | **Lỗi do assistant**. Test AND theo bit đạt trước 76392f6, lỗi từ 76392f6 và đạt lại tại ef62505. | [Một test trên tám SHA](../evidence/PA06/T01/causality.txt) · [Bản sửa](https://github.com/2609-AWAD-23-3/leetkob/commit/ef62505) | Phân biệt test hồi quy chạy lại với CI cũ |
-| W2.3 | 4 | — | Vỹ → Phúc | **Giữ nguyên chuẩn kiểm tra**. Chỉ quy tắc, CODEOWNERS và PR thử bị chặn khi CI xanh. | [AGENTS](../../AGENTS.md) · [CODEOWNERS](../../.github/CODEOWNERS) · [Kết quả #89](https://github.com/2609-AWAD-23-3/leetkob/issues/54#issuecomment-7197733407) | Chờ đối chiếu review thực tế |
+| W2.3 | 4 | — | Vỹ → Phúc | **Giữ nguyên chuẩn kiểm tra**. Chỉ quy tắc, CODEOWNERS và PR thử bị chặn khi CI xanh. | [AGENTS](../../AGENTS.md) · [CODEOWNERS](../../.github/CODEOWNERS) · [Kết quả #89](https://github.com/2609-AWAD-23-3/leetkob/issues/54#issuecomment-7197733407) | Mở #89 để giải thích vì sao CI đạt vẫn bị chặn |
 
 ## W3 · Chỉ dẫn trong dự án · 6 điểm
 
@@ -65,12 +65,12 @@ Dùng vòng hai của [PR #178](https://github.com/2609-AWAD-23-3/leetkob/pull/1
 | --- | ---: | ---: | --- | --- | --- | --- |
 | W3.1 | 2 | — | Vỹ → Phúc | **Chỉ dẫn dự án**. Mở quy tắc riêng về pipeline dùng chung, dữ liệu eval bất biến, model-off và điều kiện Publish. | [AGENTS](../../AGENTS.md) | Chờ chọn dòng khi diễn tập |
 | W3.2 | 2 | — | Vỹ → Phúc | **Quy tắc sau sự cố**. Đối chiếu sự cố sai checkout và công bố remote với commit thêm quy tắc kiểm nhánh, quyền và worktree. | [T05-I01](../evidence/PA02/T05/AI-LOG.md#t05-i01) · [T05-I02](../evidence/PA02/T05/AI-LOG.md#t05-i02) · [444add2](https://github.com/2609-AWAD-23-3/leetkob/commit/444add2) | Chờ mở diff của AGENTS |
-| W3.3 | 2 | — | Vỹ → Phúc | **Lần áp dụng sau đó**. Chỉ dòng kiểm checkout. T10 phát hiện T09 đang dùng chung, tạo worktree riêng và bỏ upstream để tránh push nhầm. | [PA03-T10](../evidence/PA03/T10/AI-LOG.md) · [8d2c628](https://github.com/2609-AWAD-23-3/leetkob/commit/8d2c628) | Vượng đã đối chiếu, chờ Phúc kiểm |
+| W3.3 | 2 | — | Vỹ → Phúc | **Lần áp dụng sau đó**. Chỉ dòng kiểm checkout. T10 phát hiện T09 đang dùng chung, tạo worktree riêng và bỏ upstream để tránh push nhầm. | [PA03-T10](../evidence/PA03/T10/AI-LOG.md) · [8d2c628](https://github.com/2609-AWAD-23-3/leetkob/commit/8d2c628) | Khi diễn tập, mở dòng 8 trong log T10 |
 
 ## W4 · Quyết định do người giữ · 6 điểm
 
 | Mã | Tối đa | Đề xuất | Chuẩn bị → kiểm | Điều kiện Full và cách trình diễn | Nguồn đối chiếu | Trạng thái và việc còn thiếu |
 | --- | ---: | ---: | --- | --- | --- | --- |
-| W4.1 | 2 | — | Vỹ → Phúc | **Quyết định có thật**. Chỉ lý do bác bản thử giới hạn trong một block và kết quả 18/20 → 20/20. | [Log P3](https://github.com/2609-AWAD-23-3/leetkob/blob/aa256ca/docs/evidence/PA05/T16/AI-LOG.md#L54-L59) · [Bản sửa](https://github.com/2609-AWAD-23-3/leetkob/commit/b09ff9b) | Chờ kiểm log và diff |
-| W4.2 | 2 | — | Vỹ → Phúc | **Quyền quyết định của người**. Vượng duyệt phương án migration 0006 và định danh có kiểu trước triển khai. | [Quyết định](../evidence/PA03/T10/README.md) · [AI-LOG](../evidence/PA03/T10/AI-LOG.md) · [A2](https://github.com/2609-AWAD-23-3/leetkob/commit/f860a73) · [B3](https://github.com/2609-AWAD-23-3/leetkob/commit/706388a) | Vượng xác nhận A2/B3, chờ Phúc kiểm |
-| W4.3 | 2 | — | Vỹ → Phúc | **Việc chủ động không giao AI**. Vượng tự vô hiệu hóa key chấm PA04 để tránh ảnh hưởng CI và production. Tách thao tác quản trị khỏi phần AI hỗ trợ đối chiếu và làm tài liệu. | [Nhật ký Vượng](https://github.com/2609-AWAD-23-3/leetkob/blob/69cad3992d6ac0ee6e2fe1cdce58d1b8080334a3/docs/evidence/PA04/T08/AI-LOG.md#L111-L133) · [Kết quả #174](https://github.com/2609-AWAD-23-3/leetkob/issues/174#issuecomment-7880212286) · [Phạm vi #186](https://github.com/2609-AWAD-23-3/leetkob/pull/186) | Đề xuất 2/2, chờ kiểm nhật ký tại SHA demo |
+| W4.1 | 2 | — | Vỹ → Phúc | **Quyết định có thật**. Chỉ lý do bác bản thử giới hạn trong một block và kết quả 18/20 → 20/20. | [Log P3](https://github.com/2609-AWAD-23-3/leetkob/blob/aa256ca/docs/evidence/PA05/T16/AI-LOG.md#L54-L59) · [Bản sửa](https://github.com/2609-AWAD-23-3/leetkob/commit/b09ff9b) | Mở log cùng diff khi diễn tập |
+| W4.2 | 2 | — | Vỹ → Phúc | **Quyền quyết định của người**. Vượng duyệt phương án migration 0006 và định danh có kiểu trước triển khai. | [Quyết định](../evidence/PA03/T10/README.md) · [AI-LOG](../evidence/PA03/T10/AI-LOG.md) · [A2](https://github.com/2609-AWAD-23-3/leetkob/commit/f860a73) · [B3](https://github.com/2609-AWAD-23-3/leetkob/commit/706388a) | Vượng xác nhận A2/B3 |
+| W4.3 | 2 | — | Vỹ → Phúc | **Việc chủ động không giao AI**. Vượng tự vô hiệu hóa key chấm PA04 để tránh ảnh hưởng CI và production. Tách thao tác quản trị khỏi phần AI hỗ trợ đối chiếu và làm tài liệu. | [Nhật ký Vượng](https://github.com/2609-AWAD-23-3/leetkob/blob/69cad3992d6ac0ee6e2fe1cdce58d1b8080334a3/docs/evidence/PA04/T08/AI-LOG.md#L111-L133) · [Kết quả #174](https://github.com/2609-AWAD-23-3/leetkob/issues/174#issuecomment-7880212286) · [Phạm vi #186](https://github.com/2609-AWAD-23-3/leetkob/pull/186) | 0/2 trên [d93281d](https://github.com/2609-AWAD-23-3/leetkob/blob/d93281d1400bfeb40a0b22dfabe88bc320c56c60/docs/evidence/PA04/T08/AI-LOG.md), thiếu mục 28/12 |
