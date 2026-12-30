@@ -107,3 +107,27 @@ Kept: Không chạy lại checker (cap không đổi key hay code).
 Changed: Tick mục key trong `docs/plans/PA04.md`, ghi mức $5/tháng, ngày đặt, và việc cap đặt theo workspace nên dùng chung với key dev, ở plan và README mục 9.
 Rejected: Tạo workspace riêng cho key held-out để có cap riêng thật sự (phải đổi key trong `marking.env` và chạy lại lần thử cuối; Vượng chọn đặt limit cho workspace chung).
 By hand: Vượng đặt spend limit trên Anthropic Console. Claude cập nhật plan, evidence và AI-LOG.
+
+## 2026-12-28 — Thu hồi API key chấm PA04 (#174)
+
+Tool: none
+
+Asked for: Không áp dụng.
+
+Kept: Không áp dụng.
+
+Changed: Không áp dụng.
+
+Rejected:
+
+- Thao tác liên quan đến quyền quản trị và bảo mật.
+- Nguy cơ vô hiệu hóa nhầm key đang phục vụ CI và production.
+- Muốn trực tiếp kiểm soát thao tác thu hồi.
+
+By hand:
+
+- Ngày 20/12/2026, trực tiếp truy cập Anthropic Console.
+- Xác định đúng key riêng dùng chấm PA04.
+- Tự tay vô hiệu hóa và kiểm tra trạng thái Disabled.
+- Xác nhận key dự án không bị ảnh hưởng.
+- Dẫn chứng [#174](https://github.com/2609-AWAD-23-3/leetkob/issues/174).
