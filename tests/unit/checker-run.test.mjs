@@ -123,6 +123,36 @@ test('model off wins: a model passed in is never called', async (t) => {
   assert.equal(out.predictions.length, 5);
 });
 
+test('checker: keep the full verified source line in each JSONL prediction', async () => {
+  for (const length of [499, 500, 501, 600]) {
+    const code =
+      'int main(){'.padEnd(length - 'return 0;}'.length) + 'return 0;}';
+    const client = createFakeModel(() =>
+      okCompletion([result('c', 'violation', [{ line: 1, text: code }])]),
+    );
+    const { predictions } = await runChecker({
+      problems: [
+        {
+          id: 'long-line',
+          statement: 'Compute the answer.',
+          constraints: [{ id: 'c', text: 'Compute the answer recursively.' }],
+          solutions: [{ id: 'long-line/local', code }],
+        },
+      ],
+      modelOff: false,
+      model: { client, timeoutMs: 1000 },
+      concurrency: 1,
+    });
+    const prediction = JSON.parse(formatJsonl(predictions));
+    assert.equal(prediction.verdict, 'violation');
+    assert.deepEqual(
+      prediction.evidence,
+      [{ line: 1, text: code }],
+      String(length),
+    );
+  }
+});
+
 test('model on: one call per solution with semantic constraints, prompt logged with dataset identity', async (t) => {
   const { problems } = await withDataset(t);
   const fake = createFakeModel((request) =>
