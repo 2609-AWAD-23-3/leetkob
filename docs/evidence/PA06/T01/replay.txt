@@ -1,0 +1,138 @@
+# LeeTKOB PA06-T01 | 2026-12-28 | Windows | Node 24.22.1 | MODEL_OFF=1
+# TAP excerpts. Paths, stack traces, timings and individual passing tests omitted.
+
+TEST 76392f6 tests/unit/hard-rules-ban-list.test.mjs sha256 907ae60ff096973d65e5df5b55ec9d6ade834269fa3ea561a093957d66be019c
+
+SOURCE af456b0f796de5765819e07ea4b6a4020332a7a5
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 1
+not ok 3 - ADL shadow: a directly initialized qualified reference hides the outer string
+  expected: 'pass'
+  actual: 'violation'
+  operator: 'strictEqual'
+not ok 4 - ADL shadow: the string is visible after a directly initialized reference goes out of scope
+  operator: 'deepStrictEqual'
+# tests 8
+# pass 6
+# fail 2
+# cancelled 0
+# skipped 0
+
+SOURCE 76392f63007d76c23bd64a68961e8127a4b1d782
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 0
+# tests 8
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+
+TEST b2a4cae tests/unit/hard-rules-ban-list.test.mjs sha256 c9ae570fc193db28e1274fefb15e4c0ae96435fd047bb0b4204146582e297727
+
+SOURCE 76392f63007d76c23bd64a68961e8127a4b1d782
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 1
+not ok 9 - ADL shadow: a lambda with -> decltype(void()) calls its init-capture
+  expected: 'pass'
+  actual: 'violation'
+  operator: 'strictEqual'
+not ok 10 - ADL shadow: the standard algorithm is visible after a lambda with -> decltype(void())
+  operator: 'deepStrictEqual'
+not ok 11 - ADL shadow: a lambda with noexcept(true) -> decltype(void()) calls its init-capture
+  expected: 'pass'
+  actual: 'violation'
+  operator: 'strictEqual'
+not ok 12 - ADL shadow: the standard algorithm is visible after a lambda with noexcept(true) -> decltype(void())
+  operator: 'deepStrictEqual'
+# tests 12
+# pass 8
+# fail 4
+# cancelled 0
+# skipped 0
+
+SOURCE b2a4cae1be33262a30e2dc35267c8a97c086f839
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 0
+# tests 12
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+
+TEST ef62505 tests/unit/hard-rules-ban-list.test.mjs sha256 a0a5d26aedd17eec5ba7aae0efee9dfe68af21f50686497e500dcc54f5bc6a97
+
+SOURCE 765766e8659f9942e57251f7f58f5745bceb2d74
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 1
+not ok 3 - ADL shadow: bitwise AND in a return expression preserves a single-argument call
+  expected: 'violation'
+  actual: 'pass'
+  operator: 'strictEqual'
+# tests 13
+# pass 12
+# fail 1
+# cancelled 0
+# skipped 0
+
+SOURCE ef62505cd04a0d221054a3d0ac0d2164a1f179a1
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 0
+# tests 13
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+
+TEST 60ce0e4 tests/unit/hard-rules-ban-list.test.mjs sha256 929d6e431655bdf4f13bcc8b126cbdd4d284a516303f5dbbd50bb1381a3b5fae
+
+SOURCE ef62505cd04a0d221054a3d0ac0d2164a1f179a1
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 1
+not ok 4 - ADL shadow: a directly initialized rvalue reference hides the outer string
+  expected: 'pass'
+  actual: 'violation'
+  operator: 'strictEqual'
+not ok 5 - ADL shadow: the outer string is visible after the rvalue reference block
+  operator: 'deepStrictEqual'
+# tests 16
+# pass 14
+# fail 2
+# cancelled 0
+# skipped 0
+
+SOURCE 60ce0e4bd3ea81c2d7ff49affece9c62425b267d
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 0
+# tests 16
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+
+TEST b09ff9b tests/unit/hard-rules-ban-list.test.mjs sha256 9bc1c2e17ca094a9357180715a72863ff146ff8118fd8080b889d65cbb9fc0b6
+
+SOURCE 9e0aa69ffa47fab127230082957f4aee1d6ca27d
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 1
+not ok 4 - ADL shadow: standalone logical AND preserves a single-argument call
+  expected: 'violation'
+  actual: 'pass'
+  operator: 'strictEqual'
+not ok 5 - ADL shadow: a nested namespace flag preserves a standalone bitwise AND call
+  expected: 'violation'
+  actual: 'pass'
+  operator: 'strictEqual'
+# tests 20
+# pass 18
+# fail 2
+# cancelled 0
+# skipped 0
+
+SOURCE b09ff9b5bc0f459c94823471fd79d02ba8f18c2c
+tsc -p tsconfig.json exit 0
+node --test --test-reporter=tap --test-name-pattern="ADL shadow:" tests/unit/hard-rules-ban-list.test.mjs exit 0
+# tests 20
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
