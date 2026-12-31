@@ -94,6 +94,22 @@ test('evaluator: verdict fields, order and evidence text come from the original 
   assert.equal(v2.unsureCause, null);
 });
 
+test('evaluator: request supporting lines for pass without fabricating evidence', async () => {
+  const fake = createFakeModel(() =>
+    okCompletion([result('c1', 'pass', [6]), result('c2', 'pass')]),
+  );
+  const out = await makeEvaluator(fake)(makeContext(), [C_SEM_1, C_SEM_2]);
+  assert.match(fake.calls[0].system, /For "pass", cite/);
+  assert.match(fake.calls[0].system, /never invent/i);
+  assert.deepEqual(
+    out.verdicts.map(({ verdict, evidence }) => ({ verdict, evidence })),
+    [
+      { verdict: 'pass', evidence: [{ line: 6, text: ORIGINAL_LINES[5] }] },
+      { verdict: 'pass', evidence: [] },
+    ],
+  );
+});
+
 test('evaluator: evidence text is the original line, never text written by the model', async () => {
   const fake = createFakeModel(() =>
     okCompletion([
