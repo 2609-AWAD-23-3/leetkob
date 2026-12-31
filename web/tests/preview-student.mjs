@@ -4,7 +4,7 @@ const now = '2026-12-04T10:30:00.000Z';
 const publishedAt = '2026-12-16T09:00:00.000Z';
 const appealDeadline = '2026-12-23T09:00:00.000Z';
 const notice =
-  'Mã nguồn được soát bằng luật cứng và mô hình AI. Dữ liệu gửi tới mô hình được loại bỏ comment và thông tin định danh sinh viên. Mô hình không quyết điểm; TA duyệt trước khi công bố.';
+  'Mã nguồn được soát bằng luật cứng và mô hình AI. Mô hình chỉ nhận đề bài, các ràng buộc cần soát và mã nguồn đã loại bỏ comment và thông tin định danh sinh viên. Mô hình không quyết điểm. TA duyệt trước khi công bố.';
 
 function summary({ id, labId, studentId, submittedAt, status, judgeResult }) {
   return {

@@ -15,7 +15,7 @@ import { Stack } from '@/ui/layout';
 
 const maxBytes = 65_536;
 const notice =
-  'Mã nguồn được soát bằng luật cứng và mô hình AI. Dữ liệu gửi tới mô hình được loại bỏ comment và thông tin định danh sinh viên. Mô hình không quyết điểm; TA duyệt trước khi công bố.';
+  'Mã nguồn được soát bằng luật cứng và mô hình AI. Mô hình chỉ nhận đề bài, các ràng buộc cần soát và mã nguồn đã loại bỏ comment và thông tin định danh sinh viên. Mô hình không quyết điểm. TA duyệt trước khi công bố.';
 const inputTypes = [
   { value: 'paste', label: 'Dán mã' },
   { value: 'file', label: 'Tải tệp .cpp' },

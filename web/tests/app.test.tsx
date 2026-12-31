@@ -12,6 +12,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import { MarksPanel } from '@/features/lab/marks-panel';
 import { readToken, saveToken } from '@/api';
 import type {
   CountedSubmission,
@@ -1205,6 +1206,7 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
       /luật cứng và mô hình AI.*loại bỏ comment.*Mô hình không quyết điểm/,
     ),
   ).toBeVisible();
+  expect(dialog).toHaveTextContent(/đề bài, các ràng buộc.*mã nguồn/i);
   fireEvent.change(within(dialog).getByLabelText('Mã nguồn'), {
     target: { value: 'ệ'.repeat(25000) },
   });
@@ -1681,6 +1683,59 @@ it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã
   expect(await screen.findByText('Được tính')).toBeVisible();
   expect(screen.queryByText('Đang được tính')).not.toBeInTheDocument();
   expect(warning).not.toBeInTheDocument();
+});
+
+it('giải thích khoản trừ thiếu lý do bằng dòng TA đã xác nhận và giữ nguyên lý do có sẵn', () => {
+  const deduction = {
+    constraintId: 'C1',
+    constraintText: 'Không dùng std::map.',
+    deduction: 3,
+    evidence: [
+      { line: 2, text: 'std::map a;' },
+      { line: 8, text: 'a.clear();' },
+    ],
+    reason: null,
+    status: 'active' as const,
+    appeal: null,
+  };
+  const data: MyMark = {
+    labId: 'dem-tu',
+    published: true,
+    publishedAt: '2026-12-15T17:01:08.000Z',
+    appealDeadline: '2026-12-22T17:01:08.000Z',
+    mark: {
+      submissionId: 'submission-1',
+      judgeVerdict: 'AC',
+      score: 4,
+      computedScore: 4,
+      baseScore: 10,
+      deductions: [
+        deduction,
+        {
+          ...deduction,
+          constraintId: 'C2',
+          constraintText: 'Dùng đệ quy.',
+          reason: 'Hàm không gọi lại chính nó.',
+        },
+      ],
+      history: [],
+    },
+  };
+  render(
+    <MemoryRouter>
+      <MarksPanel
+        marks={{
+          resource: { state: 'ready', data },
+          retry: vi.fn(),
+          retrying: false,
+          refreshError: undefined,
+        }}
+        onAppealSubmitted={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('TA xác nhận vi phạm ở dòng 2, 8.')).toBeVisible();
+  expect(screen.getByText('Hàm không gọi lại chính nó.')).toBeVisible();
 });
 
 it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết định khiếu nại', async () => {

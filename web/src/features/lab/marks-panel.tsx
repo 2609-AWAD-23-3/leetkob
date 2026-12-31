@@ -89,7 +89,11 @@ export function MarksPanel({
                 description: deduction.constraintText,
                 amount: deduction.deduction,
                 removed,
-                ...(deduction.reason !== null && { reason: deduction.reason }),
+                reason:
+                  deduction.reason?.trim() ||
+                  (lines.length
+                    ? `TA xác nhận vi phạm ở dòng ${lines.join(', ')}.`
+                    : 'TA đã xác nhận vi phạm ràng buộc này.'),
                 evidence: deduction.evidence,
                 action: (
                   <Stack gap={1} className="w-full items-start">
