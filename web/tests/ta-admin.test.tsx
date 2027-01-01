@@ -270,7 +270,7 @@ const body = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as Record<string, unknown>;
 
 it.each(['student', 'TA'] as const)(
-  'tài khoản %s: cập nhật hồ sơ và đăng nhập lại sau khi đổi mật khẩu',
+  'tài khoản %s: cập nhật hồ sơ',
   async (role) => {
     let profile: OwnProfile = {
       id: 'u1',
@@ -279,7 +279,6 @@ it.each(['student', 'TA'] as const)(
       role,
       email: 'old@example.test',
     };
-    let passwordAttempts = 0;
     const { sent } = signedIn(role, {
       'GET /auth/me': () => Response.json({ user: profile, memberships: [] }),
       'PATCH /auth/me': (init) => {
@@ -292,6 +291,34 @@ it.each(['student', 'TA'] as const)(
         };
         return Response.json({ user: profile });
       },
+    });
+    at('/account');
+    await screen.findByRole('heading', { name: 'Tài khoản của tôi' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sửa thông tin' }));
+    const edit = await screen.findByRole('dialog', {
+      name: 'Sửa thông tin cá nhân',
+    });
+    const name = within(edit).getByLabelText('Tên hiển thị');
+    const email = within(edit).getByLabelText(/Email liên hệ/);
+    fireEvent.change(name, { target: { value: 'Tên mới' } });
+    fireEvent.change(email, { target: { value: '' } });
+    await user.click(
+      within(edit).getByRole('button', { name: 'Lưu thông tin' }),
+    );
+    expect(
+      await screen.findByText('Tên mới', { selector: 'dd' }),
+    ).toBeVisible();
+    expect(screen.getByText('Chưa có')).toBeVisible();
+    expect(sent('PATCH', '/auth/me')).toHaveLength(1);
+  },
+);
+
+it.each(['student', 'TA'] as const)(
+  'tài khoản %s: đăng nhập lại sau khi đổi mật khẩu',
+  async (role) => {
+    let passwordAttempts = 0;
+    const { sent } = signedIn(role, {
       'POST /auth/change-password': (init) => {
         expect(body(init)).toEqual({
           currentPassword: 'current test password',
@@ -305,24 +332,6 @@ it.each(['student', 'TA'] as const)(
     at('/account');
     await screen.findByRole('heading', { name: 'Tài khoản của tôi' });
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Sửa thông tin' }));
-    const edit = await screen.findByRole('dialog', {
-      name: 'Sửa thông tin cá nhân',
-    });
-    const name = within(edit).getByLabelText('Tên hiển thị');
-    const email = within(edit).getByLabelText(/Email liên hệ/);
-    await user.clear(name);
-    fireEvent.change(name, { target: { value: 'Tên mới' } });
-    await user.clear(email);
-    await user.click(
-      within(edit).getByRole('button', { name: 'Lưu thông tin' }),
-    );
-    expect(
-      await screen.findByText('Tên mới', { selector: 'dd' }),
-    ).toBeVisible();
-    expect(screen.getByText('Chưa có')).toBeVisible();
-    expect(sent('PATCH', '/auth/me')).toHaveLength(1);
-
     await user.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
     const change = await screen.findByRole('dialog', { name: 'Đổi mật khẩu' });
     fireEvent.change(within(change).getByLabelText('Mật khẩu hiện tại'), {
@@ -340,7 +349,6 @@ it.each(['student', 'TA'] as const)(
       await within(change).findByText('Mật khẩu xác nhận chưa khớp.'),
     ).toBeVisible();
     expect(sent('POST', '/auth/change-password')).toHaveLength(0);
-    await user.clear(confirmation);
     fireEvent.change(confirmation, {
       target: { value: 'new test password 123' },
     });
@@ -1196,23 +1204,31 @@ it('TA tạo lab: đổi giờ Việt Nam sang UTC, gửi Idempotency-Key, giữ
   );
   expect(sent('POST', '/classes/lop-1/labs')).toHaveLength(0);
 
-  await user.type(screen.getByLabelText('Tên lab'), 'Lab mới');
-  await user.type(screen.getByLabelText('Đề bài'), 'Đề bài.');
+  fireEvent.change(screen.getByLabelText('Tên lab'), {
+    target: { value: 'Lab mới' },
+  });
+  fireEvent.change(screen.getByLabelText('Đề bài'), {
+    target: { value: 'Đề bài.' },
+  });
   fireEvent.change(screen.getByLabelText('Mở nhận bài (không bắt buộc)'), {
     target: { value: '2030-01-01T07:00' },
   });
   fireEvent.change(screen.getByLabelText('Hạn nộp'), {
     target: { value: '2030-01-31T23:59' },
   });
-  await user.clear(screen.getByLabelText('Cost cap mô hình (USD)'));
-  await user.type(screen.getByLabelText('Cost cap mô hình (USD)'), '0.5');
-  await user.type(screen.getByLabelText('Input'), '2 3');
-  await user.type(screen.getByLabelText('Output mong đợi'), '5');
+  fireEvent.change(screen.getByLabelText('Cost cap mô hình (USD)'), {
+    target: { value: '0.5' },
+  });
+  fireEvent.change(screen.getByLabelText('Input'), {
+    target: { value: '2 3' },
+  });
+  fireEvent.change(screen.getByLabelText('Output mong đợi'), {
+    target: { value: '5' },
+  });
   await user.click(screen.getByRole('button', { name: 'Thêm ràng buộc' }));
-  await user.type(
-    screen.getByLabelText('Nội dung'),
-    'Không dùng biến toàn cục.',
-  );
+  fireEvent.change(screen.getByLabelText('Nội dung'), {
+    target: { value: 'Không dùng biến toàn cục.' },
+  });
   const deduction = screen.getByLabelText('Mức trừ');
   expect(deduction).toHaveAttribute('step', '0.01');
   fireEvent.change(deduction, { target: { value: '0.004' } });
@@ -1255,8 +1271,12 @@ it('TA tạo lab bằng tệp tests: gửi multipart với phần lab và testsF
   });
   at('/classes/lop-1/labs/new');
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText('Tên lab'), 'Lab tệp');
-  await user.type(screen.getByLabelText('Đề bài'), 'Đề.');
+  fireEvent.change(await screen.findByLabelText('Tên lab'), {
+    target: { value: 'Lab tệp' },
+  });
+  fireEvent.change(screen.getByLabelText('Đề bài'), {
+    target: { value: 'Đề.' },
+  });
   fireEvent.change(screen.getByLabelText('Hạn nộp'), {
     target: { value: '2030-01-31T23:59' },
   });
