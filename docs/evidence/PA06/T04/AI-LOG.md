@@ -106,4 +106,4 @@ npm.cmd --prefix web test -- --maxWorkers=1 tests/app.test.tsx -t 'giải thích
 - **Assistant làm sai** — Hai lần sửa G2 trước chỉ xử lý đúng ca được báo, không tìm ca cùng loại. Lúc đầu nói timeout web không do máy tải nặng, sau khi so thời gian các lượt thì rút lại, vì cả lượt đó chạy chậm gấp đôi.
 - **Changed** — Chi tiết ở [VUONG.md](VUONG.md).
 - **Rejected** — Không tăng ngưỡng 5 giây và không bỏ assertion để test web đạt.
-- **By hand** — Vượng yêu cầu rà lại và quyết định sửa. Chưa ghi nhận Vượng tự đọc diff.
+- **By hand** — Vượng yêu cầu rà lại và quyết định sửa. Sau khi bản `fd1902e` được đẩy lên, Vượng xác nhận đã tự đọc xong diff (02/01/2027). Các mục trước ghi "chưa ghi nhận" là đúng tại thời điểm viết.
