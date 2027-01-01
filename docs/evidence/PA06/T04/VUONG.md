@@ -29,7 +29,7 @@ Trên trình duyệt với API local và dữ liệu tạm, đổi tên TA và s
 
 Trên worktree local từ `4b60a2e`, bổ sung `POST /submissions/:submissionId/requeue`, xác nhận trên Review queue và migration 0015. Trước khi triển khai, hai test API và test Swagger đều thất bại. Test dùng đồng hồ cố định, worker với lỗi giả lập và judge mô phỏng AC. Không chạy trên production.
 
-- Kiểm 401 khi thiếu phiên, 403 với sinh viên và admin, 404 với TA lớp khác hoặc ID lạ. Thử cả sáu verdict đã chấm, bài đang chờ, đang chấm, lab đã Publish và bài cũ failed bị thay thế. Không trường hợp nào tạo job mới.
+- Kiểm 401 khi thiếu phiên, 403 với sinh viên và admin, 404 với TA lớp khác hoặc ID lạ. Thử cả sáu verdict đã chấm, bài đang chờ, đang chấm, lab đã Publish và bài cũ `failed` bị thay thế **sau Publish**. Không trường hợp nào tạo job mới. Trước Publish, gọi riêng một bài cũ `failed` vẫn trả 202 và tạo job, còn chấm lại hàng loạt bỏ qua bài đó.
 - Hai yêu cầu đồng thời sau hạn trên bài failed chỉ tạo một job, giữ ID, mã nguồn, thời điểm nộp và ghi đúng TA cùng thời gian. Kiểm cả store bộ nhớ và PostgreSQL. Kiểm lịch sử sau khi worker nhận job.
 - Qua hai kết nối SSE local, đối chiếu thông báo cho TA và sinh viên, bài tiếp tục được tính với `final: false` cho đến khi Publish. Đã kiểm luồng chấm lỗi → chấm lại → chờ TA → Publish.
 - Web kiểm hủy, xác nhận, khóa khi đang gửi, báo lỗi 409 và cập nhật hàng chờ. Lệnh `npm.cmd test -- --maxWorkers=2` tại web đạt 157/157. PostgreSQL 16 riêng chạy `node scripts/test-db.mjs` đạt 182/182. Trên bản ghép thử `3a33ac5` có #188, build Web và 36 test chọn lọc của submissions, SSE, API docs và worker đạt trước khi thêm bảng kiểm sáu verdict.
@@ -96,3 +96,19 @@ Trên `20f6619`. Phúc xác nhận bốn điểm của mình đã qua và báo t
 - Dòng bắt đầu bên trong raw string nay phải khớp cả khoảng trắng đầu dòng, nếu không thì trả `unsure / evidence_mismatch`. Dòng code thường và dòng mở raw string vẫn được bỏ thụt đầu dòng.
 - Test mới đỏ trước khi sửa. Sau sửa, `node scripts/test.mjs` đạt 861, bỏ qua 4 nhóm PostgreSQL. Lint, type-check, format-check và build đạt. Không chạy lại PostgreSQL và web ở local vì chỉ đổi phần đọc output của model.
 - Giới hạn: khoảng trắng cuối dòng không được so, kể cả trong raw string, vì prompt đã cắt phần này nên model không thể trích lại.
+
+## Tự rà lại toàn PR
+
+Trên `d379478`, CI 4/4, eval trên CI 37/37 và 26/26, không trừ oan, 0 `unsure`. Rà để tìm ca tương tự các lỗi reviewer đã báo, không chỉ kiểm lại ca cũ.
+
+- D · Chuỗi và ký tự nối dòng bằng `\` có cùng lỗi với raw string: bỏ khoảng trắng đầu dòng tiếp theo vẫn giữ `violation`. Nay mọi dòng bắt đầu bên trong một literal phải khớp khoảng trắng đầu dòng.
+- A · Lượt soát lại bị lỗi, rồi TA xóa đúng ràng buộc đó: bài kẹt ở `failed` và chặn Publish dù không còn gì thiếu. Nay bài tự vào lại hàng đợi và hoàn tất, không chạy lại sandbox.
+- Hai ca trên có test đỏ trước khi sửa. Ca A chạy trên cả store bộ nhớ và PostgreSQL 16.
+- Thử thêm bằng script tạm, không lỗi: nâng database có dữ liệu từ migration 0013 lên 0016; TA sửa ràng buộc, nộp bài, chấm và chấm lại cùng lúc trong 15 giây trên PostgreSQL. Không deadlock, không bài nào mất job hoặc có hai job mở.
+- `node scripts/test.mjs` sau build đạt 863, bỏ qua 4 nhóm PostgreSQL. Bốn file PostgreSQL đạt 191/191. Lint, type-check, format-check và build đạt.
+
+### H · Timeout trên Windows
+
+Trước sửa, 1 trong 3 lượt web bị timeout ở test hồ sơ TA, 5.020 ms. Lượt đó cả bộ chạy 70 giây, hai lượt kia 34 giây. Bình thường ca này khoảng 1 giây. Đo riêng 12 lượt với bốn tiến trình song song không tái hiện được, nên **chưa xác định nguyên nhân**.
+
+Tách ca hồ sơ và đổi mật khẩu thành hai test. Ca tạo lab điền ô bằng sự kiện change thay vì gõ từng phím, theo góp ý của Vỹ. Giữ các assertion và ngưỡng 5 giây. Sau sửa, `npm test -- --maxWorkers=2` đạt 167/167 ở cả ba lượt, 35–41 giây. Ba lượt chưa đủ để kết luận mọi máy đều ổn định.

@@ -97,3 +97,13 @@ npm.cmd --prefix web test -- --maxWorkers=1 tests/app.test.tsx -t 'giải thích
 - **Changed** — So chính xác khoảng trắng đầu dòng khi dòng bắt đầu bên trong raw string. Chi tiết ở [VUONG.md](VUONG.md).
 - **Rejected** — Không siết thụt đầu dòng của code thường, vì sẽ đổi `violation` đúng thành `unsure`. Không so khoảng trắng cuối dòng, vì prompt không gửi phần đó.
 - **By hand** — Vượng quyết định sửa sau khi nghe giải thích. Chưa ghi nhận Vượng tự đọc diff.
+
+## 02/01/2027 · Tự rà lại toàn PR
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng thấy PR bị yêu cầu sửa nhiều lần, yêu cầu rà lại các mục xem còn lỗi không, rồi cho sửa và đẩy lên.
+- **Assistant phát hiện** — G2 còn sót chuỗi nối dòng, bài kẹt `failed` khi TA xóa ràng buộc đang soát lỗi, và test web trên Windows vẫn có lượt timeout.
+- **Assistant làm sai** — Hai lần sửa G2 trước chỉ xử lý đúng ca được báo, không tìm ca cùng loại. Lúc đầu nói timeout web không do máy tải nặng, sau khi so thời gian các lượt thì rút lại, vì cả lượt đó chạy chậm gấp đôi.
+- **Changed** — Chi tiết ở [VUONG.md](VUONG.md).
+- **Rejected** — Không tăng ngưỡng 5 giây và không bỏ assertion để test web đạt.
+- **By hand** — Vượng yêu cầu rà lại và quyết định sửa. Chưa ghi nhận Vượng tự đọc diff.
