@@ -31,7 +31,7 @@ The server checks membership again when saving and serializes the check and writ
 - `lab-content-published` when the lab has been published, even if it has no submissions.
 - `lab-content-has-submissions` when the statement or tests change after any submission, regardless of judge status. On GET, this value only locks those fields.
 - `lab-content-stale` when another TA already saved a newer revision. Load the current revision again before editing.
-- `lab-content-constraint-locked` when the request adds a constraint or raises an existing deduction at or after the opening time, even if no submissions exist. [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) still allows a clarification that preserves meaning, a lower deduction, or removal. The server checks IDs and deductions. TAs are responsible for preserving meaning when clarifying the text.
+- `lab-content-constraint-locked` when the request adds a constraint or raises an existing deduction at or after the opening time, even if no submissions exist. [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) still allows a clarification that preserves meaning, a lower deduction, or removal. The server checks IDs and deductions. A new or changed deduction with more than two decimal places returns `400 validation`. A deduction stored before this rule can stay as it is while other fields change. TAs are responsible for preserving meaning when clarifying the text.
 
 For a constraint edit, history includes optional `constraintChanges` entries with `before` and `after` snapshots (null on creation and deletion respectively). Under the lab lock, retire affected proposals and TA decisions, preserve the audit log and unaffected reviews, invalidate the sample and queue only the counted AC submissions for the changed rules. Superseded attempts lose the affected proposals but are not rechecked. Attempts still waiting or being judged are queued again, counted or not. A removal alone needs no new evaluation. In-flight leases are invalidated so old results cannot be written back. Judge results and existing model costs are retained. Publish waits for the counted submissions to finish and all required reviews. The latest change date is exposed as `contentChangedAt`.
 
@@ -96,7 +96,7 @@ For a student caller, each visible list item includes `mine` for the authenticat
 
 | Field | Meaning |
 | --- | --- |
-| `submitted`, `lastStatus`, `lastVerdict` | Whether the student has submitted. The latest attempt is ordered by server receipt time, then insertion order. Status and verdict are nullable. |
+| `submitted`, `lastStatus`, `lastVerdict` | Whether the student has submitted. The latest attempt is ordered by server receipt time, then insertion order. Status and verdict are nullable. During a constraint recheck of an AC attempt the status stays `judged`, see [submissions](submissions.md). |
 | `counted` | `{ submissionId, final }` for the latest eligible attempt under FAQ-02, or `null`. `final` is true after Publish. |
 | `published`, `score` | Whether the lab is published and the same score returned by `marks/mine`. Before Publish the score is `null`. A published lab with no eligible submission has score 0. |
 | `pendingAppeals` | The number of pending appeals for the counted attempt. Before Publish the count is 0. |

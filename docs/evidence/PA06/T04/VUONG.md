@@ -71,4 +71,20 @@ Trên bản local ghép với `3a33ac5`. Vẫn nằm ngoài các mục A–J.
 Trên app local với sandbox thật và model giả: TA 45/45 bước, sinh viên 10/10, admin 5/5. Sinh viên nộp bài và khiếu nại bằng giao diện. Clip chưa lưu trong repo.
 
 - Khi TA sửa ràng buộc trước Publish, bài AC được tính hiện "chờ chấm", "đang chấm" rồi lại AC trên trang sinh viên. Kết quả AC và điểm không đổi. Nếu lượt soát lại gặp lỗi hệ thống, trạng thái thành `failed` cho tới khi TA chấm lại. Trường hợp lỗi chỉ tái hiện ở store, chưa xem trên web.
-- Vượng chấp nhận hành vi này và để ngỏ cho nhóm góp ý. Nếu cần đổi, có thể giữ AC cho sinh viên trong lúc soát lại, còn TA vẫn thấy trạng thái thật.
+- Lúc mở PR, Vượng chấp nhận hành vi này và để ngỏ cho nhóm góp ý. Đã đổi sau review, xem mục dưới.
+
+## Sửa sáu điểm theo review PR #189
+
+Trên `9505113`. Phúc nêu bốn điểm đầu, Vỹ nêu hai điểm sau. Mỗi điểm có test đỏ trên code cũ trước khi sửa. Với điểm 2, 4, 5, test chung chạy trên cả store bộ nhớ và PostgreSQL 16. Điểm 3 dùng dữ liệu cũ tạo trực tiếp trong PostgreSQL.
+
+1. D · G2 so đúng từng ký tự trên mọi dòng của raw string, kể cả dòng giữa và dòng cuối. Mất escape ở literal thường vẫn được nhận.
+2. A · Job thay thế cho bài chưa chấm xong giữ trace của lượt nộp. Lượt soát lại một bài đã AC bắt đầu trace mới.
+3. C · Mức trừ cũ như 0,004 được giữ khi TA sửa chỗ khác. Mức trừ mới hoặc bị đổi vẫn phải có tối đa hai chữ số, kể cả trên web. Tạo và import không đổi.
+4. SLO · Bài thành `failed` vì hết lease ghi một mẫu, báo sau khi transaction xong. TA chấm lại không thêm mẫu.
+5. B · Lý do của đề xuất chỉ dùng khi TA xác nhận đúng các dòng đó. TA đổi dòng thì lý do nêu ràng buộc và dòng TA chọn. Kiểm cả hai đường đọc điểm, và khoản đã gỡ có phản hồi khiếu nại riêng.
+6. Web sinh viên · Bài đã AC giữ AC suốt lượt soát lại ở trang lớp, danh sách, chi tiết và SSE, kể cả khi lượt đó lỗi. TA thấy trạng thái thật, Publish vẫn bị chặn. Bài chưa có kết quả vẫn hiện lỗi chấm.
+
+- Trình duyệt với app local, store bộ nhớ và kết quả chấm giả lập: 17/17 bước cho điểm 6, gồm SSE, tải lại và chấm lại. Không dùng sandbox hay model.
+- `node scripts/test.mjs` sau build đạt 860, bỏ qua 4 nhóm PostgreSQL. Bốn file PostgreSQL trên các database riêng đạt 190/190. Lint, type-check, format-check và build đều đạt.
+- Web: lượt đầu 164/165, test hồ sơ TA vượt 5 giây khi PostgreSQL và trình duyệt chạy song song. Chạy lại một mình đạt 165/165. Timeout trên Windows khi máy tải nặng vẫn có thể xảy ra, chưa sửa thêm ở đây.
+- Giới hạn: bài `failed` vì hết lease chỉ được ghi mẫu khi có worker khác claim. Chưa chạy model thật ở local, deployment hoặc Grafana thật. Chờ Phúc và Vỹ review lại.

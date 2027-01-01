@@ -28,7 +28,7 @@ The store checks TA membership under the lab lock that serializes Publish. A sin
 
 `GET /labs/:labId/submissions/requeues` lists manual recoveries, newest first, before and after Publish: `{ submissionId, studentId, requestedBy, requestedByDisplayName, requestedAt }`. It has no query parameters or paging. Automatic retries and constraint rechecks are not listed. Students and admins receive 403.
 
-Work that re-enters the queue, by recovery or by a constraint recheck, starts a new wait: queue age and the `queue.wait` span count from that moment. It adds no sample to the submission result SLO, which counts each submission once. An unfinished job replaced by a constraint edit keeps its original wait.
+Work that re-enters the queue, by recovery or by a constraint recheck, starts a new wait: queue age and the `queue.wait` span count from that moment. It adds no sample to the submission result SLO, which counts each submission once. An unfinished job replaced by a constraint edit keeps its original wait and trace context.
 
 The 202 response acknowledges enqueueing only. The existing TA and owner streams send submission events. Neither response nor SSE includes worker diagnostics, audit metadata or a job ID. On a stale screen, reload the review queue to see the current status.
 
@@ -37,6 +37,8 @@ The 202 response acknowledges enqueueing only. The existing TA and owner streams
 Submission detail and intake POST: exactly `id`, `labId`, `studentId`, `code`, `submittedAt`, `status`, `judgeResult`. A new submission has status queued and judgeResult null. Stored results, when present, contain only overall verdict and `{ testId, verdict }[]`, using T03's JudgeResult. No input/output, review verdicts, job IDs, leases or internal failure diagnostics.
 
 Summary: exactly `id`, `labId`, `studentId`, `submittedAt`, `status`, `verdict`. Verdict is the overall judge verdict or null. The SQL summary projection does not read source code or the per-test result array. No total count is returned.
+
+Student view of `status` (PA06-T04): a constraint recheck does not replace a result the student already has. While an AC submission is queued, judging or failed in a recheck, students still read `judged` in the detail, their own list, both SSE events and `mine.lastStatus` of the class list. Staff always read the stored status, and Publish stays blocked until the recheck ends. A submission without a result shows every status, including `failed`.
 
 Notice: “Mã nguồn được soát bằng luật cứng và mô hình AI. Mô hình chỉ nhận đề bài, các ràng buộc cần soát và mã nguồn đã loại bỏ comment và thông tin định danh sinh viên. Mô hình không quyết điểm. TA duyệt trước khi công bố.” The submission endpoint stores the original source. The worker prepares the sanitized input for semantic checks.
 

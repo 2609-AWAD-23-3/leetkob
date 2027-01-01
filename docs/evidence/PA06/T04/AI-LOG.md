@@ -77,3 +77,14 @@ npm.cmd --prefix web test -- --maxWorkers=1 tests/app.test.tsx -t 'giải thích
 - **Assistant phát hiện** — Bài AC của sinh viên tạm hiện "chờ chấm" khi TA sửa ràng buộc. Chi tiết ở [VUONG.md](VUONG.md).
 - **Assistant làm sai** — Script sinh viên gửi `accept` thay vì `accepted` và có bộ chọn khớp hai chỗ. Sửa script, không đổi sản phẩm.
 - **By hand** — Assistant đề xuất giữ AC trong lúc soát lại. Vượng không sửa, vì chỉ là trạng thái chờ, và yêu cầu ghi vào PR để nhóm tham khảo.
+
+## 01/01/2027 · Sửa theo review của Phúc và Vỹ
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu kiểm phản hồi của hai reviewer, rồi chỉ sửa sáu điểm chặn, không làm các góp ý nhỏ.
+- **Reviewer phát hiện** — Sáu điểm do Phúc và Vỹ tìm ra, assistant và các test đang xanh trước đó đã bỏ sót. Riêng trạng thái phía sinh viên đã nêu trong PR nhưng để ngỏ.
+- **Changed** — Chi tiết ở [VUONG.md](VUONG.md). Trạng thái giữ AC được tính ở server cho cả API và SSE, không sửa web sinh viên.
+- **Rejected** — Không ghi trạng thái giả vào store, vì TA và Publish cần trạng thái thật. Không bỏ luật hai chữ số khi sửa lab, chỉ bỏ qua giá trị không đổi.
+- **Assistant làm sai** — Hai test mới đầu tiên đỏ vì gọi sai hàm và dùng lab không có ràng buộc, không phải vì lỗi cần sửa. Assistant sửa test rồi chạy lại trên bản `9505113` để xác nhận chúng đỏ đúng lý do. Script trình duyệt ban đầu dùng giờ thật nên lab mẫu đã đóng, sửa script, không đổi sản phẩm.
+- **Checks** — Kết quả đầy đủ ở VUONG.md.
+- **By hand** — Vượng chọn phạm vi sáu điểm. Chưa ghi nhận Vượng tự đọc diff.

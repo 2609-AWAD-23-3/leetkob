@@ -49,7 +49,7 @@ Same as [classes.md](classes.md) section 2: session Bearer auth, RFC 9457 errors
 | `constraintId`, `constraintText` | string | Text as the TA wrote it |
 | `deduction` | number | From the constraint (0 < d ≤ 10); never from the model |
 | `evidence` | `{ line, text }[]` | The TA's lines if the TA chose `violation`, otherwise the pipeline's lines, taken from the stored code |
-| `reason` | string | Nonblank public reason. Keep a confirmed violation's explanation, otherwise cite the rule and TA evidence lines. Do not expose rejected pass explanations or diagnostics. Escape untrusted text |
+| `reason` | string | Nonblank public reason. Keep a confirmed violation's explanation when the TA confirmed the same lines, otherwise cite the rule and TA evidence lines. Do not expose rejected pass explanations or diagnostics. Escape untrusted text |
 | `status` | `active` \| `removed` | `removed` after an accepted appeal |
 | `appeal` | `Appeal` \| null | The single appeal of this deduction, if any |
 
