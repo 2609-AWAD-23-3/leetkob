@@ -1,5 +1,5 @@
 import type { UnsureCause, VerdictValue } from '../../shared/domain/index.js';
-import { rawStringLines } from './sanitize.js';
+import { literalLines, type LiteralLines } from './sanitize.js';
 
 export const MAX_EVIDENCE_LINES = 20;
 export const MAX_REASON_LENGTH = 500;
@@ -174,11 +174,14 @@ function matchesLostEscape(source: string, quote: string): boolean {
   return source.replace(/\\"([A-Za-z0-9_]+)\\"/g, '"$1"') === quote;
 }
 
+const indentOf = (value: string): string =>
+  value.slice(0, value.length - value.trimStart().length);
+
 const findEvidenceMismatch = (
   evidence: readonly RawEvidence[],
   codeLines: readonly string[],
 ): string | null => {
-  let rawLines: Map<number, boolean> | undefined;
+  let literals: LiteralLines | undefined;
   for (const { line, text } of evidence) {
     if (line < 1 || line > codeLines.length) {
       return `line ${line} is outside the file (1..${codeLines.length})`;
@@ -190,13 +193,15 @@ const findEvidenceMismatch = (
     }
     // The prompt drops trailing whitespace, so it never counts.
     if (text.trimEnd() === source.trimEnd()) continue;
+    literals ??= literalLines(codeLines);
     const quoted = text.trim();
-    rawLines ??= rawStringLines(codeLines);
-    const startsInRaw = rawLines.get(line);
+    // Indentation counts only where it is part of a literal.
+    const sameIndent =
+      !literals.startsInside.has(line) || indentOf(text) === indentOf(source);
     const matches =
-      startsInRaw === undefined
-        ? quoted === seen || matchesLostEscape(seen, quoted)
-        : !startsInRaw && quoted === seen;
+      sameIndent &&
+      (quoted === seen ||
+        (!literals.raw.has(line) && matchesLostEscape(seen, quoted)));
     if (!matches) {
       return `the text quoted for line ${line} does not match that line of the code`;
     }

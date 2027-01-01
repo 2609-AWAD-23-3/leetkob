@@ -663,3 +663,40 @@ test('G2 keeps the leading whitespace of lines that start inside a raw string', 
       `${line}: ${JSON.stringify(text)}`,
     );
 });
+
+test('G2 keeps the leading whitespace of a string or char continued with a backslash', () => {
+  const codeLines = [
+    'auto s = "ab\\',
+    String.raw`   cd\n";`,
+    "int c = 'a\\",
+    "  b';",
+    '  int x = 0;',
+    '  call("a\\n", \\',
+    '    "b");',
+  ];
+  const check = (line, text) =>
+    parse(
+      body([result('c1', 'violation', [ev(line, text)]), result('c2', 'pass')]),
+      { codeLines },
+    );
+  for (const [line, text] of [
+    [2, String.raw`cd\n";`],
+    [2, '\tcd\\n";'],
+    [2, 'cd\n";'],
+    [4, "b';"],
+  ])
+    assertMismatch(check(line, text));
+  for (const [line, text] of [
+    ...codeLines.map((source, index) => [index + 1, source]),
+    // A lost escape is still recognized when the indentation is right.
+    [2, '   cd\n";'],
+    // Indentation between tokens is not part of a literal.
+    [5, 'int x = 0;'],
+    [7, '"b");'],
+  ])
+    assert.equal(
+      byId(check(line, text), 'c1').verdict,
+      'violation',
+      `${line}: ${JSON.stringify(text)}`,
+    );
+});
