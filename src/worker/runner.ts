@@ -769,7 +769,19 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       await flushPendingModelCalls();
     }
 
-    const job = await store.claim({ workerId, leaseMs, maxAttempts });
+    const job = await store.claim({
+      workerId,
+      leaseMs,
+      maxAttempts,
+      // ADR 0004: no worker holds this job any more, so its sample is taken here.
+      onExhausted: ({ submittedAt, reentered }) => {
+        if (!reentered)
+          recordSubmissionResultLatency({
+            status: 'failed',
+            latencySeconds: (Date.now() - Date.parse(submittedAt)) / 1000,
+          });
+      },
+    });
     if (!job) {
       return { processed: false };
     }

@@ -1,5 +1,5 @@
 import type { Job } from '../../shared/domain/index.js';
-import type { JobQueue } from '../job-queue.js';
+import type { ExhaustedWork, JobQueue } from '../job-queue.js';
 import { COUNTED_SUBMISSIONS_SQL } from './submissions.js';
 import {
   copyJudgeResult,
@@ -62,12 +62,13 @@ function leaseIsLive(job: JobRow, nowMs: number): boolean {
 export function createJobQueue(ctx: PostgresContext): JobQueue {
   const { pool } = ctx;
   return {
-    async claim({ workerId, leaseMs, maxAttempts }) {
+    async claim({ workerId, leaseMs, maxAttempts, onExhausted }) {
       await ctx.ready;
       requireId(workerId, 'workerId');
       requirePositiveInteger(leaseMs, 'leaseMs');
       requirePositiveInteger(maxAttempts, 'maxAttempts');
-      return transaction(pool, async (client) => {
+      const ended: ExhaustedWork[] = [];
+      const next = await transaction(pool, async (client) => {
         for (;;) {
           const now = ctx.now();
           // SKIP LOCKED lets concurrent workers take different jobs.
@@ -86,16 +87,24 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
                  lease_expires_at = NULL, last_error = $2 WHERE id = $1`,
               [job.id, job.last_error ?? EXHAUSTED_ERROR],
             );
-            const update = await client.query(
-              `UPDATE submissions SET status = 'failed' WHERE id = $1 AND status <> 'failed'`,
+            const update = await client.query<{ submitted_at: Date }>(
+              `UPDATE submissions SET status = 'failed' WHERE id = $1 AND status <> 'failed'
+               RETURNING submitted_at`,
               [job.submission_id],
             );
-            if (update.rowCount)
+            if (update.rows[0]) {
               await notifySubmissionChanged(
                 client,
                 job.submission_id,
                 ctx.realtimeChannel,
               );
+              ended.push({
+                jobId: job.id,
+                submissionId: job.submission_id,
+                submittedAt: isoRequired(update.rows[0].submitted_at),
+                reentered: job.enqueued_at !== null,
+              });
+            }
             continue;
           }
           const claimed = await client.query<JobRow>(
@@ -121,6 +130,9 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
           return toJob(claimed.rows[0] as JobRow);
         }
       });
+      // Only now is the 'failed' status committed.
+      if (onExhausted) for (const work of ended) onExhausted(work);
+      return next;
     },
 
     async extendLease({ jobId, leaseToken, leaseMs }) {

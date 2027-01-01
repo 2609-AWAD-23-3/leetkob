@@ -217,11 +217,16 @@ function EditContentDialog({
         );
         if (
           deductions.some(
-            (value) =>
+            (value, index) =>
               !Number.isFinite(value) ||
               value <= 0 ||
               value > 10 ||
-              Number(value.toFixed(2)) !== value,
+              // Mức trừ cũ chưa đổi được giữ nguyên dù quá hai chữ số.
+              (Number(value.toFixed(2)) !== value &&
+                value !==
+                  data.content.constraints.find(
+                    ({ id }) => id === constraints[index]?.id,
+                  )?.deduction),
           )
         )
           throw localProblem(

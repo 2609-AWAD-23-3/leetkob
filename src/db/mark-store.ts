@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type {
   Evidence,
   JudgeVerdict,
@@ -271,9 +272,14 @@ export function computeMark(source: MarkSource): Mark {
         ? verdict.taEvidence
         : verdict.evidence;
       const lines = evidence.map((e) => e.line).join(', ');
-      // FAQ-08: never forward a rejected proposal or a diagnostic to a student.
+      // FAQ-08: never forward a rejected proposal or a diagnostic to a student,
+      // nor a reason written for other lines than the TA confirmed.
+      const sameLines = isDeepStrictEqual(
+        new Set(evidence.map((e) => e.line)),
+        new Set(verdict.evidence.map((e) => e.line)),
+      );
       const reason =
-        verdict.verdict === 'violation' && verdict.reason?.trim()
+        verdict.verdict === 'violation' && sameLines && verdict.reason?.trim()
           ? verdict.reason
           : appeal?.status === 'accepted'
             ? 'Khoản trừ đã được gỡ sau khiếu nại.'

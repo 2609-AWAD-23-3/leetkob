@@ -11,6 +11,7 @@ import {
 import {
   changedLabFields,
   constraintsMayChange,
+  changedDeductionsAreCents,
   constraintChanges,
   labContent,
   validateDeadlineExtension,
@@ -256,6 +257,8 @@ export function createLabStore(ctx: PostgresContext): LabStore {
         )
           return { kind: blockedBy };
         const changes = constraintChanges(lab.constraints, content.constraints);
+        if (!changedDeductionsAreCents(changes))
+          return { kind: 'invalid-deduction' };
         if (fields.length === 0) return { kind: 'saved', revision };
         const changedAt = ctx.now();
         if (
@@ -280,10 +283,11 @@ export function createLabStore(ctx: PostgresContext): LabStore {
           const pending = await client.query<{
             submission_id: string;
             enqueued_at: Date | null;
+            trace_context: string | null;
           }>(
             `UPDATE jobs j SET done=true,lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL
  FROM submissions s WHERE j.submission_id=s.id AND s.lab_id=$1 AND NOT j.done
- RETURNING j.submission_id, j.enqueued_at`,
+ RETURNING j.submission_id, j.enqueued_at, j.trace_context`,
             [labId],
           );
           const affected = changes.flatMap((c) =>
@@ -306,22 +310,20 @@ export function createLabStore(ctx: PostgresContext): LabStore {
               changes.some((c) => c.after !== null),
             ],
           );
-          // Replacing an unfinished job keeps its wait; a recheck starts one.
-          const waits = new Map(
-            pending.rows.map((r) => [
-              r.submission_id,
-              r.enqueued_at?.toISOString() ?? null,
-            ]),
+          // Replacing an unfinished job keeps its wait and its trace back to the
+          // request that queued it; a recheck starts a new wait.
+          const replaced = new Map(
+            pending.rows.map((r) => [r.submission_id, r]),
           );
           for (const { id } of updated.rows) {
-            const wait = waits.get(id);
+            const old = replaced.get(id);
             await enqueueJob(
               client,
               ctx,
               id,
-              null,
+              old?.trace_context,
               undefined,
-              wait === undefined ? changedAt : wait,
+              old ? (old.enqueued_at?.toISOString() ?? null) : changedAt,
             );
             await notifySubmissionChanged(client, id, ctx.realtimeChannel);
           }

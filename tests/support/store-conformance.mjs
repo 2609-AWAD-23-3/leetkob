@@ -703,6 +703,40 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal((await claim()).attempts, 1);
   });
 
+  test(`${label}: claim reports work it ends after the last lease expired, once`, async () => {
+    const { store, time } = setup();
+    const { id, submittedAt } = await store.submit({
+      labId: LAB,
+      studentId: 'student-1',
+      code: 'int main() {}',
+    });
+    const ended = [];
+    const claim = () =>
+      store.claim({
+        workerId: 'worker-a',
+        leaseMs: 1000,
+        maxAttempts: 1,
+        onExhausted: (work) => ended.push(work),
+      });
+    const job = await claim();
+    time.advance(1001);
+    assert.deepEqual(ended, []);
+    assert.equal(await claim(), undefined);
+    assert.equal(await claim(), undefined);
+    assert.deepEqual(ended, [
+      { jobId: job.id, submissionId: id, submittedAt, reentered: false },
+    ]);
+    // The same crash after a TA recovery is not a first final status.
+    assert.equal(await store.requeue(id, null, 'ta-1'), true);
+    await claim();
+    time.advance(1001);
+    await claim();
+    assert.deepEqual(
+      ended.map((work) => work.reentered),
+      [false, true],
+    );
+  });
+
   test(`${label}: claim and fail reject a missing or invalid maxAttempts`, async () => {
     const { store } = setup();
     await store.submit({ labId: LAB, studentId: 'student-1', code: '' });

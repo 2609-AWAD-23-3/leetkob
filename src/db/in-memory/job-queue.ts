@@ -1,4 +1,4 @@
-import type { JobQueue } from '../job-queue.js';
+import type { ExhaustedWork, JobQueue } from '../job-queue.js';
 import { countedSubmissions, notifySubmissionChanged } from './submissions.js';
 import {
   copyJudgeResult,
@@ -36,7 +36,12 @@ function heldJob(
 }
 
 // Ends a job for good and marks its submission 'failed' (system error).
-function exhaust(ctx: Context, job: StoredJob, error: string): void {
+function exhaust(
+  ctx: Context,
+  job: StoredJob,
+  error: string,
+  onExhausted?: (work: ExhaustedWork) => void,
+): void {
   job.done = true;
   job.leaseOwner = null;
   job.leaseToken = null;
@@ -46,12 +51,18 @@ function exhaust(ctx: Context, job: StoredJob, error: string): void {
   if (submission && submission.status !== 'failed') {
     submission.status = 'failed';
     notifySubmissionChanged(ctx, submission);
+    onExhausted?.({
+      jobId: job.id,
+      submissionId: submission.id,
+      submittedAt: submission.submittedAt,
+      reentered: job.enqueuedAt !== undefined,
+    });
   }
 }
 
 export function createJobQueue(ctx: Context): JobQueue {
   return {
-    async claim({ workerId, leaseMs, maxAttempts }) {
+    async claim({ workerId, leaseMs, maxAttempts, onExhausted }) {
       requireId(workerId, 'workerId');
       requirePositiveInteger(leaseMs, 'leaseMs');
       requirePositiveInteger(maxAttempts, 'maxAttempts');
@@ -63,7 +74,7 @@ export function createJobQueue(ctx: Context): JobQueue {
         // A worker that crashed on every attempt never called fail; stop here
         // so the submission ends as 'failed' instead of blocking Publish.
         if (job.attempts >= maxAttempts) {
-          exhaust(ctx, job, job.lastError ?? EXHAUSTED_ERROR);
+          exhaust(ctx, job, job.lastError ?? EXHAUSTED_ERROR, onExhausted);
           continue;
         }
         job.leaseOwner = workerId;

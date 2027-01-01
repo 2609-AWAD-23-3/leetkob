@@ -536,6 +536,47 @@ it('đề bài: sửa nội dung lab, cập nhật bản đọc và hiện lịc
   ]);
 });
 
+it('đề bài: mức trừ cũ quá hai chữ số không chặn việc sửa ràng buộc khác', async () => {
+  const path = '/labs/lab-1/content';
+  const constraints = [
+    { id: 'C1', text: 'Ràng buộc cũ', deduction: 0.004 },
+    { id: 'C2', text: 'Ràng buộc mới', deduction: 3 },
+  ];
+  const { sent } = signedIn('TA', {
+    [`GET ${path}`]: () =>
+      Response.json({
+        content: { statement: lab.statement, tests: lab.tests, constraints },
+        revision: 0,
+        blockedBy: 'has-submissions',
+        constraintsLimited: true,
+        history: [],
+      }),
+    [`PATCH ${path}`]: () => Response.json({ revision: 1 }),
+  });
+  at('/labs/lab-1/statement');
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: /^Sửa/ }, { timeout: 3500 }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  const [old, current] = dialog.getAllByLabelText('Mức trừ');
+  const save = dialog.getByRole('button', { name: /^Lưu/ });
+  fireEvent.change(old!, { target: { value: '0.003' } });
+  await user.click(save);
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'tối đa hai chữ số thập phân',
+  );
+  expect(sent('PATCH', path)).toHaveLength(0);
+  fireEvent.change(old!, { target: { value: '0.004' } });
+  fireEvent.change(current!, { target: { value: '2.5' } });
+  await user.click(save);
+  await waitFor(() => expect(sent('PATCH', path)).toHaveLength(1));
+  expect(body(sent('PATCH', path)[0]?.[1]).constraints).toEqual([
+    constraints[0],
+    { ...constraints[1], deduction: 2.5 },
+  ]);
+});
+
 it('đề bài: bài nộp đến trong lúc sửa lab giữ bản nhập và giải thích vì sao không lưu được', async () => {
   const path = '/labs/lab-1/content';
   const tests = Array.from({ length: 12 }, (_, index) => ({

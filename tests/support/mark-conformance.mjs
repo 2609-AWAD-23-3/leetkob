@@ -272,6 +272,104 @@ export function defineMarkConformance(label, makeFixture) {
         ['c2'],
       );
   });
+  test(`${label}: an edit keeps the intake trace of unfinished work`, async () => {
+    const { store } = await setup();
+    const submit = (studentId, traceContext) =>
+      store.submit({ labId: LAB, studentId, code: CODE, traceContext });
+    const claim = () =>
+      store.claim({ workerId: 'worker', leaseMs: 60_000, maxAttempts: 3 });
+    const traces = new Map();
+    for (const [index, student] of ['student-1', 'student-2'].entries()) {
+      const trace = `00-${String(index + 1).repeat(32)}-${'a'.repeat(16)}-01`;
+      traces.set((await submit(student, trace)).id, trace);
+    }
+    await claim(); // one is judging, the other still queued
+    const { content } = await store.getLabContent(LAB);
+    const [first, second] = content.constraints;
+    const edited = await store.editLabContent(LAB, 'ta-1', {
+      revision: 0,
+      content: {
+        ...content,
+        constraints: [{ ...first, deduction: 0.01 }, second],
+      },
+    });
+    assert.equal(edited.kind, 'saved');
+    for (let n = 0; n < 2; n++) {
+      const job = await claim();
+      assert.equal(job.traceContext, traces.get(job.submissionId));
+    }
+  });
+  test(`${label}: the public reason follows the lines the TA chose`, async () => {
+    const { store, time } = await setup();
+    const code = 'int one;\nint two;';
+    const { id } = await store.submit({
+      labId: LAB,
+      studentId: 'student-1',
+      code,
+    });
+    const job = await store.claim({
+      workerId: 'worker',
+      leaseMs: 60_000,
+      maxAttempts: 3,
+    });
+    const reason = 'Dòng 1 dùng thuật toán thư viện.';
+    await store.complete({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      judgeResult: AC,
+      verdicts: ['c1', 'c2'].map((constraintId) => ({
+        ...verdict(id, constraintId, 'violation'),
+        evidence: [{ line: 1, text: 'int one;' }],
+        reason,
+      })),
+    });
+    time.set(FIXTURE_DEADLINE);
+    for (const item of await store.listReviewQueue(LAB))
+      await store.decide({
+        itemId: item.id,
+        taId: 'ta-1',
+        decision: 'violation',
+        evidence:
+          item.constraintId === 'c1'
+            ? [{ line: 2, text: 'int two;' }]
+            : [{ line: 1, text: 'int one;' }],
+      });
+    assert.equal(
+      (await store.publishLab({ labId: LAB, publishedBy: 'ta-1' })).kind,
+      'published',
+    );
+    const marks = () =>
+      Promise.all([
+        store.getSubmissionMark(id),
+        store.getStudentMark(LAB, 'student-1'),
+      ]);
+    for (const { deductions } of await marks()) {
+      const [changed, kept] = deductions;
+      assert.deepEqual(
+        changed.evidence.map((e) => e.line),
+        [2],
+      );
+      assert.match(changed.reason, /^TA xác nhận .*ở dòng 2\.$/);
+      assert.ok(changed.reason.includes(changed.constraintText));
+      assert.equal(kept.reason, reason);
+    }
+    const { appeal } = await store.createAppeal({
+      submissionId: id,
+      constraintId: 'c1',
+      explanation: 'Review',
+    });
+    await store.decideAppeal({
+      appealId: appeal.id,
+      taId: 'ta-1',
+      decision: 'accepted',
+      reason: 'Dòng 2 hợp lệ.',
+    });
+    for (const { deductions } of await marks()) {
+      assert.equal(deductions[0].status, 'removed');
+      assert.equal(deductions[0].reason, 'Khoản trừ đã được gỡ sau khiếu nại.');
+      assert.equal(deductions[0].appeal.decisionReason, 'Dòng 2 hợp lệ.');
+    }
+  });
   test(`${label}: queue age starts when work re-enters the queue, not at the old submission time`, async () => {
     const { store, time, judge } = await setup();
     const age = async () => (await store.getQueueMetrics()).oldestJobAgeSeconds;

@@ -304,6 +304,12 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
               'lab-content-stale',
               'The lab content changed. Load the latest revision before editing.',
             );
+          case 'invalid-deduction':
+            fail(
+              400,
+              'validation',
+              'A new or changed deduction must have at most two decimal places.',
+            );
           case 'constraint-locked':
             fail(
               409,

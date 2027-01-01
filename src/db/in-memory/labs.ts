@@ -5,6 +5,7 @@ import {
 import {
   changedLabFields,
   constraintsMayChange,
+  changedDeductionsAreCents,
   constraintChanges,
   labContent,
   validateDeadlineExtension,
@@ -201,6 +202,8 @@ export function createLabStore(ctx: Context): LabStore {
       )
         return { kind: blockedBy };
       const changes = constraintChanges(lab.constraints, content.constraints);
+      if (!changedDeductionsAreCents(changes))
+        return { kind: 'invalid-deduction' };
       if (fields.length === 0) return { kind: 'saved', revision };
       const changedAt = ctx.now();
       if (
@@ -228,13 +231,16 @@ export function createLabStore(ctx: Context): LabStore {
             }
           }
           // A running worker may still hold the old wording. Retire its lease.
-          // Replacing an unfinished job keeps its wait; a recheck starts one.
+          // Replacing an unfinished job keeps its wait and its trace back to the
+          // request that queued it; a recheck starts a new wait.
+          let traceContext: string | null | undefined;
           let enqueuedAt: string | undefined = changedAt;
           if (submission.status === 'judging') {
             for (const job of state.jobs.values())
               if (job.submissionId === submission.id && !job.done) {
                 job.done = true;
                 enqueuedAt = job.enqueuedAt;
+                traceContext = job.traceContext;
               }
           } else if (
             !recheck ||
@@ -244,7 +250,7 @@ export function createLabStore(ctx: Context): LabStore {
           )
             continue;
           submission.status = 'queued';
-          enqueueJob(ctx, submission.id, null, undefined, enqueuedAt);
+          enqueueJob(ctx, submission.id, traceContext, undefined, enqueuedAt);
           notifySubmissionChanged(ctx, submission);
         }
         ctx.notify?.({ type: 'review', labId });

@@ -643,6 +643,63 @@ test('recovered and rechecked work adds no second SLO sample and starts its wait
   assert.equal(await judgeTime(), judged + 1);
 });
 
+test('work that fails because its last lease expired is one SLO sample, also after recovery', async () => {
+  let now = new Date('2026-11-05T12:00:00.000Z');
+  const { store } = createInMemoryStore({
+    seed: createStoreSeed(),
+    clock: () => now,
+  });
+  const samples = async () => {
+    metricExporter.reset();
+    await metricReader.forceFlush();
+    const count: Record<string, number> = { judged: 0, failed: 0 };
+    for (const { scopeMetrics } of metricExporter.getMetrics())
+      for (const { metrics } of scopeMetrics)
+        for (const metric of metrics)
+          if (
+            metric.descriptor.name ===
+              'leetkob_submission_result_latency_seconds' &&
+            metric.dataPointType === DataPointType.HISTOGRAM
+          )
+            for (const point of metric.dataPoints)
+              count[String(point.attributes['status'])]! += point.value.count;
+    return count;
+  };
+  const worker = createQueueWorker({
+    store,
+    workerId: 'worker-expired',
+    leaseMs: 1000,
+    maxAttempts: 1,
+    logger: createLogger({
+      service: 'leetkob-worker',
+      destination: createLineBuffer().stream,
+    }),
+    judgeSubmission: async ({ lab }) => ({
+      verdict: 'WA',
+      tests: lab.tests.map((tc) => ({ testId: tc.id, verdict: 'WA' })),
+    }),
+  });
+  const { id } = await store.submit({
+    labId: 'lab-sort',
+    studentId: 'student-1',
+    code: 'int main() { return 0; }',
+  });
+  const before = await samples();
+  // A crashed worker: claimed, then neither complete nor fail.
+  await store.claim({ workerId: 'crashed', leaseMs: 1000, maxAttempts: 1 });
+  now = new Date(now.getTime() + 1001);
+  assert.deepEqual(await worker.runOnce(), { processed: false });
+  assert.equal((await store.getSubmission(id))?.status, 'failed');
+  const expected = { ...before, failed: before['failed']! + 1 };
+  assert.deepEqual(await samples(), expected);
+
+  assert.equal(await store.requeue(id, null, 'ta-1'), true);
+  const step = await worker.runOnce();
+  assert.ok(step.processed);
+  assert.equal(step.outcome, 'completed');
+  assert.deepEqual(await samples(), expected);
+});
+
 test('ADR 0004 metrics are exported with SLO bucket le=60 and sub-5s latency buckets', async () => {
   const { store } = createInMemoryStore({
     seed: createStoreSeed(),
