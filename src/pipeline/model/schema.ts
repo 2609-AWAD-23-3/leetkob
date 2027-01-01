@@ -148,37 +148,31 @@ const allSchemaError = (
   hasSchemaError: true,
 });
 
-const JSON_ESCAPES: Readonly<Record<string, string>> = {
-  '"': '"',
-  '\\': '\\',
-  '/': '/',
-  b: '\b',
-  f: '\f',
-  n: '\n',
-  r: '\r',
-  t: '\t',
-};
-
-/**
- * G2: dòng code như khi model quên nhân đôi dấu `\` lúc chép vào JSON. Mỗi escape JSON hợp lệ
- * trong dòng (`\n`, `\t`, `\"`, `\\`, `\uXXXX`, ...) được đổi thành ký tự nó biểu diễn; dấu `\`
- * khác giữ nguyên. Đo trên model thật: dòng có `'\n'` bị chép thành ký tự xuống dòng thật ở
- * khoảng 4/10 lần (docs/evidence/PA04/T08/README.md, bước 5). Biến đổi chỉ phụ thuộc dòng code
- * thật nên không chấp nhận được dòng bịa hay sai số dòng.
- */
-const decodeJsonEscapes = (line: string): string =>
-  line.replace(/\\(u[0-9a-fA-F]{4}|["\\/bfnrt])/g, (match, escape: string) =>
-    escape.startsWith('u')
-      ? String.fromCharCode(Number.parseInt(escape.slice(1), 16))
-      : (JSON_ESCAPES[escape] ?? match),
+// A missing JSON escape may yield a control character inside an ordinary
+// literal. Never decode printable alternatives (notably double backslashes,
+// Unicode escapes and raw strings): they may be different valid C++ code.
+// Preserve the historical malformed character and embedded quote cases.
+function matchesLostEscape(source: string, quote: string): boolean {
+  if (source.includes('R"')) return false;
+  const controls: Record<string, string> = {
+    n: '\n',
+    t: '\t',
+    r: '\r',
+    b: '\b',
+    f: '\f',
+  };
+  const recovered = source.replace(
+    /\\\\|\\[ntrbf]/g,
+    (token) => controls[token[1]!] ?? token,
   );
+  if (recovered === quote) return true;
+  if (source.includes('\\\\')) {
+    // Do not collapse a slash sequence embedded in a valid string literal.
+    return !source.includes('"') && source.replace(/'\\\\'/g, "'\\'") === quote;
+  }
+  return source.replace(/\\"([A-Za-z0-9_]+)\\"/g, '"$1"') === quote;
+}
 
-/**
- * G2: mọi dòng evidence phải khớp chính xác dòng code model đã thấy. Trả mô tả lỗi đầu tiên, hoặc
- * `null` khi mọi dòng khớp. So sánh chỉ bỏ khoảng trắng hai đầu; mọi khác biệt bên trong dòng
- * (kể cả khoảng trắng) là lệch, trừ đúng một biến đổi: dòng code sau khi giải escape JSON
- * (`decodeJsonEscapes`). Dòng trống sau khi bỏ comment không bao giờ là bằng chứng.
- */
 const findEvidenceMismatch = (
   evidence: readonly RawEvidence[],
   codeLines: readonly string[],
@@ -192,7 +186,7 @@ const findEvidenceMismatch = (
       return `line ${line} has no code once comments are removed`;
     }
     const quoted = text.trim();
-    if (quoted !== seen && quoted !== decodeJsonEscapes(seen).trim()) {
+    if (quoted !== seen && !matchesLostEscape(seen, quoted)) {
       return `the text quoted for line ${line} does not match that line of the code`;
     }
   }

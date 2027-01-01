@@ -584,3 +584,21 @@ test('G2 schema: lost escaping does not excuse any other difference, a wrong lin
     );
   }
 });
+
+test('G2 rejects a different but valid C++ literal even when it is one JSON decode away', () => {
+  for (const [source, quote] of [
+    [String.raw`std::cout << "\\n";`, String.raw`std::cout << "\n";`],
+    [String.raw`auto c = "\\t";`, String.raw`auto c = "\t";`],
+    [String.raw`auto c = "\\\\";`, String.raw`auto c = "\\";`],
+    [String.raw`auto c = "'\\'";`, String.raw`auto c = "'\'";`],
+    [String.raw`auto c = "\u0041";`, 'auto c = "A";'],
+  ]) {
+    const check = (text) =>
+      parse(
+        body([result('c1', 'violation', [ev(1, text)]), result('c2', 'pass')]),
+        { codeLines: [source] },
+      );
+    assertMismatch(check(quote));
+    assert.equal(byId(check(source), 'c1').verdict, 'violation');
+  }
+});
