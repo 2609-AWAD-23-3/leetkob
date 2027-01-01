@@ -112,3 +112,10 @@ Trên `d379478`, CI 4/4, eval trên CI 37/37 và 26/26, không trừ oan, 0 `uns
 Trước sửa, 1 trong 3 lượt web bị timeout ở test hồ sơ TA, 5.020 ms. Lượt đó cả bộ chạy 70 giây, hai lượt kia 34 giây. Bình thường ca này khoảng 1 giây. Đo riêng 12 lượt với bốn tiến trình song song không tái hiện được, nên **chưa xác định nguyên nhân**.
 
 Tách ca hồ sơ và đổi mật khẩu thành hai test. Ca tạo lab điền ô bằng sự kiện change thay vì gõ từng phím, theo góp ý của Vỹ. Giữ các assertion và ngưỡng 5 giây. Sau sửa, `npm test -- --maxWorkers=2` đạt 167/167 ở cả ba lượt, 35–41 giây. Ba lượt chưa đủ để kết luận mọi máy đều ổn định.
+
+## Câu hết ngân sách khi gộp với PR 190
+
+PR 190 thêm khoản cần giữ vào câu `cost_cap`. Bộ dịch ở màn hình TA chỉ nhận câu cũ nên sau khi gộp sẽ hiện nguyên tiếng Anh. Git không báo xung đột và test cũ vẫn xanh. Nay nhận cả hai câu và hiện "lượt này cần giữ". Verdict đã lưu theo câu cũ vẫn dịch như trước.
+
+- Test mới đỏ trước khi sửa. Mẫu dò khớp câu do worker sinh ra trên bản gộp `fff4288` với `3f55da7`.
+- Backend trên bản gộp đó đạt 868, bỏ qua 4 nhóm PostgreSQL. Web trên nhánh này đạt 168/168. Chưa chạy PostgreSQL trên bản gộp.
