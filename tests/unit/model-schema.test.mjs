@@ -626,3 +626,40 @@ test('G2 compares every line of a multi-line raw string exactly', () => {
     'violation',
   );
 });
+
+test('G2 keeps the leading whitespace of lines that start inside a raw string', () => {
+  const codeLines = [
+    '    auto s = R"(first',
+    '  middle  ',
+    '\tlast)"; auto t = R"(next',
+    '  end)";',
+    '    int x = 0;',
+  ];
+  const check = (line, text) =>
+    parse(
+      body([result('c1', 'violation', [ev(line, text)]), result('c2', 'pass')]),
+      { codeLines },
+    );
+  for (const [line, text] of [
+    [2, 'middle'],
+    [2, ' middle'],
+    [2, '\tmiddle'],
+    [3, 'last)"; auto t = R"(next'],
+    [3, '  last)"; auto t = R"(next'],
+    [4, 'end)";'],
+  ])
+    assertMismatch(check(line, text));
+  for (const [line, text] of [
+    ...codeLines.map((source, index) => [index + 1, source]),
+    // Indentation before the literal is not part of it.
+    [1, 'auto s = R"(first'],
+    [5, 'int x = 0;'],
+    // The prompt drops trailing whitespace, so the model cannot quote it.
+    [2, '  middle'],
+  ])
+    assert.equal(
+      byId(check(line, text), 'c1').verdict,
+      'violation',
+      `${line}: ${JSON.stringify(text)}`,
+    );
+});

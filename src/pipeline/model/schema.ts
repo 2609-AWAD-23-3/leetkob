@@ -178,19 +178,26 @@ const findEvidenceMismatch = (
   evidence: readonly RawEvidence[],
   codeLines: readonly string[],
 ): string | null => {
-  let rawLines: Set<number> | undefined;
+  let rawLines: Map<number, boolean> | undefined;
   for (const { line, text } of evidence) {
     if (line < 1 || line > codeLines.length) {
       return `line ${line} is outside the file (1..${codeLines.length})`;
     }
-    const seen = (codeLines[line - 1] ?? '').trim();
+    const source = codeLines[line - 1] ?? '';
+    const seen = source.trim();
     if (seen === '') {
       return `line ${line} has no code once comments are removed`;
     }
+    // The prompt drops trailing whitespace, so it never counts.
+    if (text.trimEnd() === source.trimEnd()) continue;
     const quoted = text.trim();
-    if (quoted === seen) continue;
     rawLines ??= rawStringLines(codeLines);
-    if (rawLines.has(line) || !matchesLostEscape(seen, quoted)) {
+    const startsInRaw = rawLines.get(line);
+    const matches =
+      startsInRaw === undefined
+        ? quoted === seen || matchesLostEscape(seen, quoted)
+        : !startsInRaw && quoted === seen;
+    if (!matches) {
       return `the text quoted for line ${line} does not match that line of the code`;
     }
   }

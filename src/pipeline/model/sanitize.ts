@@ -149,15 +149,21 @@ export const stripComments = (
   return out.join('');
 };
 
-/** Số dòng (từ 1) có chứa raw string, kể cả các dòng giữa và dòng cuối của nó. */
-export const rawStringLines = (codeLines: readonly string[]): Set<number> => {
+/**
+ * Các dòng (từ 1) có chứa raw string, kể cả dòng giữa và dòng cuối. Giá trị là `true` khi đầu
+ * dòng đã nằm trong raw string, tức là khoảng trắng đầu dòng thuộc nội dung chuỗi.
+ */
+export const rawStringLines = (
+  codeLines: readonly string[],
+): Map<number, boolean> => {
   const text = codeLines.join('\n');
   const lineAt = (index: number): number =>
     text.slice(0, index).split('\n').length;
-  const lines = new Set<number>();
+  const lines = new Map<number, boolean>();
   stripComments(text, (start, end) => {
-    for (let line = lineAt(start); line <= lineAt(end); line += 1)
-      lines.add(line);
+    const first = lineAt(start);
+    for (let line = first; line <= lineAt(end); line += 1)
+      lines.set(line, line > first || lines.get(line) === true);
   });
   return lines;
 };
