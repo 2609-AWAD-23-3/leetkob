@@ -116,4 +116,4 @@ npm.cmd --prefix web test -- --maxWorkers=1 tests/app.test.tsx -t 'giải thích
 - **Changed** — `web/src/features/ta-lab/review-item.tsx` nhận cả câu cũ và câu mới, thêm một ca test.
 - **Assistant làm sai** — Script đo khoản giữ chỗ lỗi vài lần vì dữ liệu giả sai định dạng, sửa xong mới lấy số.
 - **Checks** — Chi tiết ở [VUONG.md](VUONG.md).
-- **By hand** — Vượng quyết định Approve và sửa. Chưa ghi nhận Vượng tự đọc diff của lần sửa này.
+- **By hand** — Vượng quyết định Approve và sửa. Sau khi bản `98ad2ea` được đẩy lên, Vượng xác nhận đã tự đọc xong diff (02/01/2027).
