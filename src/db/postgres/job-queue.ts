@@ -9,7 +9,12 @@ import {
   validateJudgeResult,
   validateNewVerdict,
 } from '../validation.js';
-import { iso, transaction, type PostgresContext } from './client.js';
+import {
+  iso,
+  isoRequired,
+  transaction,
+  type PostgresContext,
+} from './client.js';
 import { notifySubmissionChanged } from './realtime.js';
 
 const EXHAUSTED_ERROR = 'max attempts reached without completion';
@@ -24,6 +29,7 @@ interface JobRow {
   last_error: string | null;
   done: boolean;
   trace_context: string | null;
+  enqueued_at: Date | null;
 }
 
 function toJob(row: JobRow): Job {
@@ -36,6 +42,7 @@ function toJob(row: JobRow): Job {
     leaseExpiresAt: iso(row.lease_expires_at),
     lastError: row.last_error,
     traceContext: row.trace_context ?? null,
+    ...(row.enqueued_at && { enqueuedAt: isoRequired(row.enqueued_at) }),
   };
 }
 
@@ -177,9 +184,12 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
         );
         const submission = rows[0];
         if (!submission) throw new TypeError('Job refers to missing data');
-        const constraintRows = await client.query<{ id: string }>(
-          'SELECT id FROM lab_constraints WHERE lab_id = $1',
-          [submission.lab_id],
+        const constraintRows = await client.query<{
+          id: string;
+          retained: boolean;
+        }>(
+          `SELECT c.id,EXISTS(SELECT 1 FROM verdicts v WHERE v.submission_id=$2 AND v.constraint_id=c.id) AS retained FROM lab_constraints c WHERE c.lab_id=$1`,
+          [submission.lab_id, submission.id],
         );
         // Same checks as the in-memory store, all before any write.
         validateJudgeResult(judgeResult);
@@ -198,7 +208,11 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
           seen.add(verdict.constraintId);
         }
         if (judgeResult.verdict === 'AC') {
-          if (seen.size !== constraintIds.size)
+          if (
+            constraintRows.rows.some(
+              (row) => !row.retained && !seen.has(row.id),
+            )
+          )
             throw new TypeError(
               'An AC submission needs one verdict per constraint',
             );
@@ -283,7 +297,7 @@ export function createJobQueue(ctx: PostgresContext): JobQueue {
         oldest_age: number;
       }>(
         `SELECT COUNT(*)::int AS depth,
-           COALESCE(EXTRACT(EPOCH FROM ($1::timestamptz - MIN(s.submitted_at))), 0)::double precision AS oldest_age
+           COALESCE(EXTRACT(EPOCH FROM ($1::timestamptz - MIN(COALESCE(j.enqueued_at, s.submitted_at)))), 0)::double precision AS oldest_age
          FROM jobs j
          JOIN submissions s ON s.id = j.submission_id
          WHERE NOT j.done`,

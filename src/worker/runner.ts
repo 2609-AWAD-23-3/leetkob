@@ -224,37 +224,44 @@ export function createDefaultSubmissionEvaluator(
 
   return async (context: WorkerJobContext) => {
     const judgeStart = performance.now();
-    const judgeResult = await workerTracer.startActiveSpan(
-      'sandbox.judge',
-      {
-        attributes: {
-          'leetkob.submission_id': context.submission.id,
-          'leetkob.lab_id': context.lab.id,
-        },
-      },
-      async (span) => {
-        try {
-          const result = await judgeSubmission(context);
-          span.setAttributes({
-            'leetkob.judge_verdict': result.verdict,
-            'leetkob.test_count': result.tests.length,
-          });
-          return result;
-        } catch (error) {
-          span.recordException(
-            error instanceof Error ? error : new Error(String(error)),
+    // FAQ-07 keeps tests immutable after intake. A constraint recheck
+    // reuses the original AC and only evaluates missing constraints.
+    const judgeResult =
+      context.submission.judgeResult?.verdict === 'AC'
+        ? context.submission.judgeResult
+        : await workerTracer.startActiveSpan(
+            'sandbox.judge',
+            {
+              attributes: {
+                'leetkob.submission_id': context.submission.id,
+                'leetkob.lab_id': context.lab.id,
+              },
+            },
+            async (span) => {
+              try {
+                const result = await judgeSubmission(context);
+                span.setAttributes({
+                  'leetkob.judge_verdict': result.verdict,
+                  'leetkob.test_count': result.tests.length,
+                });
+                return result;
+              } catch (error) {
+                span.recordException(
+                  error instanceof Error ? error : new Error(String(error)),
+                );
+                span.setStatus({ code: SpanStatusCode.ERROR });
+                throw error;
+              } finally {
+                span.end();
+              }
+            },
           );
-          span.setStatus({ code: SpanStatusCode.ERROR });
-          throw error;
-        } finally {
-          span.end();
-        }
-      },
-    );
-    recordJudgeDuration({
-      verdict: judgeResult.verdict,
-      durationSeconds: (performance.now() - judgeStart) / 1000,
-    });
+    // A reused AC never ran the sandbox.
+    if (judgeResult !== context.submission.judgeResult)
+      recordJudgeDuration({
+        verdict: judgeResult.verdict,
+        durationSeconds: (performance.now() - judgeStart) / 1000,
+      });
     if (judgeResult.verdict !== 'AC') {
       // Non-AC submissions are neither reviewed nor verified by constraints (FAQ-04).
       return {
@@ -816,9 +823,15 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
       async (jobSpan): Promise<WorkerStepResult> => {
         const processStartPerf = performance.now();
         const submittedMs = Date.parse(submission.submittedAt);
+        // ADR 0004: each submission is one SLO sample, from intake to its
+        // first final status. Work that re-enters the queue adds none.
+        const reentered = job.enqueuedAt !== undefined;
+        const enqueuedMs = reentered
+          ? Date.parse(job.enqueuedAt!)
+          : submittedMs;
         const waitStartMs =
-          Number.isFinite(submittedMs) && submittedMs <= claimedAtMs
-            ? submittedMs
+          Number.isFinite(enqueuedMs) && enqueuedMs <= claimedAtMs
+            ? enqueuedMs
             : claimedAtMs;
         const waitSpan = workerTracer.startSpan('queue.wait', {
           startTime: waitStartMs,
@@ -919,7 +932,22 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
         let evaluatedModelCalls: readonly NewModelCallLog[] = [];
 
         try {
-          const output = await evaluator(context);
+          let evaluationContext = context;
+          if (submission.judgeResult?.verdict === 'AC' && store.listVerdicts) {
+            const kept = new Set(
+              (await store.listVerdicts(submission.id)).map(
+                (v) => v.constraintId,
+              ),
+            );
+            evaluationContext = {
+              ...context,
+              lab: {
+                ...lab,
+                constraints: lab.constraints.filter((c) => !kept.has(c.id)),
+              },
+            };
+          }
+          const output = await evaluator(evaluationContext);
           budgetReservationId =
             output.budgetReservationId ?? budgetReservationId;
           if (heartbeatTimer) {
@@ -977,10 +1005,11 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
           for (const v of verdicts) {
             recordVerdictMetric({ verdict: v.verdict, source: v.source });
           }
-          recordSubmissionResultLatency({
-            status: 'judged',
-            latencySeconds: computeSubmissionLatencySeconds(),
-          });
+          if (!reentered)
+            recordSubmissionResultLatency({
+              status: 'judged',
+              latencySeconds: computeSubmissionLatencySeconds(),
+            });
           judgeVerdict = output.judgeResult.verdict;
           verdictCount = verdicts.length;
           evaluatedModelCalls = output.modelCalls ?? [];
@@ -1052,10 +1081,11 @@ export function createQueueWorker(options: QueueWorkerOptions): QueueWorker {
           const willRetry =
             failed && !nonRetryable && job.attempts < effectiveMaxAttempts;
           if (failed && !willRetry) {
-            recordSubmissionResultLatency({
-              status: 'failed',
-              latencySeconds: computeSubmissionLatencySeconds(),
-            });
+            if (!reentered)
+              recordSubmissionResultLatency({
+                status: 'failed',
+                latencySeconds: computeSubmissionLatencySeconds(),
+              });
             logger.error(
               {
                 event: 'job.failed',

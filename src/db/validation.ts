@@ -383,9 +383,12 @@ export function validateLabContent(
       typeof constraint.deduction !== 'number' ||
       !Number.isFinite(constraint.deduction) ||
       constraint.deduction <= 0 ||
-      constraint.deduction > MAX_SCORE
+      constraint.deduction > MAX_SCORE ||
+      Number(constraint.deduction.toFixed(2)) !== constraint.deduction
     )
-      throw new TypeError(`constraint.deduction must be in (0, ${MAX_SCORE}]`);
+      throw new TypeError(
+        `constraint.deduction must have at most two decimal places in (0, ${MAX_SCORE}]`,
+      );
   }
 }
 

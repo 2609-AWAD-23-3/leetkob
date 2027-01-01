@@ -5,6 +5,7 @@ import {
 import {
   changedLabFields,
   constraintsMayChange,
+  constraintChanges,
   labContent,
   validateDeadlineExtension,
   validateLabContentEdit,
@@ -17,7 +18,11 @@ import {
   validateNewLab,
 } from '../validation.js';
 import { clone, key, type Context, type StoredSubmission } from './state.js';
-import { countedSubmissions } from './submissions.js';
+import {
+  countedSubmissions,
+  enqueueJob,
+  notifySubmissionChanged,
+} from './submissions.js';
 import { createMarkStore } from './marks.js';
 import {
   normalizeLabKey,
@@ -185,11 +190,17 @@ export function createLabStore(ctx: Context): LabStore {
       )
         return { kind: 'not-found' };
       const blockedBy = contentBlock(labId);
-      if (blockedBy) return { kind: blockedBy };
+      if (blockedBy === 'published') return { kind: blockedBy };
       const history = state.labContentChanges.get(labId) ?? [];
       const revision = history[0]?.revision ?? 0;
       if (revision !== input.revision) return { kind: 'stale' };
       const fields = changedLabFields(lab, content);
+      if (
+        blockedBy === 'has-submissions' &&
+        fields.some((field) => field !== 'constraints')
+      )
+        return { kind: blockedBy };
+      const changes = constraintChanges(lab.constraints, content.constraints);
       if (fields.length === 0) return { kind: 'saved', revision };
       const changedAt = ctx.now();
       if (
@@ -197,7 +208,49 @@ export function createLabStore(ctx: Context): LabStore {
         !constraintsMayChange(lab, content.constraints, changedAt)
       )
         return { kind: 'constraint-locked' };
+      if (changes.length && blockedBy === 'has-submissions') {
+        const invalid = new Set(changes.map((c) => c.before?.id));
+        const recheck = changes.some((c) => c.after !== null);
+        // Only the counted attempt is graded (FAQ-02), so a superseded AC one
+        // is not rechecked. Unfinished attempts still need their judge result.
+        const counted = new Set(
+          countedSubmissions(state, labId).map(({ id }) => id),
+        );
+        for (const submission of state.submissions.values()) {
+          if (submission.labId !== labId) continue;
+          for (const id of invalid) {
+            if (!id) continue;
+            const pair = key(submission.id, id);
+            const item = state.verdictIdsByPair.get(pair);
+            if (item) {
+              state.verdictIdsByPair.delete(pair);
+              state.verdicts.delete(item);
+            }
+          }
+          // A running worker may still hold the old wording. Retire its lease.
+          // Replacing an unfinished job keeps its wait; a recheck starts one.
+          let enqueuedAt: string | undefined = changedAt;
+          if (submission.status === 'judging') {
+            for (const job of state.jobs.values())
+              if (job.submissionId === submission.id && !job.done) {
+                job.done = true;
+                enqueuedAt = job.enqueuedAt;
+              }
+          } else if (
+            !recheck ||
+            !counted.has(submission.id) ||
+            submission.judgeResult?.verdict !== 'AC' ||
+            submission.status === 'queued'
+          )
+            continue;
+          submission.status = 'queued';
+          enqueueJob(ctx, submission.id, null, undefined, enqueuedAt);
+          notifySubmissionChanged(ctx, submission);
+        }
+        ctx.notify?.({ type: 'review', labId });
+      }
       const change = {
+        ...(changes.length && { constraintChanges: changes }),
         revision: revision + 1,
         fields,
         changedAt,

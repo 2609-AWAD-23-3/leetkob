@@ -105,6 +105,9 @@ export function createSubmissionsModule(
     const clock = options.clock ?? (() => new Date());
     const limiter =
       options.limiter ?? new SubmissionLimiter(() => clock().getTime());
+    const requeuePath = '/submissions/:submissionId/requeue';
+    const requeueFailedPath = '/labs/:labId/submissions/requeue-failed';
+    const requeuesPath = '/labs/:labId/submissions/requeues';
     const identity = createSessionIdentityResolver(options.store);
     const users = new WeakMap<FastifyRequest, User>();
     const classIds = new WeakMap<FastifyRequest, string>();
@@ -131,11 +134,16 @@ export function createSubmissionsModule(
       const studentStream = request.routeOptions.url === submissionEventsPath;
       const taStream = request.routeOptions.url === taLabEventsPath;
       const mine = studentStream || request.routeOptions.url?.endsWith('/mine');
-      const allowed = params.submissionId
-        ? ['TA', 'student']
-        : request.method === 'POST' || mine
-          ? ['student']
-          : ['TA'];
+      const requeue = [requeuePath, requeueFailedPath, requeuesPath].includes(
+        request.routeOptions.url ?? '',
+      );
+      const allowed = requeue
+        ? ['TA']
+        : params.submissionId
+          ? ['TA', 'student']
+          : request.method === 'POST' || mine
+            ? ['student']
+            : ['TA'];
       if (!allowed.includes(user.role))
         fail(
           403,
@@ -167,7 +175,7 @@ export function createSubmissionsModule(
         (user.role === 'student' && labPhase(lab, clock()) === 'draft')
       )
         fail(404, 'not-found', 'Lab or submission not found.');
-      if (request.method === 'POST') {
+      if (request.method === 'POST' && !requeue) {
         try {
           keys.set(
             request,
@@ -219,6 +227,59 @@ export function createSubmissionsModule(
         );
       });
     }
+    const rejectRequeueInput = (request: FastifyRequest): void => {
+      if (
+        request.body !== undefined ||
+        Object.keys(request.query as object).length
+      )
+        fail(400, 'validation', 'Requeue takes no body or query parameters.');
+    };
+    scope.post<{ Params: { submissionId: string } }>(
+      requeuePath,
+      { bodyLimit: 1024 },
+      async (request, reply) => {
+        rejectRequeueInput(request);
+        const { submissionId } = request.params;
+        const accepted = await options.store.requeue(
+          submissionId,
+          captureTraceparent(),
+          users.get(request)!.id,
+        );
+        if (!accepted)
+          fail(
+            409,
+            'submission-not-requeueable',
+            'Only failed submissions in unpublished labs can be queued again.',
+          );
+        return reply.code(202).send({ submissionId, status: 'queued' });
+      },
+    );
+    scope.post<{ Params: { labId: string } }>(
+      requeueFailedPath,
+      { bodyLimit: 1024 },
+      async (request, reply) => {
+        rejectRequeueInput(request);
+        const submissionIds = await options.store.requeueFailed(
+          request.params.labId,
+          users.get(request)!.id,
+          captureTraceparent(),
+        );
+        if (submissionIds.length === 0)
+          fail(
+            409,
+            'submission-not-requeueable',
+            'The lab has no counted failed submission or is already published.',
+          );
+        return reply.code(202).send({ submissionIds, status: 'queued' });
+      },
+    );
+    scope.get<{ Params: { labId: string } }>(requeuesPath, async (request) => {
+      if (Object.keys(request.query as object).length)
+        fail(400, 'validation', 'This list takes no query parameters.');
+      return {
+        requeues: await options.store.listLabRequeues(request.params.labId),
+      };
+    });
     scope.post<{ Params: { labId: string } }>(
       '/labs/:labId/submissions',
       { bodyLimit: SUBMISSION_BODY_BYTES },

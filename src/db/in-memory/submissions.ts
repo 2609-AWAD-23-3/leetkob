@@ -1,4 +1,7 @@
-import type { SubmissionStore } from '../submission-store.js';
+import type {
+  SubmissionRequeue,
+  SubmissionStore,
+} from '../submission-store.js';
 import { normalizeLabKey } from '../lab-creation.js';
 import {
   codeFingerprint,
@@ -8,6 +11,7 @@ import {
   SUBMISSION_TTL_MS,
 } from '../submission-intake.js';
 import {
+  key,
   requireId,
   toSubmission,
   type Context,
@@ -58,6 +62,8 @@ export function enqueueJob(
   ctx: Context,
   submissionId: string,
   traceContext: string | null = null,
+  requeueAudit?: SubmissionRequeue,
+  enqueuedAt?: string,
 ): void {
   const id = ctx.newId();
   ctx.state.jobs.set(id, {
@@ -70,6 +76,8 @@ export function enqueueJob(
     lastError: null,
     traceContext: traceContext ?? null,
     done: false,
+    ...(requeueAudit && { requeueAudit }),
+    ...(enqueuedAt && { enqueuedAt }),
   });
 }
 
@@ -82,6 +90,33 @@ export function notifySubmissionChanged(
   }: Pick<StoredSubmission, 'id' | 'labId' | 'studentId'>,
 ): void {
   ctx.notify?.({ type: 'submission', labId, studentId, submissionId: id });
+}
+
+function isLabTa(ctx: Context, labId: string, userId: string): boolean {
+  const lab = ctx.state.labs.get(labId);
+  return (
+    lab !== undefined &&
+    ctx.state.users.get(userId)?.role === 'TA' &&
+    ctx.state.memberships.get(key(userId, lab.classId))?.role === 'TA'
+  );
+}
+
+function enterQueueAgain(
+  ctx: Context,
+  submission: StoredSubmission,
+  traceContext: string | null,
+  requestedBy: string | undefined,
+): void {
+  const now = ctx.now();
+  enqueueJob(
+    ctx,
+    submission.id,
+    traceContext,
+    requestedBy === undefined ? undefined : { requestedBy, requestedAt: now },
+    now,
+  );
+  submission.status = 'queued';
+  notifySubmissionChanged(ctx, submission);
 }
 
 export function createSubmissionStore(ctx: Context): SubmissionStore {
@@ -234,7 +269,14 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
       return countedSubmissions(ctx.state, labId).map(toSubmission);
     },
 
-    async requeue(submissionId, traceContext = null) {
+    async listSubmissionRequeues(submissionId) {
+      return [...ctx.state.jobs.values()].flatMap((job) =>
+        job.submissionId === submissionId && job.requeueAudit
+          ? [{ ...job.requeueAudit }]
+          : [],
+      );
+    },
+    async requeue(submissionId, traceContext = null, requestedBy) {
       const submission = ctx.state.submissions.get(submissionId);
       if (
         !submission ||
@@ -242,10 +284,47 @@ export function createSubmissionStore(ctx: Context): SubmissionStore {
         ctx.state.publications.has(submission.labId)
       )
         return false;
-      submission.status = 'queued';
-      enqueueJob(ctx, submissionId, traceContext ?? null);
-      notifySubmissionChanged(ctx, submission);
+      if (
+        requestedBy !== undefined &&
+        !isLabTa(ctx, submission.labId, requestedBy)
+      )
+        return false;
+      enterQueueAgain(ctx, submission, traceContext, requestedBy);
       return true;
+    },
+
+    async requeueFailed(labId, requestedBy, traceContext = null) {
+      if (
+        ctx.state.publications.has(labId) ||
+        !isLabTa(ctx, labId, requestedBy)
+      )
+        return [];
+      const failed = countedSubmissions(ctx.state, labId).filter(
+        ({ status }) => status === 'failed',
+      );
+      for (const submission of failed)
+        enterQueueAgain(ctx, submission, traceContext, requestedBy);
+      return failed.map(({ id }) => id);
+    },
+
+    async listLabRequeues(labId) {
+      return [...ctx.state.jobs.values()]
+        .flatMap(({ submissionId, requeueAudit }) => {
+          const submission = ctx.state.submissions.get(submissionId);
+          return requeueAudit && submission?.labId === labId
+            ? [
+                {
+                  submissionId,
+                  studentId: submission.studentId,
+                  ...requeueAudit,
+                  requestedByDisplayName: ctx.state.users.get(
+                    requeueAudit.requestedBy,
+                  )!.displayName,
+                },
+              ]
+            : [];
+        })
+        .reverse();
     },
   };
 }

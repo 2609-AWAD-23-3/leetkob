@@ -35,4 +35,7 @@ export interface Job {
   leaseExpiresAt: string | null;
   lastError: string | null;
   traceContext?: string | null; // W3C traceparent captured when enqueued
+  // Set when finished work entered the queue again (TA recovery, constraint
+  // recheck). Absent: waiting since the submission's submittedAt.
+  enqueuedAt?: string;
 }

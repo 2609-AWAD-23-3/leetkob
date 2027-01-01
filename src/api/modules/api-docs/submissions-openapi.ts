@@ -329,6 +329,116 @@ export function addSubmissionsOpenApi(document: Document): void {
       },
     },
   };
+  document.paths['/submissions/{submissionId}/requeue'] = {
+    post: {
+      ...common,
+      operationId: 'requeueSubmission',
+      summary: 'Chấm lại bài gặp lỗi hệ thống',
+      description:
+        'Assigned TA only, failed submissions before Publish, including after the deadline. No body or query. Preserves source and original submission time. Concurrent requests enqueue once per failed state and record the requesting TA and time.',
+      parameters: [parameter('submissionId')],
+      responses: {
+        202: response('Queued for asynchronous processing', {
+          type: 'object',
+          required: ['submissionId', 'status'],
+          properties: {
+            submissionId: { type: 'string' },
+            status: { type: 'string', enum: ['queued'] },
+          },
+        }),
+        ...Object.fromEntries(
+          [400, 401, 403, 404, 413, 415, 500, 503].map((status) => [
+            status,
+            errors[status],
+          ]),
+        ),
+        409: {
+          ...errors[409],
+          description:
+            'submission-not-requeueable: no longer failed or already published.',
+        },
+      },
+    },
+  };
+  document.paths['/labs/{labId}/submissions/requeue-failed'] = {
+    post: {
+      ...common,
+      operationId: 'requeueFailedSubmissions',
+      summary: 'Chấm lại mọi bài gặp lỗi hệ thống của lab',
+      description:
+        'Assigned TA only, before Publish. Queues every counted failed submission in one transaction; superseded attempts are left alone. No body or query. Same guarantees and audit as recovering one submission.',
+      parameters: [parameter('labId')],
+      responses: {
+        202: response('Queued for asynchronous processing', {
+          type: 'object',
+          required: ['submissionIds', 'status'],
+          properties: {
+            submissionIds: {
+              type: 'array',
+              minItems: 1,
+              items: { type: 'string' },
+            },
+            status: { type: 'string', enum: ['queued'] },
+          },
+        }),
+        ...Object.fromEntries(
+          [400, 401, 403, 404, 413, 415, 500, 503].map((status) => [
+            status,
+            errors[status],
+          ]),
+        ),
+        409: {
+          ...errors[409],
+          description:
+            'submission-not-requeueable: no counted failed submission or already published.',
+        },
+      },
+    },
+  };
+  document.paths['/labs/{labId}/submissions/requeues'] = {
+    get: {
+      ...common,
+      operationId: 'listLabRequeues',
+      summary: 'TA xem lịch sử chấm lại của lab',
+      description:
+        'Assigned TA only, before and after Publish. Manual recoveries, newest first. Automatic retries and constraint rechecks are not listed. No query parameters.',
+      parameters: [parameter('labId')],
+      responses: {
+        ...Object.fromEntries(
+          [400, 401, 403, 404, 500, 503].map((status) => [
+            status,
+            errors[status],
+          ]),
+        ),
+        200: response('Manual recoveries, newest first', {
+          type: 'object',
+          required: ['requeues'],
+          properties: {
+            requeues: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: [
+                  'submissionId',
+                  'studentId',
+                  'requestedBy',
+                  'requestedByDisplayName',
+                  'requestedAt',
+                ],
+                properties: {
+                  submissionId: { type: 'string' },
+                  studentId: { type: 'string' },
+                  requestedBy: { type: 'string' },
+                  requestedByDisplayName: { type: 'string' },
+                  requestedAt: { type: 'string', format: 'date-time' },
+                },
+              },
+            },
+          },
+        }),
+      },
+    },
+  };
   document.paths['/submissions/{submissionId}'] = {
     get: {
       ...common,

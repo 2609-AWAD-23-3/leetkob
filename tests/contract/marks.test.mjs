@@ -116,7 +116,7 @@ async function harness(t, { csvRoster = false } = {}) {
           verdict === 'violation' ? [{ line: 1, text: 'int main' }] : [],
         unsureCause: null,
         reason: null,
-        source: 'model',
+        source: verdict === 'violation' ? 'hard_rule' : 'model',
       })),
     });
     return submission;
@@ -1010,4 +1010,139 @@ test('TA appeals inbox spans assigned labs, scopes by membership and defaults to
     (await inbox('ta-1', '?status=pending')).json().appeals.map(({ id }) => id),
     [newer.id],
   );
+});
+
+test('published student APIs give a public reason for each confirmed deduction', async (t) => {
+  const h = await harness(t);
+  await h.publish();
+  for (const url of [
+    '/labs/' + LAB + '/marks/mine',
+    '/submissions/' + h.two.id + '/mark',
+  ]) {
+    const { mark } = (await h.call('student-2', 'GET', url)).json();
+    assert.equal(mark.deductions.length, 2);
+    for (const d of mark.deductions) assert.match(d.reason, /TA .*dòng 1/);
+  }
+});
+test('FAQ-07 rechecks changed AC constraints and keeps unaffected TA decisions', async (t) => {
+  const h = await harness(t);
+  const snapshot = await h.store.getLabContent(LAB);
+  const [first, second] = snapshot.content.constraints;
+  const items = await h.store.listReviewQueue(LAB);
+  const ids = items.filter((i) => i.submissionId === h.two.id);
+  assert.equal(ids.length, 2);
+  for (const i of ids)
+    await h.store.decide({ itemId: i.id, decision: 'violation', taId: 'ta-1' });
+  const change = { ...first, deduction: 0.01 };
+  const edit = await h.store.editLabContent(LAB, 'ta-1', {
+    revision: 0,
+    content: { ...snapshot.content, constraints: [change, second] },
+  });
+  assert.equal(edit.kind, 'saved');
+  const after = await h.store.getLabContent(LAB);
+  assert.deepEqual(after.history[0].constraintChanges, [
+    { before: first, after: change },
+  ]);
+  assert.deepEqual(
+    (await h.store.listVerdicts(h.two.id)).map((v) => v.constraintId),
+    [second.id],
+  );
+  h.set(FIXTURE_DEADLINE);
+  assert.notEqual(
+    (await h.store.publishLab({ labId: LAB, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  for (let n = 0; n < 2; n++) {
+    const job = await h.store.claim({
+      workerId: 'recheck',
+      leaseMs: 60000,
+      maxAttempts: 3,
+    });
+    assert.ok(job);
+    assert.equal(
+      await h.store.complete({
+        jobId: job.id,
+        leaseToken: job.leaseToken,
+        judgeResult: AC,
+        verdicts: [
+          {
+            constraintId: first.id,
+            submissionId: job.submissionId,
+            verdict: 'pass',
+            source: 'model',
+            reason: null,
+            evidence: [],
+            unsureCause: null,
+          },
+        ],
+      }),
+      true,
+    );
+  }
+  await h.store.confirmPasses({ labId: LAB, taId: 'ta-1' });
+  assert.equal(
+    (await h.store.publishLab({ labId: LAB, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  const { mark } = (
+    await h.call('student-2', 'GET', '/labs/' + LAB + '/marks/mine')
+  ).json();
+  assert.equal(mark.score, 10 - second.deduction);
+});
+
+test('FAQ-08 hides a timeout and a rejected pass on both published endpoints', async (t) => {
+  const h = await harness(t);
+  const submission = await h.store.submit({
+    labId: LAB,
+    studentId: 'student-1',
+    code: CODE,
+  });
+  const job = await h.store.claim({
+    workerId: 'worker',
+    leaseMs: 60000,
+    maxAttempts: 3,
+  });
+  await h.store.complete({
+    jobId: job.id,
+    leaseToken: job.leaseToken,
+    judgeResult: AC,
+    verdicts: ['c1', 'c2'].map((constraintId, i) => ({
+      submissionId: submission.id,
+      constraintId,
+      verdict: i ? 'pass' : 'unsure',
+      source: 'model',
+      reason: i ? 'Compliant sample' : 'provider timeout',
+      unsureCause: i ? null : 'timeout',
+      evidence: [],
+    })),
+  });
+  h.set(FIXTURE_DEADLINE);
+  const items = (await h.store.listReviewItems(LAB)).filter(
+    (i) => i.submissionId === submission.id,
+  );
+  assert.equal(items.length, 2);
+  for (const item of items)
+    await h.store.decide({
+      itemId: item.id,
+      taId: 'ta-1',
+      decision: 'violation',
+      evidence: [{ line: 1, text: CODE }],
+    });
+  await h.publish();
+  for (const url of [
+    '/labs/' + LAB + '/marks/mine',
+    '/submissions/' + submission.id + '/mark',
+  ]) {
+    const response = await h.call('student-1', 'GET', url);
+    assert.doesNotMatch(
+      response.body,
+      /provider timeout|Compliant|sample|unsure/i,
+    );
+    const { mark } = response.json();
+    assert.equal(mark.score, 3);
+    for (const d of mark.deductions) {
+      assert.match(d.reason, /TA .*dòng 1/);
+      assert.ok(d.reason.includes(d.constraintText));
+    }
+  }
 });

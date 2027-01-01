@@ -3,6 +3,10 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { createApp } from '../../dist/api/app.js';
 import { createInMemoryStore, createStoreSeed } from '../../dist/db/index.js';
+import {
+  createQueueWorker,
+  createSimulatedJudgeSubmission,
+} from '../../dist/worker/index.js';
 import { newLab } from '../support/labs.mjs';
 
 const nowIso = '2026-11-22T00:00:00.000Z';
@@ -73,6 +77,7 @@ async function fixture(t, interval = 60_000) {
     });
   return {
     app,
+    headers,
     open: (userId, labId = lab.id) =>
       openStream('/submissions/mine/events', userId, labId),
     openTa: (userId, labId = lab.id) => openStream('/events', userId, labId),
@@ -429,4 +434,66 @@ test('heartbeat closes revoked and expired sessions; reconnection requires auth'
   setTime('2026-11-22T12:00:00.000Z');
   assert.equal(await expired.event(), null);
   assert.equal((await open('student-2')).status, 401);
+});
+
+test('TA requeue emits safe events, a recovered worker finishes and Publish waits for review', async (t) => {
+  const { app, store, lab, clock, setTime, openTa, open, headers } =
+    await fixture(t);
+  const s = await store.submit({
+    studentId: 'student-1',
+    labId: lab.id,
+    code: 'int main(){}',
+  });
+  const broken = createQueueWorker({
+    store,
+    clock,
+    maxAttempts: 1,
+    judgeSubmission: async () => {
+      throw new Error('fixture outage');
+    },
+  });
+  assert.equal((await broken.runOnce()).outcome, 'failed');
+  setTime(endIso);
+  const ta = readFrames(await openTa('ta-1'));
+  const student = readFrames(await open('student-1'));
+  try {
+    assert.equal((await ta.event())[0], 'snapshot');
+    assert.equal((await student.event())[1].submissions[0].status, 'failed');
+    const publish = () =>
+      store.publishLab({ labId: lab.id, publishedBy: 'ta-1' });
+    assert.equal((await publish()).kind, 'pending_reviews');
+    const res = await app.inject({
+      method: 'POST',
+      url: '/submissions/' + s.id + '/requeue',
+      headers: { authorization: headers.get('ta-1').authorization },
+    });
+    assert.equal(res.statusCode, 202, res.body);
+    const address = { labId: lab.id, submissionId: s.id };
+    assert.deepEqual(await ta.event(), ['submission', address]);
+    assert.deepEqual(await student.event(), [
+      'submission',
+      {
+        id: s.id,
+        labId: lab.id,
+        studentId: s.studentId,
+        submittedAt: s.submittedAt,
+        status: 'queued',
+        verdict: null,
+        counted: { submissionId: s.id, final: false },
+      },
+    ]);
+    const worker = createQueueWorker({
+      store,
+      clock,
+      judgeSubmission: createSimulatedJudgeSubmission('AC'),
+    });
+    assert.equal((await worker.runOnce()).outcome, 'completed');
+    assert.equal((await store.getSubmission(s.id)).status, 'judged');
+    assert.equal((await publish()).kind, 'pending_reviews');
+    const [item] = await store.listReviewQueue(lab.id);
+    await store.decide({ itemId: item.id, taId: 'ta-1', decision: 'pass' });
+    assert.equal((await publish()).kind, 'published');
+  } finally {
+    await Promise.all([ta.cancel(), student.cancel()]);
+  }
 });

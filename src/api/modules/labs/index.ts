@@ -296,7 +296,7 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
             fail(
               409,
               'lab-content-has-submissions',
-              'A lab with submissions cannot be edited.',
+              'The statement and tests cannot change after a submission.',
             );
           case 'stale':
             fail(

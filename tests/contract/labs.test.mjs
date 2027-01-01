@@ -340,6 +340,15 @@ test('labs: multipart handles each source, BOM, empty tests, duplicate parts and
     });
   };
   const { tests, constraints, ...metadata } = labBody();
+  const invalidImport = await send([
+    {
+      name: 'constraintsFile',
+      file: true,
+      value: { constraints: [{ id: 'c1', text: 'Rule', deduction: 0.004 }] },
+    },
+    { name: 'lab', value: { ...metadata, tests } },
+  ]);
+  assert.equal(invalidImport.statusCode, 400);
   for (const parts of [
     [
       { name: 'lab', value: { ...metadata, constraints } },
@@ -551,6 +560,7 @@ test('lab content: TA edits all fields, reads history, and cannot overwrite a ne
   assert.deepEqual(latest.history[0], {
     revision: 1,
     fields: ['statement', 'tests', 'constraints'],
+    constraintChanges: [{ before: null, after: content.constraints[0] }],
     changedAt: lab.createdAt,
     changedBy: { id: 'ta-1', displayName: 'TA One' },
   });
@@ -888,4 +898,30 @@ test('labs: TA may set modelCostCapUsd, students never see it, and invalid caps 
     );
     assert.equal(res.statusCode, 400, res.body);
   }
+});
+
+test('deductions reject millipoints on create and patch, accept cents', async (t) => {
+  const h = await labsHarness(t);
+  const rules = (deduction) => [{ id: 'c1', text: 'No map', deduction }];
+  assert.equal(
+    (await h.create(labBody({ constraints: rules(0.004) }))).statusCode,
+    400,
+  );
+  const { lab } = (
+    await h.create(labBody({ constraints: rules(0.29) }), randomUUID())
+  ).json();
+  const patch = (deduction) =>
+    h.app.inject({
+      method: 'PATCH',
+      headers: h.headers['ta-1'],
+      url: '/labs/' + lab.id + '/content',
+      payload: {
+        revision: 0,
+        statement: lab.statement,
+        tests: lab.tests,
+        constraints: rules(deduction),
+      },
+    });
+  assert.equal((await patch(0.004)).statusCode, 400);
+  assert.equal((await patch(0.01)).statusCode, 200);
 });

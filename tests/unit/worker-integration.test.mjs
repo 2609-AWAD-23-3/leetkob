@@ -612,3 +612,53 @@ test('loadWorkerProcessConfig requires MODEL_API_KEY in default real mode and re
   });
   assert.equal(defaults.retryBackoffMs, DEFAULT_WORKER_RETRY_BACKOFF_MS);
 });
+
+test('FAQ-07 reuses AC and evaluates only edited constraints; deletion needs no new job', async () => {
+  const { clock } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const labId = 'lab-sort';
+  const sub = await store.submit({
+    labId,
+    studentId: 'student-1',
+    code: 'int main(){}',
+  });
+  let calls = 0;
+  const evaluator = createDefaultSubmissionEvaluator({
+    judgeSubmission: async ({ lab }) => {
+      calls++;
+      return {
+        verdict: 'AC',
+        tests: lab.tests.map((tc) => ({ testId: tc.id, verdict: 'AC' })),
+      };
+    },
+  });
+  const checks = [];
+  const worker = createQueueWorker({
+    store,
+    clock,
+    evaluator: async (context) => {
+      checks.push(context.lab.constraints.map((c) => c.id));
+      return evaluator(context);
+    },
+  });
+  await worker.runOnce();
+  const { content } = await store.getLabContent(labId);
+  const [first, second] = content.constraints;
+  const edited = { ...first, text: first.text + ' (std::sort)' };
+  const edit = (revision, constraints) =>
+    store.editLabContent(labId, 'ta-1', {
+      revision,
+      content: { ...content, constraints },
+    });
+  assert.equal((await edit(0, [edited, second])).kind, 'saved');
+  await worker.runOnce();
+  assert.deepEqual(checks, [['c1', 'c2'], ['c1']]);
+  assert.equal(calls, 1);
+  assert.equal((await store.listVerdicts(sub.id)).length, 2);
+  assert.equal((await edit(1, [second])).kind, 'saved');
+  assert.equal((await worker.runOnce()).processed, false);
+  assert.deepEqual(
+    (await store.listVerdicts(sub.id)).map((v) => v.constraintId),
+    ['c2'],
+  );
+});

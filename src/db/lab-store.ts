@@ -32,7 +32,26 @@ const contentFields = ['statement', 'tests', 'constraints'] as const;
 type LabContentField = (typeof contentFields)[number];
 type LabContentBlock = 'published' | 'has-submissions';
 
+type Rule = LabContent['constraints'][number];
+export interface ConstraintChange {
+  before: Rule | null;
+  after: Rule | null;
+}
+export function constraintChanges(
+  previous: Rule[],
+  next: Rule[],
+): ConstraintChange[] {
+  const changes: ConstraintChange[] = [];
+  for (const id of new Set([...previous, ...next].map((rule) => rule.id))) {
+    const before = previous.find((rule) => rule.id === id) ?? null;
+    const after = next.find((rule) => rule.id === id) ?? null;
+    if (before?.text !== after?.text || before?.deduction !== after?.deduction)
+      changes.push({ before, after });
+  }
+  return changes;
+}
 export interface LabContentChange {
+  constraintChanges?: ConstraintChange[];
   revision: number;
   fields: LabContentField[];
   changedAt: string;

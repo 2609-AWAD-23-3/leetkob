@@ -20,7 +20,9 @@ import { migration0010 } from './0010_pa05_classes_appeals_marks.js';
 import { migration0011 } from './0011_lab_deadline_changes.js';
 import { migration0012 } from './0012_lab_content_changes.js';
 import { migration0013 } from './0013_user_contact_details.js';
-
+import { migration0014 } from './0014_constraint_changes.js';
+import { migration0015 } from './0015_submission_requeues.js';
+import { migration0016 } from './0016_job_enqueued_at.js';
 export type { Migration } from './types.js';
 export const MIGRATIONS: readonly Migration[] = [
   migration0001,
@@ -36,4 +38,7 @@ export const MIGRATIONS: readonly Migration[] = [
   migration0011,
   migration0012,
   migration0013,
+  migration0014,
+  migration0015,
+  migration0016,
 ];

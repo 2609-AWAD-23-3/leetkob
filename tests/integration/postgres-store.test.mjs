@@ -606,6 +606,7 @@ if (!url) {
         {
           revision: 1,
           fields: ['statement', 'tests', 'constraints'],
+          constraintChanges: [{ before: null, after: content.constraints[0] }],
           changedAt: LAB_NOW,
           changedBy: { id: 'ta-1', displayName: 'TA One' },
         },
@@ -1022,6 +1023,9 @@ if (!url) {
         '0011_lab_deadline_changes',
         '0012_lab_content_changes',
         '0013_user_contact_details',
+        '0014_constraint_changes',
+        '0015_submission_requeues',
+        '0016_job_enqueued_at',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -1109,6 +1113,9 @@ if (!url) {
           '0011_lab_deadline_changes',
           '0012_lab_content_changes',
           '0013_user_contact_details',
+          '0014_constraint_changes',
+          '0015_submission_requeues',
+          '0016_job_enqueued_at',
         ],
       );
     } finally {

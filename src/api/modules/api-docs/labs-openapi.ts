@@ -85,6 +85,17 @@ export function addLabsOpenApi(document: Document): void {
       required: ['revision', 'fields', 'changedAt', 'changedBy'],
       properties: {
         revision: { type: 'integer', minimum: 1 },
+        constraintChanges: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['before', 'after'],
+            properties: {
+              before: { nullable: true, allOf: [ref('LabConstraint')] },
+              after: { nullable: true, allOf: [ref('LabConstraint')] },
+            },
+          },
+        },
         fields: {
           type: 'array',
           minItems: 1,
@@ -158,6 +169,7 @@ export function addLabsOpenApi(document: Document): void {
         },
         deduction: {
           type: 'number',
+          multipleOf: 0.01,
           minimum: 0,
           exclusiveMinimum: true,
           maximum: 10,
@@ -539,7 +551,7 @@ export function addLabsOpenApi(document: Document): void {
       operationId: 'editLabContent',
       summary: 'Sửa đề, test và ràng buộc của lab',
       description:
-        'Chỉ TA được gán vào lớp, khi lab chưa công bố điểm và chưa có bài nộp. Gửi cả ba trường nội dung và revision đã đọc.',
+        'Chỉ TA được gán vào lớp trước Publish. Khi có bài nộp, giữ nguyên đề và test. Từ lúc mở chỉ được làm rõ, giảm mức trừ hoặc xoá ràng buộc. Hệ thống hủy đề xuất và quyết định liên quan, soát lại phần thay đổi trước Publish. Gửi cả ba trường nội dung và revision đã đọc.',
       security,
       parameters: [parameter('labId', 'replace-with-created-lab-id')],
       requestBody: {
@@ -564,7 +576,7 @@ export function addLabsOpenApi(document: Document): void {
         }),
         409: {
           description:
-            'Lab published (lab-content-published), lab already has submissions (lab-content-has-submissions), revision is stale (lab-content-stale), or new constraints or higher deductions after opening (lab-content-constraint-locked).',
+            'Lab published (lab-content-published), statement or tests changed after submission (lab-content-has-submissions), revision is stale (lab-content-stale), or new constraints or higher deductions after opening (lab-content-constraint-locked).',
           content: { 'application/problem+json': { schema: ref('Problem') } },
         },
         413: error(413, 'Request body is too large.'),

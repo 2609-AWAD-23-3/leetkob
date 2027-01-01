@@ -158,6 +158,21 @@ export interface MarkStore {
 export const APPEAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_REASON_LENGTH = 2000;
 
+const nameCollator = new Intl.Collator('vi', { numeric: true });
+
+// Mark sheet order for the page and the exports: Vietnamese alphabet, with
+// "Student 2" before "Student 10". Both Stores sort here, so the order does not
+// depend on the database collation.
+export function compareStudentNames(
+  a: { id: string; displayName: string },
+  b: { id: string; displayName: string },
+): number {
+  return (
+    nameCollator.compare(a.displayName, b.displayName) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+}
+
 export function appealDeadline(publishedAt: string): string {
   return new Date(Date.parse(publishedAt) + APPEAL_WINDOW_MS).toISOString();
 }
@@ -206,6 +221,7 @@ export interface MarkSource {
   verdicts: Map<
     string,
     {
+      verdict: string;
       taDecision: TaDecision | null;
       evidence: Evidence[];
       taEvidence: Evidence[];
@@ -251,14 +267,27 @@ export function computeMark(source: MarkSource): Mark {
       const verdict = source.verdicts.get(constraint.id);
       if (verdict?.taDecision !== 'violation') continue;
       const appeal = appeals.get(constraint.id) ?? null;
+      const evidence = verdict.taEvidence.length
+        ? verdict.taEvidence
+        : verdict.evidence;
+      const lines = evidence.map((e) => e.line).join(', ');
+      // FAQ-08: never forward a rejected proposal or a diagnostic to a student.
+      const reason =
+        verdict.verdict === 'violation' && verdict.reason?.trim()
+          ? verdict.reason
+          : appeal?.status === 'accepted'
+            ? 'Khoản trừ đã được gỡ sau khiếu nại.'
+            : 'TA xác nhận vi phạm ràng buộc “' +
+              constraint.text +
+              '”' +
+              (lines ? ' ở dòng ' + lines : '') +
+              '.';
       deductions.push({
         constraintId: constraint.id,
         constraintText: constraint.text,
         deduction: constraint.deduction,
-        evidence: structuredClone(
-          verdict.taEvidence.length > 0 ? verdict.taEvidence : verdict.evidence,
-        ),
-        reason: verdict.reason,
+        evidence: structuredClone(evidence),
+        reason,
         status: appeal?.status === 'accepted' ? 'removed' : 'active',
         appeal: appeal ? structuredClone(appeal) : null,
       });

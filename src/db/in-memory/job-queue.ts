@@ -120,7 +120,13 @@ export function createJobQueue(ctx: Context): JobQueue {
       if (judgeResult.verdict === 'AC') {
         // Every constraint of an Accepted submission needs a verdict; the
         // pipeline records 'unsure' (for example cause 'timeout') on errors.
-        if (seen.size !== constraintIds.size)
+        if (
+          [...constraintIds].some(
+            (id) =>
+              !seen.has(id) &&
+              !ctx.state.verdictIdsByPair.has(key(submission.id, id)),
+          )
+        )
           throw new TypeError(
             'An AC submission needs one verdict per constraint',
           );
@@ -183,7 +189,7 @@ export function createJobQueue(ctx: Context): JobQueue {
         depth += 1;
         const submission = ctx.state.submissions.get(job.submissionId);
         if (submission) {
-          const ms = Date.parse(submission.submittedAt);
+          const ms = Date.parse(job.enqueuedAt ?? submission.submittedAt);
           if (Number.isFinite(ms) && ms < oldestSubmittedMs) {
             oldestSubmittedMs = ms;
           }

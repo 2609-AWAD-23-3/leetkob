@@ -110,6 +110,228 @@ export function defineMarkConformance(label, makeFixture) {
     return { store, time, judge, publish, standard };
   };
 
+  test(`${label}: FAQ-07 invalidates stale workers and handles deleting the last rule`, async () => {
+    const { store, time } = await setup();
+    const sub = await store.submit({
+      labId: LAB,
+      studentId: 'student-1',
+      code: CODE,
+    });
+    const claim = () =>
+      store.claim({ workerId: 'worker', leaseMs: 60000, maxAttempts: 3 });
+    const stale = await claim();
+    const { content } = await store.getLabContent(LAB);
+    const edit = (revision, constraints) =>
+      store.editLabContent(LAB, 'ta-1', {
+        revision,
+        content: { ...content, constraints },
+      });
+    const first = { ...content.constraints[0], text: 'Do not call std::sort.' };
+    assert.equal((await edit(0, [first])).kind, 'saved');
+    assert.equal(
+      await store.complete({
+        jobId: stale.id,
+        leaseToken: stale.leaseToken,
+        judgeResult: AC,
+        verdicts: [
+          verdict(sub.id, 'c1', 'pass'),
+          verdict(sub.id, 'c2', 'pass'),
+        ],
+      }),
+      false,
+    );
+    const current = await claim();
+    assert.notEqual(current.id, stale.id);
+    assert.equal(
+      await store.complete({
+        jobId: current.id,
+        leaseToken: current.leaseToken,
+        judgeResult: AC,
+        verdicts: [verdict(sub.id, 'c1', 'violation')],
+      }),
+      true,
+    );
+    assert.equal((await edit(1, [])).kind, 'saved');
+    assert.equal(await claim(), undefined);
+    assert.deepEqual(await store.listVerdicts(sub.id), []);
+    time.set(FIXTURE_DEADLINE);
+    assert.equal(
+      (await store.publishLab({ labId: LAB, publishedBy: 'ta-1' })).kind,
+      'published',
+    );
+    assert.equal((await store.getStudentMark(LAB, 'student-1')).score, 10);
+    assert.equal((await edit(2, [])).kind, 'published');
+  });
+  test(`${label}: FAQ-07 retires one decision, rechecks cents and refunds 9.99 to 10`, async () => {
+    const { store, judge, time, publish } = await setup();
+    const sub = await judge('student-1', AC, { c1: 'violation', c2: 'pass' });
+    const [item] = await store.listReviewQueue(LAB);
+    await store.decide({
+      itemId: item.id,
+      taId: 'ta-1',
+      decision: 'violation',
+      evidence: TA_LINE,
+    });
+    const { content } = await store.getLabContent(LAB);
+    const [first, second] = content.constraints;
+    const after = { ...first, deduction: 0.01 };
+    const edit = (constraints) =>
+      store.editLabContent(LAB, 'ta-1', {
+        revision: 0,
+        content: { ...content, constraints },
+      });
+    assert.equal(
+      (await edit([{ ...first, deduction: 4 }, second])).kind,
+      'constraint-locked',
+    );
+    assert.equal((await edit([after, second])).kind, 'saved');
+    assert.equal((await store.listDecisionLog(item.id)).length, 1);
+    assert.deepEqual(
+      (await store.getLabContent(LAB)).history[0].constraintChanges,
+      [{ before: first, after }],
+    );
+    assert.deepEqual(
+      (await store.listVerdicts(sub.id)).map((v) => v.constraintId),
+      ['c2'],
+    );
+    time.set(FIXTURE_DEADLINE);
+    assert.equal(
+      (await store.publishLab({ labId: LAB, publishedBy: 'ta-1' })).kind,
+      'pending_reviews',
+    );
+    const job = await store.claim({
+      workerId: 'recheck',
+      leaseMs: 60000,
+      maxAttempts: 3,
+    });
+    assert.equal(job.submissionId, sub.id);
+    assert.equal(
+      await store.complete({
+        jobId: job.id,
+        leaseToken: job.leaseToken,
+        judgeResult: AC,
+        verdicts: [verdict(sub.id, 'c1', 'violation')],
+      }),
+      true,
+    );
+    const fresh = (await store.listReviewQueue(LAB)).find(
+      (i) => i.constraintId === 'c1',
+    );
+    assert.notEqual(fresh.id, item.id);
+    assert.equal(fresh.taDecision, null);
+    await publish();
+    assert.equal((await store.getStudentMark(LAB, 'student-1')).score, 9.99);
+    const { appeal } = await store.createAppeal({
+      submissionId: sub.id,
+      constraintId: 'c1',
+      explanation: 'Review',
+    });
+    await store.decideAppeal({
+      appealId: appeal.id,
+      taId: 'ta-1',
+      decision: 'accepted',
+      reason: 'Verified',
+    });
+    assert.equal((await store.getSubmissionMark(sub.id)).score, 10);
+  });
+  test(`${label}: FAQ-07 rechecks only counted AC submissions and every unfinished one`, async () => {
+    const { store, judge } = await setup();
+    const values = { c1: 'pass', c2: 'pass' };
+    const old = await judge('student-1', AC, values);
+    const counted = await judge('student-1', AC, values);
+    const submit = () =>
+      store.submit({ labId: LAB, studentId: 'student-2', code: CODE });
+    const claim = () =>
+      store.claim({ workerId: 'worker', leaseMs: 60_000, maxAttempts: 3 });
+    // Superseded while judging: the student still needs its judge result.
+    const judging = await submit();
+    assert.equal((await claim()).submissionId, judging.id);
+    const queued = await submit();
+    const { content } = await store.getLabContent(LAB);
+    const [first, second] = content.constraints;
+    const edited = await store.editLabContent(LAB, 'ta-1', {
+      revision: 0,
+      content: {
+        ...content,
+        constraints: [{ ...first, deduction: 0.01 }, second],
+      },
+    });
+    assert.equal(edited.kind, 'saved');
+    const claimed = [];
+    for (let job = await claim(); job; job = await claim())
+      claimed.push(job.submissionId);
+    assert.deepEqual(
+      claimed.sort(),
+      [counted.id, judging.id, queued.id].sort(),
+    );
+    assert.equal((await store.getSubmission(old.id)).status, 'judged');
+    // The retired proposal of the superseded attempt is still removed.
+    for (const { id } of [old, counted])
+      assert.deepEqual(
+        (await store.listVerdicts(id)).map((v) => v.constraintId),
+        ['c2'],
+      );
+  });
+  test(`${label}: queue age starts when work re-enters the queue, not at the old submission time`, async () => {
+    const { store, time, judge } = await setup();
+    const age = async () => (await store.getQueueMetrics()).oldestJobAgeSeconds;
+    const edit = async (revision, deduction) => {
+      const { content } = await store.getLabContent(LAB);
+      const [first, second] = content.constraints;
+      const edited = await store.editLabContent(LAB, 'ta-1', {
+        revision,
+        content: { ...content, constraints: [{ ...first, deduction }, second] },
+      });
+      assert.equal(edited.kind, 'saved');
+    };
+    const claim = (maxAttempts = 3) =>
+      store.claim({ workerId: 'worker', leaseMs: 60_000, maxAttempts });
+    const failAll = async () => {
+      for (let job = await claim(); job; job = await claim())
+        assert.ok(
+          await store.fail({
+            jobId: job.id,
+            leaseToken: job.leaseToken,
+            error: 'sandbox down',
+            maxAttempts: 1,
+          }),
+        );
+    };
+
+    // An edit an hour later rechecks the judged attempt: a new wait.
+    await judge('student-1', AC, { c1: 'pass', c2: 'pass' });
+    time.advance(3600_000);
+    await edit(0, 1);
+    assert.equal(await age(), 0);
+    time.advance(30_000);
+    assert.equal(await age(), 30);
+    // Editing again does not hide how long that recheck has waited.
+    await edit(1, 0.5);
+    assert.equal(await age(), 30);
+    await claim();
+    await edit(2, 0.25);
+    assert.equal(await age(), 30);
+    await failAll();
+
+    // A first attempt still waiting keeps its submission time through an edit.
+    const waiting = await store.submit({
+      labId: LAB,
+      studentId: 'student-2',
+      code: CODE,
+    });
+    time.advance(200_000);
+    await edit(3, 0.2);
+    assert.equal(await age(), 200);
+    await failAll();
+
+    // A TA recovers it an hour later.
+    time.advance(3600_000);
+    assert.equal(await store.requeue(waiting.id, null, 'ta-1'), true);
+    assert.equal(await age(), 0);
+    time.advance(45_000);
+    assert.equal(await age(), 45);
+  });
+
   test(`${label}: before Publish appeals and adjustments are refused`, async () => {
     const { store, standard } = await setup();
     const { two } = await standard();
@@ -141,6 +363,43 @@ export function defineMarkConformance(label, makeFixture) {
     );
     assert.equal((await store.listLabMarks(LAB))[1].score, null);
     assert.equal(await store.getSubmissionPlace('missing'), undefined);
+  });
+
+  test(`${label}: the mark sheet orders names the way people read them`, async () => {
+    const seed = createStoreSeed();
+    const names = ['Student 10', 'Đặng An', 'Student 2', 'Em Bình', 'Dũng'];
+    names.forEach((displayName, index) => {
+      const id = `ordered-${index}`;
+      seed.users.push({
+        id,
+        username: id,
+        displayName,
+        role: 'student',
+        passwordHash: 'test-hash',
+      });
+      seed.memberships.push({
+        userId: id,
+        classId: 'class-1',
+        role: 'student',
+      });
+    });
+    const { store, ready } = makeFixture({
+      seed,
+      clock: () => new Date(MARK_START),
+    });
+    await ready;
+    assert.deepEqual(
+      (await store.listLabMarks(LAB)).map(({ displayName }) => displayName),
+      [
+        'Dũng',
+        'Đặng An',
+        'Em Bình',
+        'Student 2',
+        'Student 10',
+        'Student One',
+        'Student Two',
+      ],
+    );
   });
 
   test(`${label}: class lab summaries keep the latest attempt scoped to the student`, async () => {
