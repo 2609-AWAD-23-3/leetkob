@@ -26,8 +26,6 @@ import type {
   SemanticEvaluator,
 } from './types.js';
 
-const MAX_EVIDENCE_TEXT_LENGTH = 500;
-
 export interface SemanticEvaluatorDeps {
   readonly client: ModelClient;
   /** Hạn cứng của một call (ms). */
@@ -48,11 +46,6 @@ export interface SemanticEvaluatorDeps {
   readonly onPrompt?:
     ((record: PromptRecord) => void | Promise<void>) | undefined;
 }
-
-const originalLineText = (line: string): string =>
-  line.length > MAX_EVIDENCE_TEXT_LENGTH
-    ? line.slice(0, MAX_EVIDENCE_TEXT_LENGTH)
-    : line;
 
 const unsureVerdict = (
   submissionId: string,
@@ -306,7 +299,7 @@ const toVerdict = (
   // làm sạch trùng với bản gốc, nên text TA thấy là dòng của code gốc, không phải text của model.
   const evidence: Evidence[] = result.evidenceLines.map((line) => ({
     line,
-    text: originalLineText(originalLines[line - 1] ?? ''),
+    text: originalLines[line - 1] ?? '',
   }));
   return {
     submissionId,

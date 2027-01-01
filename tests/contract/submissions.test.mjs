@@ -6,6 +6,16 @@ import {
   codeForm,
 } from '../support/submissions.mjs';
 
+test('submission notice identifies the model inputs and who publishes marks', async (t) => {
+  const h = await harness(t);
+  const response = await h.send('int main() {}');
+  assert.equal(response.statusCode, 201);
+  assert.match(
+    response.json().notice,
+    /đề bài, các ràng buộc.*mã nguồn.*loại bỏ comment.*TA duyệt/i,
+  );
+});
+
 test('mine returns one lab-wide counted selection before and after Publish, including page two', async (t) => {
   const h = await harness(t);
   const path = `/labs/${h.lab.id}/submissions`;

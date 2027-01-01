@@ -89,7 +89,7 @@ export function MarksPanel({
                 description: deduction.constraintText,
                 amount: deduction.deduction,
                 removed,
-                ...(deduction.reason !== null && { reason: deduction.reason }),
+                reason: deductionReason(deduction.reason, removed, lines),
                 evidence: deduction.evidence,
                 action: (
                   <Stack gap={1} className="w-full items-start">
@@ -175,6 +175,18 @@ export function MarksPanel({
       {body}
     </Panel>
   );
+}
+
+function deductionReason(
+  reason: string | null,
+  removed: boolean,
+  lines: number[],
+) {
+  if (reason?.trim()) return reason;
+  if (removed) return undefined;
+  return lines.length
+    ? `TA xác nhận vi phạm ở dòng ${lines.join(', ')}.`
+    : 'TA đã xác nhận vi phạm ràng buộc này.';
 }
 
 function AppealResult({

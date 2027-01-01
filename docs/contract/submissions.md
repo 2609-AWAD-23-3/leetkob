@@ -21,7 +21,7 @@ Submission detail/POST: exactly `id`, `labId`, `studentId`, `code`, `submittedAt
 
 Summary: exactly `id`, `labId`, `studentId`, `submittedAt`, `status`, `verdict`. Verdict is the overall judge verdict or null. The SQL summary projection does not read source code or the per-test result array. No total count is returned.
 
-Notice: “Mã nguồn được soát bằng luật cứng và mô hình AI. Dữ liệu gửi tới mô hình được loại bỏ comment và thông tin định danh sinh viên. Mô hình không quyết điểm; TA duyệt trước khi công bố.” This phase communicates that policy; it does not perform sanitization/model calls or alter stored source.
+Notice: “Mã nguồn được soát bằng luật cứng và mô hình AI. Mô hình chỉ nhận đề bài, các ràng buộc cần soát và mã nguồn đã loại bỏ comment và thông tin định danh sinh viên. Mô hình không quyết điểm. TA duyệt trước khi công bố.” The submission endpoint stores the original source. The worker prepares the sanitized input for semantic checks.
 
 ### Pagination
 

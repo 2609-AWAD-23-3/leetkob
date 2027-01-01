@@ -12,6 +12,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import { MarksPanel } from '@/features/lab/marks-panel';
 import { readToken, saveToken } from '@/api';
 import type {
   CountedSubmission,
@@ -1205,6 +1206,7 @@ it('student nộp bài, nhận queued và judged trên cùng trang, xem verdict 
       /luật cứng và mô hình AI.*loại bỏ comment.*Mô hình không quyết điểm/,
     ),
   ).toBeVisible();
+  expect(dialog).toHaveTextContent(/đề bài, các ràng buộc.*mã nguồn/i);
   fireEvent.change(within(dialog).getByLabelText('Mã nguồn'), {
     target: { value: 'ệ'.repeat(25000) },
   });
@@ -1681,6 +1683,115 @@ it('nhãn theo counted từ server và cảnh báo khi bài WA thay bài AC đã
   expect(await screen.findByText('Được tính')).toBeVisible();
   expect(screen.queryByText('Đang được tính')).not.toBeInTheDocument();
   expect(warning).not.toBeInTheDocument();
+});
+
+function renderPublishedMarks(data: Extract<MyMark, { published: true }>) {
+  render(
+    <MemoryRouter>
+      <MarksPanel
+        marks={{
+          resource: { state: 'ready', data },
+          retry: vi.fn(),
+          retrying: false,
+          refreshError: undefined,
+        }}
+        onAppealSubmitted={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+}
+
+it.each([null, '  '])(
+  'giải thích khoản trừ thiếu lý do (%j) và giữ nguyên văn lý do có sẵn',
+  (reason) => {
+    const original = '  Hàm không gọi lại chính nó.\n  Xem dòng 8.  ';
+    const deduction = {
+      constraintId: 'C1',
+      constraintText: 'Không dùng std::map.',
+      deduction: 3,
+      evidence: [
+        { line: 2, text: 'std::map a;' },
+        { line: 8, text: 'a.clear();' },
+      ],
+      reason,
+      status: 'active' as const,
+      appeal: null,
+    };
+    const data: MyMark = {
+      labId: 'dem-tu',
+      published: true,
+      publishedAt: '2026-12-15T17:01:08.000Z',
+      appealDeadline: '2026-12-22T17:01:08.000Z',
+      mark: {
+        submissionId: 'submission-1',
+        judgeVerdict: 'AC',
+        score: 4,
+        computedScore: 4,
+        baseScore: 10,
+        deductions: [
+          deduction,
+          {
+            ...deduction,
+            constraintId: 'C2',
+            constraintText: 'Dùng đệ quy.',
+            reason: original,
+          },
+        ],
+        history: [],
+      },
+    };
+    renderPublishedMarks(data);
+    expect(screen.getByText('TA xác nhận vi phạm ở dòng 2, 8.')).toBeVisible();
+    const explanation = screen.getByText(/Hàm không gọi lại chính nó/);
+    expect(explanation).toBeVisible();
+    expect(explanation.textContent).toBe(original);
+  },
+);
+
+it('khoản trừ đã gỡ sau khiếu nại không còn lời xác nhận vi phạm khi tải lại điểm', () => {
+  const data: MyMark = {
+    labId: 'dem-tu',
+    published: true,
+    publishedAt: '2026-12-15T17:01:08.000Z',
+    appealDeadline: '2026-12-22T17:01:08.000Z',
+    mark: {
+      submissionId: 'submission-1',
+      judgeVerdict: 'AC',
+      score: 10,
+      computedScore: 10,
+      baseScore: 10,
+      deductions: [
+        {
+          constraintId: 'C1',
+          constraintText: 'Không dùng std::map.',
+          deduction: 3,
+          evidence: [{ line: 2, text: '// std::map' }],
+          reason: null,
+          status: 'removed',
+          appeal: {
+            id: 'appeal-1',
+            labId: 'dem-tu',
+            submissionId: 'submission-1',
+            constraintId: 'C1',
+            explanation: 'Đây là chú thích.',
+            status: 'accepted',
+            createdAt: '2026-12-16T17:01:08.000Z',
+            decidedAt: '2026-12-17T17:01:08.000Z',
+            decidedBy: { id: 'ta', displayName: 'TA A' },
+            decisionReason: 'Đã đối chiếu và hoàn điểm.',
+          },
+        },
+      ],
+      history: [],
+    },
+  };
+  renderPublishedMarks(data);
+  expect(screen.getByText('đã gỡ')).toBeVisible();
+  expect(screen.getByText('Đã đối chiếu và hoàn điểm.')).toBeVisible();
+  expect(
+    screen.getByText('10', { selector: '[data-slot="score-summary"] span' }),
+  ).toBeVisible();
+  expect(screen.queryByText(/TA .*xác nhận vi phạm/)).not.toBeInTheDocument();
 });
 
 it('published và mark làm mới điểm, hiển thị A1/A2 rồi quyết định khiếu nại', async () => {
