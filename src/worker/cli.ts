@@ -264,16 +264,23 @@ export function buildProcessEvaluator(
     | 'releaseLabModelBudget'
   >,
   logger: Logger,
+  {
+    createSandboxJudge = createSandboxJudgeSubmission,
+    createModelClient = createAnthropicModelClient,
+  }: {
+    createSandboxJudge?: typeof createSandboxJudgeSubmission;
+    createModelClient?: typeof createAnthropicModelClient;
+  } = {},
 ): SubmissionEvaluator {
   const realEvaluator =
     config.modelConfig !== undefined
       ? createDefaultSubmissionEvaluator({
-          judgeSubmission: createSandboxJudgeSubmission({
+          judgeSubmission: createSandboxJudge({
             imageTag: config.sandboxImage,
             dockerCommand: config.dockerCommand,
           }),
           evaluateSemanticConstraints: createSemanticEvaluator({
-            client: createAnthropicModelClient(config.modelConfig),
+            client: createModelClient(config.modelConfig),
             timeoutMs: config.modelConfig.timeoutMs,
             getIdentity: createStoreIdentityResolver(store),
           }),

@@ -927,6 +927,23 @@ test('call log: every field is filled from the response and the price table', as
   assert.ok(Math.abs(log.costUsd - 0.0007) < 1e-12);
 });
 
+test('call log: evaluator records the long-prompt Haiku price', async () => {
+  const fake = createFakeModel(() =>
+    okCompletion([result('c1', 'pass')], {
+      model: 'claude-haiku-5-5',
+      inputTokens: 100_001,
+      outputTokens: 4_000,
+    }),
+  );
+
+  const { modelCalls } = await makeEvaluator(fake)(makeContext(), [C_SEM_1]);
+
+  assert.equal(modelCalls.length, 1);
+  assert.equal(modelCalls[0].inputTokens, 100_001);
+  assert.equal(modelCalls[0].outputTokens, 4_000);
+  assert.equal(modelCalls[0].costUsd, 0.0600005);
+});
+
 test('integration with T07: ban-list constraints never reach the model', async () => {
   const code = [
     '#include <algorithm>',

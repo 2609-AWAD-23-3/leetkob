@@ -11,7 +11,11 @@ import {
 } from '../../dist/db/index.js';
 import { runChecker } from '../../dist/cli/run.js';
 import { createLogger } from '../../dist/observability/logger.js';
-import { estimateWorkerModelCallCostUsd } from '../../dist/worker/cli.js';
+import {
+  buildProcessEvaluator,
+  estimateWorkerModelCallCostUsd,
+  loadWorkerProcessConfig,
+} from '../../dist/worker/cli.js';
 import {
   createSemanticEvaluator,
   ModelProviderError,
@@ -185,6 +189,65 @@ test('G4: worker reserves the production quote before low-cap dispatch, then rel
   }
   assert.equal(model.calls.length, 2);
 });
+
+for (const { name, cap } of [
+  { name: 'CLI keeps the production budget quote', cap: 0.0006 },
+  { name: 'CLI reserves headroom for SDK retries', cap: 0.005 },
+]) {
+  test(`G4: ${name}`, async () => {
+    const { clock } = makeClock();
+    const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+    const lab = await createCappedLab(store, cap);
+    const submission = await store.submit({
+      labId: lab.id,
+      studentId: 'student-1',
+      code: 'int main() { return 0; }',
+    });
+    const model = createFakeModel(() =>
+      okCompletion([result('c2', 'pass')], {
+        inputTokens: 2000,
+        outputTokens: 1000,
+      }),
+    );
+    const logs = [];
+    const logger = createLogger({
+      service: 'leetkob-worker',
+      destination: {
+        write(line) {
+          logs.push(JSON.parse(line));
+          return true;
+        },
+      },
+    });
+    const config = loadWorkerProcessConfig({
+      DATABASE_URL: 'postgres://localhost/fixture',
+      MODEL_API_KEY: 'sk-test-only-placeholder',
+    });
+    const worker = createQueueWorker({
+      store,
+      workerId: 'g4-cli-budget',
+      evaluator: buildProcessEvaluator(config, store, logger, {
+        createSandboxJudge: () => createSimulatedJudgeSubmission('AC'),
+        createModelClient: () => model,
+      }),
+    });
+
+    assert.equal((await worker.runOnce()).outcome, 'completed');
+    assert.equal(model.calls.length, 0);
+    assert.deepEqual(await store.listModelCalls(submission.id), []);
+
+    const semantic = (await store.listVerdicts(submission.id)).find(
+      (verdict) => verdict.constraintId === 'c2',
+    );
+    assert.equal(semantic?.verdict, 'unsure');
+    assert.equal(semantic?.unsureCause, 'cost_cap');
+
+    const event = logs.find((entry) => entry.event === 'hard_rules.evaluated');
+    assert.equal(event?.submissionId, submission.id);
+    assert.equal(event?.modelCallSkipped, true);
+    assert.equal(event?.modelCallSkipReason, 'cost_cap');
+  });
+}
 
 test('G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap', async () => {
   const { clock } = makeClock();
