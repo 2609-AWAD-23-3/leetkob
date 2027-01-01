@@ -497,3 +497,49 @@ test('TA requeue emits safe events, a recovered worker finishes and Publish wait
     await Promise.all([ta.cancel(), student.cancel()]);
   }
 });
+
+test('student events keep the AC while a constraint edit is rechecked', async (t) => {
+  const { store, lab, clock, open } = await fixture(t);
+  const { id } = await store.submit({
+    studentId: 'student-1',
+    labId: lab.id,
+    code: 'int main(){}',
+  });
+  const worker = (judgeSubmission, evaluateSemanticConstraints) =>
+    createQueueWorker({
+      store,
+      clock,
+      maxAttempts: 1,
+      judgeSubmission,
+      ...(evaluateSemanticConstraints && { evaluateSemanticConstraints }),
+    });
+  const good = worker(createSimulatedJudgeSubmission('AC'));
+  assert.equal((await good.runOnce()).outcome, 'completed');
+  const student = readFrames(await open('student-1'));
+  try {
+    assert.equal((await student.event())[1].submissions[0].status, 'judged');
+    const { content } = await store.getLabContent(lab.id);
+    await store.editLabContent(lab.id, 'ta-1', {
+      revision: 0,
+      content: {
+        ...content,
+        constraints: content.constraints.map((c) => ({ ...c, deduction: 1 })),
+      },
+    });
+    const broken = worker(createSimulatedJudgeSubmission('AC'), async () => {
+      throw new Error('fixture outage');
+    });
+    assert.equal((await broken.runOnce()).outcome, 'failed');
+    assert.equal((await store.getSubmission(id)).status, 'failed');
+    for (const step of ['queued', 'judging', 'failed']) {
+      const [type, data] = await student.event();
+      assert.equal(type, 'submission');
+      assert.deepEqual([data.status, data.verdict], ['judged', 'AC'], step);
+    }
+    const late = readFrames(await open('student-1'));
+    assert.equal((await late.event())[1].submissions[0].status, 'judged');
+    await late.cancel();
+  } finally {
+    await student.cancel();
+  }
+});

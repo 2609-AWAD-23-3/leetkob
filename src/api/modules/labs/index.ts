@@ -7,7 +7,12 @@ import {
 } from '../../../db/lab-store.js';
 import { normalizeLabKey } from '../../../db/lab-creation.js';
 import { requireExactKeys, requireId } from '../../../db/validation.js';
-import { labPhase, type Lab, type User } from '../../../shared/domain/index.js';
+import {
+  labPhase,
+  studentStatus,
+  type Lab,
+  type User,
+} from '../../../shared/domain/index.js';
 import { LAB_INPUT_LIMITS, LabSizeError } from '../../../shared/lab-input.js';
 import {
   createSessionIdentityResolver,
@@ -236,7 +241,19 @@ export function createLabsModule(options: LabsOptions): FastifyPluginAsync {
             .filter(
               (lab) => user.role === 'TA' || labPhase(lab, now) !== 'draft',
             )
-            .map((lab) => ({ ...lab, phase: labPhase(lab, now) })),
+            .map((lab) => ({
+              ...lab,
+              ...(lab.mine && {
+                mine: {
+                  ...lab.mine,
+                  lastStatus: studentStatus(
+                    lab.mine.lastStatus,
+                    lab.mine.lastVerdict,
+                  ),
+                },
+              }),
+              phase: labPhase(lab, now),
+            })),
         };
       },
     );

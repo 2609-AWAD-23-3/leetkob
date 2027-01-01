@@ -5,7 +5,11 @@ import type {
   RealtimeSignal,
   RealtimeStore,
 } from '../../../db/realtime-store.js';
-import type { SubmissionStore } from '../../../db/submission-store.js';
+import type {
+  SubmissionStore,
+  SubmissionSummary,
+} from '../../../db/submission-store.js';
+import { studentStatus } from '../../../shared/domain/index.js';
 import { ProblemError } from '../../auth/problem-details.js';
 import { submissionQuery } from './pagination.js';
 
@@ -33,6 +37,10 @@ type Connection = {
   send(value: string): void;
 };
 
+export function studentSummary(row: SubmissionSummary): SubmissionSummary {
+  return { ...row, status: studentStatus(row.status, row.verdict) };
+}
+
 function frame(event: string, data: object): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
@@ -51,7 +59,11 @@ export function createSubmissionEvents(
     const { submissions, counted } = await store.listSubmissionSummaries(
       submissionQuery({}, labId, userId),
     );
-    return frame('snapshot', { labId, submissions, counted });
+    return frame('snapshot', {
+      labId,
+      submissions: submissions.map(studentSummary),
+      counted,
+    });
   }
 
   function deliver(
@@ -139,7 +151,7 @@ export function createSubmissionEvents(
         notice.labId,
         notice.studentId,
       );
-      return frame('submission', { ...summary, counted });
+      return frame('submission', { ...studentSummary(summary), counted });
     });
   }
 

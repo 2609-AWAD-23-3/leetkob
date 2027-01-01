@@ -10,6 +10,7 @@ import { normalizeLabKey } from '../../../db/lab-creation.js';
 import { requireId } from '../../../db/validation.js';
 import {
   labPhase,
+  studentStatus,
   type Submission,
   type User,
 } from '../../../shared/domain/index.js';
@@ -31,6 +32,7 @@ import { submissionQuery, encodeSubmissionCursor } from './pagination.js';
 import { SubmissionLimiter } from './limiter.js';
 import {
   createSubmissionEvents,
+  studentSummary,
   submissionEventsPath,
   taLabEventsPath,
 } from './events.js';
@@ -70,14 +72,17 @@ function inputError(error: unknown): never {
     fail(400, 'validation', 'The submission request is invalid.');
   throw error;
 }
-function dto(s: Submission): Submission {
+function dto(s: Submission, role: User['role']): Submission {
   return {
     id: s.id,
     labId: s.labId,
     studentId: s.studentId,
     code: s.code,
     submittedAt: s.submittedAt,
-    status: s.status,
+    status:
+      role === 'student'
+        ? studentStatus(s.status, s.judgeResult?.verdict)
+        : s.status,
     judgeResult: s.judgeResult
       ? {
           verdict: s.judgeResult.verdict,
@@ -336,7 +341,7 @@ export function createSubmissionsModule(
           .code(201)
           .header('Location', `/submissions/${result.submission.id}`)
           .send({
-            submission: dto(result.submission),
+            submission: dto(result.submission, 'student'),
             notice: SUBMISSION_NOTICE,
           });
       },
@@ -357,7 +362,9 @@ export function createSubmissionsModule(
       }
       const page = await options.store.listSubmissionSummaries(query);
       return {
-        submissions: page.submissions,
+        submissions: mine
+          ? page.submissions.map(studentSummary)
+          : page.submissions,
         nextCursor: encodeSubmissionCursor(query, page.next ?? undefined),
         ...(mine && { counted: page.counted }),
       };
@@ -371,7 +378,7 @@ export function createSubmissionsModule(
       (request) => list(request, false),
     );
     scope.get('/submissions/:submissionId', async (request) => ({
-      submission: dto(details.get(request)!),
+      submission: dto(details.get(request)!, users.get(request)!.role),
     }));
   };
 }
