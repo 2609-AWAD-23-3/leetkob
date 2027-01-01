@@ -216,6 +216,7 @@ export function createLabStore(ctx: Context): LabStore {
         const recheck = changes.some((c) => c.after !== null);
         // Only the counted attempt is graded (FAQ-02), so a superseded AC one
         // is not rechecked. Unfinished attempts still need their judge result.
+        // A failed recheck resumes on any edit, also when its rule is removed.
         const counted = new Set(
           countedSubmissions(state, labId).map(({ id }) => id),
         );
@@ -243,7 +244,7 @@ export function createLabStore(ctx: Context): LabStore {
                 traceContext = job.traceContext;
               }
           } else if (
-            !recheck ||
+            !(recheck || submission.status === 'failed') ||
             !counted.has(submission.id) ||
             submission.judgeResult?.verdict !== 'AC' ||
             submission.status === 'queued'

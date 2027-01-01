@@ -300,9 +300,10 @@ export function createLabStore(ctx: PostgresContext): LabStore {
           );
           // Only the counted attempt is graded (FAQ-02), so a superseded AC one
           // is not rechecked. Unfinished attempts still need their judge result.
+          // A failed recheck resumes on any edit, also when its rule is removed.
           const updated = await client.query<{ id: string }>(
             `UPDATE submissions SET status='queued'
- WHERE lab_id=$1 AND (id=ANY($2::text[]) OR ($3 AND judge_result->>'verdict'='AC'
+ WHERE lab_id=$1 AND (id=ANY($2::text[]) OR (($3 OR status='failed') AND judge_result->>'verdict'='AC'
    AND id IN (SELECT id FROM (${COUNTED_SUBMISSIONS_SQL}) c))) RETURNING id`,
             [
               labId,

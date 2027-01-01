@@ -272,6 +272,57 @@ export function defineMarkConformance(label, makeFixture) {
         ['c2'],
       );
   });
+  test(`${label}: removing a constraint resumes its failed AC recheck`, async () => {
+    const { store, judge } = await setup();
+    const { id } = await judge('student-1', AC, { c1: 'pass', c2: 'pass' });
+    const claim = () =>
+      store.claim({ workerId: 'worker', leaseMs: 60_000, maxAttempts: 1 });
+    const fail = (job) =>
+      store.fail({
+        jobId: job.id,
+        leaseToken: job.leaseToken,
+        error: 'unavailable',
+        maxAttempts: 1,
+      });
+    const edit = async (change) => {
+      const { content, revision } = await store.getLabContent(LAB);
+      return (
+        await store.editLabContent(LAB, 'ta-1', {
+          revision,
+          content: { ...content, constraints: change(content.constraints) },
+        })
+      ).kind;
+    };
+    assert.equal(
+      await edit(([first, second]) => [{ ...first, deduction: 1 }, second]),
+      'saved',
+    );
+    await fail(await claim());
+    // A first attempt without a result still waits for the TA.
+    const first = await store.submit({
+      labId: LAB,
+      studentId: 'student-2',
+      code: CODE,
+    });
+    await fail(await claim());
+    assert.equal(await edit(([, second]) => [second]), 'saved');
+    assert.equal((await store.getSubmission(first.id)).status, 'failed');
+    const job = await claim();
+    assert.equal(job?.submissionId, id);
+    assert.equal(
+      await store.complete({
+        jobId: job.id,
+        leaseToken: job.leaseToken,
+        judgeResult: AC,
+        verdicts: [],
+      }),
+      true,
+    );
+    assert.equal((await store.getSubmission(id)).status, 'judged');
+    // Nothing failed and nothing changed for it: a removal needs no recheck.
+    assert.equal(await edit(() => []), 'saved');
+    assert.equal(await claim(), undefined);
+  });
   test(`${label}: an edit keeps the intake trace of unfinished work`, async () => {
     const { store } = await setup();
     const submit = (studentId, traceContext) =>
