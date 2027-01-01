@@ -1,4 +1,5 @@
 import type { UnsureCause, VerdictValue } from '../../shared/domain/index.js';
+import { rawStringLines } from './sanitize.js';
 
 export const MAX_EVIDENCE_LINES = 20;
 export const MAX_REASON_LENGTH = 500;
@@ -150,10 +151,10 @@ const allSchemaError = (
 
 // A missing JSON escape may yield a control character inside an ordinary
 // literal. Never decode printable alternatives (notably double backslashes,
-// Unicode escapes and raw strings): they may be different valid C++ code.
+// Unicode escapes): they may be different valid C++ code. Lines of a raw string
+// never get here, because a backslash there is ordinary text.
 // Preserve the historical malformed character and embedded quote cases.
 function matchesLostEscape(source: string, quote: string): boolean {
-  if (source.includes('R"')) return false;
   const controls: Record<string, string> = {
     n: '\n',
     t: '\t',
@@ -177,6 +178,7 @@ const findEvidenceMismatch = (
   evidence: readonly RawEvidence[],
   codeLines: readonly string[],
 ): string | null => {
+  let rawLines: Set<number> | undefined;
   for (const { line, text } of evidence) {
     if (line < 1 || line > codeLines.length) {
       return `line ${line} is outside the file (1..${codeLines.length})`;
@@ -186,7 +188,9 @@ const findEvidenceMismatch = (
       return `line ${line} has no code once comments are removed`;
     }
     const quoted = text.trim();
-    if (quoted !== seen && !matchesLostEscape(seen, quoted)) {
+    if (quoted === seen) continue;
+    rawLines ??= rawStringLines(codeLines);
+    if (rawLines.has(line) || !matchesLostEscape(seen, quoted)) {
       return `the text quoted for line ${line} does not match that line of the code`;
     }
   }

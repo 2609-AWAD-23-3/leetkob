@@ -45,7 +45,10 @@ const isDigitSeparator = (text: string, index: number): boolean => {
  * Thay nội dung comment bằng khoảng trắng, giữ mọi ký tự xuống dòng.
  * String, raw string và char literal được giữ nguyên.
  */
-export const stripComments = (code: string): string => {
+export const stripComments = (
+  code: string,
+  onRawString?: (start: number, end: number) => void,
+): string => {
   const text = code.replace(/\r\n?/g, '\n');
   const length = text.length;
   const out: string[] = [];
@@ -95,6 +98,7 @@ export const stripComments = (code: string): string => {
           const close = text.indexOf(`)${delimiter}"`, open + 1);
           const end = close === -1 ? length : close + delimiter.length + 2;
           out.push(text.slice(i, end));
+          onRawString?.(i, end);
           i = end;
           continue;
         }
@@ -143,6 +147,19 @@ export const stripComments = (code: string): string => {
     i += 1;
   }
   return out.join('');
+};
+
+/** Số dòng (từ 1) có chứa raw string, kể cả các dòng giữa và dòng cuối của nó. */
+export const rawStringLines = (codeLines: readonly string[]): Set<number> => {
+  const text = codeLines.join('\n');
+  const lineAt = (index: number): number =>
+    text.slice(0, index).split('\n').length;
+  const lines = new Set<number>();
+  stripComments(text, (start, end) => {
+    for (let line = lineAt(start); line <= lineAt(end); line += 1)
+      lines.add(line);
+  });
+  return lines;
 };
 
 const escapeRegExp = (value: string): string =>

@@ -602,3 +602,27 @@ test('G2 rejects a different but valid C++ literal even when it is one JSON deco
     assert.equal(byId(check(source), 'c1').verdict, 'violation');
   }
 });
+
+test('G2 compares every line of a multi-line raw string exactly', () => {
+  const codeLines = [
+    'const char* a = R"x(first',
+    String.raw`col\tcol "\n"`,
+    String.raw`end\t)x"; auto b = "\t";`,
+    String.raw`auto c = "R"; auto d = "\t";`,
+  ];
+  const check = (line, text) =>
+    parse(
+      body([result('c1', 'violation', [ev(line, text)]), result('c2', 'pass')]),
+      { codeLines },
+    );
+  for (const line of [2, 3]) {
+    const source = codeLines[line - 1];
+    assertMismatch(check(line, source.replaceAll(String.raw`\t`, '\t')));
+    assert.equal(byId(check(line, source), 'c1').verdict, 'violation');
+  }
+  // After the raw string ends, a lost escape is still recognized.
+  assert.equal(
+    byId(check(4, 'auto c = "R"; auto d = "\t";'), 'c1').verdict,
+    'violation',
+  );
+});
