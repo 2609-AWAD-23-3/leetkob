@@ -88,3 +88,11 @@ Trên `9505113`. Phúc nêu bốn điểm đầu, Vỹ nêu hai điểm sau. M�
 - `node scripts/test.mjs` sau build đạt 860, bỏ qua 4 nhóm PostgreSQL. Bốn file PostgreSQL trên các database riêng đạt 190/190. Lint, type-check, format-check và build đều đạt.
 - Web: lượt đầu 164/165, test hồ sơ TA vượt 5 giây khi PostgreSQL và trình duyệt chạy song song. Chạy lại một mình đạt 165/165. Timeout trên Windows khi máy tải nặng vẫn có thể xảy ra, chưa sửa thêm ở đây.
 - Giới hạn: bài `failed` vì hết lease chỉ được ghi mẫu khi có worker khác claim. Chưa chạy model thật ở local, deployment hoặc Grafana thật. Chờ Phúc và Vỹ review lại.
+
+## Khoảng trắng trong raw string
+
+Trên `20f6619`. Phúc xác nhận bốn điểm của mình đã qua và báo thêm một ca G2: bỏ khoảng trắng đầu một dòng nằm trong raw string vẫn giữ `violation`.
+
+- Dòng bắt đầu bên trong raw string nay phải khớp cả khoảng trắng đầu dòng, nếu không thì trả `unsure / evidence_mismatch`. Dòng code thường và dòng mở raw string vẫn được bỏ thụt đầu dòng.
+- Test mới đỏ trước khi sửa. Sau sửa, `node scripts/test.mjs` đạt 861, bỏ qua 4 nhóm PostgreSQL. Lint, type-check, format-check và build đạt. Không chạy lại PostgreSQL và web ở local vì chỉ đổi phần đọc output của model.
+- Giới hạn: khoảng trắng cuối dòng không được so, kể cả trong raw string, vì prompt đã cắt phần này nên model không thể trích lại.

@@ -88,3 +88,12 @@ npm.cmd --prefix web test -- --maxWorkers=1 tests/app.test.tsx -t 'giải thích
 - **Assistant làm sai** — Hai test mới đầu tiên đỏ vì gọi sai hàm và dùng lab không có ràng buộc, không phải vì lỗi cần sửa. Assistant sửa test rồi chạy lại trên bản `9505113` để xác nhận chúng đỏ đúng lý do. Script trình duyệt ban đầu dùng giờ thật nên lab mẫu đã đóng, sửa script, không đổi sản phẩm.
 - **Checks** — Kết quả đầy đủ ở VUONG.md.
 - **By hand** — Vượng chọn phạm vi sáu điểm. Chưa ghi nhận Vượng tự đọc diff.
+
+## 02/01/2027 · Ca khoảng trắng trong raw string
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu xem phản hồi mới của Phúc, hỏi rõ ca lỗi rồi cho sửa và đẩy lên.
+- **Assistant làm sai** — Bản sửa raw string trước chỉ chặn việc đổi escape, vẫn cắt khoảng trắng hai đầu trước khi so. Phúc phát hiện.
+- **Changed** — So chính xác khoảng trắng đầu dòng khi dòng bắt đầu bên trong raw string. Chi tiết ở [VUONG.md](VUONG.md).
+- **Rejected** — Không siết thụt đầu dòng của code thường, vì sẽ đổi `violation` đúng thành `unsure`. Không so khoảng trắng cuối dòng, vì prompt không gửi phần đó.
+- **By hand** — Vượng quyết định sửa sau khi nghe giải thích. Chưa ghi nhận Vượng tự đọc diff.
