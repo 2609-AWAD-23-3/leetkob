@@ -30,8 +30,9 @@ import { labPath, useLabMarks } from './data';
 import { EvidenceCodeView } from './evidence-code-view';
 
 type Detail = { item: ReviewItem; code: string };
+// Verdicts saved by older workers have no "needed" amount.
 const COST_CAP_REASON =
-  /^Lab model cost cap reached \(\$([\d.]+) spent, \$([\d.]+) reserved of \$([\d.]+) cap\); semantic evaluation skipped for TA review\.$/;
+  /^Lab model cost cap reached \(\$([\d.]+) spent, \$([\d.]+) (?:already reserved, \$([\d.]+) needed|reserved) of \$([\d.]+) cap\); semantic evaluation skipped for TA review\.$/;
 const formatUsd = new Intl.NumberFormat('vi-VN', {
   maximumFractionDigits: 6,
 }).format;
@@ -41,8 +42,10 @@ function pipelineReason({ unsureCause, reason }: ReviewItem) {
   const match =
     unsureCause === 'cost_cap' ? COST_CAP_REASON.exec(reason ?? '') : null;
   if (!match) return reason;
-  const [spent, reserved, cap] = match.slice(1).map((usd) => formatUsd(+usd));
-  return `Lab đã hết ngân sách gọi model: đã dùng ${spent} USD, đang giữ chỗ ${reserved} USD, giới hạn ${cap} USD. Model chưa xét ràng buộc này, TA cần tự xem code.`;
+  const [spent, reserved, needed, cap] = match
+    .slice(1)
+    .map((usd) => usd && formatUsd(+usd));
+  return `Lab đã hết ngân sách gọi model: đã dùng ${spent} USD, đang giữ chỗ ${reserved} USD,${needed ? ` lượt này cần giữ ${needed} USD,` : ''} giới hạn ${cap} USD. Model chưa xét ràng buộc này, TA cần tự xem code.`;
 }
 
 const MAX_EVIDENCE_LINES = 50; // docs/contract/review-queue.md

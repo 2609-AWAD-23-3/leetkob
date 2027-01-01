@@ -1341,6 +1341,12 @@ it.each([
     'Lab đã hết ngân sách gọi model: đã dùng 0,9984 USD, đang giữ chỗ 0,0016 USD, giới hạn 1 USD. Model chưa xét ràng buộc này, TA cần tự xem code.',
   ],
   [
+    'hết ngân sách có thêm khoản lượt này cần',
+    'cost_cap',
+    'Lab model cost cap reached ($0.998400 spent, $0.000000 already reserved, $0.007604 needed of $1.000000 cap); semantic evaluation skipped for TA review.',
+    'Lab đã hết ngân sách gọi model: đã dùng 0,9984 USD, đang giữ chỗ 0 USD, lượt này cần giữ 0,007604 USD, giới hạn 1 USD. Model chưa xét ràng buộc này, TA cần tự xem code.',
+  ],
+  [
     'lời của model giữ nguyên dù chép câu hệ thống',
     'model_unsure',
     'Lab model cost cap reached ($0.998400 spent, $0.001600 reserved of $1.000000 cap); semantic evaluation skipped for TA review.',
