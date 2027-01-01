@@ -13,6 +13,8 @@ const messages: Readonly<Partial<Record<string, string>>> = {
   'invite-code-invalid': 'Mã mời không đúng hoặc đã được đổi',
   'not-a-ta': 'Tài khoản này không phải TA',
   'appeal-before-publish': 'Chưa công bố điểm, chưa thể khiếu nại',
+  'submission-not-requeueable':
+    'Bài không còn ở trạng thái chấm lỗi hoặc lab đã công bố điểm. Hãy tải lại hàng chờ.',
   'submission-not-found': 'Không tìm thấy bài nộp này',
   'appeal-already-exists': 'Khoản trừ này đã được khiếu nại',
   'appeal-window-closed': 'Đã hết hạn khiếu nại',
@@ -21,7 +23,8 @@ const messages: Readonly<Partial<Record<string, string>>> = {
   'appeal-already-decided': 'Khiếu nại này đã được quyết định trước đó',
   'lab-not-published': 'Lab chưa công bố, chưa thể chỉnh điểm',
   'lab-content-published': 'Lab đã công bố điểm. Nội dung đã khoá.',
-  'lab-content-has-submissions': 'Lab đã có bài nộp. Bạn chỉ có thể gia hạn.',
+  'lab-content-has-submissions':
+    'Lab đã có bài nộp. Đề bài và test đã khóa. Bạn vẫn có thể sửa ràng buộc theo giới hạn.',
   'lab-content-stale':
     'Nội dung lab đã thay đổi. Đóng và mở lại form để lấy bản mới.',
   'lab-content-constraint-locked':

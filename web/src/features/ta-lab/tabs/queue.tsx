@@ -1,13 +1,15 @@
-import { CheckCheck, ChevronRight } from 'lucide-react';
+import { CheckCheck, ChevronRight, RotateCw } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { asProblem, request } from '@/api';
-import type { ReviewBlocker, ReviewItem, ReviewQueue } from '@/api';
+import type { LabRequeue, ReviewBlocker, ReviewItem, ReviewQueue } from '@/api';
 import type { useResource } from '@/api/use-resource';
 import { useResource as useApi } from '@/api/use-resource';
 import { Badge } from '@/components/badges';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Cluster, EmptyState, Panel } from '@/components/layout';
+import { Cluster, EmptyState, Panel, Stack } from '@/components/layout';
 import { ProblemAlert } from '@/components/problem-alert';
+import { IdChip, Loading, Timestamp } from '@/components/status';
 import { Table } from '@/components/table';
 import type { Column } from '@/components/table';
 import { Button } from '@/ui/button';
@@ -49,12 +51,15 @@ function QueueBlockers({
   review,
   name,
   filter,
+  changed,
 }: {
   review: ReviewQueue;
   name: (studentId: string) => string;
   filter: Filter;
+  changed: () => void;
 }) {
   const blockers = review.blockers ?? [];
+  const failed = blockers.filter(({ kind }) => kind === 'failed').length;
   return (
     <div className="space-y-2 border-b px-5 py-3 text-sm">
       {review.beforeDeadline && (
@@ -68,6 +73,38 @@ function QueueBlockers({
           <summary className="w-fit cursor-pointer font-medium">
             Mục đang chặn Publish ({blockers.length})
           </summary>
+          {failed > 1 && (
+            <div className="mt-2">
+              <ConfirmDialog
+                title={`Chấm lại ${failed} bài bị lỗi?`}
+                confirmLabel="Xác nhận chấm lại tất cả"
+                loadingLabel="Đang đưa vào hàng đợi…"
+                success="Đã đưa các bài lỗi vào hàng đợi chấm lại"
+                getProblem={asProblem}
+                onConfirm={async () => {
+                  await request(
+                    `${labPath(review.labId)}/submissions/requeue-failed`,
+                    { method: 'POST' },
+                  );
+                  changed();
+                }}
+                trigger={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    icon={<RotateCw className="icon" aria-hidden />}
+                  >
+                    Chấm lại tất cả bài lỗi ({failed})
+                  </Button>
+                }
+              >
+                <p>
+                  Mọi bài được tính đang chấm lỗi sẽ được đưa lại vào hàng đợi.
+                  Mã nguồn và thời điểm nộp được giữ nguyên.
+                </p>
+              </ConfirmDialog>
+            </div>
+          )}
           <ul className="mt-2 divide-y">
             {blockers.map((blocker) => (
               <li
@@ -85,6 +122,38 @@ function QueueBlockers({
                     </>
                   )}
                 </span>
+                {blocker.kind === 'failed' && (
+                  <ConfirmDialog
+                    title="Chấm lại bài bị lỗi?"
+                    confirmLabel="Xác nhận chấm lại"
+                    loadingLabel="Đang đưa vào hàng đợi…"
+                    success="Đã đưa bài vào hàng đợi chấm lại"
+                    getProblem={asProblem}
+                    onConfirm={async () => {
+                      await request(
+                        `/submissions/${enc(blocker.submissionId)}/requeue`,
+                        { method: 'POST' },
+                      );
+                      changed();
+                    }}
+                    trigger={
+                      <Button
+                        aria-label={`Chấm lại bài của ${name(blocker.studentId)}`}
+                        variant="outline"
+                        size="sm"
+                        icon={<RotateCw className="icon" aria-hidden />}
+                      >
+                        Chấm lại
+                      </Button>
+                    }
+                  >
+                    <p>
+                      Bài của <strong>{name(blocker.studentId)}</strong> sẽ được
+                      đưa lại vào hàng đợi. Mã nguồn và thời điểm nộp được giữ
+                      nguyên.
+                    </p>
+                  </ConfirmDialog>
+                )}
                 {blocker.kind === 'pending-review' && (
                   <Link
                     className="underline"
@@ -102,6 +171,85 @@ function QueueBlockers({
         </details>
       )}
     </div>
+  );
+}
+
+function RequeueHistory({
+  labId,
+  name,
+  refreshKey,
+}: {
+  labId: string;
+  name: (studentId: string) => string;
+  refreshKey: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const { resource, retry } = useApi<{ requeues: LabRequeue[] }>(
+    `${labPath(labId)}/submissions/requeues`,
+    true,
+    open ? undefined : null,
+    { refreshKey, queueRefresh: true },
+  );
+  return (
+    <Panel
+      title="Lịch sử chấm lại"
+      side={
+        <Button
+          size="sm"
+          variant="outline"
+          aria-expanded={open}
+          aria-label={
+            open ? 'Thu gọn lịch sử chấm lại' : 'Xem lịch sử chấm lại'
+          }
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Thu gọn' : 'Xem lịch sử'}
+        </Button>
+      }
+      flush={!open}
+    >
+      {open && resource.state === 'loading' && (
+        <Loading label="Đang tải lịch sử" />
+      )}
+      {open && resource.state === 'error' && (
+        <ProblemAlert
+          problem={resource.problem}
+          action={
+            <Button size="sm" variant="outline" onClick={retry}>
+              Thử lại
+            </Button>
+          }
+        />
+      )}
+      {open &&
+        resource.state === 'ready' &&
+        (resource.data.requeues.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Chưa có bài nào được TA cho chấm lại.
+          </p>
+        ) : (
+          <ol aria-label="Các lần chấm lại" className="divide-y text-sm">
+            {resource.data.requeues.map((entry, index) => (
+              <li
+                key={`${entry.submissionId}:${entry.requestedAt}:${index}`}
+                className="py-3 first:pt-0 last:pb-0"
+              >
+                <Cluster>
+                  <span className="font-medium">
+                    {entry.requestedByDisplayName}
+                  </span>
+                  <Timestamp iso={entry.requestedAt} />
+                  <span>
+                    cho chấm lại bài của{' '}
+                    <strong>{name(entry.studentId)}</strong>
+                  </span>
+                  <IdChip id={entry.submissionId} />
+                </Cluster>
+              </li>
+            ))}
+          </ol>
+        ))}
+    </Panel>
   );
 }
 
@@ -256,7 +404,7 @@ export function QueueTab({
   const unconfirmedPasses = items.filter(
     (item) => item.verdict === 'pass' && item.taDecision === null,
   ).length;
-  return (
+  const queuePanel = (
     <Panel
       title={
         all ? (
@@ -335,7 +483,12 @@ export function QueueTab({
         review &&
         !review.published &&
         (review.beforeDeadline || Boolean(review.blockers?.length)) && (
-          <QueueBlockers review={review} name={marks.name} filter={filter} />
+          <QueueBlockers
+            review={review}
+            name={marks.name}
+            filter={filter}
+            changed={changed}
+          />
         )}
       <Cluster className="border-b px-5 py-3" role="group" aria-label="Lọc mục">
         {filters.map(({ id, label }) => (
@@ -370,5 +523,13 @@ export function QueueTab({
         empty={<EmptyState title="Chưa có mục cần review" />}
       />
     </Panel>
+  );
+  return all ? (
+    queuePanel
+  ) : (
+    <Stack gap={6}>
+      {queuePanel}
+      <RequeueHistory labId={labId} name={marks.name} refreshKey={refreshKey} />
+    </Stack>
   );
 }

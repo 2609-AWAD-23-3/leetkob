@@ -30,6 +30,21 @@ import { labPath, useLabMarks } from './data';
 import { EvidenceCodeView } from './evidence-code-view';
 
 type Detail = { item: ReviewItem; code: string };
+const COST_CAP_REASON =
+  /^Lab model cost cap reached \(\$([\d.]+) spent, \$([\d.]+) reserved of \$([\d.]+) cap\); semantic evaluation skipped for TA review\.$/;
+const formatUsd = new Intl.NumberFormat('vi-VN', {
+  maximumFractionDigits: 6,
+}).format;
+
+/** The worker stores its budget message in English; model text stays as written. */
+function pipelineReason({ unsureCause, reason }: ReviewItem) {
+  const match =
+    unsureCause === 'cost_cap' ? COST_CAP_REASON.exec(reason ?? '') : null;
+  if (!match) return reason;
+  const [spent, reserved, cap] = match.slice(1).map((usd) => formatUsd(+usd));
+  return `Lab đã hết ngân sách gọi model: đã dùng ${spent} USD, đang giữ chỗ ${reserved} USD, giới hạn ${cap} USD. Model chưa xét ràng buộc này, TA cần tự xem code.`;
+}
+
 const MAX_EVIDENCE_LINES = 50; // docs/contract/review-queue.md
 
 export function ReviewItemPage() {
@@ -338,7 +353,7 @@ function Decide({
                 <p className="mb-1 text-xs text-muted-foreground">
                   Lý do của pipeline
                 </p>
-                <Reading>{item.reason}</Reading>
+                <Reading>{pipelineReason(item)}</Reading>
               </div>
             )}
             {locked && (

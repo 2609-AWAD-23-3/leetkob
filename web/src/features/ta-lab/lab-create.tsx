@@ -116,9 +116,11 @@ export function LabCreatePage() {
           next[`constraint-${row.key}`] = 'Nhập mã và nội dung ràng buộc.';
         else if (
           inRange(row.deduction, { min: 0, max: 10 }) === undefined ||
-          Number(row.deduction) <= 0
+          Number(row.deduction) <= 0 ||
+          Number(Number(row.deduction).toFixed(2)) !== Number(row.deduction)
         )
-          next[`deduction-${row.key}`] = 'Mức trừ lớn hơn 0 và tối đa 10.';
+          next[`deduction-${row.key}`] =
+            'Mức trừ từ 0,01 đến 10, tối đa hai chữ số thập phân.';
       });
     const lab: NewLab = {
       title: title.trim(),
@@ -532,7 +534,7 @@ export function LabCreatePage() {
                             label="Mức trừ"
                             error={errors[`deduction-${row.key}`]}
                             value={row.deduction}
-                            step="0.25"
+                            step="0.01"
                             onChange={(deduction) =>
                               setConstraints((rows) =>
                                 rows.map((item) =>
