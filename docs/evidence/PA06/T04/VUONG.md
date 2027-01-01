@@ -1,0 +1,74 @@
+# PA06-T04 · Kiểm chứng A–D, H và J
+
+Bản local từ `4b60a2e`, Windows, Node 24.24.0, npm 11.21.3. [Phân công #187](https://github.com/2609-AWAD-23-3/leetkob/issues/187). Chưa chạy deployment, eval thật hoặc diễn tập Meet.
+
+## Đối chứng
+
+- Trước sửa, chạy `node --test tests/unit/model-schema.test.mjs tests/contract/labs.test.mjs tests/contract/marks.test.mjs` sau build. Bốn ca mới thất bại vì store khóa mọi sửa đổi, API trả null, tạo lab nhận 0.004 và G2 giữ violation khi literal khác nghĩa.
+- A · API giữ khóa đề và test sau khi đã có bài. TA chịu trách nhiệm giữ nghĩa khi làm rõ. Kiểm tra lịch sử, quyết định không liên quan, worker cũ mất lease, chặn Publish khi bài tính điểm đang soát, xóa ràng buộc cuối cùng, không chạy lại sandbox cho AC. Migration 0014 giữ liên kết từ lịch sử quyết định đến định danh đề xuất đã hủy.
+- B · Đối chiếu hai đường đọc điểm sau Publish với hard rule thiếu lý do, timeout, pass bị TA đảo và lý do hợp lệ được giữ. Phản hồi khiếu nại có trường riêng.
+- C · Kiểm tra JSON, multipart và PATCH. Xác nhận 10 → 9,99 → 10 sau khi chấp nhận khiếu nại trên cả hai store.
+- D · So sánh trích dẫn đúng và sai ở cùng dòng, giữ ca cũ mất escape. Không sửa nhãn hoặc dữ liệu eval.
+- J · Đối chiếu [bản ghi thủ công](../../PA04/T08/AI-LOG.md#2026-12-28--thu-hồi-api-key-chấm-pa04-174) với #174 và #186. Chưa ghi kết quả diễn tập.
+
+## H · Windows
+
+Tại `web`, chạy `npm.cmd test -- --maxWorkers=2 tests/submission-events.test.ts tests/ta-lab-events.test.ts tests/app.test.tsx tests/ta-admin.test.tsx`. Lượt đầu 117/118 trong 40,69 giây, hồ sơ sinh viên vượt 5 giây. Không tái hiện timeout TA và tạo lab. Thay việc mô phỏng từng phím bằng sự kiện change cho dữ liệu hồ sơ và mật khẩu trong test, giữ các assertion, thao tác lưu và ngưỡng cũ. Lượt sau 118/118 trong 32,99 giây. Chưa kết luận mọi máy đều ổn định.
+
+Trên trình duyệt với API local và dữ liệu tạm, đổi tên TA và sinh viên rồi tải lại, thấy tên mới. Tạo lab từ 20:00 ngày 02/01/2027 đến 21:15 ngày 03/01/2027 GMT+7. Form chặn 0.004, nhận 0.01. Sau tải lại trang đề, hai mốc giờ và khoản trừ đều đúng. Đổi mật khẩu được kiểm trong test tự động.
+
+## Kết quả
+
+- `npm.cmd test` đạt 839, bỏ qua 4 nhóm PostgreSQL theo cấu hình, exit 0. Lượt đầu có timeout chờ hủy upload. Chạy riêng test upload và worker đạt 13/13 rồi chạy lại toàn bộ thành công.
+- `node scripts/test-db.mjs` với PostgreSQL 16 riêng, 180/180 sau khi bổ sung bảng mới vào reset của fixture. Sau đó thêm ca worker cũ và xóa rule cuối. Chạy `node --test --test-name-pattern 'FAQ-07|postgres marks:|postgres lab content' tests/integration/postgres-store.test.mjs` đạt 18/18 trên bản cập nhật.
+- Trong `web`, `npm.cmd test -- --maxWorkers=2` đạt 155/155 trong 43,69 giây. Lint và kiểm tra kiểu ở cả hai phía, format-check ở root.
+- AI hỗ trợ đọc FAQ, viết code, test, kiểm tra UI local và cập nhật tài liệu. Không dùng lượt này làm dẫn chứng cho W4.3. Chưa có reviewer độc lập cho bản sửa.
+
+
+## Phục hồi bài chấm lỗi
+
+Trên worktree local từ `4b60a2e`, bổ sung `POST /submissions/:submissionId/requeue`, xác nhận trên Review queue và migration 0015. Trước khi triển khai, hai test API và test Swagger đều thất bại. Test dùng đồng hồ cố định, worker với lỗi giả lập và judge mô phỏng AC. Không chạy trên production.
+
+- Kiểm 401 khi thiếu phiên, 403 với sinh viên và admin, 404 với TA lớp khác hoặc ID lạ. Thử cả sáu verdict đã chấm, bài đang chờ, đang chấm, lab đã Publish và bài cũ failed bị thay thế. Không trường hợp nào tạo job mới.
+- Hai yêu cầu đồng thời sau hạn trên bài failed chỉ tạo một job, giữ ID, mã nguồn, thời điểm nộp và ghi đúng TA cùng thời gian. Kiểm cả store bộ nhớ và PostgreSQL. Kiểm lịch sử sau khi worker nhận job.
+- Qua hai kết nối SSE local, đối chiếu thông báo cho TA và sinh viên, bài tiếp tục được tính với `final: false` cho đến khi Publish. Đã kiểm luồng chấm lỗi → chấm lại → chờ TA → Publish.
+- Web kiểm hủy, xác nhận, khóa khi đang gửi, báo lỗi 409 và cập nhật hàng chờ. Lệnh `npm.cmd test -- --maxWorkers=2` tại web đạt 157/157. PostgreSQL 16 riêng chạy `node scripts/test-db.mjs` đạt 182/182. Trên bản ghép thử `3a33ac5` có #188, build Web và 36 test chọn lọc của submissions, SSE, API docs và worker đạt trước khi thêm bảng kiểm sáu verdict.
+- AI hỗ trợ triển khai và kiểm thử. Chưa kiểm trên deployment hoặc chạy model thật. Không tự thử lại vô hạn khi hạ tầng đang lỗi.
+
+
+## A · Chỉ soát lại bài được tính điểm
+
+Trên bản local ghép với `3a33ac5`. Trước sửa, mọi bài AC của lab đều bị soát lại khi TA sửa ràng buộc, kể cả bài đã bị bài nộp sau thay thế. Ca mới trong `tests/support/mark-conformance.mjs` thất bại trên cả store bộ nhớ và PostgreSQL 16 vì bài cũ vào hàng đợi. Sau sửa, chỉ bài AC được tính theo FAQ-02 được soát lại. Bài đang chờ hoặc đang chấm vẫn được đưa lại vào hàng đợi để sinh viên có kết quả chấm.
+
+- `node scripts/test.mjs` sau build đạt 848, bỏ qua 4 nhóm PostgreSQL theo cấu hình. Bốn file của `scripts/test-db.mjs` chạy trên các database riêng, đạt 183/183. Lint, type-check và format-check đạt.
+- Giới hạn: tuổi hàng đợi và độ trễ kết quả vẫn tính từ lúc nộp, nên lượt soát lại có thể làm cảnh báo kêu. Cần thống nhất với Phúc ở mục I. Chưa chạy sandbox, model thật hoặc deployment.
+- AI hỗ trợ tìm lỗi, viết test và sửa. Chưa có reviewer độc lập.
+
+## Chỉnh giao diện TA sau khi đi hết các luồng
+
+Trên bản local ghép với `3a33ac5`. Các điểm này tìm thấy khi chạy app local, ngoài các mục A–J.
+
+- Trang lớp: cột Hạn nộp từng bị khuất ở cửa sổ 1280–1440 px. Đã đo lại trên trình duyệt, bảng vừa khung từ 1280 px. Ở khoảng 1060 px và 375 px cột vẫn bị cắt một phần.
+- Publish bị chặn: gợi ý nhắc thêm nút "Chấm lại" cho bài chấm lỗi.
+- Bảng điểm và file xuất: xếp tên theo bảng chữ cái tiếng Việt, `Student 2` đứng trước `Student 10`. Hai store dùng chung một hàm so sánh, contract đã cập nhật.
+- Hết ngân sách model: web hiện câu tiếng Việt khi nguyên nhân là `cost_cap` và đúng mẫu câu của worker. Dữ liệu lưu và lời của model giữ nguyên.
+- Test cho ba điểm sau thất bại trước khi sửa. Sau sửa, `npm.cmd test` đạt 849, bỏ qua 4 nhóm PostgreSQL. Web đạt 163/163. Cột Hạn nộp chỉ đo bằng tay, không có test tự động.
+- AI hỗ trợ tìm lỗi, viết test và sửa. Chưa có reviewer độc lập.
+
+## Bổ sung cho nút "Chấm lại"
+
+Trên bản local ghép với `3a33ac5`. Vẫn nằm ngoài các mục A–J.
+
+- Chấm lại mọi bài lỗi của lab trong một transaction, chỉ bài được tính. Hai yêu cầu cùng lúc chỉ một yêu cầu nhận bài. TA lớp khác nhận 404, sinh viên và admin nhận 403.
+- TA xem lịch sử chấm lại dưới Review queue, cả sau Publish.
+- Cảnh báo giả: trước sửa, bài nộp một giờ trước vừa vào soát lại đã có tuổi 3600 giây, ngưỡng `QueueStuck` là 120. Migration 0016 ghi lúc vào lại hàng đợi. Bài chưa chấm xong bị thay job giữ mốc cũ, để không che lần kẹt thật. Lượt vào lại không thêm mẫu SLO, dùng lại AC không ghi thời gian chấm.
+- App local với sandbox thật, model giả và lỗi hạ tầng giả lập: ba bài lỗi, chấm lại khi vẫn lỗi, rồi chấm lại khi đã hồi phục, 5/5 bước đạt. Với bài lùi 6 giờ, tuổi hàng đợi lớn nhất đo được là 0,2 giây.
+- `npm.cmd test` đạt 853, bỏ qua 4 nhóm PostgreSQL. Bốn file PostgreSQL chạy riêng đạt 186/186. Web đạt 164/164.
+- Giới hạn: chưa xem cảnh báo trên Grafana thật. Phúc cần đọc phần bổ sung ở ADR 0004. Chưa có reviewer độc lập.
+
+## Đi lại các luồng web và điểm cần tham khảo
+
+Trên app local với sandbox thật và model giả: TA 45/45 bước, sinh viên 10/10, admin 5/5. Sinh viên nộp bài và khiếu nại bằng giao diện. Clip chưa lưu trong repo.
+
+- Khi TA sửa ràng buộc trước Publish, bài AC được tính hiện "chờ chấm", "đang chấm" rồi lại AC trên trang sinh viên. Kết quả AC và điểm không đổi. Nếu lượt soát lại gặp lỗi hệ thống, trạng thái thành `failed` cho tới khi TA chấm lại. Trường hợp lỗi chỉ tái hiện ở store, chưa xem trên web.
+- Vượng chấp nhận hành vi này và để ngỏ cho nhóm góp ý. Nếu cần đổi, có thể giữ AC cho sinh viên trong lúc soát lại, còn TA vẫn thấy trạng thái thật.

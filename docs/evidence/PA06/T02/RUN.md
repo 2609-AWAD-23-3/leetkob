@@ -58,7 +58,7 @@ Ghi mức, điểm có thể chứng minh, đường dẫn ở SHA thật và ng
 | W3.3 |      2 | Vượng    | Lần áp dụng sau ngăn lỗi                                                   | —          | —                       |
 | W4.1 |      2 | Vỹ       | Changed / Rejected và diff thật                                            | —          | —                       |
 | W4.2 |      2 | Vượng    | Ai giữ quyền duyệt, bằng chứng trước thay đổi                              | —          | —                       |
-| W4.3 |      2 | Vỹ       | Việc do người làm hoàn toàn, Tool: none và lý do                           | —          | —                       |
+| W4.3 | 2 | Vượng | [PA04-T08](../../PA04/T08/AI-LOG.md#2026-12-28--thu-hồi-api-key-chấm-pa04-174), #174, #186. Giải thích quyết định và thao tác thủ công, không mở Console | — | — |
 
 ## Những ca cần tập riêng trước Meet
 

@@ -49,7 +49,7 @@ Same as [classes.md](classes.md) section 2: session Bearer auth, RFC 9457 errors
 | `constraintId`, `constraintText` | string | Text as the TA wrote it |
 | `deduction` | number | From the constraint (0 < d ≤ 10); never from the model |
 | `evidence` | `{ line, text }[]` | The TA's lines if the TA chose `violation`, otherwise the pipeline's lines, taken from the stored code |
-| `reason` | string \| null | Rule or model reason; untrusted text, clients must escape it |
+| `reason` | string | Nonblank public reason. Keep a confirmed violation's explanation, otherwise cite the rule and TA evidence lines. Do not expose rejected pass explanations or diagnostics. Escape untrusted text |
 | `status` | `active` \| `removed` | `removed` after an accepted appeal |
 | `appeal` | `Appeal` \| null | The single appeal of this deduction, if any |
 
@@ -80,7 +80,7 @@ The TA inbox uses `pending` when the status is omitted and also accepts `accepte
 | Method and path | Caller | Success |
 | --- | --- | --- |
 | `GET /labs/{labId}/marks/mine` | student member | `200 { labId, published: false }` before Publish; `200 { labId, published: true, publishedAt, appealDeadline, mark }` after |
-| `GET /labs/{labId}/marks` | TA of the class | `200 { labId, published, publishedAt, appealDeadline, marks: [{ studentId, displayName, submissionId, score, deductionCount, deductionTotal, pendingAppealCount, acceptedAppealCount, rejectedAppealCount }] }`, one row per student member, ordered by display name. Before Publish `score` is `null` |
+| `GET /labs/{labId}/marks` | TA of the class | `200 { labId, published, publishedAt, appealDeadline, marks: [{ studentId, displayName, submissionId, score, deductionCount, deductionTotal, pendingAppealCount, acceptedAppealCount, rejectedAppealCount }] }`, one row per student member, ordered by display name (Vietnamese alphabet, numbers by value: `Student 2` before `Student 10`; equal names by user ID). Before Publish `score` is `null` |
 | `GET /labs/{labId}/marks/export.csv` | TA of the class, after Publish | `200 text/csv; charset=utf-8`, attachment `bang-diem-{labId}.csv` |
 | `GET /labs/{labId}/marks/export.xlsx` | TA of the class, after Publish | `200 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, attachment `bang-diem-{labId}.xlsx` |
 | `GET /submissions/{submissionId}/mark` | TA of the class; or the owner student after Publish | `200 { mark }` |

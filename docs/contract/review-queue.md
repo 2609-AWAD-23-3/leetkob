@@ -133,3 +133,7 @@ No body needed. Sets `pass` on every queue item whose verdict is `pass` and that
 ## 6. Versions
 
 Version 1. Only backward-compatible additions are allowed (for example a new optional item field, or 10% `pass` sampling that removes unsampled `pass` items from the queue in PA04 as stated by FAQ-10). Renaming fields, changing statuses or slugs needs a new version committed with its rationale.
+
+### Recovering a failed counted attempt
+
+In the unpublished lab's queue, expand the Publish blockers. Only a `failed` row offers **Chấm lại**. With two or more such rows, **Chấm lại tất cả bài lỗi** recovers them together. **Lịch sử chấm lại** below the queue shows who recovered which attempt and when. Confirming calls [submission recovery](submissions.md#manual-recovery-pa06-t04). Reload the queue on acceptance and on subsequent submission events. A missing verdict, pending review or ordinary judge result does not enable recovery.

@@ -45,6 +45,8 @@ Máy chạy là VM 2 vCPU, 4 GiB đã chạy Postgres, API, worker, sandbox và 
 | Model spend so với cap | `leetkob_lab_model_spend_usd{lab_id}`, `leetkob_lab_model_cap_usd{lab_id}` |
 | SLO | `leetkob_submission_result_latency_seconds` (histogram, từ `submittedAt` tới `judged`/`failed`) |
 
+Bổ sung PA06-T04: mỗi bài là một mẫu SLO. Bài vào lại hàng đợi do TA chấm lại hoặc soát lại ràng buộc không thêm mẫu. Tuổi job và `queue.wait` của lượt đó tính từ lúc vào lại. Bài nộp lần đầu không đổi.
+
 Dashboard lưu dạng JSON trong repo (`ops/grafana/`) để review được.
 
 **Quyền cho người chấm:** một user Viewer tạo riêng cho việc chấm, ghi trong `ACCESS.md` (không commit). Kiểm số user gói free cho phép khi dựng.
