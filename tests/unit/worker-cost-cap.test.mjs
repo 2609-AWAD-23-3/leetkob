@@ -10,11 +10,14 @@ import {
   STORE_FIXTURE_OPENS_AT,
 } from '../../dist/db/index.js';
 import { runChecker } from '../../dist/cli/run.js';
+import { createLogger } from '../../dist/observability/logger.js';
+import { estimateWorkerModelCallCostUsd } from '../../dist/worker/cli.js';
 import {
   createSemanticEvaluator,
   ModelProviderError,
 } from '../../dist/pipeline/model/index.js';
 import {
+  createDefaultSubmissionEvaluator,
   createQueueWorker,
   createSimulatedJudgeSubmission,
 } from '../../dist/worker/index.js';
@@ -130,6 +133,59 @@ test('G4: low lab cost cap makes subsequent submission unsure/cost_cap with reas
   assert.equal((await store.listModelCalls(s2.id)).length, 0);
 });
 
+test('G4: worker reserves the production quote before low-cap dispatch, then releases unused headroom', async () => {
+  const { clock, advance } = makeClock();
+  const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
+  const lowCapLab = await createCappedLab(store, 0.0006);
+  const fundedLab = await createCappedLab(store, 0.011);
+  const submit = async (lab, studentId) => {
+    advance(1_000);
+    return store.submit({
+      labId: lab.id,
+      studentId,
+      code: 'int main() { return 0; }',
+    });
+  };
+  const blocked = await submit(lowCapLab, 'student-1');
+  const first = await submit(fundedLab, 'student-1');
+  const second = await submit(fundedLab, 'student-2');
+  const model = createFakeModel(() =>
+    okCompletion([result('c2', 'pass')], {
+      inputTokens: 2000,
+      outputTokens: 1000,
+    }),
+  );
+  const worker = createQueueWorker({
+    store,
+    workerId: 'g4-production-budget',
+    evaluator: createDefaultSubmissionEvaluator({
+      judgeSubmission: createSimulatedJudgeSubmission('AC'),
+      evaluateSemanticConstraints: makeCostEvaluator(model, store),
+      labBudgetStore: store,
+      estimateModelCallCostUsd: estimateWorkerModelCallCostUsd,
+    }),
+  });
+
+  assert.equal((await worker.runOnce()).outcome, 'completed');
+  assert.equal(model.calls.length, 0);
+  assert.equal((await store.listModelCalls(blocked.id)).length, 0);
+  const blockedVerdict = (await store.listVerdicts(blocked.id)).find(
+    (verdict) => verdict.constraintId === 'c2',
+  );
+  assert.equal(blockedVerdict?.unsureCause, 'cost_cap');
+  assert.match(blockedVerdict?.reason ?? '', /needed of \$0\.000600 cap/);
+
+  for (const submission of [first, second]) {
+    assert.equal((await worker.runOnce()).outcome, 'completed');
+    const charges = await store.listModelCalls(submission.id);
+    assert.deepEqual(
+      charges.map((charge) => charge.costUsd),
+      [0.0007],
+    );
+  }
+  assert.equal(model.calls.length, 2);
+});
+
 test('G4: zero cost cap skips the model from the first submission and marks semantic constraints unsure/cost_cap', async () => {
   const { clock } = makeClock();
   const { store } = createInMemoryStore({ seed: createStoreSeed(), clock });
@@ -142,9 +198,20 @@ test('G4: zero cost cap skips the model from the first submission and marks sema
   });
 
   const model = createFakeModel(() => okCompletion([result('c2', 'pass')]));
+  const logs = [];
+  const logger = createLogger({
+    service: 'leetkob-worker',
+    destination: {
+      write(line) {
+        logs.push(JSON.parse(line));
+        return true;
+      },
+    },
+  });
   const worker = createQueueWorker({
     store,
     workerId: 'g4-zero-cap',
+    logger,
     judgeSubmission: createSimulatedJudgeSubmission('AC'),
     evaluateSemanticConstraints: makeCostEvaluator(model, store),
     estimatedModelCallCostUsd: 0.0005,
@@ -153,6 +220,10 @@ test('G4: zero cost cap skips the model from the first submission and marks sema
   const step = await worker.runOnce();
   assert.equal(step.outcome, 'completed');
   assert.equal(model.calls.length, 0);
+  const decision = logs.find((log) => log.event === 'hard_rules.evaluated');
+  assert.equal(decision?.modelCallSkipped, true);
+  assert.equal(decision?.modelCallSkipReason, 'cost_cap');
+  assert.deepEqual(decision?.deferredToModel, []);
 
   const verdicts = await store.listVerdicts(sub.id);
   assert.equal(verdicts.find((v) => v.constraintId === 'c1')?.verdict, 'pass');

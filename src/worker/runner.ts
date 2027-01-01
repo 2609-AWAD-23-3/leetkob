@@ -182,10 +182,14 @@ function resolveEstimatedModelCallCostUsd(value: number | undefined): number {
   return resolved;
 }
 
-function formatCostCapReason(reservation: LabBudgetReservationResult): string {
+function formatCostCapReason(
+  reservation: LabBudgetReservationResult,
+  estimatedCostUsd: number,
+): string {
   return (
     `Lab model cost cap reached ($${reservation.spentUsd.toFixed(6)} spent, ` +
-    `$${reservation.reservedUsd.toFixed(6)} reserved of $${reservation.capUsd.toFixed(6)} cap); ` +
+    `$${reservation.reservedUsd.toFixed(6)} already reserved, ` +
+    `$${estimatedCostUsd.toFixed(6)} needed of $${reservation.capUsd.toFixed(6)} cap); ` +
     'semantic evaluation skipped for TA review.'
   );
 }
@@ -316,49 +320,50 @@ export function createDefaultSubmissionEvaluator(
     );
     const decidedConstraintIds = [...verdictsByConstraintId.keys()];
     const semanticConstraintIds = semanticConstraints.map((c) => c.id);
-    const modelCallSkipped =
-      semanticConstraints.length === 0 ||
-      options.evaluateSemanticConstraints === undefined;
+    const evaluateSemanticConstraints = options.evaluateSemanticConstraints;
+    const shouldEvaluate =
+      semanticConstraints.length > 0 &&
+      evaluateSemanticConstraints !== undefined;
+    let modelCalls: readonly NewModelCallLog[] = [];
+    let budgetReservationId: string | null = null;
+    let costCapReason: string | null = null;
+
+    if (shouldEvaluate && labBudgetStore !== undefined) {
+      const reservationCostUsd = resolveEstimatedModelCallCostUsd(
+        options.estimateModelCallCostUsd?.(context, semanticConstraints) ??
+          estimatedCostUsd,
+      );
+      const reservation = await labBudgetStore.reserveLabModelBudget({
+        labId: context.lab.id,
+        submissionId: context.submission.id,
+        estimatedCostUsd: reservationCostUsd,
+        leaseMs: budgetLeaseMs,
+      });
+      budgetReservationId = reservation.reservationId;
+      if (budgetReservationId !== null) {
+        context.onBudgetReserved?.(budgetReservationId);
+      }
+      if (!reservation.allowed) {
+        costCapReason = formatCostCapReason(reservation, reservationCostUsd);
+      }
+    }
+
     options.logger?.info(
       {
         event: 'hard_rules.evaluated',
         submissionId: context.submission.id,
         labId: context.lab.id,
         decidedByHardRule: decidedConstraintIds,
-        deferredToModel: semanticConstraintIds,
-        modelCallSkipped,
+        deferredToModel:
+          shouldEvaluate && costCapReason === null ? semanticConstraintIds : [],
+        modelCallSkipped: !shouldEvaluate || costCapReason !== null,
+        ...(costCapReason === null ? {} : { modelCallSkipReason: 'cost_cap' }),
       },
-      modelCallSkipped
-        ? 'All constraints resolved without calling semantic model'
-        : 'Hard rules evaluated; semantic constraints deferred to model',
+      'Hard rules evaluated',
     );
-    let modelCalls: readonly NewModelCallLog[] = [];
-    let budgetReservationId: string | null = null;
 
-    if (
-      semanticConstraints.length > 0 &&
-      options.evaluateSemanticConstraints !== undefined
-    ) {
-      let allowed = true;
-      let costCapReason: string | null = null;
-      if (labBudgetStore !== undefined) {
-        const reservation = await labBudgetStore.reserveLabModelBudget({
-          labId: context.lab.id,
-          submissionId: context.submission.id,
-          estimatedCostUsd,
-          leaseMs: budgetLeaseMs,
-        });
-        allowed = reservation.allowed;
-        budgetReservationId = reservation.reservationId;
-        if (budgetReservationId !== null) {
-          context.onBudgetReserved?.(budgetReservationId);
-        }
-        if (!allowed) {
-          costCapReason = formatCostCapReason(reservation);
-        }
-      }
-
-      if (!allowed) {
+    if (shouldEvaluate) {
+      if (costCapReason !== null) {
         for (const constraint of semanticConstraints) {
           verdictsByConstraintId.set(constraint.id, {
             submissionId: context.submission.id,
@@ -384,7 +389,7 @@ export function createDefaultSubmissionEvaluator(
             async (span) => {
               const callStart = performance.now();
               try {
-                const output = await options.evaluateSemanticConstraints!(
+                const output = await evaluateSemanticConstraints(
                   context,
                   semanticConstraints,
                 );
