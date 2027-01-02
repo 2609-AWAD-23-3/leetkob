@@ -11,6 +11,7 @@ import { globSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   computeCostUsd,
+  computeHaikuCostUsd,
   createAnthropicModelClient,
   DEFAULT_MODEL_TIMEOUT_MS,
   estimateLabCostUsd,
@@ -85,6 +86,10 @@ test('cost: price constants follow ADR 0001', () => {
   assert.equal(DEFAULT_MODEL_TIMEOUT_MS, 30_000);
 });
 
+test('cost: Haiku uses the long-prompt rate only above 100000 input tokens', () => {
+  assert.equal(computeHaikuCostUsd(100_000, 4_000), 0.012);
+  assert.equal(computeHaikuCostUsd(100_001, 4_000), 0.0600005);
+});
 test('cost: computeCostUsd = in × $0.10/1M + out × $0.50/1M', () => {
   assert.equal(computeCostUsd(0, 0), 0);
   assert.equal(computeCostUsd(1_000_000, 0), 0.1);

@@ -9,6 +9,7 @@ export {
 export type { AnthropicModelClientOptions, ModelConfig } from './client.js';
 export {
   computeCostUsd,
+  computeHaikuCostUsd,
   estimateLabCostUsd,
   MODEL_NAME,
   MODEL_PRICING,

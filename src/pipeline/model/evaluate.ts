@@ -5,7 +5,7 @@ import type {
   Submission,
   UnsureCause,
 } from '../../shared/domain/index.js';
-import { computeCostUsd } from './cost.js';
+import { computeHaikuCostUsd } from './cost.js';
 import { ModelProviderError, ModelTimeoutError } from './errors.js';
 import { resolvePromptIdentity } from './identity.js';
 import { buildPrompt } from './prompt.js';
@@ -223,7 +223,7 @@ export const createSemanticEvaluator = (
           inputTokens: completion.inputTokens,
           outputTokens: completion.outputTokens,
           latencyMs: completion.latencyMs,
-          costUsd: computeCostUsd(
+          costUsd: computeHaikuCostUsd(
             completion.inputTokens,
             completion.outputTokens,
           ),

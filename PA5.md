@@ -65,7 +65,7 @@ cd ~/leetkob
 Công cụ: OpenTelemetry SDK trong `leetkob-api` và `leetkob-worker`, gửi qua OTLP tới Grafana Cloud (Loki cho logs, Prometheus cho metrics, Tempo cho traces). Lý do chọn ở [ADR 0004](docs/architecture/decisions/0004-observability-and-slo.md). Tài khoản Grafana **Viewer** (chỉ đọc) cho người chấm nằm trong `ACCESS.md`.
 
 - **Dashboard:** [LeeTKOB PA05 Observability & SLO](https://daringcellar3158.grafana.net/d/leetkob-pa05-obs/leetkob-pa05-observability-and-slo). Bảy panel: HTTP Request Rate & Errors; Queue Depth & Oldest Job Age; Judge Duration (p50/p95); Model Calls (count, latency, errors, timeouts); Unsure Verdict Rate; Model Spend vs Lab Cost Cap (USD); SLO. Bản JSON: [`ops/grafana/dashboard-leetkob-pa05.json`](ops/grafana/dashboard-leetkob-pa05.json).
-- **Tìm mọi log line của một submission** ([Explore](https://daringcellar3158.grafana.net/explore), nguồn Loki):
+- **Tìm các log có mã bài nộp** ([Explore](https://daringcellar3158.grafana.net/explore), nguồn Loki):
 
   ```logql
   {service_name=~"leetkob-api|leetkob-worker"} | submissionId="<submission id>"
@@ -73,8 +73,8 @@ Công cụ: OpenTelemetry SDK trong `leetkob-api` và `leetkob-worker`, gửi qu
 
   Log JSON có `level`, `time` và `service`. Khi có span đang hoạt động, logger thêm `trace_id` và `span_id`. OTLP giữ nguyên tên thuộc tính `submissionId` để lọc log của một bài nộp. Chỉ log API có `requestId`. Header xác thực, body request, mật khẩu, token, API key và code bài nộp bị redact ([`src/observability/logger.ts`](src/observability/logger.ts)); log đã grep trên production không chứa key, tên hay MSSV ([Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70#issuecomment-7667707186)).
 
-- **Mở trace:** lấy `trace_id` trong log rồi mở bằng Tempo. Trace đi từ HTTP request qua `queue.wait` vào worker (`job.process`), `sandbox.judge`, hard rules, `model.call` (thuộc tính `gen_ai.request.model`, token vào/ra, `leetkob.cost_usd`) tới `verdict.persist`. Ví dụ đã kiểm: submission `454315a1-d34d-43b0-b2d0-5546c68925ad`, 3 log line, trace 62 span ([Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70#issuecomment-7667707186)).
-- **SLO:** 95% submission có judge result cuối (`judged`) trong 60 giây kể từ lúc server nhận bài, cửa sổ 7 ngày; bài `failed` tính là xấu. Metric `leetkob_submission_result_latency_seconds` (có bucket `le="60"`). 60 giây là con số nhóm chọn ([ADR 0004](docs/architecture/decisions/0004-observability-and-slo.md#slo-và-alert)).
+- **Mở trace:** lấy `trace_id` từ `job.completed` rồi mở Tempo. Dùng [truy vấn theo trace trong Loki](ops/grafana/README.md#4-tra-cứu-log--trace-từ-submissionid-tiêu-chí-3--pa06-d1) để thấy thêm log HTTP hoặc log khác cùng trace. Trace đi từ HTTP request qua `queue.wait` vào worker (`job.process`), `sandbox.judge`, hard rules, `model.call` (thuộc tính `gen_ai.request.model`, token vào/ra, `leetkob.cost_usd`) tới `verdict.persist`. Ví dụ đã kiểm: submission `454315a1-d34d-43b0-b2d0-5546c68925ad`, 3 log line, trace 62 span ([Issue #70](https://github.com/2609-AWAD-23-3/leetkob/issues/70#issuecomment-7667707186)).
+- **SLO:** 95% submission có judge result cuối (`judged`) trong 60 giây kể từ lúc server nhận bài, cửa sổ 7 ngày; bài `failed` tính là xấu. Metric `leetkob_submission_result_latency_seconds` (có bucket `le="60"`). Panel SLO và cảnh báo dùng cửa sổ 10 phút. Xem [cách tính riêng tỷ lệ 7 ngày](ops/grafana/README.md#5-đối-chiếu-slo-và-cảnh-báo) và [ADR 0004](docs/architecture/decisions/0004-observability-and-slo.md#slo-và-alert).
 - **Alert** ([`ops/grafana/alerts.json`](ops/grafana/alerts.json)):
   - `SubmissionResultSLOBurn`: trong 10 phút có ít nhất 5 submission và dưới 95% đạt judge result trong 60 giây, giữ 2 phút rồi fire.
   - `QueueStuck`: `leetkob_queue_oldest_job_age_seconds > 120` trong 5 phút.

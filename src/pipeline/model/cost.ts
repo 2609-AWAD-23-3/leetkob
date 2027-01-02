@@ -24,18 +24,39 @@ const assertTokenCount = (value: number, name: string): void => {
 export function computeCostUsd(
   inputTokens: number,
   outputTokens: number,
+  pricing: {
+    readonly inputUsdPerMTok: number;
+    readonly outputUsdPerMTok: number;
+  } = MODEL_PRICING,
 ): number {
   assertTokenCount(inputTokens, 'inputTokens');
   assertTokenCount(outputTokens, 'outputTokens');
-  const inputRate = Math.round(
-    MODEL_PRICING.inputUsdPerMTok * MICRO_USD_PER_USD,
-  );
-  const outputRate = Math.round(
-    MODEL_PRICING.outputUsdPerMTok * MICRO_USD_PER_USD,
-  );
+  const inputRate = Math.round(pricing.inputUsdPerMTok * MICRO_USD_PER_USD);
+  const outputRate = Math.round(pricing.outputUsdPerMTok * MICRO_USD_PER_USD);
   return (
     (inputTokens * inputRate + outputTokens * outputRate) /
     (MICRO_USD_PER_USD * TOKENS_PER_MTOK)
+  );
+}
+
+const LONG_PROMPT_THRESHOLD_TOKENS = 100_000;
+// Global Claude API pricing for Haiku 5.5. Longer prompts use the higher rate
+// for the whole request. See https://platform.claude.com/docs/en/models/haiku-5-5/overview.
+const LONG_PROMPT_PRICING = {
+  inputUsdPerMTok: 0.5,
+  outputUsdPerMTok: 2.5,
+} as const;
+
+export function computeHaikuCostUsd(
+  inputTokens: number,
+  outputTokens: number,
+): number {
+  return computeCostUsd(
+    inputTokens,
+    outputTokens,
+    inputTokens > LONG_PROMPT_THRESHOLD_TOKENS
+      ? LONG_PROMPT_PRICING
+      : MODEL_PRICING,
   );
 }
 

@@ -53,7 +53,7 @@ Dashboard lưu dạng JSON trong repo (`ops/grafana/`) để review được.
 
 - **SLI:** tỷ lệ submission có judge result cuối (`judged`) trong vòng 60 giây kể từ lúc server nhận bài. Bài `failed` tính là xấu.
 - **SLO:** 95% trên cửa sổ 7 ngày.
-- **Vì sao 60 giây và chỉ judge result:** đây là thứ sinh viên chờ trên trang (tiêu chí 2); soát ràng buộc bằng model không hiện cho sinh viên trước Publish (FAQ-08) nên không nằm trong SLI. Sandbox giới hạn CPU 1–5 giây mỗi test, nên 60 giây chừa đủ chỗ cho queue khi bình thường; lúc 80 bài tới cùng lúc thì có thể vượt, và đó là lúc cần cảnh báo.
+- **Mốc đo:** worker ghi `judged` sau khi evaluator chạy xong và kết quả được lưu. Thời gian tính từ lúc server nhận bài, gồm chờ queue, sandbox, luật cứng và model nếu có gọi. Verdict ràng buộc chỉ hiện cho sinh viên sau Publish (FAQ-08). Mốc 60 giây là ngưỡng phản hồi nhóm dùng để phát hiện tình trạng chờ chấm kéo dài.
 - **Alert `SubmissionResultSLOBurn`:** trong 10 phút gần nhất có ít nhất 5 submission và dưới 95% đạt judge result trong 60 giây; giữ 2 phút trước khi fire. Gửi email cho cả nhóm. Lịch sử alert của Grafana là evidence cho tiêu chí 3 và có thể cho post-mortem (T09).
 - **Alert phụ `QueueStuck`:** `leetkob_queue_oldest_job_age_seconds > 120` trong 5 phút.
 - Alert phải fire thật (ví dụ trong load test T08). Nếu phải gây lỗi để thử, ghi rõ là diễn tập.

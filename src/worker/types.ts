@@ -78,6 +78,12 @@ export interface DefaultEvaluatorOptions {
     ((info: HardRulesDecisionInfo) => void) | undefined;
   readonly labBudgetStore?: LabBudgetStore | undefined;
   readonly estimatedModelCallCostUsd?: number | undefined;
+  readonly estimateModelCallCostUsd?:
+    | ((
+        context: WorkerJobContext,
+        constraints: readonly Constraint[],
+      ) => number)
+    | undefined;
   readonly budgetLeaseMs?: number | undefined;
   readonly logger?: Logger | undefined;
 }

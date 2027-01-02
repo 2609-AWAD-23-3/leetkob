@@ -10,13 +10,20 @@ import {
 } from '../observability/index.js';
 import { initTelemetry } from '../observability/telemetry.js';
 import {
+  buildPrompt,
+  buildResultSchema,
+  computeHaikuCostUsd,
   createAnthropicModelClient,
   createSemanticEvaluator,
+  DEFAULT_MAX_OUTPUT_TOKENS,
+  IDENTITY_PLACEHOLDER,
+  MODEL_MAX_RETRIES,
   readModelConfig,
+  splitLines,
   type ModelConfig,
 } from '../pipeline/model/index.js';
 import { DEFAULT_SANDBOX_IMAGE } from '../sandbox/index.js';
-import type { JudgeVerdict } from '../shared/domain/index.js';
+import type { Constraint, JudgeVerdict } from '../shared/domain/index.js';
 import {
   createSandboxJudgeSubmission,
   createStoreIdentityResolver,
@@ -30,7 +37,11 @@ import {
   DEFAULT_WORKER_POLL_INTERVAL_MS,
   DEFAULT_WORKER_RETRY_BACKOFF_MS,
 } from './runner.js';
-import type { SubmissionEvaluator, WorkerStepResult } from './types.js';
+import type {
+  SubmissionEvaluator,
+  WorkerJobContext,
+  WorkerStepResult,
+} from './types.js';
 
 const SUPPORTED_VERDICTS = new Set<JudgeVerdict>([
   'AC',
@@ -209,6 +220,40 @@ export function loadWorkerProcessConfig(
   };
 }
 
+export function estimateWorkerModelCallCostUsd(
+  context: WorkerJobContext,
+  constraints: readonly Constraint[],
+): number {
+  const code = context.submission.code;
+  const lineCount = splitLines(code).length;
+  const prompt = buildPrompt({
+    statement: context.lab.statement,
+    constraints,
+    sanitizedCode: '',
+  });
+  const schema = buildResultSchema(
+    constraints.map((constraint) => constraint.id),
+  );
+  // Estimate one token per UTF-8 byte, allowing for identity replacement,
+  // line numbers, JSON escaping and provider message framing.
+  const sourceBytes =
+    Buffer.byteLength(JSON.stringify(code), 'utf8') *
+    IDENTITY_PLACEHOLDER.length;
+  const lineNumberBytes = lineCount * (String(lineCount).length + 4);
+  const promptBytes = Buffer.byteLength(
+    JSON.stringify({ system: prompt.system, user: prompt.user, schema }),
+    'utf8',
+  );
+  const inputTokens = Math.min(
+    1_000_000,
+    promptBytes + sourceBytes + lineNumberBytes + 1024,
+  );
+  return (
+    computeHaikuCostUsd(inputTokens, DEFAULT_MAX_OUTPUT_TOKENS) *
+    (1 + MODEL_MAX_RETRIES)
+  );
+}
+
 export function buildProcessEvaluator(
   config: WorkerProcessConfig,
   store: Pick<
@@ -219,20 +264,28 @@ export function buildProcessEvaluator(
     | 'releaseLabModelBudget'
   >,
   logger: Logger,
+  {
+    createSandboxJudge = createSandboxJudgeSubmission,
+    createModelClient = createAnthropicModelClient,
+  }: {
+    createSandboxJudge?: typeof createSandboxJudgeSubmission;
+    createModelClient?: typeof createAnthropicModelClient;
+  } = {},
 ): SubmissionEvaluator {
   const realEvaluator =
     config.modelConfig !== undefined
       ? createDefaultSubmissionEvaluator({
-          judgeSubmission: createSandboxJudgeSubmission({
+          judgeSubmission: createSandboxJudge({
             imageTag: config.sandboxImage,
             dockerCommand: config.dockerCommand,
           }),
           evaluateSemanticConstraints: createSemanticEvaluator({
-            client: createAnthropicModelClient(config.modelConfig),
+            client: createModelClient(config.modelConfig),
             timeoutMs: config.modelConfig.timeoutMs,
             getIdentity: createStoreIdentityResolver(store),
           }),
           labBudgetStore: store,
+          estimateModelCallCostUsd: estimateWorkerModelCallCostUsd,
           budgetLeaseMs: config.leaseMs,
           logger,
         })
