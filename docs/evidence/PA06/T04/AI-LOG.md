@@ -117,3 +117,13 @@ npm.cmd --prefix web test -- --maxWorkers=1 tests/app.test.tsx -t 'giải thích
 - **Assistant làm sai** — Script đo khoản giữ chỗ lỗi vài lần vì dữ liệu giả sai định dạng, sửa xong mới lấy số.
 - **Checks** — Chi tiết ở [VUONG.md](VUONG.md).
 - **By hand** — Vượng quyết định Approve và sửa. Sau khi bản `98ad2ea` được đẩy lên, Vượng xác nhận đã tự đọc xong diff (02/01/2027).
+
+## 02/01/2027 · Timeout test web sau review của Vỹ
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu xem hai góp ý không chặn merge có sửa được không, sau đó cho sửa, test lại và merge nếu đạt.
+- **Assistant phát hiện** — Lần tải đầu của thư viện hiệu ứng ở trang đăng nhập tràn sang test kế tiếp.
+- **Changed** — Tải sẵn thư viện trước khi test chạy.
+- **Rejected** — Không tăng ngưỡng 5 giây. Không chỉnh prompt cho bài `unsure` của dev set.
+- **Checks** — Chi tiết ở [VUONG.md](VUONG.md).
+- **By hand** — Vượng quyết định sửa và merge. Chưa ghi nhận Vượng tự đọc diff của lần sửa này.

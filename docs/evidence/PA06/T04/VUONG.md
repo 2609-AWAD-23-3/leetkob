@@ -119,3 +119,16 @@ PR 190 thêm khoản cần giữ vào câu `cost_cap`. Bộ dịch ở màn hìn
 
 - Test mới đỏ trước khi sửa. Mẫu dò khớp câu do worker sinh ra trên bản gộp `fff4288` với `3f55da7`.
 - Backend trên bản gộp đó đạt 868, bỏ qua 4 nhóm PostgreSQL. Web trên nhánh này đạt 168/168. Chưa chạy PostgreSQL trên bản gộp.
+
+### H · Nguyên nhân khả dĩ của timeout
+
+Sau khi tách test, Vỹ vẫn gặp một lượt ca TA đổi mật khẩu mất 5.856 ms. Đo từng bước thấy trang đăng nhập tải thư viện `motion` sau khi đổi mật khẩu. Lần tải đầu chặn luồng chính 0,5–0,6 giây và có thể tràn sang test kế tiếp, là ca TA.
+
+Nay `web/tests/ta-admin.test.tsx` tải sẵn thư viện trong `beforeAll`. Giữ assertion, ngưỡng 5 giây và code sản phẩm.
+
+- 9 lượt toàn bộ test web đều đạt 168/168: 3 lượt cấu hình mặc định, 6 lượt khi ba bộ chạy song song. Ca TA đổi mật khẩu mất 320–393 ms, ca chậm nhất 1.697 ms.
+- Chưa tái hiện được lượt quá 5 giây ở local, nên chưa khẳng định đây là nguyên nhân duy nhất.
+
+### Bài `unsure` trên CI
+
+Cùng một cặp trong dev set bị `unsure` ở 8/14 lượt CI gần đây, gồm cả `develop` và PR 190, nên không do PR này. Gate vẫn đạt, không trừ oan. Không chỉnh prompt để qua riêng một bài.
