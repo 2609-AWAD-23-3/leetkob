@@ -182,6 +182,10 @@ export type LabContentSnapshot = {
   history: {
     revision: number;
     fields: (keyof LabContent)[];
+    constraintChanges?: {
+      before: LabContent['constraints'][number] | null;
+      after: LabContent['constraints'][number] | null;
+    }[];
     changedAt: string;
     changedBy: { id: string; displayName: string };
   }[];
@@ -238,6 +242,13 @@ export type ReviewHistoryEntry = {
   previous: ReviewItem['taDecision'];
   next: NonNullable<ReviewItem['taDecision']>;
   evidence: ReviewItem['taEvidence'];
+};
+export type LabRequeue = {
+  submissionId: string;
+  studentId: string;
+  requestedBy: string;
+  requestedByDisplayName: string;
+  requestedAt: string;
 };
 export type ReviewQueue = {
   labId: string;

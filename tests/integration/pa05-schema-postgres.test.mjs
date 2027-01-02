@@ -649,6 +649,9 @@ if (!url) {
         '0011_lab_deadline_changes',
         '0012_lab_content_changes',
         '0013_user_contact_details',
+        '0014_constraint_changes',
+        '0015_submission_requeues',
+        '0016_job_enqueued_at',
       ]);
       const { rows } = await old.query(
         `SELECT id, name, invite_code FROM classes ORDER BY id`,

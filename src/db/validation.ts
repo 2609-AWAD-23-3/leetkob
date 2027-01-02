@@ -309,8 +309,14 @@ export function validateNewLab(value: unknown): asserts value is NewLab {
   validateLabContent(value);
 }
 
+export const isCents = (value: number): boolean =>
+  Number(value.toFixed(2)) === value;
+
+// An edit passes `cents: false`: only the store knows which deductions changed,
+// and a lab may still hold one from before the two-decimal rule.
 export function validateLabContent(
   value: Record<string, unknown>,
+  { cents = true } = {},
 ): asserts value is Record<string, unknown> & LabContent {
   requireLabText(
     value.statement,
@@ -383,9 +389,12 @@ export function validateLabContent(
       typeof constraint.deduction !== 'number' ||
       !Number.isFinite(constraint.deduction) ||
       constraint.deduction <= 0 ||
-      constraint.deduction > MAX_SCORE
+      constraint.deduction > MAX_SCORE ||
+      (cents && !isCents(constraint.deduction))
     )
-      throw new TypeError(`constraint.deduction must be in (0, ${MAX_SCORE}]`);
+      throw new TypeError(
+        `constraint.deduction must have at most two decimal places in (0, ${MAX_SCORE}]`,
+      );
   }
 }
 

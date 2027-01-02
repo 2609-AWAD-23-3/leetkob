@@ -12,7 +12,7 @@ All lab routes use server session Bearer auth and `Cache-Control: no-store`.
 | GET /classes/:classId/labs | 200 `{ labs: [...] }`, no pagination |
 | GET /labs/:labId | 200 `{ lab }`, role-specific detail |
 | GET /labs/:labId/content | 200 `{ content, revision, blockedBy, constraintsLimited, history }`, assigned TA only |
-| PATCH /labs/:labId/content | 200 `{ revision }`, assigned TA only before the first submission and before Publish |
+| PATCH /labs/:labId/content | 200 `{ revision }`, assigned TA before Publish, with restrictions below |
 | GET /labs/:labId/deadline | 200 `{ history }`, most recent extension first, assigned TA only |
 | PATCH /labs/:labId/deadline | 200 `{ change }`, assigned TA only before Publish |
 
@@ -29,9 +29,11 @@ TA/student reads require both their principal role and matching membership role.
 The server checks membership again when saving and serializes the check and write with submission intake and Publish under the lab row lock. A successful change updates the content and records one history entry in the same transaction. An identical payload based on the current revision returns the same revision and leaves history as it was. Students and admins receive `403`; unknown labs and TAs outside the class receive `404`. A valid edit returns `409` with one of these problem types:
 
 - `lab-content-published` when the lab has been published, even if it has no submissions.
-- `lab-content-has-submissions` as soon as any submission exists, regardless of judge status.
+- `lab-content-has-submissions` when the statement or tests change after any submission, regardless of judge status. On GET, this value only locks those fields.
 - `lab-content-stale` when another TA already saved a newer revision. Load the current revision again before editing.
-- `lab-content-constraint-locked` when the request adds a constraint or raises an existing deduction at or after the opening time, even if no submissions exist. [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) still allows a clarification that preserves meaning, a lower deduction, or removal. The server checks IDs and deductions. TAs are responsible for preserving meaning when clarifying the text.
+- `lab-content-constraint-locked` when the request adds a constraint or raises an existing deduction at or after the opening time, even if no submissions exist. [FAQ-07](https://github.com/tkob-team/LeeTKOB-FAQ/blob/main/FAQ.md#faq-07) still allows a clarification that preserves meaning, a lower deduction, or removal. The server checks IDs and deductions. A new or changed deduction with more than two decimal places returns `400 validation`. A deduction stored before this rule can stay as it is while other fields change. TAs are responsible for preserving meaning when clarifying the text.
+
+For a constraint edit, history includes optional `constraintChanges` entries with `before` and `after` snapshots (null on creation and deletion respectively). Under the lab lock, retire affected proposals and TA decisions, preserve the audit log and unaffected reviews, invalidate the sample and queue only the counted AC submissions for the changed rules. Superseded attempts lose the affected proposals but are not rechecked. Attempts still waiting or being judged are queued again, counted or not. A removal alone needs no new evaluation, but it queues a counted AC submission whose last recheck failed, so that it can finish. In-flight leases are invalidated so old results cannot be written back. Judge results and existing model costs are retained. Publish waits for the counted submissions to finish and all required reviews. The latest change date is exposed as `contentChangedAt`.
 
 After the first successful content change, `GET /labs/:labId` includes the optional ISO timestamp `contentChangedAt` for both TAs and students. Student responses still omit tests and the TA-only edit history.
 
@@ -45,7 +47,7 @@ Each `change` or history entry contains `previousDeadline`, `deadline`, `changed
 
 ## Creation and import
 
-JSON requires exactly title, statement, tests, constraints, deadline; optional opensAt, limits and modelCostCapUsd. Title is trimmed; other text preserves whitespace and newlines. Constraints may be empty; tests must not be empty. With no opensAt the lab opens when it is created. Limits default to cpuTimeMs 1000 and memoryMb 256; if limits is present it must have both fields. CPU is an integer 1000–5000 ms, memory an integer 64–512 MiB. `modelCostCapUsd` is a finite number in `[0, 100]` (USD, default `1`) enforced by the worker per lab (G4). Constraint deduction is finite, greater than 0 and at most 10; the sum can exceed 10.
+JSON requires exactly title, statement, tests, constraints, deadline; optional opensAt, limits and modelCostCapUsd. Title is trimmed; other text preserves whitespace and newlines. Constraints may be empty; tests must not be empty. With no opensAt the lab opens when it is created. Limits default to cpuTimeMs 1000 and memoryMb 256; if limits is present it must have both fields. CPU is an integer 1000–5000 ms, memory an integer 64–512 MiB. `modelCostCapUsd` is a finite number in `[0, 100]` (USD, default `1`) enforced by the worker per lab (G4). Constraint deduction is finite, between 0.01 and 10 inclusive with at most two decimal places on creation, file import and edit; the sum can exceed 10.
 
 Timestamps must be canonical UTC ISO strings with milliseconds, e.g. `2026-11-25T15:00:00.000Z`. A fresh creation requires a future deadline and opensAt before deadline; a backdated opensAt is allowed. The Store checks fresh-creation time after acquiring the idempotency lock. Legacy Store.createLab retains historical-fixture support.
 
@@ -94,7 +96,7 @@ For a student caller, each visible list item includes `mine` for the authenticat
 
 | Field | Meaning |
 | --- | --- |
-| `submitted`, `lastStatus`, `lastVerdict` | Whether the student has submitted. The latest attempt is ordered by server receipt time, then insertion order. Status and verdict are nullable. |
+| `submitted`, `lastStatus`, `lastVerdict` | Whether the student has submitted. The latest attempt is ordered by server receipt time, then insertion order. Status and verdict are nullable. During a constraint recheck of an AC attempt the status stays `judged`, see [submissions](submissions.md). |
 | `counted` | `{ submissionId, final }` for the latest eligible attempt under FAQ-02, or `null`. `final` is true after Publish. |
 | `published`, `score` | Whether the lab is published and the same score returned by `marks/mine`. Before Publish the score is `null`. A published lab with no eligible submission has score 0. |
 | `pendingAppeals` | The number of pending appeals for the counted attempt. Before Publish the count is 0. |

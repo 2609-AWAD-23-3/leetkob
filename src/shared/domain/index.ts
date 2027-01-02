@@ -25,6 +25,7 @@ export type {
   NewLab,
   TestCase,
 } from './labs.js';
+export { studentStatus } from './submissions.js';
 export type {
   Job,
   JudgeResult,

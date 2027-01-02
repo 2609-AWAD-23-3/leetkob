@@ -703,6 +703,40 @@ export function defineStoreConformance(label, makeFixture) {
     assert.equal((await claim()).attempts, 1);
   });
 
+  test(`${label}: claim reports work it ends after the last lease expired, once`, async () => {
+    const { store, time } = setup();
+    const { id, submittedAt } = await store.submit({
+      labId: LAB,
+      studentId: 'student-1',
+      code: 'int main() {}',
+    });
+    const ended = [];
+    const claim = () =>
+      store.claim({
+        workerId: 'worker-a',
+        leaseMs: 1000,
+        maxAttempts: 1,
+        onExhausted: (work) => ended.push(work),
+      });
+    const job = await claim();
+    time.advance(1001);
+    assert.deepEqual(ended, []);
+    assert.equal(await claim(), undefined);
+    assert.equal(await claim(), undefined);
+    assert.deepEqual(ended, [
+      { jobId: job.id, submissionId: id, submittedAt, reentered: false },
+    ]);
+    // The same crash after a TA recovery is not a first final status.
+    assert.equal(await store.requeue(id, null, 'ta-1'), true);
+    await claim();
+    time.advance(1001);
+    await claim();
+    assert.deepEqual(
+      ended.map((work) => work.reentered),
+      [false, true],
+    );
+  });
+
   test(`${label}: claim and fail reject a missing or invalid maxAttempts`, async () => {
     const { store } = setup();
     await store.submit({ labId: LAB, studentId: 'student-1', code: '' });
@@ -726,6 +760,98 @@ export function defineStoreConformance(label, makeFixture) {
         TypeError,
       );
     }
+  });
+
+  test(`${label}: assigned TA requeue serializes concurrent requests and audits only successful transitions`, async () => {
+    const { store } = setup();
+    const s = await store.submit({
+      labId: LAB,
+      studentId: 'student-1',
+      code: 'int main(){}',
+    });
+    const claim = () =>
+      store.claim({ workerId: 'worker', leaseMs: 5000, maxAttempts: 1 });
+    const first = await claim();
+    await store.fail({
+      jobId: first.id,
+      leaseToken: first.leaseToken,
+      error: 'fixture',
+      maxAttempts: 1,
+    });
+    for (const actor of ['ta-2', 'admin-1', 'student-1', 'unknown'])
+      assert.equal(await store.requeue(s.id, null, actor), false);
+    assert.deepEqual(await store.listSubmissionRequeues(s.id), []);
+    const retry = () => store.requeue(s.id, null, 'ta-1');
+    assert.deepEqual((await Promise.all([retry(), retry()])).sort(), [
+      false,
+      true,
+    ]);
+    assert.deepEqual(await store.listSubmissionRequeues(s.id), [
+      { requestedBy: 'ta-1', requestedAt: START },
+    ]);
+    const next = await claim();
+    assert.equal(next.submissionId, s.id);
+    assert.notEqual(next.id, first.id);
+    assert.equal(await claim(), undefined);
+    assert.deepEqual(await store.listSubmissionRequeues(s.id), [
+      { requestedBy: 'ta-1', requestedAt: START },
+    ]);
+  });
+  test(`${label}: requeueFailed takes every counted failed attempt once and lists who asked`, async () => {
+    const { store, time } = setup();
+    const submit = (studentId) =>
+      store.submit({ labId: LAB, studentId, code: 'int main(){}' });
+    const claim = () =>
+      store.claim({ workerId: 'worker', leaseMs: 5000, maxAttempts: 1 });
+    const failNext = async () => {
+      const job = await claim();
+      await store.fail({
+        jobId: job.id,
+        leaseToken: job.leaseToken,
+        error: 'sandbox down',
+        maxAttempts: 1,
+      });
+    };
+    const old = await submit('student-1');
+    const one = await submit('student-1');
+    const two = await submit('student-2');
+    for (let left = 3; left > 0; left -= 1) await failNext();
+
+    for (const actor of ['ta-2', 'admin-1', 'student-1', 'unknown'])
+      assert.deepEqual(await store.requeueFailed(LAB, actor), []);
+    assert.deepEqual(await store.requeueFailed('unknown', 'ta-1'), []);
+    assert.deepEqual(await store.listLabRequeues(LAB), []);
+
+    const results = await Promise.all([
+      store.requeueFailed(LAB, 'ta-1'),
+      store.requeueFailed(LAB, 'ta-1'),
+    ]);
+    assert.deepEqual(
+      results.sort((a, b) => a.length - b.length),
+      [[], [one.id, two.id]],
+    );
+    assert.equal((await store.getSubmission(old.id)).status, 'failed');
+
+    // Still failing: the same attempt can be recovered again.
+    await failNext();
+    await failNext();
+    assert.equal(await claim(), undefined);
+    time.advance(60_000);
+    const later = new Date(Date.parse(START) + 60_000).toISOString();
+    assert.equal(await store.requeue(one.id, null, 'ta-1'), true);
+    const entry = (submission, requestedAt) => ({
+      submissionId: submission.id,
+      studentId: submission.studentId,
+      requestedBy: 'ta-1',
+      requestedByDisplayName: 'TA One',
+      requestedAt,
+    });
+    assert.deepEqual(await store.listLabRequeues(LAB), [
+      entry(one, later),
+      entry(two, START),
+      entry(one, START),
+    ]);
+    assert.deepEqual(await store.listLabRequeues('unknown'), []);
   });
 
   test(`${label}: fail retries, then marks the submission failed until requeued`, async () => {

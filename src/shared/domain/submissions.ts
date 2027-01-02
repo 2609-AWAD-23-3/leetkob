@@ -26,6 +26,16 @@ export interface Submission {
   judgeResult: JudgeResult | null;
 }
 
+// What a student sees. Only a constraint recheck queues a submission that
+// already has a judge result; that result stays valid, so neither the recheck
+// nor a failure of it replaces 'judged'. Staff always get the stored status.
+export function studentStatus<Status extends SubmissionStatus | null>(
+  status: Status,
+  verdict: JudgeVerdict | null | undefined,
+): Status | 'judged' {
+  return verdict === 'AC' ? 'judged' : status;
+}
+
 export interface Job {
   id: string;
   submissionId: string;
@@ -35,4 +45,7 @@ export interface Job {
   leaseExpiresAt: string | null;
   lastError: string | null;
   traceContext?: string | null; // W3C traceparent captured when enqueued
+  // Set when finished work entered the queue again (TA recovery, constraint
+  // recheck). Absent: waiting since the submission's submittedAt.
+  enqueuedAt?: string;
 }

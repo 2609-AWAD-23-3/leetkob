@@ -45,7 +45,10 @@ const isDigitSeparator = (text: string, index: number): boolean => {
  * Thay nội dung comment bằng khoảng trắng, giữ mọi ký tự xuống dòng.
  * String, raw string và char literal được giữ nguyên.
  */
-export const stripComments = (code: string): string => {
+export const stripComments = (
+  code: string,
+  onLiteral?: (start: number, end: number, raw: boolean) => void,
+): string => {
   const text = code.replace(/\r\n?/g, '\n');
   const length = text.length;
   const out: string[] = [];
@@ -95,10 +98,12 @@ export const stripComments = (code: string): string => {
           const close = text.indexOf(`)${delimiter}"`, open + 1);
           const end = close === -1 ? length : close + delimiter.length + 2;
           out.push(text.slice(i, end));
+          onLiteral?.(i, end, true);
           i = end;
           continue;
         }
       }
+      const start = i;
       out.push(c);
       i += 1;
       while (i < length) {
@@ -113,6 +118,7 @@ export const stripComments = (code: string): string => {
         i += 1;
         if (ch === '"') break;
       }
+      onLiteral?.(start, i, false);
       continue;
     }
 
@@ -122,6 +128,7 @@ export const stripComments = (code: string): string => {
         i += 1;
         continue;
       }
+      const start = i;
       out.push(c);
       i += 1;
       while (i < length) {
@@ -136,6 +143,7 @@ export const stripComments = (code: string): string => {
         i += 1;
         if (ch === "'") break;
       }
+      onLiteral?.(start, i, false);
       continue;
     }
 
@@ -143,6 +151,33 @@ export const stripComments = (code: string): string => {
     i += 1;
   }
   return out.join('');
+};
+
+export interface LiteralLines {
+  /** Dòng (từ 1) chứa raw string, kể cả dòng giữa và dòng cuối. */
+  readonly raw: ReadonlySet<number>;
+  /**
+   * Dòng bắt đầu bên trong một literal (raw string, hoặc chuỗi và ký tự nối dòng bằng `\`), nên
+   * khoảng trắng đầu dòng thuộc nội dung của literal.
+   */
+  readonly startsInside: ReadonlySet<number>;
+}
+
+export const literalLines = (codeLines: readonly string[]): LiteralLines => {
+  const text = codeLines.join('\n');
+  const lineAt = (index: number): number =>
+    text.slice(0, index).split('\n').length;
+  const raw = new Set<number>();
+  const startsInside = new Set<number>();
+  stripComments(text, (start, end, isRaw) => {
+    if (!isRaw && !text.slice(start, end).includes('\n')) return;
+    const first = lineAt(start);
+    for (let line = first; line <= lineAt(end); line += 1) {
+      if (isRaw) raw.add(line);
+      if (line > first) startsInside.add(line);
+    }
+  });
+  return { raw, startsInside };
 };
 
 const escapeRegExp = (value: string): string =>

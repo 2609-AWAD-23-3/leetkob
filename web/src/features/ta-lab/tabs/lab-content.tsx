@@ -89,7 +89,7 @@ export function LabContentPanel({
           <p className="text-sm text-muted-foreground">
             {data.blockedBy === 'published'
               ? 'Lab đã công bố điểm. Nội dung đã khoá.'
-              : 'Lab đã có bài nộp. Bạn chỉ có thể gia hạn.'}
+              : 'Lab đã có bài nộp. Đề bài và test đã khóa. Bạn vẫn có thể sửa ràng buộc theo giới hạn.'}
           </p>
         )}
         {data && (
@@ -112,6 +112,18 @@ export function LabContentPanel({
                       {entry.changedBy.displayName} ·{' '}
                       <Timestamp iso={entry.changedAt} />
                     </p>
+                    {entry.constraintChanges?.map(({ before, after }) => (
+                      <p key={before?.id ?? after?.id} className="break-words">
+                        {before?.id ?? after?.id} ·{' '}
+                        {before
+                          ? before.text + ' (−' + before.deduction + ')'
+                          : 'Chưa có'}{' '}
+                        →{' '}
+                        {after
+                          ? after.text + ' (−' + after.deduction + ')'
+                          : 'Đã xoá'}
+                      </p>
+                    ))}
                   </li>
                 ))}
               </ul>
@@ -161,12 +173,12 @@ function EditContentDialog({
       wide
       fixedFooter
       title="Sửa nội dung lab"
-      description="Bạn có thể sửa đề bài, test case và ràng buộc trước khi lab nhận bài nộp đầu tiên hoặc công bố điểm."
+      description="Trước khi công bố điểm, bạn có thể sửa ràng buộc. Đề và test chỉ sửa được khi chưa có bài nộp."
       trigger={
         <Button
           variant="outline"
           size="sm"
-          disabled={waiting || data.blockedBy !== null}
+          disabled={waiting || data.blockedBy === 'published'}
         >
           Sửa nội dung
         </Button>
@@ -205,12 +217,21 @@ function EditContentDialog({
         );
         if (
           deductions.some(
-            (value) => !Number.isFinite(value) || value <= 0 || value > 10,
+            (value, index) =>
+              !Number.isFinite(value) ||
+              value <= 0 ||
+              value > 10 ||
+              // Mức trừ cũ chưa đổi được giữ nguyên dù quá hai chữ số.
+              (Number(value.toFixed(2)) !== value &&
+                value !==
+                  data.content.constraints.find(
+                    ({ id }) => id === constraints[index]?.id,
+                  )?.deduction),
           )
         )
           throw localProblem(
             'validation',
-            'Mức trừ của mỗi ràng buộc phải lớn hơn 0 và tối đa 10.',
+            'Mức trừ từ 0,01 đến 10, tối đa hai chữ số thập phân.',
             400,
           );
         await request(path, {
@@ -233,92 +254,102 @@ function EditContentDialog({
         changed();
       }}
     >
-      <Field id="edit-lab-statement" label="Đề bài">
-        {(attrs) => (
-          <Textarea
-            {...attrs}
-            mode="reading"
-            rows={5}
-            value={statement}
-            onChange={(event) => setStatement(event.currentTarget.value)}
-          />
-        )}
-      </Field>
-      {tests.map((test, index) => (
-        <Row
-          key={test.key}
-          label={`Test ${index + 1}`}
-          onRemove={() =>
-            setTests((rows) => rows.filter(({ key }) => key !== test.key))
-          }
-        >
-          <Field id={`edit-test-id-${test.key}`} label="Mã test">
-            {(attrs) => (
-              <Input
-                {...attrs}
-                value={test.id}
-                onChange={(event) =>
-                  updateTest(test.key, { id: event.currentTarget.value })
-                }
-              />
-            )}
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id={`edit-test-input-${test.key}`} label="Input">
+      <fieldset
+        disabled={data.blockedBy === 'has-submissions'}
+        className="grid min-w-0 gap-4"
+      >
+        <Field id="edit-lab-statement" label="Đề bài">
+          {(attrs) => (
+            <Textarea
+              {...attrs}
+              mode="reading"
+              rows={5}
+              value={statement}
+              onChange={(event) => setStatement(event.currentTarget.value)}
+            />
+          )}
+        </Field>
+        {tests.map((test, index) => (
+          <Row
+            key={test.key}
+            label={`Test ${index + 1}`}
+            onRemove={() =>
+              setTests((rows) => rows.filter(({ key }) => key !== test.key))
+            }
+          >
+            <Field id={`edit-test-id-${test.key}`} label="Mã test">
               {(attrs) => (
-                <Textarea
+                <Input
                   {...attrs}
-                  mode="code"
-                  rows={3}
-                  value={test.input}
+                  value={test.id}
                   onChange={(event) =>
-                    updateTest(test.key, { input: event.currentTarget.value })
+                    updateTest(test.key, { id: event.currentTarget.value })
                   }
                 />
               )}
             </Field>
-            <Field id={`edit-test-output-${test.key}`} label="Output mong đợi">
-              {(attrs) => (
-                <Textarea
-                  {...attrs}
-                  mode="code"
-                  rows={3}
-                  value={test.expectedOutput}
-                  onChange={(event) =>
-                    updateTest(test.key, {
-                      expectedOutput: event.currentTarget.value,
-                    })
-                  }
-                />
-              )}
-            </Field>
-          </div>
-        </Row>
-      ))}
-      <div>
-        <Button
-          variant="outline"
-          size="sm"
-          icon={<Plus className="icon" aria-hidden />}
-          disabled={tests.length >= 100}
-          onClick={() =>
-            setTests((rows) => [
-              ...rows,
-              newTest(
-                nextIndex(
-                  rows.map(({ id }) => id),
-                  't',
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id={`edit-test-input-${test.key}`} label="Input">
+                {(attrs) => (
+                  <Textarea
+                    {...attrs}
+                    mode="code"
+                    rows={3}
+                    value={test.input}
+                    onChange={(event) =>
+                      updateTest(test.key, { input: event.currentTarget.value })
+                    }
+                  />
+                )}
+              </Field>
+              <Field
+                id={`edit-test-output-${test.key}`}
+                label="Output mong đợi"
+              >
+                {(attrs) => (
+                  <Textarea
+                    {...attrs}
+                    mode="code"
+                    rows={3}
+                    value={test.expectedOutput}
+                    onChange={(event) =>
+                      updateTest(test.key, {
+                        expectedOutput: event.currentTarget.value,
+                      })
+                    }
+                  />
+                )}
+              </Field>
+            </div>
+          </Row>
+        ))}
+        <div>
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<Plus className="icon" aria-hidden />}
+            disabled={tests.length >= 100}
+            onClick={() =>
+              setTests((rows) => [
+                ...rows,
+                newTest(
+                  nextIndex(
+                    rows.map(({ id }) => id),
+                    't',
+                  ),
                 ),
-              ),
-            ])
-          }
-        >
-          Thêm test
-        </Button>
-      </div>
+              ])
+            }
+          >
+            Thêm test
+          </Button>
+        </div>
+      </fieldset>
       {data.constraintsLimited && (
         <p className="text-sm text-muted-foreground">
           Lab đã mở. Chỉ được làm rõ câu chữ, giảm mức trừ hoặc xoá ràng buộc.
+          Giữ nguyên ý nghĩa. Thay đổi sẽ hủy quyết định cũ của ràng buộc đó và
+          soát lại nếu còn áp dụng.
         </p>
       )}
       {constraints.map((constraint, index) => (
@@ -380,7 +411,7 @@ function EditContentDialog({
                         )?.deduction
                       : 10
                   }
-                  step="any"
+                  step="0.01"
                   value={constraint.deduction}
                   onChange={(event) =>
                     updateConstraint(constraint.key, {

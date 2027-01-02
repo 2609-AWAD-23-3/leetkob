@@ -5,6 +5,7 @@ import {
   submissionHarness as harness,
   codeForm,
 } from '../support/submissions.mjs';
+import { newLab } from '../support/labs.mjs';
 
 test('submission notice identifies the model inputs and who publishes marks', async (t) => {
   const h = await harness(t);
@@ -352,6 +353,12 @@ test('submissions: limiter includes replay, is per-app and uses Retry-After', as
 test('submissions: Swagger describes real routes, file input and safe summaries', async (t) => {
   const h = await harness(t);
   const spec = (await h.app.inject('/docs/json')).json();
+  const retry = spec.paths['/submissions/{submissionId}/requeue'].post;
+  assert.equal(retry.operationId, 'requeueSubmission');
+  assert.deepEqual(retry.security, [{ bearerAuth: [] }]);
+  assert.equal(retry.requestBody, undefined);
+  for (const status of [202, 400, 401, 403, 404, 409])
+    assert.ok(retry.responses[status]);
   const post = spec.paths['/labs/{labId}/submissions'].post;
   assert.equal(
     post.parameters.find((p) => p.name === 'Idempotency-Key').required,
@@ -377,4 +384,342 @@ test('submissions: Swagger describes real routes, file input and safe summaries'
       .statusCode,
     201,
   );
+});
+
+test('requeue: only an assigned TA can recover one failed submission after deadline, once', async (t) => {
+  const h = await harness(t);
+  const { submission: s } = (await h.send()).json();
+  const url = '/submissions/' + s.id + '/requeue';
+  const post = (user = 'ta-1', path = url, payload) =>
+    h.app.inject({
+      method: 'POST',
+      url: path,
+      headers: h.headers[user] ?? {},
+      payload,
+    });
+  const claim = () =>
+    h.store.claim({ workerId: 'qa', maxAttempts: 1, leaseMs: 10000 });
+  assert.equal((await post()).statusCode, 409);
+  const job = await claim();
+  assert.equal((await post()).statusCode, 409);
+  await h.store.fail({
+    jobId: job.id,
+    leaseToken: job.leaseToken,
+    error: 'unavailable',
+    maxAttempts: 1,
+  });
+  h.setTime(h.lab.deadline);
+  for (const [user, expected] of [
+    ['anonymous', 401],
+    ['student-1', 403],
+    ['student-2', 403],
+    ['admin-1', 403],
+    ['ta-2', 404],
+  ]) {
+    assert.equal((await post(user)).statusCode, expected, user);
+  }
+  assert.equal(
+    (await post('ta-1', '/submissions/unknown/requeue')).statusCode,
+    404,
+  );
+  assert.equal(
+    (await post('ta-1', url, { code: 'replacement' })).statusCode,
+    400,
+  );
+  assert.equal((await post('ta-1', url + '?status=queued')).statusCode, 400);
+  assert.equal((await h.store.getSubmission(s.id)).status, 'failed');
+  assert.deepEqual(await h.store.listSubmissionRequeues(s.id), []);
+  assert.equal(
+    (await h.store.publishLab({ labId: h.lab.id, publishedBy: 'ta-1' })).kind,
+    'pending_reviews',
+  );
+  const notices = [];
+  const unsubscribe = h.store.subscribe((event) => notices.push(event));
+  const results = await Promise.all([post(), post()]);
+  unsubscribe();
+  assert.deepEqual(results.map((r) => r.statusCode).sort(), [202, 409]);
+  const accepted = results.find((r) => r.statusCode === 202);
+  assert.deepEqual(accepted.json(), { submissionId: s.id, status: 'queued' });
+  assert.equal(accepted.headers['cache-control'], 'no-store');
+  assert.deepEqual(notices, [
+    {
+      type: 'submission',
+      labId: h.lab.id,
+      studentId: s.studentId,
+      submissionId: s.id,
+    },
+  ]);
+  assert.deepEqual(await h.store.getSubmission(s.id), s);
+  assert.deepEqual(await h.store.listSubmissionRequeues(s.id), [
+    { requestedBy: 'ta-1', requestedAt: h.lab.deadline },
+  ]);
+  const next = await claim();
+  assert.notEqual(next.id, job.id);
+  assert.equal(next.attempts, 1);
+  assert.equal(await claim(), undefined);
+  await h.store.complete({
+    jobId: next.id,
+    leaseToken: next.leaseToken,
+    judgeResult: { verdict: 'AC', tests: [{ testId: 't1', verdict: 'AC' }] },
+    verdicts: [],
+  });
+  assert.equal((await post()).statusCode, 409);
+  assert.equal(
+    (await h.store.publishLab({ labId: h.lab.id, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  assert.equal((await post()).statusCode, 409);
+  assert.equal((await h.store.listSubmissionRequeues(s.id)).length, 1);
+});
+
+test('requeue-failed: an assigned TA recovers the lab once and reads the history', async (t) => {
+  const h = await harness(t);
+  const { submission: s } = (await h.send()).json();
+  const base = '/labs/' + h.lab.id + '/submissions/';
+  const call = (method, path, user = 'ta-1', payload) =>
+    h.app.inject({
+      method,
+      url: base + path,
+      headers: h.headers[user] ?? {},
+      payload,
+    });
+  const post = (user, payload, query = '') =>
+    call('POST', 'requeue-failed' + query, user, payload);
+  const history = (user, query = '') => call('GET', 'requeues' + query, user);
+
+  const none = await post();
+  assert.equal(none.statusCode, 409);
+  assert.match(none.json().type, /submission-not-requeueable$/);
+  const job = await h.store.claim({
+    workerId: 'qa',
+    maxAttempts: 1,
+    leaseMs: 10000,
+  });
+  await h.store.fail({
+    jobId: job.id,
+    leaseToken: job.leaseToken,
+    error: 'private worker detail',
+    maxAttempts: 1,
+  });
+  h.setTime(h.lab.deadline);
+  for (const [user, expected] of [
+    ['anonymous', 401],
+    ['student-1', 403],
+    ['admin-1', 403],
+    ['ta-2', 404],
+  ]) {
+    assert.equal((await post(user)).statusCode, expected, user);
+    assert.equal((await history(user)).statusCode, expected, user);
+  }
+  assert.equal((await post('ta-1', { all: true })).statusCode, 400);
+  assert.equal((await post('ta-1', undefined, '?limit=1')).statusCode, 400);
+  assert.equal((await history('ta-1', '?limit=1')).statusCode, 400);
+  assert.equal((await h.store.getSubmission(s.id)).status, 'failed');
+  assert.deepEqual((await history()).json(), { requeues: [] });
+
+  const results = await Promise.all([post(), post()]);
+  assert.deepEqual(results.map((r) => r.statusCode).sort(), [202, 409]);
+  assert.deepEqual(results.find((r) => r.statusCode === 202).json(), {
+    submissionIds: [s.id],
+    status: 'queued',
+  });
+  const listed = await history();
+  assert.equal(listed.headers['cache-control'], 'no-store');
+  assert.deepEqual(listed.json(), {
+    requeues: [
+      {
+        submissionId: s.id,
+        studentId: s.studentId,
+        requestedBy: 'ta-1',
+        requestedByDisplayName: 'TA One',
+        requestedAt: h.lab.deadline,
+      },
+    ],
+  });
+
+  const next = await h.store.claim({
+    workerId: 'qa',
+    maxAttempts: 1,
+    leaseMs: 10000,
+  });
+  await h.store.complete({
+    jobId: next.id,
+    leaseToken: next.leaseToken,
+    judgeResult: { verdict: 'WA', tests: [{ testId: 't1', verdict: 'WA' }] },
+    verdicts: [],
+  });
+  assert.equal(
+    (await h.store.publishLab({ labId: h.lab.id, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  assert.equal((await post()).statusCode, 409);
+  assert.equal((await history()).json().requeues.length, 1);
+});
+
+test('requeue: a failed older attempt stays frozen after Publish', async (t) => {
+  const h = await harness(t);
+  const { submission: s } = (await h.send()).json();
+  const claim = () =>
+    h.store.claim({ workerId: 'qa', maxAttempts: 1, leaseMs: 10000 });
+  const old = await claim();
+  await h.store.fail({
+    jobId: old.id,
+    leaseToken: old.leaseToken,
+    maxAttempts: 1,
+    error: 'unavailable',
+  });
+  await h.send('int main(){}', randomUUID());
+  const latest = await claim();
+  await h.store.complete({
+    jobId: latest.id,
+    leaseToken: latest.leaseToken,
+    judgeResult: { verdict: 'WA', tests: [{ testId: 't1', verdict: 'WA' }] },
+    verdicts: [],
+  });
+  h.setTime(h.lab.deadline);
+  assert.equal(
+    (await h.store.publishLab({ labId: h.lab.id, publishedBy: 'ta-1' })).kind,
+    'published',
+  );
+  for (const id of [s.id, latest.submissionId]) {
+    const res = await h.app.inject({
+      method: 'POST',
+      url: '/submissions/' + id + '/requeue',
+      headers: h.headers['ta-1'],
+    });
+    assert.equal(res.statusCode, 409);
+  }
+  assert.equal((await h.store.getSubmission(s.id)).status, 'failed');
+  assert.equal(await claim(), undefined);
+});
+
+test('requeue: judged attempts are never eligible, even before deadline', async (t) => {
+  const h = await harness(t);
+  for (const verdict of ['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE']) {
+    const response = await h.send('int main(){return 0;}', randomUUID());
+    assert.equal(response.statusCode, 201);
+    const { submission } = response.json();
+    const job = await h.store.claim({
+      workerId: 'qa',
+      maxAttempts: 1,
+      leaseMs: 10000,
+    });
+    const judgeResult = {
+      verdict,
+      tests: verdict === 'CE' ? [] : [{ testId: 't1', verdict }],
+    };
+    await h.store.complete({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      judgeResult,
+      verdicts: [],
+    });
+    const retry = await h.app.inject({
+      method: 'POST',
+      url: '/submissions/' + submission.id + '/requeue',
+      headers: h.headers['ta-1'],
+    });
+    assert.equal(retry.statusCode, 409, verdict);
+    assert.match(retry.json().type, /submission-not-requeueable$/);
+    assert.deepEqual(
+      (await h.store.getSubmission(submission.id)).judgeResult,
+      judgeResult,
+    );
+    assert.deepEqual(await h.store.listSubmissionRequeues(submission.id), []);
+  }
+});
+
+test('a constraint recheck never hides the AC a student already has, staff see the real status', async (t) => {
+  const h = await harness(t);
+  const lab = await h.store.createLab(
+    newLab({
+      deadline: '2026-11-22T02:00:00.000Z',
+      constraints: [{ id: 'c1', text: 'Rule', deduction: 2 }],
+    }),
+  );
+  const send = (studentId) =>
+    h.store.submit({ labId: lab.id, studentId, code: 'int main() {}' });
+  const { id } = await send('student-1');
+  const claim = () =>
+    h.store.claim({ workerId: 'qa', maxAttempts: 1, leaseMs: 10000 });
+  const failJob = (job) =>
+    h.store.fail({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      error: 'unavailable',
+      maxAttempts: 1,
+    });
+  const first = await claim();
+  const { constraints, tests } = await h.store.getLab(lab.id);
+  await h.store.complete({
+    jobId: first.id,
+    leaseToken: first.leaseToken,
+    judgeResult: {
+      verdict: 'AC',
+      tests: tests.map((test) => ({ testId: test.id, verdict: 'AC' })),
+    },
+    verdicts: constraints.map((c) => ({
+      submissionId: id,
+      constraintId: c.id,
+      verdict: 'pass',
+      evidence: [],
+      unsureCause: null,
+      reason: null,
+      source: 'model',
+    })),
+  });
+  const get = async (user, url) => {
+    const response = await h.app.inject({ url, headers: h.headers[user] });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json();
+  };
+  const shown = async (user, submissionId) => {
+    const list = await get(user, `/labs/${lab.id}/submissions/mine`);
+    const classes = await get(user, '/classes/class-1/labs');
+    return [
+      list.submissions.find((row) => row.id === submissionId).status,
+      (await get(user, '/submissions/' + submissionId)).submission.status,
+      classes.labs.find((row) => row.id === lab.id).mine.lastStatus,
+    ];
+  };
+  const staff = async () => [
+    (await get('ta-1', '/submissions/' + id)).submission.status,
+    (await get('ta-1', `/labs/${lab.id}/submissions?studentId=student-1`))
+      .submissions[0].status,
+  ];
+  const expectStatus = async (real) => {
+    assert.deepEqual(await shown('student-1', id), Array(3).fill('judged'));
+    assert.deepEqual(await staff(), [real, real]);
+    if (real !== 'judged')
+      assert.ok((await h.store.getReviewState(lab.id)).pendingCount > 0);
+  };
+  await expectStatus('judged');
+  const { content } = await h.store.getLabContent(lab.id);
+  const edited = await h.store.editLabContent(lab.id, 'ta-1', {
+    revision: 0,
+    content: {
+      ...content,
+      constraints: content.constraints.map((c) => ({ ...c, deduction: 0.5 })),
+    },
+  });
+  assert.equal(edited.kind, 'saved');
+  await expectStatus('queued');
+  const recheck = await claim();
+  await expectStatus('judging');
+  await failJob(recheck);
+  await expectStatus('failed');
+  assert.equal(await h.store.requeue(id, null, 'ta-1'), true);
+  await expectStatus('queued');
+  await claim();
+
+  // A first attempt without a result still shows every step and the failure.
+  const other = await send('student-2');
+  assert.deepEqual(await shown('student-2', other.id), Array(3).fill('queued'));
+  const job = await claim();
+  assert.deepEqual(
+    await shown('student-2', other.id),
+    Array(3).fill('judging'),
+  );
+  await failJob(job);
+  assert.deepEqual(await shown('student-2', other.id), Array(3).fill('failed'));
 });

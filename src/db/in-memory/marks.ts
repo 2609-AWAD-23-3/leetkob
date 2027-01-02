@@ -1,5 +1,6 @@
 import {
   appealDeadline,
+  compareStudentNames,
   computeMark,
   isValidScore,
   requireReason,
@@ -109,15 +110,7 @@ export function createMarkStore(ctx: Context): MarkStore {
       return [...ctx.state.memberships.values()]
         .filter((m) => m.classId === lab.classId && m.role === 'student')
         .map((m) => ctx.state.users.get(m.userId)!)
-        .sort((a, b) =>
-          a.displayName === b.displayName
-            ? a.id < b.id
-              ? -1
-              : 1
-            : a.displayName < b.displayName
-              ? -1
-              : 1,
-        )
+        .sort(compareStudentNames)
         .map((user) => {
           const submission = countedSubmissions(ctx.state, labId, user.id)[0];
           const mark = markOf(labId, submission);

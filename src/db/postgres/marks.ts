@@ -6,6 +6,7 @@ import type {
 } from '../../shared/domain/index.js';
 import {
   appealDeadline,
+  compareStudentNames,
   computeMark,
   isValidScore,
   requireReason,
@@ -127,17 +128,19 @@ async function loadMark(
   if (submission) {
     const verdicts = await db.query<{
       constraint_id: string;
+      verdict: string;
       ta_decision: TaDecision | null;
       evidence: Evidence[];
       ta_evidence: Evidence[];
       reason: string | null;
     }>(
-      `SELECT constraint_id, ta_decision, evidence, ta_evidence, reason
+      `SELECT constraint_id, verdict, ta_decision, evidence, ta_evidence, reason
        FROM verdicts WHERE submission_id = $1`,
       [submission.id],
     );
     for (const row of verdicts.rows)
       source.verdicts.set(row.constraint_id, {
+        verdict: row.verdict,
         taDecision: row.ta_decision,
         evidence: row.evidence,
         taEvidence: row.ta_evidence,
@@ -265,14 +268,13 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
       const published = (await publishedAt(pool, labId)) !== undefined;
       const students = await pool.query<{
         id: string;
-        display_name: string;
+        displayName: string;
         username: string;
         student_number: string | null;
       }>(
-        `SELECT u.id, u.display_name, u.username, u.student_number FROM class_memberships m
+        `SELECT u.id, u.display_name AS "displayName", u.username, u.student_number FROM class_memberships m
          JOIN users u ON u.id = m.user_id
-         WHERE m.class_id = $1 AND m.role = 'student'
-         ORDER BY u.display_name COLLATE "C", u.id COLLATE "C"`,
+         WHERE m.class_id = $1 AND m.role = 'student'`,
         [classId],
       );
       const counted = await pool.query<SubmissionRow>(
@@ -281,11 +283,11 @@ export function createMarkStore(ctx: PostgresContext): MarkStore {
       );
       const byStudent = new Map(counted.rows.map((r) => [r.student_id, r]));
       const rows = [];
-      for (const student of students.rows) {
+      for (const student of students.rows.sort(compareStudentNames)) {
         const mark = await loadMark(pool, labId, byStudent.get(student.id));
         rows.push({
           studentId: student.id,
-          displayName: student.display_name,
+          displayName: student.displayName,
           username: student.username,
           studentNumber: student.student_number,
           submissionId: mark.submissionId,

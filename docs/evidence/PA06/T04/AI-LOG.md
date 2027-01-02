@@ -44,3 +44,86 @@ Worker Codex đọc riêng diff tại `7487f3d` và phát hiện lời xác nh�
 $env:MODEL_OFF='1'
 npm.cmd --prefix web test -- --maxWorkers=1 tests/app.test.tsx -t 'giải thích khoản trừ|khoản trừ đã gỡ|published và mark'
 ```
+
+# PA06-T04 · Phần A–D, H và J của Vượng
+
+## 01/01/2027 · Kiểm lại, sửa A và rà giao diện TA
+
+- **Tool** — Claude Code (Claude Opus 5.6) trên Windows, Node 24.24.0, Git, Docker, PostgreSQL 16, Playwright. Nền `3a33ac5`, nhánh local. Bản sửa A–D, H, J và nút "Chấm lại" ban đầu do Codex hỗ trợ viết trước phiên này (Vượng xác nhận), xem [VUONG.md](VUONG.md).
+- **Asked for** — Vượng yêu cầu kiểm lại các mục được giao, sửa A, đọc lại yêu cầu rồi đi hết các luồng TA có quay clip, sửa cột Hạn nộp và ba điểm nhỏ tìm thấy.
+- **Assistant phát hiện** — Claude Code thấy bản sửa A viết cùng Codex đưa mọi bài AC vào soát lại, kể cả bài đã bị bài nộp sau thay thế. Một sinh viên có 4 bài AC thì cả 4 bị soát lại. Các test đang xanh không bắt được lỗi này.
+- **Changed** — A chỉ soát lại bài AC được tính điểm và bài chưa chấm xong. Trang lớp đưa Hạn nộp lên cạnh tên lab. Gợi ý khi Publish bị chặn nhắc nút "Chấm lại". Bảng điểm và file xuất xếp tên theo tiếng Việt, số theo giá trị. Web dịch câu hết ngân sách model.
+- **Rejected** — Không đổi câu tiếng Anh ở worker, vì dữ liệu cũ vẫn là tiếng Anh và contract đang nêu câu đó. Không dịch khi nguyên nhân không phải `cost_cap`, để lời của model giữ nguyên văn. Lần sửa cột Hạn nộp đầu tiên bị loại vì đo ở 1280 px vẫn khuất 78 px.
+- **Assistant làm sai** — Script quay clip có bộ chọn trùng với chú thích do chính nó vẽ, kỳ vọng 404 khi TA lớp khác gọi Publish trong khi contract ghi 403, và gọi sai route gỡ sinh viên. Đối chiếu ảnh chụp, contract và code cho thấy lỗi ở script, không sửa sản phẩm để script đạt.
+- **Checks** — Test mới cho A, gợi ý Publish, thứ tự tên và câu ngân sách đều đỏ trước khi sửa. Sau sửa, `npm.cmd test` đạt 849, bỏ qua 4 nhóm PostgreSQL. Bốn file PostgreSQL chạy riêng đạt 184/184. Web đạt 163/163. Build, lint, type-check, format-check đều exit 0. Một lượt `postgres-store` dừng ở giới hạn 60 giây do assistant đặt, chạy lại trọn file đạt 143/143.
+- **Clip** — 40 bước trên app local đều đạt sau khi sửa script. Sandbox thật, model giả, lỗi hệ thống tạo có chủ đích. Bài nộp và khiếu nại của sinh viên gửi qua API. Clip quay trước khi sửa cột Hạn nộp và ba điểm nhỏ, chưa lưu trong repo.
+- **By hand** — Vượng chọn việc cần sửa và yêu cầu giải thích lỗi A trước khi cho sửa.
+- **Giới hạn** — Chưa chạy model thật, eval gate trên CI hoặc deployment. Chưa có reviewer độc lập. Nút "Chấm lại" nằm ngoài các mục A–J, cần nhóm thống nhất. Không dùng mục này làm dẫn chứng `Tool: none`.
+
+## 01/01/2027 · Bổ sung nút "Chấm lại"
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng hỏi nút có chạy đúng yêu cầu không, nghe ba hạn chế rồi yêu cầu bổ sung luôn, dù assistant đề xuất chưa cần làm trước demo.
+- **Changed** — Chấm lại mọi bài lỗi một lượt, lịch sử chấm lại cho TA, và mốc vào lại hàng đợi để không gây cảnh báo giả. Chi tiết ở [VUONG.md](VUONG.md).
+- **Rejected** — Không để web gọi từng bài khi chấm hàng loạt, vì có thể dừng giữa chừng. Không đặt lại mốc chờ cho bài chưa chấm xong, vì sẽ che hàng đợi kẹt thật. Không tính SLO từ lúc vào lại, vì ADR 0004 đếm mỗi bài một lần. Không sửa migration 0015, phòng khi máy đã chạy bản đó.
+- **Assistant làm sai** — Test tuổi hàng đợi bản đầu bỏ sót một bài còn chờ nên đỏ sai lý do, đã sửa kịch bản và giữ nguyên kỳ vọng. Test telemetry thiếu kiểm tra kiểu, `npm run type-check` phát hiện.
+- **Checks** — Hai test tuổi hàng đợi và SLO đỏ trước khi sửa, trả 3600 thay vì 0 và 2 mẫu thay vì 1. Kết quả đầy đủ ở VUONG.md.
+- **By hand** — Vượng quyết định làm cả ba phần. Chưa ghi nhận Vượng tự đọc diff.
+
+## 01/01/2027 · Kiểm ảnh hưởng đến sinh viên và phần của người khác
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu quay lại các luồng trên web, xem ảnh hưởng đến phần người khác và web sinh viên, rồi cho commit và mở PR.
+- **Assistant phát hiện** — Bài AC của sinh viên tạm hiện "chờ chấm" khi TA sửa ràng buộc. Chi tiết ở [VUONG.md](VUONG.md).
+- **Assistant làm sai** — Script sinh viên gửi `accept` thay vì `accepted` và có bộ chọn khớp hai chỗ. Sửa script, không đổi sản phẩm.
+- **By hand** — Assistant đề xuất giữ AC trong lúc soát lại. Vượng không sửa, vì chỉ là trạng thái chờ, và yêu cầu ghi vào PR để nhóm tham khảo.
+
+## 01/01/2027 · Sửa theo review của Phúc và Vỹ
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu kiểm phản hồi của hai reviewer, rồi chỉ sửa sáu điểm chặn, không làm các góp ý nhỏ.
+- **Reviewer phát hiện** — Sáu điểm do Phúc và Vỹ tìm ra, assistant và các test đang xanh trước đó đã bỏ sót. Riêng trạng thái phía sinh viên đã nêu trong PR nhưng để ngỏ.
+- **Changed** — Chi tiết ở [VUONG.md](VUONG.md). Trạng thái giữ AC được tính ở server cho cả API và SSE, không sửa web sinh viên.
+- **Rejected** — Không ghi trạng thái giả vào store, vì TA và Publish cần trạng thái thật. Không bỏ luật hai chữ số khi sửa lab, chỉ bỏ qua giá trị không đổi.
+- **Assistant làm sai** — Hai test mới đầu tiên đỏ vì gọi sai hàm và dùng lab không có ràng buộc, không phải vì lỗi cần sửa. Assistant sửa test rồi chạy lại trên bản `9505113` để xác nhận chúng đỏ đúng lý do. Script trình duyệt ban đầu dùng giờ thật nên lab mẫu đã đóng, sửa script, không đổi sản phẩm.
+- **Checks** — Kết quả đầy đủ ở VUONG.md.
+- **By hand** — Vượng chọn phạm vi sáu điểm. Chưa ghi nhận Vượng tự đọc diff.
+
+## 02/01/2027 · Ca khoảng trắng trong raw string
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu xem phản hồi mới của Phúc, hỏi rõ ca lỗi rồi cho sửa và đẩy lên.
+- **Assistant làm sai** — Bản sửa raw string trước chỉ chặn việc đổi escape, vẫn cắt khoảng trắng hai đầu trước khi so. Phúc phát hiện.
+- **Changed** — So chính xác khoảng trắng đầu dòng khi dòng bắt đầu bên trong raw string. Chi tiết ở [VUONG.md](VUONG.md).
+- **Rejected** — Không siết thụt đầu dòng của code thường, vì sẽ đổi `violation` đúng thành `unsure`. Không so khoảng trắng cuối dòng, vì prompt không gửi phần đó.
+- **By hand** — Vượng quyết định sửa sau khi nghe giải thích. Chưa ghi nhận Vượng tự đọc diff.
+
+## 02/01/2027 · Tự rà lại toàn PR
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng thấy PR bị yêu cầu sửa nhiều lần, yêu cầu rà lại các mục xem còn lỗi không, rồi cho sửa và đẩy lên.
+- **Assistant phát hiện** — G2 còn sót chuỗi nối dòng, bài kẹt `failed` khi TA xóa ràng buộc đang soát lỗi, và test web trên Windows vẫn có lượt timeout.
+- **Assistant làm sai** — Hai lần sửa G2 trước chỉ xử lý đúng ca được báo, không tìm ca cùng loại. Lúc đầu nói timeout web không do máy tải nặng, sau khi so thời gian các lượt thì rút lại, vì cả lượt đó chạy chậm gấp đôi.
+- **Changed** — Chi tiết ở [VUONG.md](VUONG.md).
+- **Rejected** — Không tăng ngưỡng 5 giây và không bỏ assertion để test web đạt.
+- **By hand** — Vượng yêu cầu rà lại và quyết định sửa. Sau khi bản `fd1902e` được đẩy lên, Vượng xác nhận đã tự đọc xong diff (02/01/2027). Các mục trước ghi "chưa ghi nhận" là đúng tại thời điểm viết.
+
+## 02/01/2027 · Review PR 190 và câu hết ngân sách
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu review PR 190 của Phúc, sau đó cho đăng review Approve và sửa câu dịch ở PR này.
+- **Assistant phát hiện** — Câu `cost_cap` mới của PR 190 không khớp bộ dịch ở màn hình TA. Chỉ lộ khi gộp hai PR.
+- **Changed** — `web/src/features/ta-lab/review-item.tsx` nhận cả câu cũ và câu mới, thêm một ca test.
+- **Assistant làm sai** — Script đo khoản giữ chỗ lỗi vài lần vì dữ liệu giả sai định dạng, sửa xong mới lấy số.
+- **Checks** — Chi tiết ở [VUONG.md](VUONG.md).
+- **By hand** — Vượng quyết định Approve và sửa. Sau khi bản `98ad2ea` được đẩy lên, Vượng xác nhận đã tự đọc xong diff (02/01/2027).
+
+## 02/01/2027 · Timeout test web sau review của Vỹ
+
+- **Tool** — Claude Code (Claude Opus 5.6), cùng môi trường ở trên.
+- **Asked for** — Vượng yêu cầu xem hai góp ý không chặn merge có sửa được không, sau đó cho sửa, test lại và merge nếu đạt.
+- **Assistant phát hiện** — Lần tải đầu của thư viện hiệu ứng ở trang đăng nhập tràn sang test kế tiếp.
+- **Changed** — Tải sẵn thư viện trước khi test chạy.
+- **Rejected** — Không tăng ngưỡng 5 giây. Không chỉnh prompt cho bài `unsure` của dev set.
+- **Checks** — Chi tiết ở [VUONG.md](VUONG.md).
+- **By hand** — Vượng quyết định sửa và merge. Chưa ghi nhận Vượng tự đọc diff của lần sửa này.

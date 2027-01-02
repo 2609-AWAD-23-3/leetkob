@@ -16,7 +16,7 @@ const hints: Readonly<Partial<Record<string, string>>> = {
   'submission-not-counted': 'Chỉ khiếu nại hoặc chỉnh điểm bài được tính.',
   'appeal-already-decided': 'Tải lại để xem quyết định hiện tại.',
   'pending-reviews':
-    'Quyết định pass hoặc violation cho các mục “Chưa quyết định” rồi Publish lại.',
+    'Mở tab Review queue. Bài chấm lỗi thì bấm “Chấm lại”. Mục “Chưa quyết định” thì chọn pass hoặc violation. Xong hết rồi Publish lại.',
   network: 'Kiểm tra mạng rồi bấm Thử lại.',
 };
 /** Gợi ý một dòng theo slug, dùng chung cho alert và trang lỗi toàn trang. */

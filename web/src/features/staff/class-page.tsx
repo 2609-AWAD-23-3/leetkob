@@ -171,9 +171,24 @@ const labColumns: readonly Column<LabSummary>[] = [
     id: 'title',
     label: 'Lab',
     cell: ({ id, title }) => (
-      <Link className="font-semibold hover:underline" to={`/labs/${enc(id)}`}>
+      <Link
+        className="inline-block min-w-20 font-semibold wrap-anywhere hover:underline"
+        to={`/labs/${enc(id)}`}
+      >
         {title}
       </Link>
+    ),
+  },
+  {
+    id: 'deadline',
+    label: 'Hạn nộp',
+    cell: ({ opensAt, deadline, phase }) => (
+      <span className="flex flex-col items-start">
+        <DeadlineHint deadline={deadline} phase={phase} />
+        <span className="pb-1 text-xs text-muted-foreground">
+          Mở <Timestamp iso={opensAt} precision="minute" />
+        </span>
+      </span>
     ),
   },
   {
@@ -181,18 +196,6 @@ const labColumns: readonly Column<LabSummary>[] = [
     label: 'Trạng thái',
     cell: ({ phase, deadline }) => (
       <PhaseBadge phase={phase} deadline={deadline} />
-    ),
-  },
-  {
-    id: 'opensAt',
-    label: 'Mở nhận bài',
-    cell: ({ opensAt }) => <Timestamp iso={opensAt} />,
-  },
-  {
-    id: 'deadline',
-    label: 'Hạn nộp',
-    cell: ({ deadline, phase }) => (
-      <DeadlineHint deadline={deadline} phase={phase} />
     ),
   },
 ];

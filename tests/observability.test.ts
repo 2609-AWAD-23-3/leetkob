@@ -546,6 +546,160 @@ test('structured logger redacts secrets, code, prompts, and student PII', async 
   }
 });
 
+test('recovered and rechecked work adds no second SLO sample and starts its wait again', async () => {
+  let now = new Date('2026-11-05T12:00:00.000Z');
+  const { store } = createInMemoryStore({
+    seed: createStoreSeed(),
+    clock: () => now,
+  });
+  const samples = async (name: string) => {
+    metricExporter.reset();
+    await metricReader.forceFlush();
+    let count = 0;
+    for (const { scopeMetrics } of metricExporter.getMetrics())
+      for (const { metrics } of scopeMetrics)
+        for (const metric of metrics)
+          if (
+            metric.descriptor.name === name &&
+            metric.dataPointType === DataPointType.HISTOGRAM
+          )
+            for (const point of metric.dataPoints) count += point.value.count;
+    return count;
+  };
+  const latency = () => samples('leetkob_submission_result_latency_seconds');
+  const judgeTime = () => samples('leetkob_judge_duration_seconds');
+  let sandboxDown = true;
+  const worker = createQueueWorker({
+    store,
+    workerId: 'worker-reentry',
+    maxAttempts: 1,
+    logger: createLogger({
+      service: 'leetkob-worker',
+      destination: createLineBuffer().stream,
+    }),
+    judgeSubmission: async ({ lab }) => {
+      if (sandboxDown) throw new Error('sandbox down');
+      return {
+        verdict: 'AC',
+        tests: lab.tests.map((tc) => ({ testId: tc.id, verdict: 'AC' })),
+      };
+    },
+    evaluateSemanticConstraints: async (context, constraints) => ({
+      verdicts: constraints.map((c) => ({
+        submissionId: context.submission.id,
+        constraintId: c.id,
+        verdict: 'pass',
+        evidence: [],
+        unsureCause: null,
+        reason: null,
+        source: 'model',
+      })),
+      modelCalls: [],
+    }),
+  });
+  const runExpecting = async (outcome: string) => {
+    const step = await worker.runOnce();
+    assert.ok(step.processed);
+    assert.equal(step.outcome, outcome);
+  };
+  const { id } = await store.submit({
+    labId: 'lab-sort',
+    studentId: 'student-1',
+    code: 'int main() { return 0; }',
+  });
+
+  // The system failure is the one (bad) sample of this submission.
+  const before = await latency();
+  await runExpecting('failed');
+  assert.equal(await latency(), before + 1);
+
+  now = new Date('2026-11-05T13:00:00.000Z');
+  sandboxDown = false;
+  assert.equal(await store.requeue(id, null, 'ta-1'), true);
+  spanExporter.reset();
+  const judged = await judgeTime();
+  await runExpecting('completed');
+  assert.equal(await latency(), before + 1);
+  assert.equal(await judgeTime(), judged + 1);
+  await spanProcessor.forceFlush();
+  const wait = spanExporter
+    .getFinishedSpans()
+    .find((span) => span.name === 'queue.wait');
+  assert.ok(wait);
+  assert.equal(wait.startTime[0] * 1000, now.getTime());
+
+  // A constraint edit reuses the AC: no sandbox run, no new student wait.
+  const { content } = (await store.getLabContent('lab-sort'))!;
+  const edited = await store.editLabContent('lab-sort', 'ta-1', {
+    revision: 0,
+    content: {
+      ...content,
+      constraints: content.constraints.map((c) => ({ ...c, deduction: 0.5 })),
+    },
+  });
+  assert.equal(edited.kind, 'saved');
+  await runExpecting('completed');
+  assert.equal(await latency(), before + 1);
+  assert.equal(await judgeTime(), judged + 1);
+});
+
+test('work that fails because its last lease expired is one SLO sample, also after recovery', async () => {
+  let now = new Date('2026-11-05T12:00:00.000Z');
+  const { store } = createInMemoryStore({
+    seed: createStoreSeed(),
+    clock: () => now,
+  });
+  const samples = async () => {
+    metricExporter.reset();
+    await metricReader.forceFlush();
+    const count: Record<string, number> = { judged: 0, failed: 0 };
+    for (const { scopeMetrics } of metricExporter.getMetrics())
+      for (const { metrics } of scopeMetrics)
+        for (const metric of metrics)
+          if (
+            metric.descriptor.name ===
+              'leetkob_submission_result_latency_seconds' &&
+            metric.dataPointType === DataPointType.HISTOGRAM
+          )
+            for (const point of metric.dataPoints)
+              count[String(point.attributes['status'])]! += point.value.count;
+    return count;
+  };
+  const worker = createQueueWorker({
+    store,
+    workerId: 'worker-expired',
+    leaseMs: 1000,
+    maxAttempts: 1,
+    logger: createLogger({
+      service: 'leetkob-worker',
+      destination: createLineBuffer().stream,
+    }),
+    judgeSubmission: async ({ lab }) => ({
+      verdict: 'WA',
+      tests: lab.tests.map((tc) => ({ testId: tc.id, verdict: 'WA' })),
+    }),
+  });
+  const { id } = await store.submit({
+    labId: 'lab-sort',
+    studentId: 'student-1',
+    code: 'int main() { return 0; }',
+  });
+  const before = await samples();
+  // A crashed worker: claimed, then neither complete nor fail.
+  await store.claim({ workerId: 'crashed', leaseMs: 1000, maxAttempts: 1 });
+  now = new Date(now.getTime() + 1001);
+  assert.deepEqual(await worker.runOnce(), { processed: false });
+  assert.equal((await store.getSubmission(id))?.status, 'failed');
+  const expected = { ...before, failed: before['failed']! + 1 };
+  assert.deepEqual(await samples(), expected);
+
+  assert.equal(await store.requeue(id, null, 'ta-1'), true);
+  const step = await worker.runOnce();
+  assert.ok(step.processed);
+  assert.equal(step.outcome, 'completed');
+  assert.deepEqual(await samples(), expected);
+});
+
 test('ADR 0004 metrics are exported with SLO bucket le=60 and sub-5s latency buckets', async () => {
   const { store } = createInMemoryStore({
     seed: createStoreSeed(),

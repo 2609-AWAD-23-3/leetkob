@@ -584,3 +584,119 @@ test('G2 schema: lost escaping does not excuse any other difference, a wrong lin
     );
   }
 });
+
+test('G2 rejects a different but valid C++ literal even when it is one JSON decode away', () => {
+  for (const [source, quote] of [
+    [String.raw`std::cout << "\\n";`, String.raw`std::cout << "\n";`],
+    [String.raw`auto c = "\\t";`, String.raw`auto c = "\t";`],
+    [String.raw`auto c = "\\\\";`, String.raw`auto c = "\\";`],
+    [String.raw`auto c = "'\\'";`, String.raw`auto c = "'\'";`],
+    [String.raw`auto c = "\u0041";`, 'auto c = "A";'],
+  ]) {
+    const check = (text) =>
+      parse(
+        body([result('c1', 'violation', [ev(1, text)]), result('c2', 'pass')]),
+        { codeLines: [source] },
+      );
+    assertMismatch(check(quote));
+    assert.equal(byId(check(source), 'c1').verdict, 'violation');
+  }
+});
+
+test('G2 compares every line of a multi-line raw string exactly', () => {
+  const codeLines = [
+    'const char* a = R"x(first',
+    String.raw`col\tcol "\n"`,
+    String.raw`end\t)x"; auto b = "\t";`,
+    String.raw`auto c = "R"; auto d = "\t";`,
+  ];
+  const check = (line, text) =>
+    parse(
+      body([result('c1', 'violation', [ev(line, text)]), result('c2', 'pass')]),
+      { codeLines },
+    );
+  for (const line of [2, 3]) {
+    const source = codeLines[line - 1];
+    assertMismatch(check(line, source.replaceAll(String.raw`\t`, '\t')));
+    assert.equal(byId(check(line, source), 'c1').verdict, 'violation');
+  }
+  // After the raw string ends, a lost escape is still recognized.
+  assert.equal(
+    byId(check(4, 'auto c = "R"; auto d = "\t";'), 'c1').verdict,
+    'violation',
+  );
+});
+
+test('G2 keeps the leading whitespace of lines that start inside a raw string', () => {
+  const codeLines = [
+    '    auto s = R"(first',
+    '  middle  ',
+    '\tlast)"; auto t = R"(next',
+    '  end)";',
+    '    int x = 0;',
+  ];
+  const check = (line, text) =>
+    parse(
+      body([result('c1', 'violation', [ev(line, text)]), result('c2', 'pass')]),
+      { codeLines },
+    );
+  for (const [line, text] of [
+    [2, 'middle'],
+    [2, ' middle'],
+    [2, '\tmiddle'],
+    [3, 'last)"; auto t = R"(next'],
+    [3, '  last)"; auto t = R"(next'],
+    [4, 'end)";'],
+  ])
+    assertMismatch(check(line, text));
+  for (const [line, text] of [
+    ...codeLines.map((source, index) => [index + 1, source]),
+    // Indentation before the literal is not part of it.
+    [1, 'auto s = R"(first'],
+    [5, 'int x = 0;'],
+    // The prompt drops trailing whitespace, so the model cannot quote it.
+    [2, '  middle'],
+  ])
+    assert.equal(
+      byId(check(line, text), 'c1').verdict,
+      'violation',
+      `${line}: ${JSON.stringify(text)}`,
+    );
+});
+
+test('G2 keeps the leading whitespace of a string or char continued with a backslash', () => {
+  const codeLines = [
+    'auto s = "ab\\',
+    String.raw`   cd\n";`,
+    "int c = 'a\\",
+    "  b';",
+    '  int x = 0;',
+    '  call("a\\n", \\',
+    '    "b");',
+  ];
+  const check = (line, text) =>
+    parse(
+      body([result('c1', 'violation', [ev(line, text)]), result('c2', 'pass')]),
+      { codeLines },
+    );
+  for (const [line, text] of [
+    [2, String.raw`cd\n";`],
+    [2, '\tcd\\n";'],
+    [2, 'cd\n";'],
+    [4, "b';"],
+  ])
+    assertMismatch(check(line, text));
+  for (const [line, text] of [
+    ...codeLines.map((source, index) => [index + 1, source]),
+    // A lost escape is still recognized when the indentation is right.
+    [2, '   cd\n";'],
+    // Indentation between tokens is not part of a literal.
+    [5, 'int x = 0;'],
+    [7, '"b");'],
+  ])
+    assert.equal(
+      byId(check(line, text), 'c1').verdict,
+      'violation',
+      `${line}: ${JSON.stringify(text)}`,
+    );
+});

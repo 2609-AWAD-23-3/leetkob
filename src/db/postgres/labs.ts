@@ -11,6 +11,8 @@ import {
 import {
   changedLabFields,
   constraintsMayChange,
+  changedDeductionsAreCents,
+  constraintChanges,
   labContent,
   validateDeadlineExtension,
   validateLabContentEdit,
@@ -21,7 +23,13 @@ import {
   type StudentLabStatus,
 } from '../lab-store.js';
 import { scoreAfterDeductions } from '../mark-store.js';
-import { COUNTED_WINDOW_SQL, SUBMISSION_RECENCY_SQL } from './submissions.js';
+import { notifyRealtime, notifySubmissionChanged } from './realtime.js';
+import {
+  enqueueJob,
+  COUNTED_SUBMISSIONS_SQL,
+  COUNTED_WINDOW_SQL,
+  SUBMISSION_RECENCY_SQL,
+} from './submissions.js';
 import {
   copyNewLab,
   requireOpensBeforeDeadline,
@@ -189,6 +197,7 @@ export function createLabStore(ctx: PostgresContext): LabStore {
         const { rows } = await client.query<{
           revision: number;
           fields: LabContentChange['fields'];
+          constraint_changes: LabContentChange['constraintChanges'] | null;
           changed_at: Date;
           changed_by: string;
           display_name: string;
@@ -206,6 +215,9 @@ export function createLabStore(ctx: PostgresContext): LabStore {
           history: rows.map((row) => ({
             revision: row.revision,
             fields: row.fields,
+            ...(row.constraint_changes && {
+              constraintChanges: row.constraint_changes,
+            }),
             changedAt: isoRequired(row.changed_at),
             changedBy: { id: row.changed_by, displayName: row.display_name },
           })),
@@ -230,7 +242,7 @@ export function createLabStore(ctx: PostgresContext): LabStore {
         );
         if (!access.rowCount) return { kind: 'not-found' };
         const blockedBy = await contentBlock(client, labId);
-        if (blockedBy) return { kind: blockedBy };
+        if (blockedBy === 'published') return { kind: blockedBy };
         const { rows } = await client.query<{ revision: number }>(
           'SELECT revision FROM lab_content_changes WHERE lab_id = $1 ORDER BY revision DESC LIMIT 1',
           [labId],
@@ -239,6 +251,14 @@ export function createLabStore(ctx: PostgresContext): LabStore {
         if (revision !== input.revision) return { kind: 'stale' };
         const lab = (await getLab(client, labId))!;
         const fields = changedLabFields(lab, content);
+        if (
+          blockedBy === 'has-submissions' &&
+          fields.some((field) => field !== 'constraints')
+        )
+          return { kind: blockedBy };
+        const changes = constraintChanges(lab.constraints, content.constraints);
+        if (!changedDeductionsAreCents(changes))
+          return { kind: 'invalid-deduction' };
         if (fields.length === 0) return { kind: 'saved', revision };
         const changedAt = ctx.now();
         if (
@@ -257,6 +277,63 @@ export function createLabStore(ctx: PostgresContext): LabStore {
           ]);
           await insertLabTests(client, labId, content.tests);
         }
+        if (changes.length && blockedBy === 'has-submissions') {
+          // Lock jobs before submissions (same order as claim/fail). Any worker
+          // already reading an older version must lose its lease before we commit.
+          const pending = await client.query<{
+            submission_id: string;
+            enqueued_at: Date | null;
+            trace_context: string | null;
+          }>(
+            `UPDATE jobs j SET done=true,lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL
+ FROM submissions s WHERE j.submission_id=s.id AND s.lab_id=$1 AND NOT j.done
+ RETURNING j.submission_id, j.enqueued_at, j.trace_context`,
+            [labId],
+          );
+          const affected = changes.flatMap((c) =>
+            c.before ? [c.before.id] : [],
+          );
+          await client.query(
+            `DELETE FROM verdicts v USING submissions s
+ WHERE v.submission_id=s.id AND s.lab_id=$1 AND v.constraint_id=ANY($2::text[])`,
+            [labId, affected],
+          );
+          // Only the counted attempt is graded (FAQ-02), so a superseded AC one
+          // is not rechecked. Unfinished attempts still need their judge result.
+          // A failed recheck resumes on any edit, also when its rule is removed.
+          const updated = await client.query<{ id: string }>(
+            `UPDATE submissions SET status='queued'
+ WHERE lab_id=$1 AND (id=ANY($2::text[]) OR (($3 OR status='failed') AND judge_result->>'verdict'='AC'
+   AND id IN (SELECT id FROM (${COUNTED_SUBMISSIONS_SQL}) c))) RETURNING id`,
+            [
+              labId,
+              pending.rows.map((r) => r.submission_id),
+              changes.some((c) => c.after !== null),
+            ],
+          );
+          // Replacing an unfinished job keeps its wait and its trace back to the
+          // request that queued it; a recheck starts a new wait.
+          const replaced = new Map(
+            pending.rows.map((r) => [r.submission_id, r]),
+          );
+          for (const { id } of updated.rows) {
+            const old = replaced.get(id);
+            await enqueueJob(
+              client,
+              ctx,
+              id,
+              old?.trace_context,
+              undefined,
+              old ? (old.enqueued_at?.toISOString() ?? null) : changedAt,
+            );
+            await notifySubmissionChanged(client, id, ctx.realtimeChannel);
+          }
+          await notifyRealtime(
+            client,
+            { type: 'review', labId },
+            ctx.realtimeChannel,
+          );
+        }
         if (fields.includes('constraints')) {
           await client.query('DELETE FROM lab_constraints WHERE lab_id = $1', [
             labId,
@@ -267,9 +344,16 @@ export function createLabStore(ctx: PostgresContext): LabStore {
           labId,
         ]);
         await client.query(
-          `INSERT INTO lab_content_changes (lab_id, revision, fields, changed_at, changed_by)
-           VALUES ($1, $2, $3, $4, $5)`,
-          [labId, revision + 1, fields, changedAt, changedBy],
+          `INSERT INTO lab_content_changes (lab_id, revision, fields, changed_at, changed_by,constraint_changes)
+           VALUES ($1, $2, $3, $4, $5,$6)`,
+          [
+            labId,
+            revision + 1,
+            fields,
+            changedAt,
+            changedBy,
+            changes.length ? JSON.stringify(changes) : null,
+          ],
         );
         return { kind: 'saved', revision: revision + 1 };
       });

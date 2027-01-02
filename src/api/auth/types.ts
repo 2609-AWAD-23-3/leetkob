@@ -99,6 +99,7 @@ export type ProblemSlug =
   | 'invite-code-invalid'
   | 'student-has-submissions'
   | 'appeal-before-publish'
+  | 'submission-not-requeueable'
   | 'submission-not-found'
   | 'appeal-already-exists'
   | 'appeal-window-closed'

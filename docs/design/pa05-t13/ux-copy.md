@@ -41,7 +41,7 @@ Các slug lấy từ `docs/contract/*.md` trên `develop` và các contract PA05
 | `appeal-already-decided` | 409 | Khiếu nại này đã được quyết định trước đó | Tải lại để xem quyết định hiện tại. | TA quyết định khiếu nại (hai TA cùng lúc) |
 | `lab-not-published` | 409 | Lab chưa công bố, chưa thể chỉnh điểm | — | Chỉnh điểm |
 | `before-deadline` | 409 | Chưa tới hạn nộp, chưa thể Publish | Hạn nộp: `<deadline>`. | Publish |
-| `pending-reviews` | 409 | Còn `<pendingCount>` mục chưa review, chưa thể Publish | Quyết định `pass` hoặc `violation` cho các mục "Chưa quyết định" rồi Publish lại. | Publish |
+| `pending-reviews` | 409 | Còn `<pendingCount>` mục chưa review, chưa thể Publish | Mở tab Review queue. Bài chấm lỗi thì bấm "Chấm lại". Mục "Chưa quyết định" thì chọn `pass` hoặc `violation`. Xong hết rồi Publish lại. | Publish |
 | slug khác | bất kỳ | Có lỗi không mong đợi | Hiện slug và HTTP status. | — |
 | mất mạng | — | Không kết nối được máy chủ | Kiểm tra mạng rồi bấm Thử lại. | Mọi trang |
 

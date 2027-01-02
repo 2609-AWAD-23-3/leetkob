@@ -15,6 +15,7 @@ import {
   type User,
 } from '../../shared/domain/index.js';
 import { normalizeUsername } from '../../shared/accounts.js';
+import type { SubmissionRequeue } from '../submission-store.js';
 import type { Publication } from '../types.js';
 import type { ReviewSample } from '../review-sampling.js';
 import type { RealtimeNotice } from '../realtime-store.js';
@@ -54,6 +55,7 @@ export interface StoredSubmission extends Submission {
 }
 
 export interface StoredJob extends Job {
+  requeueAudit?: SubmissionRequeue;
   done: boolean;
 }
 
@@ -272,7 +274,7 @@ export function toSubmission(stored: StoredSubmission): Submission {
 }
 
 export function toJob(stored: StoredJob): Job {
-  const { done: _done, ...job } = stored;
+  const { done: _done, requeueAudit: _audit, ...job } = stored;
   return clone(job);
 }
 

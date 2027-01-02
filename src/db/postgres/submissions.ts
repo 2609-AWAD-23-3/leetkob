@@ -74,11 +74,46 @@ export async function enqueueJob(
   ctx: PostgresContext,
   submissionId: string,
   traceContext: string | null = null,
+  requestedBy?: string,
+  enqueuedAt: string | null = null,
 ): Promise<void> {
   await db.query(
-    'INSERT INTO jobs (id, submission_id, trace_context) VALUES ($1, $2, $3)',
-    [ctx.newId(), submissionId, traceContext ?? null],
+    'INSERT INTO jobs (id, submission_id, trace_context,requeued_by,requeued_at,enqueued_at) VALUES ($1,$2,$3,$4,$5,$6)',
+    [
+      ctx.newId(),
+      submissionId,
+      traceContext ?? null,
+      requestedBy ?? null,
+      requestedBy === undefined ? null : enqueuedAt,
+      enqueuedAt,
+    ],
   );
+}
+
+// Takes the lab lock that serializes Publish. False once published, or when the
+// requester is not a TA of the class: membership can change between HTTP
+// authorization and taking the lock.
+async function lockForRequeue(
+  client: Queryable,
+  labId: string,
+  requestedBy: string | undefined,
+): Promise<boolean> {
+  await client.query('SELECT 1 FROM labs WHERE id = $1 FOR UPDATE', [labId]);
+  const published = await client.query(
+    'SELECT 1 FROM publications WHERE lab_id = $1',
+    [labId],
+  );
+  if (published.rowCount) return false;
+  if (requestedBy === undefined) return true;
+  const access = await client.query(
+    `SELECT 1 FROM labs l
+     JOIN class_memberships m ON m.class_id=l.class_id
+     JOIN users u ON u.id=m.user_id
+     WHERE l.id=$1 AND m.user_id=$2 AND m.role='TA' AND u.role='TA'
+     FOR SHARE OF m,u`,
+    [labId, requestedBy],
+  );
+  return Boolean(access.rowCount);
 }
 
 export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
@@ -337,7 +372,48 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
       return rows.map(toSubmission);
     },
 
-    async requeue(submissionId, traceContext = null) {
+    async listSubmissionRequeues(submissionId) {
+      await ctx.ready;
+      const { rows } = await pool.query<{
+        requeued_by: string;
+        requeued_at: Date;
+      }>(
+        'SELECT requeued_by,requeued_at FROM jobs WHERE submission_id=$1 AND requeued_by IS NOT NULL ORDER BY seq',
+        [submissionId],
+      );
+      return rows.map((row) => ({
+        requestedBy: row.requeued_by,
+        requestedAt: isoRequired(row.requeued_at),
+      }));
+    },
+
+    async listLabRequeues(labId) {
+      await ctx.ready;
+      const { rows } = await pool.query<{
+        submission_id: string;
+        student_id: string;
+        requeued_by: string;
+        display_name: string;
+        requeued_at: Date;
+      }>(
+        `SELECT j.submission_id, s.student_id, j.requeued_by, u.display_name, j.requeued_at
+         FROM jobs j
+         JOIN submissions s ON s.id = j.submission_id
+         JOIN users u ON u.id = j.requeued_by
+         WHERE s.lab_id = $1 AND j.requeued_by IS NOT NULL
+         ORDER BY j.seq DESC`,
+        [labId],
+      );
+      return rows.map((row) => ({
+        submissionId: row.submission_id,
+        studentId: row.student_id,
+        requestedBy: row.requeued_by,
+        requestedByDisplayName: row.display_name,
+        requestedAt: isoRequired(row.requeued_at),
+      }));
+    },
+
+    async requeue(submissionId, traceContext = null, requestedBy) {
       await ctx.ready;
       return transaction(pool, async (client) => {
         const row = (
@@ -347,16 +423,7 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
           )
         ).rows[0];
         if (!row) return false;
-        await client.query('SELECT 1 FROM labs WHERE id = $1 FOR UPDATE', [
-          row.lab_id,
-        ]);
-        if (
-          (
-            await client.query('SELECT 1 FROM publications WHERE lab_id = $1', [
-              row.lab_id,
-            ])
-          ).rowCount
-        )
+        if (!(await lockForRequeue(client, row.lab_id, requestedBy)))
           return false;
         const updated = await client.query(
           `UPDATE submissions SET status = 'queued'
@@ -364,13 +431,43 @@ export function createSubmissionStore(ctx: PostgresContext): SubmissionStore {
           [submissionId],
         );
         if (!updated.rowCount) return false;
-        await enqueueJob(client, ctx, submissionId, traceContext ?? null);
+        await enqueueJob(
+          client,
+          ctx,
+          submissionId,
+          traceContext,
+          requestedBy,
+          ctx.now(),
+        );
         await notifySubmissionChanged(
           client,
           submissionId,
           ctx.realtimeChannel,
         );
         return true;
+      });
+    },
+
+    async requeueFailed(labId, requestedBy, traceContext = null) {
+      await ctx.ready;
+      return transaction(pool, async (client) => {
+        if (!(await lockForRequeue(client, labId, requestedBy))) return [];
+        const { rows } = await client.query<{ id: string; seq: string }>(
+          `UPDATE submissions SET status = 'queued'
+           WHERE lab_id = $1 AND status = 'failed'
+             AND id IN (SELECT id FROM (${COUNTED_SUBMISSIONS_SQL}) c)
+           RETURNING id, seq`,
+          [labId],
+        );
+        const now = ctx.now();
+        const ids = rows
+          .sort((a, b) => Number(a.seq) - Number(b.seq))
+          .map(({ id }) => id);
+        for (const id of ids) {
+          await enqueueJob(client, ctx, id, traceContext, requestedBy, now);
+          await notifySubmissionChanged(client, id, ctx.realtimeChannel);
+        }
+        return ids;
       });
     },
   };

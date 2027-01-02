@@ -45,13 +45,15 @@ Máy chạy là VM 2 vCPU, 4 GiB đã chạy Postgres, API, worker, sandbox và 
 | Model spend so với cap | `leetkob_lab_model_spend_usd{lab_id}`, `leetkob_lab_model_cap_usd{lab_id}` |
 | SLO | `leetkob_submission_result_latency_seconds` (histogram, từ `submittedAt` tới `judged`/`failed`) |
 
+Bổ sung PA06-T04: mỗi bài là một mẫu SLO. Bài vào lại hàng đợi do TA chấm lại hoặc soát lại ràng buộc không thêm mẫu. Tuổi job và `queue.wait` của lượt đó tính từ lúc vào lại. Bài nộp lần đầu không đổi.
+
 Dashboard lưu dạng JSON trong repo (`ops/grafana/`) để review được.
 
 **Quyền cho người chấm:** một user Viewer tạo riêng cho việc chấm, ghi trong `ACCESS.md` (không commit). Kiểm số user gói free cho phép khi dựng.
 
 ## SLO và alert
 
-- **SLI:** tỷ lệ submission có judge result cuối (`judged`) trong vòng 60 giây kể từ lúc server nhận bài. Bài `failed` tính là xấu.
+- **SLI:** tỷ lệ submission có judge result cuối (`judged`) trong vòng 60 giây kể từ lúc server nhận bài. Bài `failed` tính là xấu, kể cả khi worker dừng đột ngột và lượt claim sau kết thúc bài vì hết lease.
 - **SLO:** 95% trên cửa sổ 7 ngày.
 - **Mốc đo:** worker ghi `judged` sau khi evaluator chạy xong và kết quả được lưu. Thời gian tính từ lúc server nhận bài, gồm chờ queue, sandbox, luật cứng và model nếu có gọi. Verdict ràng buộc chỉ hiện cho sinh viên sau Publish (FAQ-08). Mốc 60 giây là ngưỡng phản hồi nhóm dùng để phát hiện tình trạng chờ chấm kéo dài.
 - **Alert `SubmissionResultSLOBurn`:** trong 10 phút gần nhất có ít nhất 5 submission và dưới 95% đạt judge result trong 60 giây; giữ 2 phút trước khi fire. Gửi email cho cả nhóm. Lịch sử alert của Grafana là evidence cho tiêu chí 3 và có thể cho post-mortem (T09).

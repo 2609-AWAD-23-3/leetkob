@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { readToken, saveToken } from '@/api';
 import type {
   Appeal,
@@ -269,8 +269,14 @@ function at(path: string) {
 const body = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as Record<string, unknown>;
 
+// The login page loads this animation library after a password change. Its first
+// load blocks the thread and spills into the next test, so load it up front.
+beforeAll(async () => {
+  await import('@/features/auth/login-motion');
+});
+
 it.each(['student', 'TA'] as const)(
-  'tài khoản %s: cập nhật hồ sơ và đăng nhập lại sau khi đổi mật khẩu',
+  'tài khoản %s: cập nhật hồ sơ',
   async (role) => {
     let profile: OwnProfile = {
       id: 'u1',
@@ -279,7 +285,6 @@ it.each(['student', 'TA'] as const)(
       role,
       email: 'old@example.test',
     };
-    let passwordAttempts = 0;
     const { sent } = signedIn(role, {
       'GET /auth/me': () => Response.json({ user: profile, memberships: [] }),
       'PATCH /auth/me': (init) => {
@@ -292,6 +297,34 @@ it.each(['student', 'TA'] as const)(
         };
         return Response.json({ user: profile });
       },
+    });
+    at('/account');
+    await screen.findByRole('heading', { name: 'Tài khoản của tôi' });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sửa thông tin' }));
+    const edit = await screen.findByRole('dialog', {
+      name: 'Sửa thông tin cá nhân',
+    });
+    const name = within(edit).getByLabelText('Tên hiển thị');
+    const email = within(edit).getByLabelText(/Email liên hệ/);
+    fireEvent.change(name, { target: { value: 'Tên mới' } });
+    fireEvent.change(email, { target: { value: '' } });
+    await user.click(
+      within(edit).getByRole('button', { name: 'Lưu thông tin' }),
+    );
+    expect(
+      await screen.findByText('Tên mới', { selector: 'dd' }),
+    ).toBeVisible();
+    expect(screen.getByText('Chưa có')).toBeVisible();
+    expect(sent('PATCH', '/auth/me')).toHaveLength(1);
+  },
+);
+
+it.each(['student', 'TA'] as const)(
+  'tài khoản %s: đăng nhập lại sau khi đổi mật khẩu',
+  async (role) => {
+    let passwordAttempts = 0;
+    const { sent } = signedIn(role, {
       'POST /auth/change-password': (init) => {
         expect(body(init)).toEqual({
           currentPassword: 'current test password',
@@ -305,44 +338,26 @@ it.each(['student', 'TA'] as const)(
     at('/account');
     await screen.findByRole('heading', { name: 'Tài khoản của tôi' });
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Sửa thông tin' }));
-    const edit = await screen.findByRole('dialog', {
-      name: 'Sửa thông tin cá nhân',
-    });
-    const name = within(edit).getByLabelText('Tên hiển thị');
-    const email = within(edit).getByLabelText(/Email liên hệ/);
-    await user.clear(name);
-    await user.type(name, 'Tên mới');
-    await user.clear(email);
-    await user.click(
-      within(edit).getByRole('button', { name: 'Lưu thông tin' }),
-    );
-    expect(
-      await screen.findByText('Tên mới', { selector: 'dd' }),
-    ).toBeVisible();
-    expect(screen.getByText('Chưa có')).toBeVisible();
-    expect(sent('PATCH', '/auth/me')).toHaveLength(1);
-
     await user.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
     const change = await screen.findByRole('dialog', { name: 'Đổi mật khẩu' });
-    await user.type(
-      within(change).getByLabelText('Mật khẩu hiện tại'),
-      'current test password',
-    );
-    await user.type(
+    fireEvent.change(within(change).getByLabelText('Mật khẩu hiện tại'), {
+      target: { value: 'current test password' },
+    });
+    fireEvent.change(
       within(change).getByLabelText('Mật khẩu mới', { exact: true }),
-      'new test password 123',
+      { target: { value: 'new test password 123' } },
     );
     const confirmation = within(change).getByLabelText('Nhập lại mật khẩu mới');
-    await user.type(confirmation, 'does not match');
+    fireEvent.change(confirmation, { target: { value: 'does not match' } });
     const save = within(change).getByRole('button', { name: 'Lưu mật khẩu' });
     await user.click(save);
     expect(
       await within(change).findByText('Mật khẩu xác nhận chưa khớp.'),
     ).toBeVisible();
     expect(sent('POST', '/auth/change-password')).toHaveLength(0);
-    await user.clear(confirmation);
-    await user.type(confirmation, 'new test password 123');
+    fireEvent.change(confirmation, {
+      target: { value: 'new test password 123' },
+    });
     await user.click(save);
     expect(
       await within(change).findByText('Mật khẩu hiện tại không đúng.'),
@@ -535,6 +550,47 @@ it('đề bài: sửa nội dung lab, cập nhật bản đọc và hiện lịc
   ]);
 });
 
+it('đề bài: mức trừ cũ quá hai chữ số không chặn việc sửa ràng buộc khác', async () => {
+  const path = '/labs/lab-1/content';
+  const constraints = [
+    { id: 'C1', text: 'Ràng buộc cũ', deduction: 0.004 },
+    { id: 'C2', text: 'Ràng buộc mới', deduction: 3 },
+  ];
+  const { sent } = signedIn('TA', {
+    [`GET ${path}`]: () =>
+      Response.json({
+        content: { statement: lab.statement, tests: lab.tests, constraints },
+        revision: 0,
+        blockedBy: 'has-submissions',
+        constraintsLimited: true,
+        history: [],
+      }),
+    [`PATCH ${path}`]: () => Response.json({ revision: 1 }),
+  });
+  at('/labs/lab-1/statement');
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: /^Sửa/ }, { timeout: 3500 }),
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  const [old, current] = dialog.getAllByLabelText('Mức trừ');
+  const save = dialog.getByRole('button', { name: /^Lưu/ });
+  fireEvent.change(old!, { target: { value: '0.003' } });
+  await user.click(save);
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'tối đa hai chữ số thập phân',
+  );
+  expect(sent('PATCH', path)).toHaveLength(0);
+  fireEvent.change(old!, { target: { value: '0.004' } });
+  fireEvent.change(current!, { target: { value: '2.5' } });
+  await user.click(save);
+  await waitFor(() => expect(sent('PATCH', path)).toHaveLength(1));
+  expect(body(sent('PATCH', path)[0]?.[1]).constraints).toEqual([
+    constraints[0],
+    { ...constraints[1], deduction: 2.5 },
+  ]);
+});
+
 it('đề bài: bài nộp đến trong lúc sửa lab giữ bản nhập và giải thích vì sao không lưu được', async () => {
   const path = '/labs/lab-1/content';
   const tests = Array.from({ length: 12 }, (_, index) => ({
@@ -583,7 +639,9 @@ it('đề bài: bài nộp đến trong lúc sửa lab giữ bản nhập và gi
   const save = dialog.getByRole('button', { name: 'Lưu nội dung' });
   await user.click(save);
   const alert = await dialog.findByRole('alert');
-  expect(alert).toHaveTextContent('Lab đã có bài nộp. Bạn chỉ có thể gia hạn.');
+  expect(alert).toHaveTextContent(
+    'Lab đã có bài nộp. Đề bài và test đã khóa. Bạn vẫn có thể sửa ràng buộc theo giới hạn.',
+  );
   expect(save.closest('footer')).not.toBeNull();
   expect(save.closest('footer')).toContainElement(alert);
   expect(alert).toBeVisible();
@@ -591,9 +649,14 @@ it('đề bài: bài nộp đến trong lúc sửa lab giữ bản nhập và gi
   expect(finalOutput).toHaveValue('Đáp án TA vừa nhập\n');
   await user.click(dialog.getByRole('button', { name: 'Huỷ' }));
   expect(
-    await screen.findByText('Lab đã có bài nộp. Bạn chỉ có thể gia hạn.'),
+    await screen.findByText(
+      'Lab đã có bài nộp. Đề bài và test đã khóa. Bạn vẫn có thể sửa ràng buộc theo giới hạn.',
+    ),
   ).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Sửa nội dung' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Sửa nội dung' }));
+  expect(
+    within(await screen.findByRole('dialog')).getByLabelText('Đề bài'),
+  ).toBeDisabled();
   expect(sent('PATCH', path)).toHaveLength(1);
   expect(body(sent('PATCH', path)[0]?.[1])).toMatchObject({
     statement: 'Bản nhập của TA',
@@ -1147,24 +1210,37 @@ it('TA tạo lab: đổi giờ Việt Nam sang UTC, gửi Idempotency-Key, giữ
   );
   expect(sent('POST', '/classes/lop-1/labs')).toHaveLength(0);
 
-  await user.type(screen.getByLabelText('Tên lab'), 'Lab mới');
-  await user.type(screen.getByLabelText('Đề bài'), 'Đề bài.');
+  fireEvent.change(screen.getByLabelText('Tên lab'), {
+    target: { value: 'Lab mới' },
+  });
+  fireEvent.change(screen.getByLabelText('Đề bài'), {
+    target: { value: 'Đề bài.' },
+  });
   fireEvent.change(screen.getByLabelText('Mở nhận bài (không bắt buộc)'), {
     target: { value: '2030-01-01T07:00' },
   });
   fireEvent.change(screen.getByLabelText('Hạn nộp'), {
     target: { value: '2030-01-31T23:59' },
   });
-  await user.clear(screen.getByLabelText('Cost cap mô hình (USD)'));
-  await user.type(screen.getByLabelText('Cost cap mô hình (USD)'), '0.5');
-  await user.type(screen.getByLabelText('Input'), '2 3');
-  await user.type(screen.getByLabelText('Output mong đợi'), '5');
+  fireEvent.change(screen.getByLabelText('Cost cap mô hình (USD)'), {
+    target: { value: '0.5' },
+  });
+  fireEvent.change(screen.getByLabelText('Input'), {
+    target: { value: '2 3' },
+  });
+  fireEvent.change(screen.getByLabelText('Output mong đợi'), {
+    target: { value: '5' },
+  });
   await user.click(screen.getByRole('button', { name: 'Thêm ràng buộc' }));
-  await user.type(
-    screen.getByLabelText('Nội dung'),
-    'Không dùng biến toàn cục.',
-  );
-  await user.type(screen.getByLabelText('Mức trừ'), '2');
+  fireEvent.change(screen.getByLabelText('Nội dung'), {
+    target: { value: 'Không dùng biến toàn cục.' },
+  });
+  const deduction = screen.getByLabelText('Mức trừ');
+  expect(deduction).toHaveAttribute('step', '0.01');
+  fireEvent.change(deduction, { target: { value: '0.004' } });
+  await user.click(screen.getByRole('button', { name: 'Tạo lab' }));
+  expect(sent('POST', '/classes/lop-1/labs')).toHaveLength(0);
+  fireEvent.change(deduction, { target: { value: '2' } });
   await user.click(screen.getByRole('button', { name: 'Tạo lab' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('(internal)');
   await user.click(screen.getByRole('button', { name: 'Tạo lab' }));
@@ -1201,8 +1277,12 @@ it('TA tạo lab bằng tệp tests: gửi multipart với phần lab và testsF
   });
   at('/classes/lop-1/labs/new');
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText('Tên lab'), 'Lab tệp');
-  await user.type(screen.getByLabelText('Đề bài'), 'Đề.');
+  fireEvent.change(await screen.findByLabelText('Tên lab'), {
+    target: { value: 'Lab tệp' },
+  });
+  fireEvent.change(screen.getByLabelText('Đề bài'), {
+    target: { value: 'Đề.' },
+  });
   fireEvent.change(screen.getByLabelText('Hạn nộp'), {
     target: { value: '2030-01-31T23:59' },
   });
@@ -1253,7 +1333,53 @@ it('review queue: tên sinh viên, lọc, Publish bị từ chối hiện số m
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(
     'Còn 2 mục chưa chấm hoặc chưa review, chưa thể Publish (pending-reviews)',
   );
+  expect(within(dialog).getByRole('alert')).toHaveTextContent(
+    'Bài chấm lỗi thì bấm “Chấm lại”',
+  );
   expect(sent('POST', '/labs/lab-1/publish')).toHaveLength(1);
+});
+
+it.each([
+  [
+    'hết ngân sách hiện bằng tiếng Việt',
+    'cost_cap',
+    'Lab model cost cap reached ($0.998400 spent, $0.001600 reserved of $1.000000 cap); semantic evaluation skipped for TA review.',
+    'Lab đã hết ngân sách gọi model: đã dùng 0,9984 USD, đang giữ chỗ 0,0016 USD, giới hạn 1 USD. Model chưa xét ràng buộc này, TA cần tự xem code.',
+  ],
+  [
+    'hết ngân sách có thêm khoản lượt này cần',
+    'cost_cap',
+    'Lab model cost cap reached ($0.998400 spent, $0.000000 already reserved, $0.007604 needed of $1.000000 cap); semantic evaluation skipped for TA review.',
+    'Lab đã hết ngân sách gọi model: đã dùng 0,9984 USD, đang giữ chỗ 0 USD, lượt này cần giữ 0,007604 USD, giới hạn 1 USD. Model chưa xét ràng buộc này, TA cần tự xem code.',
+  ],
+  [
+    'lời của model giữ nguyên dù chép câu hệ thống',
+    'model_unsure',
+    'Lab model cost cap reached ($0.998400 spent, $0.001600 reserved of $1.000000 cap); semantic evaluation skipped for TA review.',
+    'Lab model cost cap reached ($0.998400 spent, $0.001600 reserved of $1.000000 cap); semantic evaluation skipped for TA review.',
+  ],
+  [
+    'câu không đúng mẫu giữ nguyên',
+    'cost_cap',
+    'Budget lease was lost.',
+    'Budget lease was lost.',
+  ],
+])('lý do của pipeline: %s', async (_name, unsureCause, reason, shown) => {
+  signedIn('TA', {
+    'GET /review-items/item-1': () =>
+      Response.json({
+        item: item({
+          verdict: 'unsure',
+          source: 'model',
+          evidence: [],
+          unsureCause,
+          reason,
+        }),
+        code,
+      }),
+  });
+  at('/review-items/item-1');
+  expect(await screen.findByText(shown)).toBeVisible();
 });
 
 it('TA realtime: cập nhật Review queue theo lô, giữ bộ lọc và dùng focus để tải lại sau lỗi', async ({
@@ -2313,4 +2439,147 @@ it('chỉnh điểm trước Publish: không có nút, báo chỉnh được sau
   expect(
     screen.queryByRole('button', { name: 'Chỉnh điểm' }),
   ).not.toBeInTheDocument();
+});
+
+it('TA chỉ chấm lại bài failed, khóa gửi trùng và tải lại hàng chờ', async () => {
+  const path = '/submissions/sub-failed/requeue';
+  let finish!: () => void;
+  let queued = false;
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () =>
+      Response.json({
+        ...queue(),
+        blockers: [
+          {
+            kind: queued ? 'queued' : 'failed',
+            submissionId: 'sub-failed',
+            studentId: 's1',
+          },
+          { kind: 'judging', submissionId: 'sub-busy', studentId: 's2' },
+          {
+            kind: 'missing-verdict',
+            submissionId: 'sub-missing',
+            studentId: 's2',
+            constraintId: 'C1',
+          },
+        ],
+      }),
+    ['POST ' + path]: () =>
+      new Promise<Response>((resolve) => {
+        finish = () => {
+          queued = true;
+          resolve(
+            Response.json(
+              { submissionId: 'sub-failed', status: 'queued' },
+              { status: 202 },
+            ),
+          );
+        };
+      }),
+  });
+  at('/labs/lab-1');
+  const user = userEvent.setup();
+  await user.click(await screen.findByText('Mục đang chặn Publish (3)'));
+  const retry = screen.getByRole('button', { name: /Chấm lại bài của/ });
+  await user.click(retry);
+  expect(screen.getByText(/thời điểm nộp được giữ nguyên/)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Huỷ' }));
+  expect(sent('POST', path)).toHaveLength(0);
+  await user.click(retry);
+  await user.click(screen.getByRole('button', { name: 'Xác nhận chấm lại' }));
+  expect(
+    screen.getByRole('button', { name: /Đang đưa vào hàng đợi/ }),
+  ).toBeDisabled();
+  expect(sent('POST', path)).toHaveLength(1);
+  expect(sent('POST', path)[0]?.[1]?.body).toBeUndefined();
+  await act(async () => finish());
+  expect(await screen.findByText(/Đang chờ chấm/)).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /Chấm lại bài của/ }),
+  ).not.toBeInTheDocument();
+});
+it('TA chấm lại mọi bài lỗi một lượt và xem lịch sử chấm lại', async () => {
+  const bulk = '/labs/lab-1/submissions/requeue-failed';
+  const list = '/labs/lab-1/submissions/requeues';
+  let queued = false;
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () =>
+      Response.json({
+        ...queue(),
+        blockers: ['s1', 's2'].map((studentId) => ({
+          kind: queued ? 'queued' : 'failed',
+          submissionId: 'failed-' + studentId,
+          studentId,
+        })),
+      }),
+    ['GET ' + list]: () =>
+      Response.json({
+        requeues: queued
+          ? [
+              {
+                submissionId: 'failed-s2',
+                studentId: 's2',
+                requestedBy: 'u1',
+                requestedByDisplayName: 'Trợ giảng Mai',
+                requestedAt: '2026-12-02T01:00:00.000Z',
+              },
+            ]
+          : [],
+      }),
+    ['POST ' + bulk]: () => {
+      queued = true;
+      return Response.json(
+        { submissionIds: ['failed-s1', 'failed-s2'], status: 'queued' },
+        { status: 202 },
+      );
+    },
+  });
+  at('/labs/lab-1');
+  const user = userEvent.setup();
+  await user.click(await screen.findByText('Mục đang chặn Publish (2)'));
+  expect(sent('GET', list)).toHaveLength(0);
+  await user.click(
+    screen.getByRole('button', { name: 'Xem lịch sử chấm lại' }),
+  );
+  expect(
+    await screen.findByText('Chưa có bài nào được TA cho chấm lại.'),
+  ).toBeVisible();
+
+  await user.click(
+    screen.getByRole('button', { name: 'Chấm lại tất cả bài lỗi (2)' }),
+  );
+  await user.click(
+    screen.getByRole('button', { name: 'Xác nhận chấm lại tất cả' }),
+  );
+  expect(sent('POST', bulk)).toHaveLength(1);
+  expect(sent('POST', bulk)[0]?.[1]?.body).toBeUndefined();
+  const history = await screen.findByRole('list', { name: 'Các lần chấm lại' });
+  expect(history).toHaveTextContent('Trợ giảng Mai');
+  expect(history).toHaveTextContent('cho chấm lại bài của Sinh viên B');
+  expect(
+    screen.queryByRole('button', { name: /Chấm lại tất cả/ }),
+  ).not.toBeInTheDocument();
+});
+it('TA nhận 409 khi một phiên khác đã xử lý bài chấm lỗi', async () => {
+  const path = '/submissions/sub-failed/requeue';
+  const { sent } = signedIn('TA', {
+    'GET /labs/lab-1/review-queue': () =>
+      Response.json({
+        ...queue(),
+        blockers: [
+          { kind: 'failed', submissionId: 'sub-failed', studentId: 's1' },
+        ],
+      }),
+    ['POST ' + path]: () =>
+      problem(409, 'submission-not-requeueable', 'Conflict'),
+  });
+  at('/labs/lab-1');
+  const user = userEvent.setup();
+  await user.click(await screen.findByText('Mục đang chặn Publish (1)'));
+  await user.click(screen.getByRole('button', { name: /Chấm lại bài của/ }));
+  await user.click(screen.getByRole('button', { name: 'Xác nhận chấm lại' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Bài không còn ở trạng thái chấm lỗi',
+  );
+  expect(sent('POST', path)).toHaveLength(1);
 });

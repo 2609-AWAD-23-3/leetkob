@@ -34,7 +34,17 @@ export type SubmissionIntakeResult =
   | { kind: 'not-open' }
   | { kind: 'not-found' };
 
-// Used by PA03-T04 (submit, status), PA03-T06 and PA03-T11.
+// Recorded only on jobs created by an explicit TA action.
+export interface SubmissionRequeue {
+  requestedBy: string;
+  requestedAt: string;
+}
+// One TA recovery, as the TAs of the class see it.
+export interface LabRequeue extends SubmissionRequeue {
+  submissionId: string;
+  studentId: string;
+  requestedByDisplayName: string;
+}
 export interface SubmissionStore {
   submitIdempotently(
     input: {
@@ -68,5 +78,20 @@ export interface SubmissionStore {
   // deadline) of each student, whatever its result (FAQ-02). Before the deadline this is the provisional latest one.
   listCountedSubmissions(labId: string): Promise<Submission[]>;
   // Queues a new judge job for a 'failed' submission; false otherwise.
-  requeue(submissionId: string, traceContext?: string | null): Promise<boolean>;
+  requeue(
+    submissionId: string,
+    traceContext?: string | null,
+    requestedBy?: string,
+  ): Promise<boolean>;
+  // Queues every counted 'failed' submission of an unpublished lab in one
+  // step and returns their IDs in submission order; empty when there are none.
+  requeueFailed(
+    labId: string,
+    requestedBy: string,
+    traceContext?: string | null,
+  ): Promise<string[]>;
+  // Newest first. Manual recoveries only.
+  listLabRequeues(labId: string): Promise<LabRequeue[]>;
+  // Internal audit only. Automatic retries are not manual requeues.
+  listSubmissionRequeues(submissionId: string): Promise<SubmissionRequeue[]>;
 }

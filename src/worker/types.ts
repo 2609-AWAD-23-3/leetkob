@@ -28,7 +28,7 @@ export type WorkerStore = Pick<
   | 'getLab'
   | 'recordModelCall'
 > &
-  Partial<LabBudgetStore>;
+  Partial<LabBudgetStore & Pick<Store, 'listVerdicts'>>;
 
 export interface WorkerJobContext {
   readonly job: Job;

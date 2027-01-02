@@ -52,7 +52,8 @@ const markExample = {
       constraintText: 'Implement merge sort yourself.',
       deduction: 4,
       evidence: [{ line: 14, text: 'std::sort(a, a + n);' }],
-      reason: null,
+      reason:
+        'TA xác nhận vi phạm ràng buộc “Implement merge sort yourself.” ở dòng 14.',
       status: 'active',
       appeal: appealExample,
     },
@@ -235,8 +236,9 @@ export function addMarksOpenApi(document: Document): void {
         },
         reason: {
           type: 'string',
-          nullable: true,
-          description: 'Untrusted text; clients must escape it.',
+          minLength: 1,
+          description:
+            'Public justification for the TA-confirmed violation. Never a rejected proposal or diagnostic. Escape untrusted text.',
         },
         status: { type: 'string', enum: ['active', 'removed'] },
         appeal: nullable(ref('Appeal')),

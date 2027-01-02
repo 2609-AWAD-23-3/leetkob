@@ -48,6 +48,7 @@ const TABLES = [
   'lab_creation_requests',
   'lab_cost_reservations',
   'review_decisions',
+  'review_items',
   'model_calls',
   'verdicts',
   'jobs',

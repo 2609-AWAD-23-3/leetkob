@@ -1,4 +1,5 @@
 import type { UnsureCause, VerdictValue } from '../../shared/domain/index.js';
+import { literalLines, type LiteralLines } from './sanitize.js';
 
 export const MAX_EVIDENCE_LINES = 20;
 export const MAX_REASON_LENGTH = 500;
@@ -148,51 +149,60 @@ const allSchemaError = (
   hasSchemaError: true,
 });
 
-const JSON_ESCAPES: Readonly<Record<string, string>> = {
-  '"': '"',
-  '\\': '\\',
-  '/': '/',
-  b: '\b',
-  f: '\f',
-  n: '\n',
-  r: '\r',
-  t: '\t',
-};
-
-/**
- * G2: dòng code như khi model quên nhân đôi dấu `\` lúc chép vào JSON. Mỗi escape JSON hợp lệ
- * trong dòng (`\n`, `\t`, `\"`, `\\`, `\uXXXX`, ...) được đổi thành ký tự nó biểu diễn; dấu `\`
- * khác giữ nguyên. Đo trên model thật: dòng có `'\n'` bị chép thành ký tự xuống dòng thật ở
- * khoảng 4/10 lần (docs/evidence/PA04/T08/README.md, bước 5). Biến đổi chỉ phụ thuộc dòng code
- * thật nên không chấp nhận được dòng bịa hay sai số dòng.
- */
-const decodeJsonEscapes = (line: string): string =>
-  line.replace(/\\(u[0-9a-fA-F]{4}|["\\/bfnrt])/g, (match, escape: string) =>
-    escape.startsWith('u')
-      ? String.fromCharCode(Number.parseInt(escape.slice(1), 16))
-      : (JSON_ESCAPES[escape] ?? match),
+// A missing JSON escape may yield a control character inside an ordinary
+// literal. Never decode printable alternatives (notably double backslashes,
+// Unicode escapes): they may be different valid C++ code. Lines of a raw string
+// never get here, because a backslash there is ordinary text.
+// Preserve the historical malformed character and embedded quote cases.
+function matchesLostEscape(source: string, quote: string): boolean {
+  const controls: Record<string, string> = {
+    n: '\n',
+    t: '\t',
+    r: '\r',
+    b: '\b',
+    f: '\f',
+  };
+  const recovered = source.replace(
+    /\\\\|\\[ntrbf]/g,
+    (token) => controls[token[1]!] ?? token,
   );
+  if (recovered === quote) return true;
+  if (source.includes('\\\\')) {
+    // Do not collapse a slash sequence embedded in a valid string literal.
+    return !source.includes('"') && source.replace(/'\\\\'/g, "'\\'") === quote;
+  }
+  return source.replace(/\\"([A-Za-z0-9_]+)\\"/g, '"$1"') === quote;
+}
 
-/**
- * G2: mọi dòng evidence phải khớp chính xác dòng code model đã thấy. Trả mô tả lỗi đầu tiên, hoặc
- * `null` khi mọi dòng khớp. So sánh chỉ bỏ khoảng trắng hai đầu; mọi khác biệt bên trong dòng
- * (kể cả khoảng trắng) là lệch, trừ đúng một biến đổi: dòng code sau khi giải escape JSON
- * (`decodeJsonEscapes`). Dòng trống sau khi bỏ comment không bao giờ là bằng chứng.
- */
+const indentOf = (value: string): string =>
+  value.slice(0, value.length - value.trimStart().length);
+
 const findEvidenceMismatch = (
   evidence: readonly RawEvidence[],
   codeLines: readonly string[],
 ): string | null => {
+  let literals: LiteralLines | undefined;
   for (const { line, text } of evidence) {
     if (line < 1 || line > codeLines.length) {
       return `line ${line} is outside the file (1..${codeLines.length})`;
     }
-    const seen = (codeLines[line - 1] ?? '').trim();
+    const source = codeLines[line - 1] ?? '';
+    const seen = source.trim();
     if (seen === '') {
       return `line ${line} has no code once comments are removed`;
     }
+    // The prompt drops trailing whitespace, so it never counts.
+    if (text.trimEnd() === source.trimEnd()) continue;
+    literals ??= literalLines(codeLines);
     const quoted = text.trim();
-    if (quoted !== seen && quoted !== decodeJsonEscapes(seen).trim()) {
+    // Indentation counts only where it is part of a literal.
+    const sameIndent =
+      !literals.startsInside.has(line) || indentOf(text) === indentOf(source);
+    const matches =
+      sameIndent &&
+      (quoted === seen ||
+        (!literals.raw.has(line) && matchesLostEscape(seen, quoted)));
+    if (!matches) {
       return `the text quoted for line ${line} does not match that line of the code`;
     }
   }

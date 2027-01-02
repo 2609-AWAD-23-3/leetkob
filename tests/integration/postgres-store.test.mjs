@@ -6,6 +6,7 @@ import { createStoreSeed } from '../../dist/db/index.js';
 import { createPostgresStore } from '../../dist/db/postgres/index.js';
 import { createJobQueue } from '../../dist/db/postgres/job-queue.js';
 import { MIGRATIONS } from '../../dist/db/migrations/index.js';
+import { validateLabContentEdit } from '../../dist/db/lab-store.js';
 import { createReviewStore } from '../../dist/db/postgres/reviews.js';
 import { createSubmissionStore } from '../../dist/db/postgres/submissions.js';
 import { defineHumanGate } from '../support/human-gate.mjs';
@@ -325,6 +326,55 @@ if (!url) {
     }
   });
 
+  test('postgres labs: a deduction stored before the two-decimal rule survives other edits', async () => {
+    const schema = `${run}_legacy_deduction`;
+    const f = makeFixture(
+      { seed: createStoreSeed(), clock: () => new Date(LAB_NOW) },
+      schema,
+    );
+    const { id } = await f.store.createLab(
+      newLab({
+        constraints: [
+          { id: 'old', text: 'Old rule', deduction: 1 },
+          { id: 'new', text: 'New rule', deduction: 3 },
+        ],
+      }),
+    );
+    const pool = createPool(url, schema);
+    try {
+      await pool.query(
+        "UPDATE lab_constraints SET deduction = 0.004 WHERE lab_id = $1 AND id = 'old'",
+        [id],
+      );
+    } finally {
+      await pool.end();
+    }
+    const edit = async (change) => {
+      const { content, revision } = await f.store.getLabContent(id);
+      const input = validateLabContentEdit({
+        ...content,
+        revision,
+        constraints: content.constraints.map((c) => ({
+          ...c,
+          ...change[c.id],
+        })),
+      });
+      return (await f.store.editLabContent(id, 'ta-1', input)).kind;
+    };
+    assert.equal(await edit({ new: { deduction: 2.5 } }), 'saved');
+    assert.equal(await edit({ old: { text: 'Clearer old rule' } }), 'saved');
+    for (const change of [
+      { old: { deduction: 0.003 } },
+      { new: { deduction: 0.004 } },
+    ])
+      assert.equal(await edit(change), 'invalid-deduction');
+    assert.deepEqual(
+      (await f.store.getLab(id)).constraints.map((c) => c.deduction),
+      [0.004, 2.5],
+    );
+    assert.equal(await edit({ old: { deduction: 0.01 } }), 'constraint-locked');
+  });
+
   test('postgres submissions: job/key write failures roll back every intake row', async () => {
     const schema = `${run}_intake_rollback`;
     const f = makeFixture(
@@ -606,6 +656,7 @@ if (!url) {
         {
           revision: 1,
           fields: ['statement', 'tests', 'constraints'],
+          constraintChanges: [{ before: null, after: content.constraints[0] }],
           changedAt: LAB_NOW,
           changedBy: { id: 'ta-1', displayName: 'TA One' },
         },
@@ -1022,6 +1073,9 @@ if (!url) {
         '0011_lab_deadline_changes',
         '0012_lab_content_changes',
         '0013_user_contact_details',
+        '0014_constraint_changes',
+        '0015_submission_requeues',
+        '0016_job_enqueued_at',
       ];
       const applied = await db.query(
         'SELECT id FROM schema_migrations ORDER BY id',
@@ -1109,6 +1163,9 @@ if (!url) {
           '0011_lab_deadline_changes',
           '0012_lab_content_changes',
           '0013_user_contact_details',
+          '0014_constraint_changes',
+          '0015_submission_requeues',
+          '0016_job_enqueued_at',
         ],
       );
     } finally {

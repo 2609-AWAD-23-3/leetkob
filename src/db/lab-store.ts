@@ -9,6 +9,7 @@ import { requireReason } from './mark-store.js';
 import {
   requireExactKeys,
   requireTimestamp,
+  isCents,
   validateLabContent,
 } from './validation.js';
 import type {
@@ -32,7 +33,38 @@ const contentFields = ['statement', 'tests', 'constraints'] as const;
 type LabContentField = (typeof contentFields)[number];
 type LabContentBlock = 'published' | 'has-submissions';
 
+type Rule = LabContent['constraints'][number];
+export interface ConstraintChange {
+  before: Rule | null;
+  after: Rule | null;
+}
+export function constraintChanges(
+  previous: Rule[],
+  next: Rule[],
+): ConstraintChange[] {
+  const changes: ConstraintChange[] = [];
+  for (const id of new Set([...previous, ...next].map((rule) => rule.id))) {
+    const before = previous.find((rule) => rule.id === id) ?? null;
+    const after = next.find((rule) => rule.id === id) ?? null;
+    if (before?.text !== after?.text || before?.deduction !== after?.deduction)
+      changes.push({ before, after });
+  }
+  return changes;
+}
+// Two decimals at most for every deduction this edit sets; one that stays as it
+// was stored is not the edit's business.
+export function changedDeductionsAreCents(
+  changes: readonly ConstraintChange[],
+): boolean {
+  return changes.every(
+    ({ before, after }) =>
+      !after ||
+      after.deduction === before?.deduction ||
+      isCents(after.deduction),
+  );
+}
 export interface LabContentChange {
+  constraintChanges?: ConstraintChange[];
   revision: number;
   fields: LabContentField[];
   changedAt: string;
@@ -49,7 +81,14 @@ export interface LabContentSnapshot {
 
 export type LabContentResult =
   | { kind: 'saved'; revision: number }
-  | { kind: 'not-found' | LabContentBlock | 'stale' | 'constraint-locked' };
+  | {
+      kind:
+        | 'not-found'
+        | LabContentBlock
+        | 'stale'
+        | 'invalid-deduction'
+        | 'constraint-locked';
+    };
 
 export function validateLabContentEdit(body: Record<string, unknown>) {
   requireExactKeys(body, [...contentFields, 'revision'], 'body');
@@ -60,7 +99,7 @@ export function validateLabContentEdit(body: Record<string, unknown>) {
     revision < 0
   )
     throw new TypeError('revision must be a nonnegative integer');
-  validateLabContent(body);
+  validateLabContent(body, { cents: false });
   return {
     content: {
       statement: body.statement,

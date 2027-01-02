@@ -44,7 +44,7 @@ erDiagram
 | `lab_deadline_changes` | Một lần TA gia hạn | PK `(lab_id, deadline)`, FK tới lab và TA, `deadline > previous_deadline` và `deadline > changed_at` | 0011 |
 | `lab_content_changes` | Một lần TA sửa đề, test hoặc ràng buộc | PK `(lab_id, revision)`, FK tới lab và người sửa, tên các trường đã thay đổi. Store ghi cùng transaction và dưới cùng khóa dòng của lab. | 0012 |
 | `submissions` | Một lần nộp | unique `(id, lab_id)` làm đích cho khoá ngoại ghép | 0001, 0005, **0010** |
-| `jobs` | Việc chấm trong queue | `trace_context` (W3C `traceparent`) | 0001, 0009 |
+| `jobs` | Việc chấm trong queue | `trace_context` (W3C `traceparent`), `requeued_by`, `requeued_at`, `enqueued_at` | 0001, 0009, 0015, 0016 |
 | `verdicts` | Kết quả soát một constraint của một bài, kèm quyết định TA | unique `(submission_id, constraint_id)`; **khoá sau Publish** | 0001, 0006, 0008, **0010** |
 | `review_decisions` | Một lần TA đổi quyết định (FAQ-10) | chỉ thêm dòng; không thêm sau Publish | 0001, 0008, **0010** |
 | `review_samples` | Mẫu 10% `pass` đã chọn của lab | | 0008 |
@@ -288,3 +288,9 @@ f.store.publishLab({ labId: 'lab-1', publishedBy: 'ta-multi' });
 ~~~
 
 Xem [data tests](../../tests/unit/publish-store.test.mjs) và [evidence](../evidence/PA02/T02/README.md). Kết quả data tests không chứng minh HTTP authorization, toàn bộ harness T04, CI hoặc persistence production.
+
+### PA06-T04 · Submission recovery
+
+Migration `0015_submission_requeues` adds the nullable pair `jobs.requeued_by` (FK to users) and `jobs.requeued_at`. Both are set together on a new manual recovery job. Existing, automatic and constraint-edit jobs have neither field. The partial index orders manual events per submission by job sequence. The audit is not part of the submission DTO; TAs of the class read it through `GET /labs/:labId/submissions/requeues`.
+
+Migration `0016_job_enqueued_at` adds nullable `jobs.enqueued_at`, set when finished work enters the queue again. NULL means the job has waited since `submissions.submitted_at`. An unfinished job replaced by a constraint edit passes its value on.
