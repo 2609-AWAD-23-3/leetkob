@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import { readToken, saveToken } from '@/api';
 import type {
   Appeal,
@@ -268,6 +268,12 @@ function at(path: string) {
 
 const body = (init: RequestInit | undefined) =>
   JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+// The login page loads this animation library after a password change. Its first
+// load blocks the thread and spills into the next test, so load it up front.
+beforeAll(async () => {
+  await import('@/features/auth/login-motion');
+});
 
 it.each(['student', 'TA'] as const)(
   'tài khoản %s: cập nhật hồ sơ',
